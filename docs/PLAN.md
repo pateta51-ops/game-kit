@@ -570,6 +570,8 @@ A candidate is a part some game wants and nobody builds yet. A second game that 
 | K792 | `scan-ingest`: thick pieces on magenta lose their cast shadow when black or red, and in printed_edge mode as in plain mode. | M | Unstoppable (28 Nov 2026) | done |
 | K793 | `scan-ingest`: the die-cut side trim also catches the shadow band beside a notch or tab and under a printed rim. | S | Unstoppable (28 Nov 2026) | done |
 | K794 | `scan-ingest`: printed_edge thick pieces lose their cast shadow and keep their size; a mark on the backing touching a piece is not cut with it. | S | Unstoppable (28 Nov 2026) | done |
+| K797 | `prompt-host` (or a new part): a standing list of any-time actions shown beside the one open prompt, each enabled or barred with its reason from the engine's legality check, answered without closing that prompt. | M | Dieson Crusoe (28 Nov 2026) | candidate |
+| K798 | `board-layout`: zones on a page that scrolls, with chosen zones pinned while the rest scrolls (each board a full-width spread, status pinned at the side). | M | Dieson Crusoe (28 Nov 2026) | candidate |
 
 ## Harvest from the existing games (owner, 15 Nov 2026)
 
