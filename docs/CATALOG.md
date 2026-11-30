@@ -1648,14 +1648,14 @@ Unstyled, data-driven main menu and new-game set-up form, with a pure default an
 
 - **Also called:** Main menu and new-game form
 - **Looks like:** A main menu and a set-up form with seats, scenario and difficulty.
-- **Words:** menu, main, start, new, game, setup, form, seats, difficulty
+- **Words:** menu, main, start, new, game, setup, form, seats, difficulty, setup field fixed by scenario, scenario narrows a setup choice, locked setup field with reason
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The menu entries and the set-up fields.
 - **Use it when:** Main menu and new-game set-up form (seats, scenario, difficulty, extras) from data, unstyled, with a pure default and validate. Non-table screen frame, footer, disclaimer and persistent theme toggle.
 - **Not for:** Styled or game-specific screens, or settings (use settings).
-- **Key exports:** `createThemeStore`, `disclaimer`, `defaultSetup`, `validateSetup`, `defaultWords`, `Theme`, `Option`, `SetupSpec`, `Setup`, `Field`, `Words`
+- **Key exports:** `createThemeStore`, `disclaimer`, `defaultSetup`, `setupLocks`, `fitSetup`, `validateSetup`, `defaultWords`, `Theme`, `Option`, `SetupSpec`, `SetupLock`, `Setup`, `Field`, `Words`
 - **Hook:** MainMenu: the main menu
-- **Hook:** SetupForm + defaultSetup + validateSetup: the new game set-up form and its check
+- **Hook:** SetupForm + defaultSetup + validateSetup + fitSetup + setupLocks: the new game set-up form, its check, and fields a scenario fixes or narrows
 - **Hook:** ScreenFrame: frame for settings, saves and rules screens
 - **Hook:** createThemeStore + ThemeToggle: light and dark theme switch
 - **Hook:** Footer + disclaimer: the footer line
