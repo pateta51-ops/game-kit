@@ -828,5 +828,8 @@
   {"q": "flatbed scan printed edge shadow kept", "first": "scan-ingest"},
   {"q": "flatbed scan mark on the backing touching a piece", "first": "scan-ingest"},
   {"q": "any-time actions", "first": "engine-core"},
-  {"q": "scroll page pinned zones", "first": "board-viewport"}
+  {"q": "scroll page pinned zones", "first": "board-viewport"},
+  {"q": "setup field fixed by scenario", "first": "screens"},
+  {"q": "scenario narrows a setup choice", "first": "screens"},
+  {"q": "locked setup field with reason", "first": "screens"}
 ]

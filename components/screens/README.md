@@ -5,7 +5,7 @@ Unstyled, data-driven main menu and new-game set-up form, with a pure default an
 <!-- hooks: written by scripts/catalog.mjs from docs/catalog-notes.json; do not edit -->
 **Hooks a game calls:**
 - `MainMenu`: the main menu
-- `SetupForm` + `defaultSetup` + `validateSetup`: the new game set-up form and its check
+- `SetupForm` + `defaultSetup` + `validateSetup` + `fitSetup` + `setupLocks`: the new game set-up form, its check, and fields a scenario fixes or narrows
 - `ScreenFrame`: frame for settings, saves and rules screens
 - `createThemeStore` + `ThemeToggle`: light and dark theme switch
 - `Footer` + `disclaimer`: the footer line
@@ -22,6 +22,8 @@ Unstyled, data-driven main menu and new-game set-up form, with a pure default an
 6. Use `ScreenFrame` for settings, saves, rules and similar screens; pass `bodyAs="div"` when the screen sits inside the game's own `<main>`; import `looks/frame.css` only for its layout variables.
 7. Create one theme store at app start with a game-specific storage key (`createThemeStore('mygame.theme')`); `store.destroy()` removes its OS listener.
 8. Pass footer text, toggle labels and the back action from the game (`disclaimer(...)` gives neutral English); the back action has no default.
+
+9. For a set-up field a chosen scenario fixes or narrows, give `SetupSpec.locks(setup)` returning `SetupLock[]` (`{ field, value?, among?, reason }`: `value` fixes the field, `among` narrows it to a list). The game computes them from its own rules and passes the reason words in. `setupLocks(spec, setup)` returns them (`[]` without `locks`). `fitSetup(spec, setup)` gives a fixed field its value; a narrowed field keeps its value when on the list, else takes the first; it repeats (at most 8 passes) until nothing changes, so a lock may depend on another field, but locks that never settle stop at the cap. `validateSetup` also returns the key of a field that breaks a lock. `SetupForm` runs every change through `fitSetup` (controlled or not), shows a fixed field as text with its reason in `data-lock="<field>"`, and offers only the `among` options of a narrowed one. A game drawing a field with `renderField` reads `setupLocks` itself (the field's options passed to it are already narrowed). Call `fitSetup` on a setup you build yourself (first game, saved choice).
 
 **Common mistakes:**
 - Waiting for `onStart` on an invalid form: it never fires; show what `validateSetup` returns.
@@ -45,6 +47,20 @@ console.log(setup, validateSetup(spec, setup))
 UI (`ui.ts`): `<MainMenu entries={[{ id: 'continue', label: 'Continue', disabled: true }]} onSelect={id => ...} />` and `<SetupForm spec={spec} onStart={setup => ...} />`. `onStart` gets `{ seats: [{ kind, name? }], scenario, difficulty, ...extra }`, only when valid; `validateSetup` returns the failing field names (`seats`, `seat-kind`, `scenario`, `difficulty`, or an extra key).
 
 Seams: `MainMenu bare` renders the entry buttons with no wrapping `nav` (each keeps `data-entry`, `className` goes on every button), so a game places each one in its own layout zone. A `MenuEntry.label` may be any `ReactNode` (two-line entry with an icon). `SetupForm` takes `value` + `onChange` for controlled use (uncontrolled stays default), `submit={false}` to leave out its Start button and `id` so the game's own `<button type="submit" form={id}>` elsewhere starts the game, and `renderField(field, value, set)` to draw a scenario, difficulty, extra or select-many field yourself (return `undefined` for the default). `SetupSpec.seats` is optional: leave it out for a solo game (no seat count or names; `setup.seats` is `[]`). `SetupSpec.many` lists select-many fields `{ key, label, options, min?, max?, default? }`: a checkbox group that keeps min/max, value `string[]`; `validateSetup` returns the key when out of range.
+
+Locks (K672; from a game's set-up screen in `src/ui/screens/briefing.ts` and `Setup.tsx` at 96557fa):
+
+```ts
+import { fitSetup, validateSetup, type SetupSpec } from '../kit/screens/index'
+
+const spec: SetupSpec = {
+  scenarios: [{ value: 'day', label: 'Day' }, { value: 'night', label: 'Night' }],
+  extra: [{ key: 'side', label: 'Side', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] }],
+  locks: (s) => (s.scenario === 'night' ? [{ field: 'side', value: 'b', reason: 'Night is played on side B.' }] : []),
+}
+const fitted = fitSetup(spec, { seats: [], scenario: 'night', side: 'a' })
+console.log(fitted.side, validateSetup(spec, fitted))
+```
 
 ## Screen frame (K360)
 
