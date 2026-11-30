@@ -29,6 +29,12 @@ describe('locks', () => {
     expect(fitSetup(base, s)).toBe(s);
     expect(validateSetup(base, s)).toEqual([]);
   });
+  it('a lock on seats or with an empty among is ignored', () => {
+    const bad: SetupSpec = { ...base, seats: { min: 1, max: 2, kinds: o('human') }, locks: () => [{ field: 'seats', value: '2', reason: 'r' }, { field: 'side', among: [], reason: 'r' }] };
+    const s = { ...defaultSetup(bad), side: 'a' };
+    expect(fitSetup(bad, s)).toBe(s);
+    expect(validateSetup(bad, s)).toEqual([]);
+  });
   it('validateSetup reports a forced-field violation', () => {
     expect(validateSetup(spec, at('night', { side: 'a' }))).toEqual(['side']);
     expect(validateSetup(spec, at('night', { side: 'b' }))).toEqual([]);

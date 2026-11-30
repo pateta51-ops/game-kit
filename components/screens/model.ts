@@ -24,7 +24,7 @@ export function defaultSetup(spec: SetupSpec): Setup {
   return s;
 }
 
-export const setupLocks = (spec: SetupSpec, setup: Setup): SetupLock[] => spec.locks?.(setup) ?? [];
+export const setupLocks = (spec: SetupSpec, setup: Setup): SetupLock[] => (spec.locks?.(setup) ?? []).filter((l) => l.field !== 'seats' && l.among?.length !== 0);
 
 export function fitSetup(spec: SetupSpec, setup: Setup): Setup {
   let n = setup;
