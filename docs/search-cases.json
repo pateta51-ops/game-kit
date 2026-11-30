@@ -826,5 +826,7 @@
   {"q": "scan cards into cropped pictures", "first": "scan-ingest"},
   {"q": "flatbed scan wooden piece shadow", "first": "scan-ingest"},
   {"q": "flatbed scan printed edge shadow kept", "first": "scan-ingest"},
-  {"q": "flatbed scan mark on the backing touching a piece", "first": "scan-ingest"}
+  {"q": "flatbed scan mark on the backing touching a piece", "first": "scan-ingest"},
+  {"q": "any-time actions", "first": "engine-core"},
+  {"q": "scroll page pinned zones", "first": "board-viewport"}
 ]
