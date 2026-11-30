@@ -374,7 +374,7 @@
   { "q": "enemy driven by deck", "first": "automa" },
   { "q": "automated enemy movement", "first": "K559" },
   { "q": "mission goals as data", "first": "engine-core" },
-  { "q": "setup options forced", "first": "K672" },
+  { "q": "setup options forced", "first": "screens" },
   { "q": "combat compare lower wins", "first": "combat" },
   { "q": "attack and defense roll", "first": "combat" },
   { "q": "spawn enemy at point", "first": "K556" },
@@ -398,8 +398,8 @@
   { "q": "special space counts as one", "first": "grid-map" },
   { "q": "enemy reading order", "first": "none" },
   { "q": "once per combat", "first": "turn-flow" },
-  { "q": "setup field depends on scenario", "first": "K672" },
-  { "q": "scenario forces option", "first": "K672" },
+  { "q": "setup field depends on scenario", "first": "screens" },
+  { "q": "scenario forces option", "first": "screens" },
   { "q": "card with two ends", "first": "K671" },
   { "q": "deck turned half", "first": "K671" },
   { "q": "public back of top card", "first": "card-zones" },
@@ -443,7 +443,7 @@
   { "q": "order of simultaneous triggers commute", "first": "K591" },
   { "q": "skip trigger order prompt same result", "first": "K591" },
   { "q": "show which dice still needed", "first": "dice-patterns" },
-  { "q": "scenario forces setup choice", "first": "K672" },
+  { "q": "scenario forces setup choice", "first": "screens" },
   { "q": "reroll window combat", "first": "dice-tray" },
   { "q": "reroll until different value", "first": "dice-tray" },
   { "q": "move token to space", "first": "board-model" },
@@ -828,5 +828,8 @@
   {"q": "flatbed scan printed edge shadow kept", "first": "scan-ingest"},
   {"q": "flatbed scan mark on the backing touching a piece", "first": "scan-ingest"},
   {"q": "any-time actions", "first": "engine-core"},
-  {"q": "scroll page pinned zones", "first": "board-viewport"}
+  {"q": "scroll page pinned zones", "first": "board-viewport"},
+  {"q": "setup field fixed by scenario", "first": "screens"},
+  {"q": "scenario narrows a setup choice", "first": "screens"},
+  {"q": "locked setup field with reason", "first": "screens"}
 ]

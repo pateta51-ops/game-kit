@@ -5,7 +5,9 @@ export type SetupSpec = {
   difficulties?: Option[];
   many?: { key: string; label: string; options: Option[]; min?: number; max?: number; default?: string[] }[];
   extra?: { key: string; label: string; options: Option[]; default?: string }[];
+  locks?: (setup: Setup) => SetupLock[];
 };
+export type SetupLock = { field: string; value?: string; among?: string[]; reason: string };
 export type Setup = { seats: { kind: string; name?: string }[]; scenario?: string; difficulty?: string; [extra: string]: unknown };
 
 export type Field = { key: string; label: string; options: Option[]; many?: { min: number; max: number } };
@@ -22,8 +24,25 @@ export function defaultSetup(spec: SetupSpec): Setup {
   return s;
 }
 
+export const setupLocks = (spec: SetupSpec, setup: Setup): SetupLock[] => (spec.locks?.(setup) ?? []).filter((l) => l.field !== 'seats' && l.among?.length !== 0);
+
+export function fitSetup(spec: SetupSpec, setup: Setup): Setup {
+  let n = setup;
+  for (let i = 0; i < 8; i += 1) {
+    let next = n;
+    for (const l of setupLocks(spec, next)) {
+      const v = l.value ?? (l.among && !l.among.includes(String(next[l.field])) ? l.among[0] : next[l.field]);
+      if (v !== next[l.field]) next = { ...next, [l.field]: v };
+    }
+    if (next === n) break;
+    n = next;
+  }
+  return n;
+}
+
 export function validateSetup(spec: SetupSpec, setup: Setup): string[] {
   const err: string[] = [];
+  const bad = () => setupLocks(spec, setup).filter((l) => (l.value !== undefined && setup[l.field] !== l.value) || (l.among !== undefined && !l.among.includes(String(setup[l.field])))).map((l) => l.field);
   const has = (o: Option[], v: unknown) => o.some((x) => x.value === v);
   const n = setup.seats?.length ?? 0;
   if (spec.seats) {
@@ -38,6 +57,7 @@ export function validateSetup(spec: SetupSpec, setup: Setup): string[] {
     if (core.includes(e.key)) continue;
     if (!Array.isArray(v) || new Set(v).size !== v.length || v.some((x) => !has(e.options, x)) || v.length < (e.min ?? 0) || v.length > (e.max ?? e.options.length)) err.push(e.key);
   }
+  for (const f of bad()) if (!err.includes(f)) err.push(f);
   return err;
 }
 export const defaultWords = { start: 'Start', seats: 'Players', seat: 'Seat', name: 'Name', scenario: 'Scenario', difficulty: 'Difficulty', invalid: 'Check the set-up' };
