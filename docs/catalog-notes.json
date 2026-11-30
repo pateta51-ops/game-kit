@@ -2027,7 +2027,10 @@
       "setup",
       "form",
       "seats",
-      "difficulty"
+      "difficulty",
+      "setup field fixed by scenario",
+      "scenario narrows a setup choice",
+      "locked setup field with reason"
     ],
     "looks": "A main menu and a set-up form with seats, scenario and difficulty.",
     "visible": true,
@@ -2035,7 +2038,7 @@
     "gameSupplies": "The menu entries and the set-up fields.",
     "hooks": [
       "MainMenu: the main menu",
-      "SetupForm + defaultSetup + validateSetup: the new game set-up form and its check",
+      "SetupForm + defaultSetup + validateSetup + fitSetup + setupLocks: the new game set-up form, its check, and fields a scenario fixes or narrows",
       "ScreenFrame: frame for settings, saves and rules screens",
       "createThemeStore + ThemeToggle: light and dark theme switch",
       "Footer + disclaimer: the footer line"

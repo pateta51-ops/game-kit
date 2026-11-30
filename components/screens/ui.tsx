@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { defaultSetup, defaultWords, validateSetup, type Field, type Option, type Setup, type SetupSpec, type Words } from './model.ts';
+import { defaultSetup, defaultWords, fitSetup, setupLocks, validateSetup, type Field, type Option, type Setup, type SetupSpec, type Words } from './model.ts';
 
 export type MenuEntry = { id: string; label: ReactNode; disabled?: boolean };
 
@@ -12,17 +12,26 @@ export function MainMenu({ entries, onSelect, className, bare }: { entries: Menu
 
 export function SetupForm({ spec, onStart, words, initial, value, onChange, renderField, className, id, submit = true }: { spec: SetupSpec; onStart: (setup: Setup) => void; words?: Partial<Words>; initial?: Setup; value?: Setup; onChange?: (setup: Setup) => void; renderField?: (field: Field, value: unknown, set: (v: unknown) => void) => ReactNode; className?: string; id?: string; submit?: boolean }) {
   const w = { ...defaultWords, ...words };
-  const [own, setOwn] = useState<Setup>(() => initial ?? defaultSetup(spec));
+  const [own, setOwn] = useState<Setup>(() => fitSetup(spec, initial ?? defaultSetup(spec)));
   const s = value ?? own;
-  const setS = (n: Setup) => { if (!value) setOwn(n); onChange?.(n); };
+  const setS = (n: Setup) => { const f = fitSetup(spec, n); if (!value) setOwn(f); onChange?.(f); };
   const errors = validateSetup(spec, s);
-  const pick = (label: string, key: string, options: Option[]) => renderField?.({ key, label, options }, s[key], (v) => setS({ ...s, [key]: v })) ?? (
-    <label data-field={key}>{label}
-      <select value={(s[key] as string | undefined) ?? ''} onChange={(e) => setS({ ...s, [key]: e.target.value })}>
-        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-    </label>
-  );
+  const locks = setupLocks(spec, s);
+  const pick = (label: string, key: string, options: Option[]) => {
+    const mine = locks.filter((l) => l.field === key);
+    const fixed = mine.find((l) => l.value !== undefined);
+    const shown = mine.reduce((o, l) => (l.among ? o.filter((x) => l.among?.includes(x.value)) : o), options);
+    return renderField?.({ key, label, options: shown }, s[key], (v) => setS({ ...s, [key]: v })) ?? (fixed ? (
+      <span data-field={key} data-locked="">{label}: {options.find((o) => o.value === fixed.value)?.label ?? fixed.value}{mine.map((l, i) => <em key={i} data-lock={key}>{l.reason}</em>)}</span>
+    ) : (
+      <label data-field={key}>{label}
+        <select value={(s[key] as string | undefined) ?? ''} onChange={(e) => setS({ ...s, [key]: e.target.value })}>
+          {shown.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+        {mine.map((l, i) => <em key={i} data-lock={key}>{l.reason}</em>)}
+      </label>
+    ));
+  };
   const sp = spec.seats;
   const setCount = (v: number) => {
     if (!sp) return;
