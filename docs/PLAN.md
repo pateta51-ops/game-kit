@@ -465,6 +465,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K784 | `scan-ingest`: say which card a crop shows by matching it against the game's built card images (perceptual hash at 4 turns, then a feature-match inlier count), and use it to check that a paired back belongs to its front. | M |  | done |
 | K786 | Guards that need a game setting stop being silent to-dos: `kit.mjs new` writes `kit.rules: 2` into the new game's `package.json`, and `kit.mjs check` in a game names what to set and where when an engine file imports `kit/card-language` without repo-gate's `cardIdLiteral`, when `plan-checker` is pulled with a `docs/BUILD_PLAN*.md` and no lane runs `plancheck.py`, or when `traceability` is pulled and no lane runs it; a failure with `kit.rules` 2 or more, a warning below. | S |  | done |
 | K788 | plan-checker `--batch`: a listed subsection whose parent section is not listed adds the parent's lead text (the lines before its first subsection) to the "Read first" ranges. | S |  | done |
+| K799 | Search words: "any-time actions" finds `engine-core` legalTable with `prompt-host`; "scroll page pinned zones" finds `board-viewport` wheel pan. | S | owner (30 Nov 2026) | done |
 
 ## Candidates
 
