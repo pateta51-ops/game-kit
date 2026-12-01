@@ -3,7 +3,7 @@ import { anchorAt, toStageRect, type Rect } from './anchor.ts';
 
 export interface AnchoredPromptProps {
   /** The clicked card or piece; a list when the prompt belongs to several zones (placed clear of each). */
-  readonly target: () => Element | readonly Element[] | null;
+  readonly target: () => Element | readonly (Element | null)[] | null;
   /** Where the box may go (default: the window, or the stage). */
   readonly area?: () => Element | null;
   /** A CSS-scaled fitted stage the box is mounted inside: placing is done in its own units. */
@@ -17,7 +17,7 @@ export interface AnchoredPromptProps {
   readonly children?: ReactNode;
 }
 
-const listOf = (t: Element | readonly Element[] | null): Element[] => (t === null ? [] : t instanceof Element ? [t] : (t as readonly (Element | null)[]).filter((e): e is Element => e !== null));
+const listOf = (t: Element | readonly (Element | null)[] | null): Element[] => (t === null ? [] : t instanceof Element ? [t] : t.filter((e): e is Element => e !== null));
 const rectOf = (el: Element): Rect => {
   const r = el.getBoundingClientRect();
   return { x: r.left, y: r.top, w: r.width, h: r.height };

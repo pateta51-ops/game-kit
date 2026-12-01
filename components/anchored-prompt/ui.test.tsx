@@ -116,7 +116,7 @@ describe('AnchoredPrompt', () => {
     Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 150 });
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 200 });
     const onDismiss = vi.fn();
-    const r = render(<AnchoredPrompt target={() => [a, null as unknown as Element, b]} onDismiss={onDismiss}><button>Go</button></AnchoredPrompt>);
+    const r = render(<AnchoredPrompt target={() => [a, null, b]} onDismiss={onDismiss}><button>Go</button></AnchoredPrompt>);
     Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
     const box = r.container.querySelector<HTMLElement>('[data-part=anchored-prompt]')!;
