@@ -476,10 +476,10 @@ The parts a game builds its own card face from: the layout as the game's data, a
 
 - **Also called:** Pieces to build a card face
 - **Looks like:** Card faces assembled from art, printed text with icons, and tokens in zones the game defines.
-- **Words:** value, icon value, marker, card, face, layout, art, text, icons, tokens, parts
+- **Words:** banner size cap, letter size cap, value, icon value, marker, card, face, layout, art, text, icons, tokens, parts
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The face layout, art, texts and icons.
-- **Use it when:** Drawing card faces: the layout as the game's own data (zones, anchors per card type), art with a device cache and decode-ahead, printed text with SVG icons inline, tokens at anchors. Recipe: docs/recipes/card-face-zoom.md.
+- **Use it when:** Drawing card faces: the layout as the game's own data (zones, anchors per card type), art with a device cache and decode-ahead, printed text with SVG icons inline, tokens at anchors. Recipe: docs/recipes/card-face-zoom.md. A state banner (StateBanner) whose banner size cap limits the letter size.
 - **Not for:** A fixed face, the game's look, or the zoomed transcription (K203).
 - **Key exports:** `checkLayout`, `checkLayouts`, `mergeLayout`, `zoneBox`, `zonesInOrder`, `anchorOf`, `placeTokens`, `BRACKETS`, `parseIconText`, `plainOf`, `unknownIcons`, `cacheStorageStore`, `isQuotaError`, `cacheNameFor`, and 31 more
 - **Needs:** nothing
@@ -1470,7 +1470,7 @@ Shows the engine's open question (an engine-core prompt) through a typed widget 
 
 - **Also called:** Question box
 - **Looks like:** The box that asks the player a question, with a widget for each kind of question.
-- **Words:** question, box, prompt, choice, ask, answer, widget, pick, confirm button prompt
+- **Words:** readout, preview, options preview, pick readout, preview of the chosen option, chosen option preview, question, box, prompt, choice, ask, answer, widget, pick, confirm button prompt
 - **Release:** 1.0; seen on screen
 - **The game supplies:** A widget for each prompt kind, and the look.
 - **Use it when:** Showing the open engine-core prompt on screen: a widget per prompt kind (a missing one fails to compile), the common widgets (pick, amount, order, may, pay) unstyled, forced answers sent from the store in one undo step (answerWithForced), board picks with tap to confirm (one or several). Recipe: docs/recipes/prompts.md.
@@ -1994,10 +1994,10 @@ Rounds, turns per seat and phases and steps inside a turn as one data table; the
 The tutorial engine for any `GameRules<G>` game: a script format, headless play of a script on a seed, the lock that allows only the scripted answer, the phase table and session, the check, the readable script document, a seed search; and, in `ui.ts` (React), the narration panel and the highlight. Needs `engine-core`, `state-machines` and the packages `zod` and `react`. `index.ts` draws nothing and loads in node.
 
 - **Also called:** Scripted tutorial on a fixed game
-- **Words:** tutorial, script, lesson, guide, teach, locked, answers
+- **Words:** heading size, heading font, look variable types, tutorial, script, lesson, guide, teach, locked, answers
 - **Release:** 1.0; not seen
 - **The game supplies:** The script, the seed and the phase table.
-- **Use it when:** A scripted tutorial on a seed with the lock that allows only the scripted answer.
+- **Use it when:** A scripted tutorial on a seed with the lock that allows only the scripted answer. Look variable types: each --tut-* variable and its value type (colour, font shorthand, length).
 - **Not for:** Rules text or free-play hints.
 - **Key exports:** `parseScript`, `actionsOf`, `actionsBefore`, `stepAt`, `bareNumbers`, `drive`, `formatFailure`, `startRun`, `scriptedIds`, `missingEvents`, `playStep`, `playScript`, `lockAt`, `lockPrompt`, and 69 more
 - **Needs:** [`engine-core`](#engine-core), [`state-machines`](#state-machines)
