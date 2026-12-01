@@ -1,9 +1,16 @@
 A choice box that appears beside the card or piece the player clicked, never on top of it (a popover menu), placed with tutorial `placePanel`, in a fitted stage's own units when given one.
 
-**Use it in 10 lines**
+## Use it in 10 lines
+
+```ts
+import { anchorAt } from '../kit/anchored-prompt/index';
+
+const at = anchorAt({ x: 400, y: 300, w: 100, h: 140 }, { w: 200, h: 100 }, { x: 0, y: 0, w: 1000, h: 800 }, 8); // { x, y }: beside the card, never on it
+console.log(at);
+```
 
 ```tsx
-import { AnchoredPrompt } from './index.ts';
+import { AnchoredPrompt } from '../kit/anchored-prompt/index';
 
 export const CardMenu = ({ card, stage, close }: { card: HTMLElement | null; stage: HTMLElement | null; close: () => void }) => (
   <AnchoredPrompt target={() => card} stage={() => stage} gap={8} onDismiss={close}>
