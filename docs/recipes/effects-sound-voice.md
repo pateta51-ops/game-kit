@@ -14,7 +14,7 @@ Components: [`motion-frame`](../../components/motion-frame/README.md) plays the 
 6. `token-bag`: a bag with its count; the draw is a 2D flight from `[data-bag]` or a 3D shake-and-draw (three.js loaded lazily, falls back to 2D); the engine has drawn already.
 
 ## 1.2 sound
-[`sound-player`](../../components/sound-player/README.md): one `SoundTable` of cues, tiers, music states, ambience. A cue is never cut (fades 150 ms). `createEventSounds` maps engine events to cues. The `check` lists missing files and over-size cues. Assets are made with [`audio-gen`](../../components/audio-gen/README.md) (free local models in WSL; paid voices only for EBR).
+[`sound-player`](../../components/sound-player/README.md): one `SoundTable` of cues, tiers, music states, ambience. A cue is never cut (fades 150 ms). `createEventSounds` maps engine events to cues. The `check` lists missing files and over-size cues. Assets are made with [`audio-gen`](../../components/audio-gen/README.md) (free local models in WSL; paid voices only for EBR). A per-state music hold (`stateHoldMs`) and hold-exempt states (`holdExempt`) are in `sound-player`'s music table.
 
 ## 1.3 voice
 [`voice`](../../components/voice/README.md): `VoiceTable` lines (`once`, `every`, `busy`), `voiceCues(table)` spread into the sound table, `createVoice({ table, player })`. Never-twice is keyed by the spoken text.

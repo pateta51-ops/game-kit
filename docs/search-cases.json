@@ -843,5 +843,8 @@
   { "q": "preview of the chosen option", "first": "prompt-host" },
   { "q": "tutorial heading size", "first": "tutorial" },
   { "q": "banner size cap", "first": "card-parts" },
-  { "q": "look variable types", "first": "tutorial" }
+  { "q": "look variable types", "first": "tutorial" },
+  { "q": "music state minimum hold", "first": "sound-player" },
+  { "q": "hold music per state", "first": "sound-player" },
+  { "q": "music state skips hold", "first": "sound-player" }
 ]
