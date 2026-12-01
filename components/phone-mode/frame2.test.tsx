@@ -158,7 +158,12 @@ describe('K801 menu rules scoped to the menu layer', () => {
 describe('K814 landscape right inset', () => {
   it('the landscape frame pads --sar on the right, so the dock (docked) and main (folded) clear the notch', () => {
     const land = css.slice(css.indexOf('@media (orientation: landscape) and (max-height: 500px)'));
-    const frame = land.match(/:where\(\[data-part='frame'\]\)\s*\{([^}]*)\}/)![1]!;
+    const rules = land.split('}');
+    const frame = rules.find((r) => r.includes(":where([data-part='frame'])"))!;
     expect(frame).toMatch(/padding-right:\s*var\(--sar, 0px\)/);
+    const folded = rules.find((r) => r.includes(":where([data-part='frame'][data-dock='folded'])"))!;
+    expect(folded).toBeDefined();
+    expect(folded).not.toMatch(/padding(-right)?:/);
   });
 });
+
