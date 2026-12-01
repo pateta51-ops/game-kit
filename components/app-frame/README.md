@@ -38,7 +38,7 @@ Hash routes, the screen of the address bar with an error boundary and lazy loadi
 
 ## Look
 
-`frame.css` (loaded by the frame) sets neutral values at zero specificity: `--af-pad`, `--af-text`, `--af-font`, `--af-crash-bg`, `--af-crash-border`, `--af-radius`, `--af-error-opacity`, `--af-btn-text`, `--af-btn-bg`, `--af-btn-border`. Classes: `kit-af-loading`, `kit-af-crash`, `kit-af-error`, `kit-af-btn`, `kit-af-export` (the export's result line).
+`frame.css` (loaded by the frame) sets neutral values at zero specificity: with the value type each takes: `--af-pad` (length), `--af-text` (colour), `--af-font` (`font` shorthand), `--af-crash-bg` (colour), `--af-crash-border` (`border` shorthand), `--af-radius` (length), `--af-error-opacity` (number), `--af-btn-text` (colour), `--af-btn-bg` (colour), `--af-btn-border` (`border` shorthand). Classes: `kit-af-loading`, `kit-af-crash`, `kit-af-error`, `kit-af-btn`, `kit-af-export` (the export's result line).
 
 Tests: `routes.test.ts` (node), `ui.test.tsx`, `crash.test.tsx`, `stage.test.tsx` (jsdom).
 
