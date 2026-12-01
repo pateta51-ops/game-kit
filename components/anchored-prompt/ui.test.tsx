@@ -104,4 +104,27 @@ describe('AnchoredPrompt', () => {
     expect(box.style.left).toBe('');
     expect(box.textContent).toBe('Play');
   });
+  it('an array target is placed clear of both; a press on the second does not dismiss (K809)', () => {
+    const mk = (l: number) => {
+      const e = document.createElement('div');
+      document.body.append(e);
+      e.getBoundingClientRect = () => ({ left: l, top: 100, width: 400, height: 500, x: l, y: 100, right: l + 400, bottom: 600, toJSON: () => ({}) });
+      return e;
+    };
+    const a = mk(0), b = mk(600);
+    const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!, h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 150 });
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 200 });
+    const onDismiss = vi.fn();
+    const r = render(<AnchoredPrompt target={() => [a, null as unknown as Element, b]} onDismiss={onDismiss}><button>Go</button></AnchoredPrompt>);
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
+    const box = r.container.querySelector<HTMLElement>('[data-part=anchored-prompt]')!;
+    const x = parseFloat(box.style.left), y = parseFloat(box.style.top);
+    for (const l of [0, 600]) expect(x < l + 400 && x + 150 > l && y < 600 && y + 200 > 100).toBe(false);
+    fireEvent.pointerDown(b);
+    expect(onDismiss).not.toHaveBeenCalled();
+    fireEvent.pointerDown(document.body);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
 });
