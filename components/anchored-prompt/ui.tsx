@@ -57,7 +57,9 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
   }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') props.current.onDismiss?.();
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      props.current.onDismiss?.();
     };
     const down = (e: Event): void => {
       if (props.current.docked !== true && box.current && !box.current.contains(e.target as Node) && props.current.target()?.contains(e.target as Node) !== true) props.current.onDismiss?.();
