@@ -1,0 +1,19 @@
+{
+  "name": "anchored-prompt",
+  "source": {
+    "game": "kit",
+    "commit": "k800",
+    "paths": [
+      "components/tutorial/Highlight.tsx (stage-unit placement: window rect minus the stage corner, divided by its measured scale)",
+      "components/tutorial/place.ts (placePanel)"
+    ]
+  },
+  "needs": [
+    "tutorial",
+    "prompt-host"
+  ],
+  "packages": [
+    "react",
+    "react-dom"
+  ]
+}
