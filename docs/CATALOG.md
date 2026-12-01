@@ -134,12 +134,12 @@ The catalogue as data, achievements as pure functions over finished-game summari
 A choice box that appears beside the card or piece the player clicked, never on top of it (a popover menu), placed with tutorial `placePanel`, in a fitted stage's own units when given one.
 
 - **Also called:** Choice box beside the clicked card or piece
-- **Words:** card action menu, options beside card, popover choice menu, choice next to clicked card, decision panel beside its target, choice box beside several targets, popover beside two zones, popover, anchor, menu, clicked
+- **Words:** card action menu, options beside card, popover choice menu, choice next to clicked card, decision panel beside its target, choice box beside several targets, popover beside two zones, prompt preferred side, popup keep clear of targets, prompt follows panned board, popover, anchor, menu, clicked
 - **Release:** 1.0; not seen
 - **The game supplies:** The target element, the stage, the options (prompt-host) and the look.
 - **Use it when:** A choice box beside the card or piece the player clicked, never on it, in stage units on a fitted stage; on a phone the dock.
 - **Not for:** The prompt's options logic, a look, arrows or leaders, or the tutorial panel itself.
-- **Key exports:** `toStageRect`, `anchorAt`, `AnchoredPrompt`, `Rect`, `AnchoredPromptProps`
+- **Key exports:** `toStageRect`, `anchorAt`, `AnchoredPrompt`, `Side`, `AnchorOptions`, `Rect`, `AnchoredPromptProps`
 - **Needs:** [`tutorial`](#tutorial), [`prompt-host`](#prompt-host)
 - **Came from:** kit
 - **Docs:** [README](../components/anchored-prompt/README.md) ([rules for agents](../components/anchored-prompt/README.md#rules-for-agents))
