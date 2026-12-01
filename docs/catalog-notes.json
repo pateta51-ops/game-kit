@@ -1,4 +1,23 @@
 {
+  "anchored-prompt": {
+    "use": "A choice box beside the card or piece the player clicked, never on it, in stage units on a fitted stage; on a phone the dock.",
+    "not": "The prompt's options logic, a look, arrows or leaders, or the tutorial panel itself.",
+    "title": "Choice box beside the clicked card or piece",
+    "tags": [
+      "card action menu",
+      "options beside card",
+      "popover choice menu",
+      "choice next to clicked card",
+      "decision panel beside its target",
+      "popover",
+      "anchor",
+      "menu",
+      "clicked"
+    ],
+    "visible": false,
+    "release": 1,
+    "gameSupplies": "The target element, the stage, the options (prompt-host) and the look."
+  },
   "achievements": {
     "use": "The game has unlockable feats computed from finished-game summaries.",
     "not": "Live in-game goals or scoring; those are rules and stay in the engine.",
