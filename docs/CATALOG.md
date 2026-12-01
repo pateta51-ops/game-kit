@@ -1749,7 +1749,7 @@ Small pure helpers from the outside harvest (K109). No packages; import from `in
 A Web Audio player driven by one table of data. It knows no game. No packages.
 
 - **Also called:** Sound and music player
-- **Words:** sound, music, audio, play, volume, buses, effects, music state, intensity layers, adaptive music, game state, music state machine
+- **Words:** sound, music, audio, play, volume, buses, effects, music state, intensity layers, adaptive music, game state, music state machine, music state minimum hold, hold music per state, music state skips hold, stinger skips hold
 - **Release:** 1.2; not seen
 - **The game supplies:** The table of sounds and the audio files.
 - **Use it when:** Release 1.2 sound and music from one data table on Web Audio.
