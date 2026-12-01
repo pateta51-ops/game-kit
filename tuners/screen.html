@@ -14967,7 +14967,7 @@ var K = (() => {
           return current.current;
         },
         fit: () => camera.current?.fit(),
-        focus: (rect) => camera.current?.focus(rect)
+        focus: (rect) => camera.current?.focus(rect) ?? Promise.resolve()
       }),
       []
     );
@@ -14996,7 +14996,13 @@ var K = (() => {
       };
       let frame = 0;
       let target = bounds;
-      const stop = () => win.cancelAnimationFrame(frame);
+      let settle;
+      const stop = () => {
+        win.cancelAnimationFrame(frame);
+        const done = settle;
+        settle = void 0;
+        done?.();
+      };
       const show = (next) => {
         current.current = next;
         setView(next);
@@ -15011,21 +15017,25 @@ var K = (() => {
         stop();
         target = rect;
         const range = limits();
-        if (!range) return;
+        if (!range) return Promise.resolve();
         const from = current.current;
         const to = fitRect(rect, range);
         const speed2 = win.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : motionSpeed.current;
         if (speed2 <= 0) {
           show(to);
-          return;
+          return Promise.resolve();
         }
         const start = win.performance.now();
         function step(now) {
           const next = tweenView(from, to, now - start, speed2);
           show(clampView(next, range));
           if (next !== to) frame = win.requestAnimationFrame(step);
+          else stop();
         }
-        frame = win.requestAnimationFrame(step);
+        return new Promise((resolve) => {
+          settle = resolve;
+          frame = win.requestAnimationFrame(step);
+        });
       };
       camera.current = { fit, focus };
       const local = ([cx, cy]) => {
