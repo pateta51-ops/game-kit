@@ -849,7 +849,7 @@
   { "q": "music state minimum hold", "first": "sound-player" },
   { "q": "hold music per state", "first": "sound-player" },
   { "q": "music state skips hold", "first": "sound-player" },
-  { "q": "looping light sweep", "first": "effect-library" },
-  { "q": "flicker loop until stopped", "first": "effect-library" },
+  { "q": "looping light sweep", "first": "startSweep" },
+  { "q": "flicker loop until stopped", "first": "startFlicker" },
   { "q": "repeating shine effect", "first": "effect-library" }
 ]
