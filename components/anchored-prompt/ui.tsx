@@ -50,7 +50,9 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
   useLayoutEffect(() => {
     props.current = p;
     place();
-    for (const e of [p.target(), p.stage?.() ?? null]) if (e && !seen.current.has(e)) { seen.current.add(e); ro.current?.observe(e); }
+    const now = [p.target(), p.stage?.() ?? null].filter((e): e is Element => e !== null);
+    for (const e of [...seen.current]) if (!now.includes(e)) { seen.current.delete(e); ro.current?.unobserve(e); }
+    for (const e of now) if (!seen.current.has(e)) { seen.current.add(e); ro.current?.observe(e); }
   });
   useEffect(() => {
     ro.current = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
