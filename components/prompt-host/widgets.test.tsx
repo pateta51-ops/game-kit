@@ -115,6 +115,24 @@ describe('widgets (K123 review)', () => {
     expect(container.querySelector('[class*="readout"]')?.textContent).toBe('XP 20');
   });
 
+  it('K803: PickOptions readout previews the last pick, none before a pick; without it the markup is unchanged', () => {
+    const mk = (r?: (o: KernelOption) => string) => render(<PickOptions prompt={pr(opts('a', 'b', 'c'), 1, 2)} view={null} answer={vi.fn<Answer>()} look={look} {...(r ? { readout: r } : {})} />);
+    const plain = mk().container.innerHTML;
+    document.body.innerHTML = '';
+    const { container } = mk((o) => `P ${o.id}`);
+    const ro = (): string | undefined => container.querySelector('[class*="readout"]')?.textContent;
+    expect(ro()).toBeUndefined();
+    fireEvent.click(opt('a'));
+    expect(ro()).toBe('P a');
+    fireEvent.click(opt('c'));
+    expect(ro()).toBe('P c');
+    fireEvent.click(opt('a'));
+    fireEvent.click(opt('c'));
+    expect(ro()).toBeUndefined();
+    const { container: c2 } = render(<PickOptions prompt={pr(opts('a', 'b', 'c'), 1, 2)} view={null} answer={vi.fn<Answer>()} look={look} />);
+    expect(c2.innerHTML).toBe(plain);
+  });
+
   it('K522: PickAmount hideDone has no Done; onChange gives the stepped value for the game own Confirm', () => {
     const a = vi.fn<Answer>();
     let cur: string[] = [];
