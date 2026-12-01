@@ -1688,7 +1688,7 @@
     "gameSupplies": "The finished-game records."
   },
   "player-board": {
-    "use": "A mat with named zones from a layout: each zone fits its cards (largest size, two rows, a fan below the readable minimum) and is a motion anchor; a pure plan plus a React board with slots the game fills.",
+    "use": "A mat with named zones from a layout: each zone fits its cards (largest size, two rows, a fan below the readable minimum) and is a motion anchor; the mat can show one band (crop) of a board image as the mat, and offset; a pure plan plus a React board with slots the game fills.",
     "not": "Where zones sit (the game's layout), card faces, tucked attachments (K245), piles.",
     "title": "Player mat with card zones",
     "tags": [
@@ -1698,9 +1698,13 @@
       "zones",
       "cards",
       "fit",
-      "tableau"
+      "tableau",
+      "crop",
+      "offset",
+      "band",
+      "image"
     ],
-    "looks": "A mat divided into named areas, each fitting its cards.",
+    "looks": "A mat (cropped band of a board image, offset in its box) divided into named areas, each fitting its cards.",
     "visible": true,
     "release": 1,
     "gameSupplies": "The layout of zones and the cards in each."
