@@ -1686,7 +1686,7 @@
     "gameSupplies": "The finished-game records."
   },
   "player-board": {
-    "use": "A mat with named zones from a layout: each zone fits its cards (largest size, two rows, a fan below the readable minimum) and is a motion anchor; the mat can crop one band of a board image and offset; a pure plan plus a React board with slots the game fills.",
+    "use": "A mat with named zones from a layout: each zone fits its cards (largest size, two rows, a fan below the readable minimum) and is a motion anchor; the mat can show one band (crop) of a board image as the mat, and offset; a pure plan plus a React board with slots the game fills.",
     "not": "Where zones sit (the game's layout), card faces, tucked attachments (K245), piles.",
     "title": "Player mat with card zones",
     "tags": [
