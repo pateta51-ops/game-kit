@@ -8,7 +8,7 @@ const setup = (docked = false) => {
   document.body.append(card);
   card.getBoundingClientRect = () => ({ left: 400, top: 300, width: 100, height: 140, x: 400, y: 300, right: 500, bottom: 440, toJSON: () => ({}) });
   const r = render(<AnchoredPrompt target={() => card} docked={docked} onDismiss={onDismiss}><button>Play</button></AnchoredPrompt>);
-  return { onDismiss, box: r.container.querySelector<HTMLElement>('[data-part=anchored-prompt]')! };
+  return { onDismiss, card, box: r.container.querySelector<HTMLElement>('[data-part=anchored-prompt]')! };
 };
 
 describe('AnchoredPrompt', () => {
@@ -22,12 +22,14 @@ describe('AnchoredPrompt', () => {
     expect(y).toBeLessThan(300);
   });
   it('dismisses on Esc and on a click outside, not inside', () => {
-    const { box, onDismiss } = setup();
+    const { box, card, onDismiss } = setup();
     fireEvent.pointerDown(box.firstElementChild!);
     expect(onDismiss).not.toHaveBeenCalled();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onDismiss).toHaveBeenCalledTimes(1);
     fireEvent.pointerDown(document.body);
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+    fireEvent.pointerDown(card);
     expect(onDismiss).toHaveBeenCalledTimes(2);
   });
   it('docked renders in place with no positioning', () => {
