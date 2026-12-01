@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cmdlineMatches, descendantOf, lockIsHeld, originAllowed, portsMd, SERVE_ROOT, clonePath, gitSteps, killArgs, logPath, mappingPresent, nextSlot, addGameText, publicUrl, startCommand, tailscaleServeArgs, validatePorts } from './lib.mjs';
+import { cmdlineMatches, descendantOf, lockIsHeld, originAllowed, portsMd, SERVE_ROOT, clonePath, gitSteps, killArgs, logPath, mappingPresent, nextSlot, addGameText, publicUrl, repoOf, startCommand, tailscaleServeArgs, validatePorts } from './lib.mjs';
 
 const PORTS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'ports.json');
 const BOXES = JSON.parse(readFileSync(new URL('./boxes.json', import.meta.url), 'utf8'));
@@ -24,7 +24,7 @@ const loadCfg = () => {
 const rd = () => { try { return JSON.parse(readFileSync(STATE, 'utf8')); } catch { return {}; } };
 const S = (id) => rd()[id];
 const set = (id, patch) => { const st = rd(); st[id] = { ...st[id], ...patch }; writeFileSync(STATE, JSON.stringify(st, null, 1)); };
-const game = (id) => { if (!Object.hasOwn(cfg.games, id)) throw new Error(`unknown game ${id}`); return cfg.games[id]; };
+const game = (id) => { if (!Object.hasOwn(cfg.games, id)) throw new Error(`unknown game ${id}`); return { ...cfg.games[id], repo: repoOf(id, cfg.games[id].repo) }; };
 
 const answers = (port) => new Promise((ok) => {
   const s = connect({ port, host: '127.0.0.1' }, () => { s.destroy(); ok(true); });

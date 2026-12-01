@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { HOST, loadLocal, allowedHosts, cmdlineMatches, descendantOf, lockIsHeld, originAllowed, safeRel, gitSteps, portsMd, killArgs, mappingPresent, publicUrl, startCommand, tailscaleServeArgs, validatePorts, nextSlot, addGameText } from './lib.mjs';
+import { HOST, loadLocal, repoOf, allowedHosts, cmdlineMatches, descendantOf, lockIsHeld, originAllowed, safeRel, gitSteps, portsMd, killArgs, mappingPresent, publicUrl, startCommand, tailscaleServeArgs, validatePorts, nextSlot, addGameText } from './lib.mjs';
 
 const cfg = JSON.parse(readFileSync(new URL('../../ports.json', import.meta.url), 'utf8'));
 const g = (block, local, https) => ({ name: 'X', repo: 'r', block, serve: { local, https, build: 'b', start: 'x {port}', copyIgnored: [] } });
@@ -104,5 +104,14 @@ describe('add a game', () => {
     expect(validatePorts(JSON.parse(out))).toEqual([]);
     expect(out.split('\n').length).toBe(text.split('\n').length + 1);
     expect(() => addGameText(text, 'rome', g(s.block, s.local, s.https))).toThrow();
+  });
+});
+
+describe('repoOf (K810)', () => {
+  it('rewrites the C:/projects prefix with kit.local.json repoRoot; repos wins; none leaves it', () => {
+    expect(repoOf('a', 'C:/projects/x', { repoRoot: 'D:\\projects\\' })).toBe('D:/projects/x');
+    expect(repoOf('a', 'C:/projects/x', { repoRoot: 'D:/projects', repos: { a: 'E:/x' } })).toBe('E:/x');
+    expect(repoOf('a', 'C:/projects/x', {})).toBe('C:/projects/x');
+    expect(repoOf('a', 'C:/projectsX/a', { repoRoot: 'D:/p' })).toBe('C:/projectsX/a');
   });
 });

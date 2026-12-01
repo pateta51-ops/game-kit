@@ -48,6 +48,7 @@ export function validatePorts(cfg) {
 
 export const HOST = local.host;
 export const SERVE_ROOT = local.serveRoot;
+export const repoOf = (id, repo, l = local) => l.repos?.[id] ?? (l.repoRoot ? repo.replace(/^C:\/projects(?=\/|$)/i, String(l.repoRoot).replaceAll('\\', '/').replace(/\/$/, '')) : repo);
 export const publicUrl = (https) => `https://${HOST}${https === 443 ? '' : ':' + https}`;
 export const startCommand = (s) => s.start.replaceAll('{port}', String(s.local));
 export const tailscaleServeArgs = (https, local) => ['serve', '--bg', `--https=${https}`, `http://127.0.0.1:${local}`];
