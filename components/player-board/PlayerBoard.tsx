@@ -38,7 +38,7 @@ export function PlayerBoard(p: PlayerBoardProps) {
       {p.mat && !p.matRect && <img data-part="mat" src={p.mat} alt="" style={inset} />}
       {p.mat && p.matRect && (
         <div data-part="mat" style={{ overflow: 'hidden', ...inset }}>
-          <img data-part="mat-band" src={p.mat} alt="" onLoad={(e) => setNat([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])}
+          <img data-part="mat-band" src={p.mat} alt="" ref={(el) => { if (nat === null && el?.complete === true && el.naturalWidth > 0) setNat([el.naturalWidth, el.naturalHeight]) }} onLoad={(e) => setNat([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])}
             style={{ position: 'absolute', maxWidth: 'none', visibility: nat ? undefined : 'hidden',
               width: nat ? `${nat[0] / p.matRect[2] * 100}%` : undefined, height: nat ? `${nat[1] / p.matRect[3] * 100}%` : undefined,
               left: `${-p.matRect[0] / p.matRect[2] * 100}%`, top: `${-p.matRect[1] / p.matRect[3] * 100}%` }} />
