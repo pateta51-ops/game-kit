@@ -156,14 +156,15 @@ describe('K801 menu rules scoped to the menu layer', () => {
 });
 
 describe('K814 landscape right inset', () => {
-  it('the landscape frame pads --sar on the right, so the dock (docked) and main (folded) clear the notch', () => {
+  it('the rightmost column is wider by --sar and the cells touching the edge pad it, docked and folded', () => {
     const land = css.slice(css.indexOf('@media (orientation: landscape) and (max-height: 500px)'));
     const rules = land.split('}');
-    const frame = rules.find((r) => r.includes(":where([data-part='frame'])"))!;
-    expect(frame).toMatch(/padding-right:\s*var\(--sar, 0px\)/);
-    const folded = rules.find((r) => r.includes(":where([data-part='frame'][data-dock='folded'])"))!;
-    expect(folded).toBeDefined();
-    expect(folded).not.toMatch(/padding(-right)?:/);
+    const rule = (sel: string) => rules.find((r) => r.includes(`:where(${sel})`))!;
+    const sar = /padding-right:\s*(calc\(6px \+ )?var\(--sar, 0px\)/;
+    expect(rule("[data-part='frame']")).toMatch(/calc\(var\(--pm-dock-col, 270px\) \+ var\(--sar, 0px\)\)/);
+    expect(rule("[data-part='frame']")).not.toMatch(/padding/);
+    expect(rule("[data-part='frame'] > [data-part='top']")).toMatch(sar);
+    expect(rule("[data-part='banner'], [data-part='dock']")).toMatch(sar);
+    expect(rule("[data-part='frame'][data-dock='folded'] [data-part='main']")).toMatch(sar);
   });
 });
-
