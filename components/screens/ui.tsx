@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { defaultSetup, defaultWords, fitSetup, setupLocks, validateSetup, type Field, type Option, type Setup, type SetupSpec, type Words } from './model.ts';
 
 export type MenuEntry = { id: string; label: ReactNode; disabled?: boolean };
@@ -13,7 +13,8 @@ export function MainMenu({ entries, onSelect, className, bare }: { entries: Menu
 export function SetupForm({ spec, onStart, words, initial, value, onChange, renderField, className, id, submit = true }: { spec: SetupSpec; onStart: (setup: Setup) => void; words?: Partial<Words>; initial?: Setup; value?: Setup; onChange?: (setup: Setup) => void; renderField?: (field: Field, value: unknown, set: (v: unknown) => void) => ReactNode; className?: string; id?: string; submit?: boolean }) {
   const w = { ...defaultWords, ...words };
   const [own, setOwn] = useState<Setup>(() => fitSetup(spec, initial ?? defaultSetup(spec)));
-  const s = value ?? own;
+  const s = value ? fitSetup(spec, value) : own;
+  useEffect(() => { if (value && s !== value) onChange?.(s); }, [value]);
   const setS = (n: Setup) => { const f = fitSetup(spec, n); if (!value) setOwn(f); onChange?.(f); };
   const errors = validateSetup(spec, s);
   const locks = setupLocks(spec, s);
@@ -21,7 +22,8 @@ export function SetupForm({ spec, onStart, words, initial, value, onChange, rend
     const mine = locks.filter((l) => l.field === key);
     const fixed = mine.find((l) => l.value !== undefined);
     const shown = mine.reduce((o, l) => (l.among ? o.filter((x) => l.among?.includes(x.value)) : o), options);
-    return renderField?.({ key, label, options: shown }, s[key], (v) => setS({ ...s, [key]: v })) ?? (fixed ? (
+    const offered = fixed ? options.filter((o) => o.value === fixed.value) : shown;
+    return renderField?.({ key, label, options: offered }, s[key], (v) => setS({ ...s, [key]: v })) ?? (fixed ? (
       <span data-field={key} data-locked="">{label}: {options.find((o) => o.value === fixed.value)?.label ?? fixed.value}{mine.map((l, i) => <em key={i} data-lock={key}>{l.reason}</em>)}</span>
     ) : (
       <label data-field={key}>{label}
