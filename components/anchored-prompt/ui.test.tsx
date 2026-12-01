@@ -1,0 +1,39 @@
+import { fireEvent, render } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { AnchoredPrompt } from './ui.tsx';
+
+const setup = (docked = false) => {
+  const onDismiss = vi.fn();
+  const card = document.createElement('div');
+  document.body.append(card);
+  card.getBoundingClientRect = () => ({ left: 400, top: 300, width: 100, height: 140, x: 400, y: 300, right: 500, bottom: 440, toJSON: () => ({}) });
+  const r = render(<AnchoredPrompt target={() => card} docked={docked} onDismiss={onDismiss}><button>Play</button></AnchoredPrompt>);
+  return { onDismiss, box: r.container.querySelector<HTMLElement>('[data-part=anchored-prompt]')! };
+};
+
+describe('AnchoredPrompt', () => {
+  it('mounts beside the target, never on it', () => {
+    const { box } = setup();
+    const x = parseFloat(box.style.left);
+    const y = parseFloat(box.style.top);
+    expect(box.style.position).toBe('fixed');
+    expect(Number.isFinite(x) && Number.isFinite(y)).toBe(true);
+    expect(x < 500 && x + box.offsetWidth > 400 && y < 440 && y + box.offsetHeight > 300).toBe(false);
+    expect(y).toBeLessThan(300);
+  });
+  it('dismisses on Esc and on a click outside, not inside', () => {
+    const { box, onDismiss } = setup();
+    fireEvent.pointerDown(box.firstElementChild!);
+    expect(onDismiss).not.toHaveBeenCalled();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    fireEvent.pointerDown(document.body);
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+  });
+  it('docked renders in place with no positioning', () => {
+    const { box } = setup(true);
+    expect(box.style.position).toBe('');
+    expect(box.style.left).toBe('');
+    expect(box.textContent).toBe('Play');
+  });
+});

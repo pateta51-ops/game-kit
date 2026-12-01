@@ -831,5 +831,8 @@
   {"q": "scroll page pinned zones", "first": "board-viewport"},
   {"q": "setup field fixed by scenario", "first": "screens"},
   {"q": "scenario narrows a setup choice", "first": "screens"},
-  {"q": "locked setup field with reason", "first": "screens"}
+  {"q": "locked setup field with reason", "first": "screens"},
+  {"q": "card action menu", "first": "anchored-prompt"},
+  {"q": "options beside card", "first": "anchored-prompt"},
+  {"q": "popover choice menu", "first": "anchored-prompt"}
 ]
