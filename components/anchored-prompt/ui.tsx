@@ -11,7 +11,7 @@ export interface AnchoredPromptProps {
   readonly gap?: number;
   /** Preferred side order; the first that fits clear of every target (K811). */
   readonly sides?: readonly Side[];
-  /** Elements the box never covers, e.g. the other valid targets (K811). */
+  /** Elements the box keeps clear of when a side allows it, e.g. the other valid targets (K811). */
   readonly keepClear?: () => readonly Element[];
   /** Re-place on every animation frame while mounted: the target moves with no scroll or resize, e.g. a CSS-transform pan (K811). */
   readonly track?: boolean;

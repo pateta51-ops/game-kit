@@ -18,7 +18,7 @@ export type Side = 'right' | 'left' | 'below' | 'above';
 export interface AnchorOptions {
   /** Preferred side order: the first side that fits inside the area, clear of every target and keepClear rect (K811). */
   readonly sides?: readonly Side[] | undefined;
-  /** Rects the box never covers; treated like target rects when choosing a side (K811). */
+  /** Rects the box keeps clear of when a side around the target allows it (K811). */
   readonly keepClear?: readonly Rect[] | undefined;
 }
 
