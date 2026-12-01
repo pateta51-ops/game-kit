@@ -6789,14 +6789,13 @@
   "pairs": [
    "startFlicker"
   ],
-  "use": "A playable card or button shines while it waits, outside any beat.",
+  "use": "A card or button shines while it waits, outside any beat.",
   "tags": [
    "sweep",
    "shine",
    "shimmer",
    "loop",
-   "waiting",
-   "highlight"
+   "glint"
   ],
   "group": "loops",
   "ends": "as-started",

@@ -184,8 +184,10 @@ var FX = (() => {
     resolveRect: () => resolveRect,
     shakeAt: () => shakeAt,
     specTime: () => specTime,
+    startFlicker: () => startFlicker,
     startIdle: () => startIdle,
     startPulse: () => startPulse,
+    startSweep: () => startSweep,
     stopTime: () => stopTime,
     syncDriftCloud: () => syncDriftCloud,
     tangentAt: () => tangentAt,
@@ -3662,6 +3664,77 @@ var FX = (() => {
     return finish;
   };
 
+  // components/effect-library/sheen.ts
+  var sheen = ({ call, el }) => {
+    if (call.dur <= 0) return void 0;
+    const {
+      angle = SHEEN_DEFAULTS.angle,
+      bandWidth = SHEEN_DEFAULTS.bandWidth,
+      colour = SHEEN_DEFAULTS.colour,
+      stops = SHEEN_DEFAULTS.stops,
+      travel: travel2 = SHEEN_DEFAULTS.travel,
+      background,
+      loop = false,
+      period = call.step.dur,
+      sweep = SHEEN_DEFAULTS.sweep,
+      easing = SHEEN_DEFAULTS.easing,
+      pseudo,
+      hover = false,
+      blend
+    } = call.step;
+    const from = { transform: `translateX(${travel2[0]}%)` };
+    const to = { transform: `translateX(${travel2[1]}%)` };
+    const frames2 = [{ ...from, offset: 0 }, { ...from, offset: sweep[0], easing }, { ...to, offset: sweep[1] }, { ...to, offset: 1 }];
+    const timing = { duration: loop ? period * call.dur / call.step.dur : call.dur, iterations: loop ? Infinity : 1, fill: "both" };
+    const hovered = (a) => {
+      if (!hover) return () => void 0;
+      a.pause();
+      const on = () => a.play();
+      const off = () => a.pause();
+      el.addEventListener("pointerenter", on);
+      el.addEventListener("pointerleave", off);
+      return () => {
+        el.removeEventListener("pointerenter", on);
+        el.removeEventListener("pointerleave", off);
+      };
+    };
+    if (pseudo) {
+      const a = el.animate(frames2, { ...timing, pseudoElement: pseudo });
+      const off = hovered(a);
+      return () => {
+        off();
+        a.cancel();
+      };
+    }
+    const clip = el.ownerDocument.createElement("div");
+    clip.setAttribute("aria-hidden", "true");
+    clip.style.cssText = "position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;container-type:size";
+    const axis = el.ownerDocument.createElement("div");
+    axis.style.cssText = "position:absolute;inset:0";
+    axis.style.rotate = `${angle - 90}deg`;
+    const band = el.ownerDocument.createElement("div");
+    band.style.cssText = "position:absolute;left:0;top:50%;translate:0 -50%;height:calc(100cqw + 100cqh)";
+    band.style.width = `${bandWidth}%`;
+    if (background) band.style.background = background;
+    else band.style.backgroundImage = `linear-gradient(90deg, transparent ${stops[0]}%, ${colour} 50%, transparent ${stops[1]}%)`;
+    if (blend) clip.style.mixBlendMode = blend;
+    axis.append(band);
+    clip.append(axis);
+    el.append(clip);
+    try {
+      const animation = band.animate(frames2, timing);
+      const off = hovered(animation);
+      return () => {
+        off();
+        animation.cancel();
+        clip.remove();
+      };
+    } catch (error) {
+      clip.remove();
+      throw error;
+    }
+  };
+
   // components/effect-library/loops.ts
   function startPulse(el, settings = {}, state = {}) {
     const { frames: frames2 = [{ opacity: 1 }, { opacity: 0.5 }, { opacity: 1 }], period = 1500, easing = "ease-in-out", pseudo, delay, once, keepReduced } = settings;
@@ -3701,6 +3774,23 @@ var FX = (() => {
       ...settings.signal && { signal: settings.signal }
     });
   };
+  var fxOf = (el, step, speed, period, animate) => ({ el, animate, call: { dur: period * speed, step: { ...step, dur: period } } });
+  function startSweep(el, opts = {}, state = {}) {
+    const period = opts.period ?? 1500;
+    return startLoop(el, state, (speed) => sheen(fxOf(el, { ...opts, loop: true }, speed, period, () => void 0)) ?? (() => {
+    }));
+  }
+  function startFlicker(el, opts = {}, state = {}) {
+    const period = opts.period ?? 1e3;
+    return startLoop(el, state, (speed) => {
+      const animations = [];
+      const stop = flicker(fxOf(el, { ...opts, loop: true, period }, speed, period, (keys, _end, o) => void animations.push(el.animate(keys, o))));
+      return () => {
+        stop?.();
+        animations.forEach((a) => a.cancel());
+      };
+    });
+  }
 
   // components/effect-library/idle.ts
   function startIdle(el, settings, state) {
@@ -4147,77 +4237,6 @@ var FX = (() => {
       }), end, delay, "linear", "none");
     }
     return stage.end;
-  };
-
-  // components/effect-library/sheen.ts
-  var sheen = ({ call, el }) => {
-    if (call.dur <= 0) return void 0;
-    const {
-      angle = SHEEN_DEFAULTS.angle,
-      bandWidth = SHEEN_DEFAULTS.bandWidth,
-      colour = SHEEN_DEFAULTS.colour,
-      stops = SHEEN_DEFAULTS.stops,
-      travel: travel2 = SHEEN_DEFAULTS.travel,
-      background,
-      loop = false,
-      period = call.step.dur,
-      sweep = SHEEN_DEFAULTS.sweep,
-      easing = SHEEN_DEFAULTS.easing,
-      pseudo,
-      hover = false,
-      blend
-    } = call.step;
-    const from = { transform: `translateX(${travel2[0]}%)` };
-    const to = { transform: `translateX(${travel2[1]}%)` };
-    const frames2 = [{ ...from, offset: 0 }, { ...from, offset: sweep[0], easing }, { ...to, offset: sweep[1] }, { ...to, offset: 1 }];
-    const timing = { duration: loop ? period * call.dur / call.step.dur : call.dur, iterations: loop ? Infinity : 1, fill: "both" };
-    const hovered = (a) => {
-      if (!hover) return () => void 0;
-      a.pause();
-      const on = () => a.play();
-      const off = () => a.pause();
-      el.addEventListener("pointerenter", on);
-      el.addEventListener("pointerleave", off);
-      return () => {
-        el.removeEventListener("pointerenter", on);
-        el.removeEventListener("pointerleave", off);
-      };
-    };
-    if (pseudo) {
-      const a = el.animate(frames2, { ...timing, pseudoElement: pseudo });
-      const off = hovered(a);
-      return () => {
-        off();
-        a.cancel();
-      };
-    }
-    const clip = el.ownerDocument.createElement("div");
-    clip.setAttribute("aria-hidden", "true");
-    clip.style.cssText = "position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;container-type:size";
-    const axis = el.ownerDocument.createElement("div");
-    axis.style.cssText = "position:absolute;inset:0";
-    axis.style.rotate = `${angle - 90}deg`;
-    const band = el.ownerDocument.createElement("div");
-    band.style.cssText = "position:absolute;left:0;top:50%;translate:0 -50%;height:calc(100cqw + 100cqh)";
-    band.style.width = `${bandWidth}%`;
-    if (background) band.style.background = background;
-    else band.style.backgroundImage = `linear-gradient(90deg, transparent ${stops[0]}%, ${colour} 50%, transparent ${stops[1]}%)`;
-    if (blend) clip.style.mixBlendMode = blend;
-    axis.append(band);
-    clip.append(axis);
-    el.append(clip);
-    try {
-      const animation = band.animate(frames2, timing);
-      const off = hovered(animation);
-      return () => {
-        off();
-        animation.cancel();
-        clip.remove();
-      };
-    } catch (error) {
-      clip.remove();
-      throw error;
-    }
   };
 
   // components/effect-library/fizzle.ts
