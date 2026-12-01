@@ -1307,7 +1307,7 @@ The mechanism of a phone layout: which layout a window gets, the fit zoom of the
 
 - **Also called:** Phone screen layout
 - **Looks like:** A phone-sized layout with one bottom sheet and a second tap to confirm.
-- **Words:** phone, mobile, layout, sheet, safe-area, zoom, tap, phone campaign panel, campaign panel tabs, sheet keyboard ownership, sheet child keys, sheet Escape ownership
+- **Words:** phone, mobile, layout, sheet, safe-area, zoom, tap, phone campaign panel, campaign panel tabs, sheet keyboard ownership, sheet child keys, sheet Escape ownership, landscape notch right inset, phone safe area padding, phone frame landscape
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The layouts, breakpoints and the sheet content.
 - **Use it when:** The game has a phone layout: layout choice, fit zoom, safe areas, the one bottom sheet, second-tap commit.

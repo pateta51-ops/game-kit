@@ -18,6 +18,7 @@ The mechanism of a phone layout: which layout a window gets, the fit zoom of the
 9. Install Playwright separately if you run the standalone screenshot script `demo/imp-shots.mjs`. The phone component does not require it.
 10. Keep nested dialogs in opening order. The last active dialog marked `aria-modal="true"` handles Escape. A Modal above a Sheet closes first, a nested nonmodal dialog leaves Escape with the Sheet, and an inert leaving sheet no longer owns the keys.
 11. Let child handlers consume Escape before the Sheet fallback: `preventDefault()` or `stopPropagation()` keeps the sheet open. The active panel contains Escape and Tab before React ancestors and document shortcuts, while preserving native Tab movement. An unconsumed Escape closes only the active overlay; keys originating outside the panel use its capture fallback.
+12. In landscape the frame pads `--sal` (tabs) and `--sar` (right edge: the dock, or main when the dock is folded) itself; do not pad `--sar` again in the game.
 
 **Common mistakes:**
 - Using CSS zoom on a phone screen: only the fitted mode zooms.
