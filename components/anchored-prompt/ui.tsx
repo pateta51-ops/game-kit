@@ -42,17 +42,23 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
     el.style.left = `${String(at.x)}px`;
     el.style.top = `${String(at.y)}px`;
   };
+  const ro = useRef<ResizeObserver | null>(null);
+  const seen = useRef(new Set<Element>());
   useLayoutEffect(() => {
     props.current = p;
     place();
+    for (const e of [p.target(), p.stage?.() ?? null]) if (e && !seen.current.has(e)) { seen.current.add(e); ro.current?.observe(e); }
   });
   useEffect(() => {
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
-    if (box.current) ro?.observe(box.current);
+    ro.current = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    if (box.current) ro.current?.observe(box.current);
+    for (const e of seen.current) ro.current?.observe(e);
     window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
     return () => {
-      ro?.disconnect();
+      ro.current?.disconnect();
       window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
     };
   }, []);
   useEffect(() => {
