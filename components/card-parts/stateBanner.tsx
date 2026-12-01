@@ -13,11 +13,13 @@ export function StateBanner({ word, grey, variant = 'bar', max, cls = (p) => `kc
   const probe = useRef<HTMLSpanElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [em, setEm] = useState(0)
+  const [cssMax, setCssMax] = useState(NaN)
   useLayoutEffect(() => {
     const b = box.current, p = probe.current
     if (!b) return
     const measure = () => {
       setSize({ w: b.clientWidth, h: b.clientHeight })
+      setCssMax(parseFloat(getComputedStyle(b).getPropertyValue('--kc-banner-max')))
       if (p) setEm(p.getBoundingClientRect().width / 100)
     }
     measure()
@@ -31,7 +33,6 @@ export function StateBanner({ word, grey, variant = 'bar', max, cls = (p) => `kc
   }, [word, variant])
   const line = variant === 'line'
   if (!line && !word) return null
-  const cssMax = box.current ? parseFloat(getComputedStyle(box.current).getPropertyValue('--kc-banner-max')) : NaN
   const cap = Math.min(max !== undefined && max > 0 ? max : Infinity, cssMax > 0 ? cssMax : Infinity)
   const fs = bannerFit(size.w, size.h, em, cap === Infinity ? undefined : cap)
   const d = Math.hypot(size.w, size.h)
