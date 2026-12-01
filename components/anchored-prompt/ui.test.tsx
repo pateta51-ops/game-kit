@@ -73,6 +73,31 @@ describe('AnchoredPrompt', () => {
     window.dispatchEvent(new Event('resize'));
     expect(parseFloat(box.style.left)).toBe(base - 103);
   });
+  it('observes the target and stage, re-places when they resize, unobserves a replaced target, and cleans up on unmount (K807)', () => {
+    const made: { cb: () => void; obs: Element[]; unobs: Element[]; disc: boolean }[] = [];
+    vi.stubGlobal('ResizeObserver', class { o = { cb: () => {}, obs: [] as Element[], unobs: [] as Element[], disc: false }; constructor(cb: () => void) { this.o.cb = cb; made.push(this.o); } observe(e: Element) { this.o.obs.push(e); } unobserve(e: Element) { this.o.unobs.push(e); } disconnect() { this.o.disc = true; } });
+    const mk = () => { const e = document.createElement('div'); document.body.append(e); e.getBoundingClientRect = () => ({ left: 400, top: 300, width: 100, height: 140, x: 400, y: 300, right: 500, bottom: 440, toJSON: () => ({}) }); return e; };
+    const a = mk(), b = mk(), stage = mk();
+    let cur = a;
+    const ui = <AnchoredPrompt target={() => cur} stage={() => stage}><button>Play</button></AnchoredPrompt>;
+    const r = render(ui);
+    const o = made[0]!;
+    expect(o.obs).toContain(a);
+    expect(o.obs).toContain(stage);
+    const box = r.container.querySelector<HTMLElement>('[data-part=anchored-prompt]')!;
+    box.style.top = 'x';
+    o.cb();
+    expect(box.style.top).not.toBe('x');
+    cur = b;
+    r.rerender(<AnchoredPrompt target={() => cur} stage={() => stage}><button>Play</button></AnchoredPrompt>);
+    expect(o.unobs).toContain(a);
+    expect(o.obs).toContain(b);
+    const rm = vi.spyOn(window, 'removeEventListener');
+    r.unmount();
+    expect(o.disc).toBe(true);
+    expect(rm).toHaveBeenCalledWith('scroll', expect.any(Function), true);
+    vi.unstubAllGlobals();
+  });
   it('docked renders in place with no positioning', () => {
     const { box } = setup(true);
     expect(box.style.position).toBe('');
