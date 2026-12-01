@@ -22,8 +22,8 @@ for (const e of ['top', 'bottom', 'left', 'right']) await shot(`at-${e}`, `at=${
 await shot('scaled-0.5', 'at=right&scale=0.5');
 await shot('scaled-2', 'at=middle&scale=2');
 await shot('scaled-1-bottom', 'at=bottom&scale=1');
-const sheet = await b.newPage({ viewport: { width: 1500, height: 1050 } });
-await sheet.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(3,500px)">${names.map((n) => `<figure style="margin:0"><img src="file://${join(out, n + '.png')}" width=500><figcaption>${n}</figcaption></figure>`).join('')}</body>`);
+const sheet = await b.newPage({ viewport: { width: 1500, height: 1150 } });
+writeFileSync(join(out, "sheet.html"), `<body style="margin:0;display:grid;grid-template-columns:repeat(3,500px)">${names.map((n) => `<figure style="margin:0"><img src="${n}.png" width=500><figcaption>${n}</figcaption></figure>`).join('')}</body>`); await sheet.goto("file://" + join(out, "sheet.html"));
 await sheet.waitForTimeout(500);
 await sheet.screenshot({ path: join(out, 'contact-sheet.png') });
 await b.close();
