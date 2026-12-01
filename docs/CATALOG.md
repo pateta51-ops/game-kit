@@ -1421,11 +1421,11 @@ The records of finished games, the totals and best scores read from them, and a 
 A mat with named zones from a layout: each zone fits its cards (largest size, two rows when that allows larger cards, a fan below the readable minimum), and is a motion anchor. Needs `card-zones`, `board-layout`; package `react`.
 
 - **Also called:** Player mat with card zones
-- **Looks like:** A mat divided into named areas, each fitting its cards.
-- **Words:** player, mat, board, zones, cards, fit, tableau
+- **Looks like:** A mat (cropped band of a board image, offset in its box) divided into named areas, each fitting its cards.
+- **Words:** player, mat, board, zones, cards, fit, tableau, crop, offset, band, image
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The layout of zones and the cards in each.
-- **Use it when:** A mat with named zones from a layout: each zone fits its cards (largest size, two rows, a fan below the readable minimum) and is a motion anchor; a pure plan plus a React board with slots the game fills.
+- **Use it when:** A mat with named zones from a layout: each zone fits its cards (largest size, two rows, a fan below the readable minimum) and is a motion anchor; the mat can crop one band of a board image and offset; a pure plan plus a React board with slots the game fills.
 - **Not for:** Where zones sit (the game's layout), card faces, tucked attachments (K245), piles.
 - **Key exports:** `layRow`, `fitZone`, `planBoard`, `handSink`, `DEFAULT_GAP`, `DEFAULT_MIN_CARD_WIDTH`, `Size`, `Rect`, `RowFit`, `Placed`, `ZonePlan`, `BoardPlanOpts`
 - **Needs:** [`card-zones`](#card-zones), [`board-layout`](#board-layout), [`card-attachments`](#card-attachments)
