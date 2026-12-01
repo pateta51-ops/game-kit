@@ -247,7 +247,14 @@
       "board",
       "scroll",
       "wheel",
-      "pans"
+      "pans",
+      "await",
+      "focus",
+      "finished",
+      "done",
+      "callback",
+      "follows",
+      "action"
     ],
     "looks": "A large board that zooms toward the pointer, drags to move and can fly to a spot.",
     "visible": true,
