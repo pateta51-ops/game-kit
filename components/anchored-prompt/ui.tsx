@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { anchorAt, toStageRect, type Rect } from './anchor.ts';
 
 export interface AnchoredPromptProps {
-  /** The clicked card or piece. */
-  readonly target: () => Element | null;
+  /** The clicked card or piece; a list when the prompt belongs to several zones (placed clear of each). */
+  readonly target: () => Element | readonly (Element | null)[] | null;
   /** Where the box may go (default: the window, or the stage). */
   readonly area?: () => Element | null;
   /** A CSS-scaled fitted stage the box is mounted inside: placing is done in its own units. */
@@ -17,6 +17,7 @@ export interface AnchoredPromptProps {
   readonly children?: ReactNode;
 }
 
+const listOf = (t: Element | readonly (Element | null)[] | null): Element[] => (t === null ? [] : t instanceof Element ? [t] : t.filter((e): e is Element => e !== null));
 const rectOf = (el: Element): Rect => {
   const r = el.getBoundingClientRect();
   return { x: r.left, y: r.top, w: r.width, h: r.height };
@@ -29,8 +30,8 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
   const place = (): void => {
     const el = box.current;
     const q = props.current;
-    const t = q.target();
-    if (el === null || q.docked === true || t === null) return;
+    const t = listOf(q.target());
+    if (el === null || q.docked === true || t.length === 0) return;
     const st = q.stage?.() ?? null;
     const sr = st?.getBoundingClientRect();
     const kx = st && sr && st.clientWidth > 0 && sr.width > 0 ? sr.width / st.clientWidth : 1;
@@ -41,7 +42,7 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
     const loc = (r: Rect): Rect => (org ? toStageRect(r, org, { x: kx, y: ky }) : r);
     const a = q.area?.();
     const area = a ? loc(rectOf(a)) : st && sr ? loc({ x: sr.left + st.clientLeft * kx, y: sr.top + st.clientTop * ky, w: st.clientWidth * kx, h: st.clientHeight * ky }) : { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
-    const at = anchorAt(loc(rectOf(t)), { w: el.offsetWidth, h: el.offsetHeight }, area, q.gap);
+    const at = anchorAt(t.map((e) => loc(rectOf(e))), { w: el.offsetWidth, h: el.offsetHeight }, area, q.gap);
     el.style.left = `${String(at.x)}px`;
     el.style.top = `${String(at.y)}px`;
   };
@@ -50,7 +51,7 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
   useLayoutEffect(() => {
     props.current = p;
     place();
-    const now = [p.target(), p.stage?.() ?? null].filter((e): e is Element => e !== null);
+    const now = [...listOf(p.target()), ...listOf(p.stage?.() ?? null)];
     for (const e of [...seen.current]) if (!now.includes(e)) { seen.current.delete(e); ro.current?.unobserve(e); }
     for (const e of now) if (!seen.current.has(e)) { seen.current.add(e); ro.current?.observe(e); }
   });
@@ -73,7 +74,7 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
       props.current.onDismiss?.();
     };
     const down = (e: Event): void => {
-      if (props.current.docked !== true && box.current && !box.current.contains(e.target as Node) && props.current.target()?.contains(e.target as Node) !== true) props.current.onDismiss?.();
+      if (props.current.docked !== true && box.current && !box.current.contains(e.target as Node) && !listOf(props.current.target()).some((x) => x.contains(e.target as Node))) props.current.onDismiss?.();
     };
     document.addEventListener('keydown', key);
     document.addEventListener('pointerdown', down);
