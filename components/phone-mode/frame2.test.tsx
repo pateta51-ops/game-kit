@@ -135,3 +135,22 @@ describe('K263 review round', () => {
     expect(css).toContain("'tabs top' 'tabs banner' 'tabs main' 'tabs dock'");
   });
 });
+
+describe('K801 menu rules scoped to the menu layer', () => {
+  const sels = [...css.matchAll(/([^{}]+)\{[^{}]*\}/g)].map((m) => m[1]!.trim()).filter((s) => /\[data-part=(['"])menu\1\]/.test(s));
+  const inner = (s: string) => s.replace(/^:where\((.*)\)$/s, '$1');
+  it('a nav data-part=menu outside a menu-layer matches no rule; PhoneMenu nav does', () => {
+    expect(sels.length).toBeGreaterThan(0);
+    const stray = document.createElement('nav');
+    stray.setAttribute('data-part', 'menu');
+    document.body.append(stray);
+    const { container } = render(<PhoneMenu open label="m" onClose={() => undefined}>x</PhoneMenu>);
+    const own = container.querySelector('nav[data-part="menu"]')!;
+    for (const s of sels) {
+      expect(s.startsWith(':where(')).toBe(true);
+      expect(stray.matches(inner(s))).toBe(false);
+      expect(own.matches(inner(s))).toBe(true);
+    }
+    stray.remove();
+  });
+});
