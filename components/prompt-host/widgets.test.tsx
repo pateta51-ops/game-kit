@@ -116,7 +116,7 @@ describe('widgets (K123 review)', () => {
   });
 
   it('K803: PickOptions readout previews the last pick, none before a pick; without it the markup is unchanged', () => {
-    const mk = (r?: (o: KernelOption) => string) => render(<PickOptions prompt={pr(opts('a', 'b', 'c'), 1, 2)} view={null} answer={vi.fn<Answer>()} look={look} readout={r} />);
+    const mk = (r?: (o: KernelOption) => string) => render(<PickOptions prompt={pr(opts('a', 'b', 'c'), 1, 2)} view={null} answer={vi.fn<Answer>()} look={look} {...(r ? { readout: r } : {})} />);
     const plain = mk().container.innerHTML;
     document.body.innerHTML = '';
     const { container } = mk((o) => `P ${o.id}`);
