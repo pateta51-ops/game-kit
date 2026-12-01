@@ -1731,6 +1731,12 @@
     "not": "The game's look or its own kind-specific widgets; board highlights (the game draws those from the option ids).",
     "title": "Question box",
     "tags": [
+      "readout",
+      "preview",
+      "options preview",
+      "pick readout",
+      "preview of the chosen option",
+      "chosen option preview",
       "question",
       "box",
       "prompt",

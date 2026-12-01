@@ -1454,7 +1454,7 @@ Shows the engine's open question (an engine-core prompt) through a typed widget 
 
 - **Also called:** Question box
 - **Looks like:** The box that asks the player a question, with a widget for each kind of question.
-- **Words:** question, box, prompt, choice, ask, answer, widget, pick, confirm button prompt
+- **Words:** readout, preview, options preview, pick readout, preview of the chosen option, chosen option preview, question, box, prompt, choice, ask, answer, widget, pick, confirm button prompt
 - **Release:** 1.0; seen on screen
 - **The game supplies:** A widget for each prompt kind, and the look.
 - **Use it when:** Showing the open engine-core prompt on screen: a widget per prompt kind (a missing one fails to compile), the common widgets (pick, amount, order, may, pay) unstyled, forced answers sent from the store in one undo step (answerWithForced), board picks with tap to confirm (one or several). Recipe: docs/recipes/prompts.md.
