@@ -1,4 +1,6 @@
-import type { Effect } from './effects.ts';
+import type { Effect, Fx } from './effects.ts';
+import { sheen, type SheenSettings } from './sheen.ts';
+import { flicker, type FlickerSettings } from './signal-flicker.ts';
 
 export interface PulseSettings {
   period?: number;
@@ -58,3 +60,25 @@ export const pulseEffect: Effect = ({ call, el }) => {
     ...(settings.signal && { signal: settings.signal }),
   });
 };
+
+const fxOf = (el: HTMLElement, step: object, speed: number, period: number, animate: Fx['animate']): Fx =>
+  ({ el, animate, call: { dur: period * speed, step: { ...step, dur: period } } }) as unknown as Fx;
+
+/** K812: the `light-sweep` band, repeating until the returned stop is called; speed 0 or reduced motion starts nothing */
+export function startSweep(el: HTMLElement, opts: SheenSettings = {}, state: Parameters<typeof startLoop>[1] = {}): () => void {
+  const period = opts.period ?? 1500;
+  return startLoop(el, state, (speed) => sheen(fxOf(el, { ...opts, loop: true }, speed, period, () => undefined)) ?? (() => {}));
+}
+
+/** K812: the `flicker` overlay (or `buzz`), repeating until the returned stop is called; speed 0 or reduced motion starts nothing */
+export function startFlicker(el: HTMLElement, opts: FlickerSettings = {}, state: Parameters<typeof startLoop>[1] = {}): () => void {
+  const period = opts.period ?? 1000;
+  return startLoop(el, state, (speed) => {
+    const animations: Animation[] = [];
+    const stop = flicker(fxOf(el, { ...opts, loop: true, period }, speed, period, (keys, _end, o) => void animations.push(el.animate(keys, o))));
+    return () => {
+      stop?.();
+      animations.forEach((a) => a.cancel());
+    };
+  });
+}
