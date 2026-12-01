@@ -255,3 +255,34 @@ it("an interrupted focus resolves: newer focus and user wheel (K813)", async () 
     vi.useRealTimers();
   }
 });
+
+it("focus resolves on unmount, on fit() mid-move and on a resize refit mid-move (K813)", async () => {
+  vi.useFakeTimers();
+  try {
+    let resize: () => void = () => {};
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(cb: () => void) { resize = cb; }
+      observe() {}
+      disconnect() {}
+    });
+    const mid = async (stop: (b: ReturnType<typeof board>) => void) => {
+      const b = board(1);
+      let done = false;
+      const p = b.ref.current!.focus([100, 50, 100, 50]).then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(50);
+      expect(done).toBe(false);
+      stop(b);
+      await p;
+      expect(done).toBe(true);
+      cleanup();
+    };
+    await mid((b) => b.unmount());
+    await mid((b) => b.ref.current!.fit());
+    await mid(() => {
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+      resize();
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
