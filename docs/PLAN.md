@@ -467,6 +467,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K788 | plan-checker `--batch`: a listed subsection whose parent section is not listed adds the parent's lead text (the lines before its first subsection) to the "Read first" ranges. | S |  | done |
 | K799 | Search words: "any-time actions" finds `engine-core` legalTable with `prompt-host`; "scroll page pinned zones" finds `board-viewport` wheel pan. | S | owner (30 Nov 2026) | done |
 | K800 | `anchored-prompt`: a choice box placed beside the clicked target, never on it, in stage units on a fitted stage; on a phone the game uses the phone-mode dock. Wanted by two games' screen plans. | S | owner (1 Dec 2026) | done |
+| K804 | Guides: prompts.md leads to `anchored-prompt`; saves-settings-frame.md leads to `SetupSpec.locks` and `fitSetup`. | S | owner (1 Dec 2026) | done |
 
 ## Candidates
 
