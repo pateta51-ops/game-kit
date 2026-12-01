@@ -474,6 +474,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K805 | `sound-player` README rule 9: UI feedback cues on the player's own input play straight from the handler; only game-event cues go through motion-frame. | S | owner (1 Dec 2026) | done |
 | K807 | `anchored-prompt`: README example type-checked; never placed on the target; Esc yields to an owner that handled it; re-placed on scroll and target or stage resize; stage-mode offsets from its offsetParent. | S |  | done |
 | K808 | `screens` set-up locks: locks on select-many fields ignored with a warning; a fixed value wins over a conflicting narrowing; a controlled value is fitted; `renderField` gets only the fixed option. | S | owner (1 Dec 2026) | done |
+| K809 | `anchored-prompt`: several targets (`target` may return a list; `anchorAt` takes rects), placed clear of each real target; the K807 outside-the-area fallback only when a real target is covered. | S |  | done |
 
 ## Candidates
 
