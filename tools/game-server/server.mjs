@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cmdlineMatches, descendantOf, lockIsHeld, originAllowed, portsMd, SERVE_ROOT, clonePath, gitSteps, killArgs, logPath, mappingPresent, nextSlot, addGameText, publicUrl, repoOf, startCommand, tailscaleServeArgs, validatePorts } from './lib.mjs';
+import { cmdlineMatches, descendantOf, lockIsHeld, originAllowed, portsMd, SERVE_ROOT, clonePath, gitSteps, killArgs, logPath, mappingPresent, nextSlot, addGameText, publicUrl, repoOf, repoForPorts,startCommand, tailscaleServeArgs, validatePorts } from './lib.mjs';
 
 const PORTS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'ports.json');
 const BOXES = JSON.parse(readFileSync(new URL('./boxes.json', import.meta.url), 'utf8'));
@@ -251,7 +251,7 @@ else if (cmd === 'add') {
   const cwd = pending ? '' : subfolder;
   if (!pending && !existsSync(join(repo, cwd, 'package.json'))) { console.error(`no package.json in ${join(repo, cwd)}`); process.exit(1); }
   const s = nextSlot(cfg);
-  const g = { name, repo: repo.replaceAll('\\', '/'), block: s.block, serve: { local: s.local, https: s.https, ...(cwd ? { cwd } : {}), build: 'npm run build', start: 'npx vite preview --host 127.0.0.1 --port {port} --strictPort', copyIgnored: [], env: {} } };
+  const g = { name, repo: repoForPorts(repo), block: s.block, serve: { local: s.local, https: s.https, ...(cwd ? { cwd } : {}), build: 'npm run build', start: 'npx vite preview --host 127.0.0.1 --port {port} --strictPort', copyIgnored: [], env: {} } };
   writeFileSync(PORTS, addGameText(readFileSync(PORTS, 'utf8'), id, g));
   loadCfg();
   writeFileSync(join(dirname(PORTS), 'docs', 'PORTS.md'), portsMd(cfg));

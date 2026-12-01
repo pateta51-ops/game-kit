@@ -1,6 +1,4 @@
 {
   "host": "my-pc.tailnet.ts.net",
-  "serveRoot": "C:/path/to/serve",
-  "repoRoot": "D:/projects",
-  "repos": {}
+  "serveRoot": "C:/path/to/serve"
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { HOST, loadLocal, repoOf, allowedHosts, cmdlineMatches, descendantOf, lockIsHeld, originAllowed, safeRel, gitSteps, portsMd, killArgs, mappingPresent, publicUrl, startCommand, tailscaleServeArgs, validatePorts, nextSlot, addGameText } from './lib.mjs';
+import { HOST, loadLocal, repoOf, repoForPorts,allowedHosts, cmdlineMatches, descendantOf, lockIsHeld, originAllowed, safeRel, gitSteps, portsMd, killArgs, mappingPresent, publicUrl, startCommand, tailscaleServeArgs, validatePorts, nextSlot, addGameText } from './lib.mjs';
 
 const cfg = JSON.parse(readFileSync(new URL('../../ports.json', import.meta.url), 'utf8'));
 const g = (block, local, https) => ({ name: 'X', repo: 'r', block, serve: { local, https, build: 'b', start: 'x {port}', copyIgnored: [] } });
@@ -113,5 +113,9 @@ describe('repoOf (K810)', () => {
     expect(repoOf('a', 'C:/projects/x', { repoRoot: 'D:/projects', repos: { a: 'E:/x' } })).toBe('E:/x');
     expect(repoOf('a', 'C:/projects/x', {})).toBe('C:/projects/x');
     expect(repoOf('a', 'C:/projectsX/a', { repoRoot: 'D:/p' })).toBe('C:/projectsX/a');
+    expect(repoOf('a', 'c:/Projects/x', { repoRoot: 'D:/$&p' })).toBe('D:/$&p/x');
+    expect(repoForPorts('D:\\projects\\x', { repoRoot: 'd:/projects' })).toBe('C:/projects/x');
+    expect(repoForPorts('D:/projectsX/x', { repoRoot: 'D:/projects' })).toBe('D:/projectsX/x');
+    expect(repoForPorts('C:\\projects\\x', {})).toBe('C:/projects/x');
   });
 });
