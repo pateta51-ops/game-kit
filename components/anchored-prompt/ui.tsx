@@ -35,9 +35,12 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
     const sr = st?.getBoundingClientRect();
     const kx = st && sr && st.clientWidth > 0 && sr.width > 0 ? sr.width / st.clientWidth : 1;
     const ky = st && sr && st.clientHeight > 0 && sr.height > 0 ? sr.height / st.clientHeight : 1;
-    const loc = (r: Rect): Rect => (sr ? toStageRect(r, { x: sr.left, y: sr.top, w: sr.width, h: sr.height }, { x: kx, y: ky }) : r);
+    const op = el.offsetParent;
+    const o = op ? op.getBoundingClientRect() : sr;
+    const org = o ? { x: o.left + (op ?? st!).clientLeft, y: o.top + (op ?? st!).clientTop, w: o.width, h: o.height } : null;
+    const loc = (r: Rect): Rect => (org ? toStageRect(r, org, { x: kx, y: ky }) : r);
     const a = q.area?.();
-    const area = a ? loc(rectOf(a)) : st ? { x: 0, y: 0, w: st.clientWidth, h: st.clientHeight } : { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
+    const area = a ? loc(rectOf(a)) : st && sr ? loc({ x: sr.left + st.clientLeft * kx, y: sr.top + st.clientTop * ky, w: st.clientWidth * kx, h: st.clientHeight * ky }) : { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
     const at = anchorAt(loc(rectOf(t)), { w: el.offsetWidth, h: el.offsetHeight }, area, q.gap);
     el.style.left = `${String(at.x)}px`;
     el.style.top = `${String(at.y)}px`;
