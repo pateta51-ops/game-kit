@@ -24,7 +24,19 @@ export function defaultSetup(spec: SetupSpec): Setup {
   return s;
 }
 
-export const setupLocks = (spec: SetupSpec, setup: Setup): SetupLock[] => (spec.locks?.(setup) ?? []).filter((l) => l.field !== 'seats' && l.among?.length !== 0);
+const warned = new Set<string>();
+const warn = (m: string) => { if (!warned.has(m)) { warned.add(m); console.warn(m); } };
+
+export function setupLocks(spec: SetupSpec, setup: Setup): SetupLock[] {
+  const all = (spec.locks?.(setup) ?? []).filter((l) => l.field !== 'seats' && l.among?.length !== 0);
+  const manyKeys = (spec.many ?? []).map((m) => m.key);
+  return all.filter((l) => {
+    if (manyKeys.includes(l.field)) { warn(`setupLocks: lock on select-many field "${l.field}" ignored`); return false; }
+    const v = l.among && all.find((x) => x.field === l.field && x.value !== undefined);
+    if (v && !l.among!.includes(v.value!)) { warn(`setupLocks: "among" lock on "${l.field}" excludes its fixed value; the fixed value wins`); return false; }
+    return true;
+  });
+}
 
 export function fitSetup(spec: SetupSpec, setup: Setup): Setup {
   let n = setup;

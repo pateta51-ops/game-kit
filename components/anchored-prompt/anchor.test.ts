@@ -25,6 +25,12 @@ describe('anchorAt', () => {
       expect(a.x + size.w).toBeLessThanOrEqual(1000);
       expect(a.y + size.h).toBeLessThanOrEqual(800);
     });
+  it('never covers the target when no side fits; goes outside the area on the side that leaves it least (K807)', () => {
+    const t = { x: 50, y: 50, w: 100, h: 100 };
+    const s = { w: 150, h: 150 };
+    const a = anchorAt(t, s, { x: 0, y: 0, w: 200, h: 200 }, 8);
+    expect(a.x < t.x + t.w && a.x + s.w > t.x && a.y < t.y + t.h && a.y + s.h > t.y).toBe(false);
+  });
   it('in a stage scaled 0.5 and 2 the converted result is still clear of the target', () => {
     for (const k of [0.5, 2]) {
       const stage = { x: 10, y: 20, w: 1000 * k, h: 800 * k };
