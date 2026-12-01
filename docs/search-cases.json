@@ -834,5 +834,8 @@
   {"q": "locked setup field with reason", "first": "screens"},
   {"q": "options preview", "first": "prompt-host"},
   {"q": "pick readout", "first": "prompt-host"},
-  {"q": "preview of the chosen option", "first": "prompt-host"}
+  {"q": "preview of the chosen option", "first": "prompt-host"},
+  {"q": "card action menu", "first": "anchored-prompt"},
+  {"q": "options beside card", "first": "anchored-prompt"},
+  {"q": "popover choice menu", "first": "anchored-prompt"}
 ]
