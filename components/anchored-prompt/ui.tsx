@@ -25,7 +25,7 @@ const rectOf = (el: Element): Rect => {
 export function AnchoredPrompt(p: AnchoredPromptProps) {
   const box = useRef<HTMLDivElement>(null);
   const props = useRef(p);
-  props.current = p;
+
   const place = (): void => {
     const el = box.current;
     const q = props.current;
@@ -42,7 +42,10 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
     el.style.left = `${String(at.x)}px`;
     el.style.top = `${String(at.y)}px`;
   };
-  useLayoutEffect(place);
+  useLayoutEffect(() => {
+    props.current = p;
+    place();
+  });
   useEffect(() => {
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
     if (box.current) ro?.observe(box.current);

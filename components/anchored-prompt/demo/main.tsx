@@ -14,14 +14,14 @@ const css = `body{margin:0;background:#1d2630;font:16px sans-serif}
 .card{position:absolute;width:100px;height:140px;background:#a33;border:2px solid #fff;box-sizing:border-box;color:#fff}
 .box{background:#fff;border:2px solid gold;padding:6px;display:flex;flex-direction:column;gap:4px;width:130px}
 .stage{position:absolute;left:100px;top:60px;width:800px;height:600px;transform-origin:0 0;background:#2b3a4a}`;
-function Scene() {
+export function Scene() {
   const [card, setCard] = useState<HTMLElement | null>(null);
   const [stage, setStage] = useState<HTMLElement | null>(null);
   const inner = (
     <>
       <div className="card" ref={setCard} style={{ left: fx * (W - 100), top: fy * (H - 140) }}>card</div>
       {card && (
-        <AnchoredPrompt target={() => card} stage={scale ? () => stage : undefined} className="box">
+        <AnchoredPrompt target={() => card} {...(scale ? { stage: () => stage } : {})} className="box">
           <button>Play</button>
           <button>Discard</button>
           <button>Cancel</button>
