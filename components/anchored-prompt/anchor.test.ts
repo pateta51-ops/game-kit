@@ -39,4 +39,23 @@ describe('anchorAt', () => {
       expect(hit(anchorAt(t, size, area, 8), t)).toBe(false);
     }
   });
+  it('several targets: inside the area and clear of each when only the middle is free; a union rect goes outside (K809)', () => {
+    const big = { x: 0, y: 0, w: 3272, h: 2040 };
+    const sz = { w: 820, h: 1577 };
+    const a = { x: 0, y: 600, w: 1000, h: 800 };
+    const b = { x: 2272, y: 600, w: 1000, h: 800 };
+    const clear = (p: { x: number; y: number }, t: typeof a) => !(p.x < t.x + t.w && p.x + sz.w > t.x && p.y < t.y + t.h && p.y + sz.h > t.y);
+    const p = anchorAt([a, b], sz, big, 8);
+    expect(clear(p, a) && clear(p, b)).toBe(true);
+    expect(p.x >= 0 && p.y >= 0 && p.x + sz.w <= big.w && p.y + sz.h <= big.h).toBe(true);
+    const u = anchorAt({ x: 0, y: 600, w: 3272, h: 800 }, sz, big, 8);
+    expect(u.x >= 0 && u.y >= 0 && u.x + sz.w <= big.w && u.y + sz.h <= big.h).toBe(false);
+  });
+  it('a single rect keeps the v0.303.0 result (K809)', () => {
+    expect(anchorAt({ x: 50, y: 50, w: 100, h: 100 }, { w: 150, h: 150 }, { x: 0, y: 0, w: 200, h: 200 }, 8)).toEqual({ x: 25, y: -108 });
+  });
+  it('a one-element list equals a single rect (K809)', () => {
+    const t = edges.middle;
+    expect(anchorAt([t], size, area, 8)).toEqual(anchorAt(t, size, area, 8));
+  });
 });

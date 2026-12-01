@@ -8,11 +8,17 @@ export function toStageRect(rect: Rect, stageRect: Rect, scale: { readonly x: nu
   return { x: (rect.x - stageRect.x) / scale.x, y: (rect.y - stageRect.y) / scale.y, w: rect.w / scale.x, h: rect.h / scale.y };
 }
 
-/** The box's top-left: beside the target (above, below, right, left), inside the area when a side fits, never on the target (else the side that leaves the area least). */
-export function anchorAt(targetRect: Rect, size: { readonly w: number; readonly h: number }, areaRect: Rect, gap = 8): { x: number; y: number } {
-  const p = placePanel([targetRect], size, areaRect, gap);
-  const t = targetRect;
-  if (!(p.x < t.x + t.w && p.x + size.w > t.x && p.y < t.y + t.h && p.y + size.h > t.y)) return p;
+/** The box's top-left: beside the target (above, below, right, left), inside the area when a side fits, never on a target (else the side that leaves the area least). */
+const union = (rs: readonly Rect[]): Rect => {
+  const x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y));
+  return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
+};
+
+export function anchorAt(targetRect: Rect | readonly Rect[], size: { readonly w: number; readonly h: number }, areaRect: Rect, gap = 8): { x: number; y: number } {
+  const rs: readonly Rect[] = Array.isArray(targetRect) ? (targetRect as readonly Rect[]) : [targetRect as Rect];
+  const p = placePanel(rs, size, areaRect, gap);
+  if (rs.length === 0 || !rs.some((t) => p.x < t.x + t.w && p.x + size.w > t.x && p.y < t.y + t.h && p.y + size.h > t.y)) return p;
+  const t = rs.length === 1 ? rs[0]! : union(rs);
   const cx = Math.min(Math.max(t.x + t.w / 2 - size.w / 2, areaRect.x), Math.max(areaRect.x, areaRect.x + areaRect.w - size.w));
   const cy = Math.min(Math.max(t.y + t.h / 2 - size.h / 2, areaRect.y), Math.max(areaRect.y, areaRect.y + areaRect.h - size.h));
   const out = (x: number, y: number): number => Math.max(0, areaRect.x - x) + Math.max(0, x + size.w - areaRect.x - areaRect.w) + Math.max(0, areaRect.y - y) + Math.max(0, y + size.h - areaRect.y - areaRect.h);

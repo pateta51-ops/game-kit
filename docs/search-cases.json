@@ -835,6 +835,8 @@
   { "q": "card action menu", "first": "anchored-prompt" },
   { "q": "options beside card", "first": "anchored-prompt" },
   { "q": "popover choice menu", "first": "anchored-prompt" },
+  { "q": "choice box beside several targets", "first": "anchored-prompt" },
+  { "q": "popover beside two zones", "first": "anchored-prompt" },
   { "q": "mat crop", "first": "player-board" },
   { "q": "mat offset", "first": "player-board" },
   { "q": "board image band as mat", "first": "player-board" },
