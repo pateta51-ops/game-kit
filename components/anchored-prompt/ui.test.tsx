@@ -32,6 +32,18 @@ describe('AnchoredPrompt', () => {
     fireEvent.pointerDown(card);
     expect(onDismiss).toHaveBeenCalledTimes(2);
   });
+  it('Esc yields to an owner that handled it, and marks its own (K807)', () => {
+    const { onDismiss } = setup();
+    const outer = (e: KeyboardEvent) => e.preventDefault();
+    document.addEventListener('keydown', outer, true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true }));
+    document.removeEventListener('keydown', outer, true);
+    expect(onDismiss).not.toHaveBeenCalled();
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });
+    document.dispatchEvent(ev);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(ev.defaultPrevented).toBe(true);
+  });
   it('docked renders in place with no positioning', () => {
     const { box } = setup(true);
     expect(box.style.position).toBe('');
