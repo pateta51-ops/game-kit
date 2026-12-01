@@ -73,7 +73,7 @@
   inset: 0;
   background: var(--pm-scrim, rgba(0, 0, 0, 0.6));
 }
-:where([data-part='menu']) {
+:where([data-part='menu-layer'] > [data-part='menu']) {
   position: absolute;
   top: 48px;
   right: 6px;

@@ -38,7 +38,7 @@ Settings declared as data, a persisted store of their values and a screen drawn 
 
 ## Look
 
-`settings.css` (loaded by the screen) sets neutral values at zero specificity: `--set-gap`, `--set-text`, `--set-font`, `--set-pad`, `--set-border`, `--set-radius`, `--set-bg`, `--set-row-gap`, `--set-title-font`, `--set-title-color`, `--set-label-weight`, `--set-hint`, `--set-hint-opacity`, `--set-accent`. Classes: `kit-set`, `kit-set-section`, `-title`, `-row`, `-choice`, `-label`, `-option`, `-hint`.
+`settings.css` (loaded by the screen) sets neutral values at zero specificity: with the value type each takes: `--set-gap` (length), `--set-text` (colour), `--set-font` (`font` shorthand), `--set-pad` (length), `--set-border` (`border` shorthand), `--set-radius` (length), `--set-bg` (colour), `--set-row-gap` (length), `--set-title-font` (`font` shorthand), `--set-title-color` (colour), `--set-label-weight` (number or `bold`), `--set-hint` (colour), `--set-hint-opacity` (number), `--set-accent` (colour). Classes: `kit-set`, `kit-set-section`, `-title`, `-row`, `-choice`, `-label`, `-option`, `-hint`.
 
 Tests: `settings.test.ts` (node), `ui.test.tsx` (jsdom).
 
