@@ -837,5 +837,8 @@
   {"q": "preview of the chosen option", "first": "prompt-host"},
   {"q": "card action menu", "first": "anchored-prompt"},
   {"q": "options beside card", "first": "anchored-prompt"},
-  {"q": "popover choice menu", "first": "anchored-prompt"}
+  {"q": "popover choice menu", "first": "anchored-prompt"},
+  {"q": "tutorial heading size", "first": "tutorial"},
+  {"q": "banner size cap", "first": "card-parts"},
+  {"q": "look variable types", "first": "tutorial"}
 ]

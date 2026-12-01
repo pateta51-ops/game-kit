@@ -78,7 +78,7 @@
 .kit-tutorial-head h2 {
   margin: 0;
   flex: 1;
-  font: 600 1.15em var(--tut-font-heading);
+  font: var(--tut-heading-font, 600 1.15em var(--tut-font-heading));
 }
 .kit-tutorial-count {
   color: var(--tut-count-text);
