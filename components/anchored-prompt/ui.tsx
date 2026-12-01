@@ -35,29 +35,42 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
     const sr = st?.getBoundingClientRect();
     const kx = st && sr && st.clientWidth > 0 && sr.width > 0 ? sr.width / st.clientWidth : 1;
     const ky = st && sr && st.clientHeight > 0 && sr.height > 0 ? sr.height / st.clientHeight : 1;
-    const loc = (r: Rect): Rect => (sr ? toStageRect(r, { x: sr.left, y: sr.top, w: sr.width, h: sr.height }, { x: kx, y: ky }) : r);
+    const op = el.offsetParent;
+    const o = op ? op.getBoundingClientRect() : sr;
+    const org = o ? { x: o.left + (op ?? st!).clientLeft, y: o.top + (op ?? st!).clientTop, w: o.width, h: o.height } : null;
+    const loc = (r: Rect): Rect => (org ? toStageRect(r, org, { x: kx, y: ky }) : r);
     const a = q.area?.();
-    const area = a ? loc(rectOf(a)) : st ? { x: 0, y: 0, w: st.clientWidth, h: st.clientHeight } : { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
+    const area = a ? loc(rectOf(a)) : st && sr ? loc({ x: sr.left + st.clientLeft * kx, y: sr.top + st.clientTop * ky, w: st.clientWidth * kx, h: st.clientHeight * ky }) : { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
     const at = anchorAt(loc(rectOf(t)), { w: el.offsetWidth, h: el.offsetHeight }, area, q.gap);
     el.style.left = `${String(at.x)}px`;
     el.style.top = `${String(at.y)}px`;
   };
+  const ro = useRef<ResizeObserver | null>(null);
+  const seen = useRef(new Set<Element>());
   useLayoutEffect(() => {
     props.current = p;
     place();
+    const now = [p.target(), p.stage?.() ?? null].filter((e): e is Element => e !== null);
+    for (const e of [...seen.current]) if (!now.includes(e)) { seen.current.delete(e); ro.current?.unobserve(e); }
+    for (const e of now) if (!seen.current.has(e)) { seen.current.add(e); ro.current?.observe(e); }
   });
   useEffect(() => {
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
-    if (box.current) ro?.observe(box.current);
+    ro.current = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    if (box.current) ro.current?.observe(box.current);
+    for (const e of seen.current) ro.current?.observe(e);
     window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
     return () => {
-      ro?.disconnect();
+      ro.current?.disconnect();
       window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
     };
   }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') props.current.onDismiss?.();
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      props.current.onDismiss?.();
     };
     const down = (e: Event): void => {
       if (props.current.docked !== true && box.current && !box.current.contains(e.target as Node) && props.current.target()?.contains(e.target as Node) !== true) props.current.onDismiss?.();

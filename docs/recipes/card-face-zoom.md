@@ -15,6 +15,7 @@ Use when a card has to be drawn small (the face) and read in full (the zoom). Co
    const tr = transcribe({ title: 'Scout', printed: [{ text: 'Exhaust: gain [[gold]].' }], tokens: [{ label: 'Damage', count: 2 }] }, { icons, glossary: buildIndex(entries), strip: ids.strip })
    ```
    `<CardZoom tr icons face={<MyFace />} slots={{ ... }} />` draws head, printed, notes, tokens, legend, terms (reorder with `order`, replace a section with `slots`, drop it with `null`). Closing is yours; `useZoomEscape(onClose, open)` is the optional Escape helper.
+   A card's state word across it ("exhausted", "destroyed"): card-parts `<StateBanner word grey? max? />`; `max` or `--kc-banner-max` (px) caps the letter size (README "State banner").
 
 Pitfalls
 - Zone names, aspect and look are yours; copying another game's layout is not a kit use, and there is no default face to find.
