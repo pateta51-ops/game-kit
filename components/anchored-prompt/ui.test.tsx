@@ -53,6 +53,26 @@ describe('AnchoredPrompt', () => {
     inner.dispatchEvent(new Event('scroll'));
     expect(box.style.top).not.toBe(before);
   });
+  it('stage mode measures from the offsetParent, border included (K807)', () => {
+    const card = document.createElement('div');
+    const stage = document.createElement('div');
+    document.body.append(card, stage);
+    const rect = (x: number, y: number, w: number, h: number) => () => ({ left: x, top: y, width: w, height: h, x, y, right: x + w, bottom: y + h, toJSON: () => ({}) });
+    card.getBoundingClientRect = rect(400, 300, 100, 140);
+    stage.getBoundingClientRect = rect(0, 0, 1000, 800);
+    Object.defineProperty(stage, 'clientWidth', { value: 1000 });
+    Object.defineProperty(stage, 'clientHeight', { value: 800 });
+    const r = render(<AnchoredPrompt target={() => card} stage={() => stage}><button>Play</button></AnchoredPrompt>);
+    const box = r.container.querySelector<HTMLElement>('[data-part=anchored-prompt]')!;
+    const base = parseFloat(box.style.left);
+    const zone = document.createElement('div');
+    zone.getBoundingClientRect = rect(100, 50, 500, 400);
+    Object.defineProperty(zone, 'clientLeft', { value: 3 });
+    Object.defineProperty(zone, 'clientTop', { value: 2 });
+    Object.defineProperty(box, 'offsetParent', { value: zone, configurable: true });
+    window.dispatchEvent(new Event('resize'));
+    expect(parseFloat(box.style.left)).toBe(base - 103);
+  });
   it('docked renders in place with no positioning', () => {
     const { box } = setup(true);
     expect(box.style.position).toBe('');
