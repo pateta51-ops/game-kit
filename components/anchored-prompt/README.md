@@ -13,7 +13,7 @@ export const CardMenu = ({ card, stage, close }: { card: HTMLElement | null; sta
 );
 ```
 
-`<AnchoredPrompt target area? stage? gap? docked? onDismiss? className?>{children}</AnchoredPrompt>`. The children are yours (prompt-host `OptionList` / `OptionButton`s, or anything). It measures its own size and the target's rect, places itself beside the target inside `area` (default: the window), and re-places itself on every render, on window resize and when its own size changes. Esc, or a pointer press outside the box, calls `onDismiss`.
+`<AnchoredPrompt target area? stage? gap? docked? onDismiss? className?>{children}</AnchoredPrompt>`. The children are yours (prompt-host `OptionList` / `OptionButton`s, or anything). It measures its own size and the target's rect, places itself beside the target inside `area` (default: the stage when `stage` is given, else the window), and re-places itself on every render, on window resize and when its own size changes. Esc, or a pointer press outside both the box and the target, calls `onDismiss` (a press on the target is the game's own toggle).
 
 - No stage: `position: fixed`, window coordinates. With `stage`: mount it inside the stage element (which must be a positioned element, e.g. `position: relative`); it is `position: absolute` and every rect (target, area) is converted into the stage's units with `toStageRect(rect, stageRect, scale)`, the scale measured per axis as `TutorialHighlight` does.
 - `anchorAt(targetRect, size, areaRect, gap = 8)` is the pure placing step (a wrapper of `placePanel` for one target); `toStageRect` is pure too. Both are tested without a DOM.

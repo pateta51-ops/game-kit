@@ -37,7 +37,7 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
     const ky = st && sr && st.clientHeight > 0 && sr.height > 0 ? sr.height / st.clientHeight : 1;
     const loc = (r: Rect): Rect => (sr ? toStageRect(r, { x: sr.left, y: sr.top, w: sr.width, h: sr.height }, { x: kx, y: ky }) : r);
     const a = q.area?.();
-    const area = loc(a ? rectOf(a) : { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight });
+    const area = a ? loc(rectOf(a)) : st ? { x: 0, y: 0, w: st.clientWidth, h: st.clientHeight } : { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
     const at = anchorAt(loc(rectOf(t)), { w: el.offsetWidth, h: el.offsetHeight }, area, q.gap);
     el.style.left = `${String(at.x)}px`;
     el.style.top = `${String(at.y)}px`;
@@ -60,7 +60,7 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
       if (e.key === 'Escape') props.current.onDismiss?.();
     };
     const down = (e: Event): void => {
-      if (props.current.docked !== true && box.current && !box.current.contains(e.target as Node)) props.current.onDismiss?.();
+      if (props.current.docked !== true && box.current && !box.current.contains(e.target as Node) && props.current.target()?.contains(e.target as Node) !== true) props.current.onDismiss?.();
     };
     document.addEventListener('keydown', key);
     document.addEventListener('pointerdown', down);
