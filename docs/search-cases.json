@@ -848,5 +848,8 @@
   { "q": "look variable types", "first": "tutorial" },
   { "q": "music state minimum hold", "first": "sound-player" },
   { "q": "hold music per state", "first": "sound-player" },
-  { "q": "music state skips hold", "first": "sound-player" }
+  { "q": "music state skips hold", "first": "sound-player" },
+  { "q": "looping light sweep", "first": "effect-library" },
+  { "q": "flicker loop until stopped", "first": "effect-library" },
+  { "q": "repeating shine effect", "first": "effect-library" }
 ]

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createMotionPlayer, createVerbs, type Step } from '../motion-frame/index.ts';
-import { registerEffects, startIdle, startPulse, type EffectCtx } from './index.ts';
+import { registerEffects, startFlicker, startIdle, startPulse, startSweep, type EffectCtx } from './index.ts';
 
 const cancel = vi.fn();
 const clock = { cancel, currentTime: 0 };
@@ -214,4 +214,38 @@ it.each([{ do: 'sheen' }, { do: 'idle', kind: 'drift' }, { do: 'slash' }])('%o s
   expect(layer.el.querySelector('canvas')).toBeNull();
   expect(layer.el.childElementCount).toBe(0);
   expect(source.style.transform).toBe('');
+});
+
+it('K812 startSweep repeats the light-sweep band until stopped, then leaves the element as before', () => {
+  const el = document.createElement('div');
+  const stop = startSweep(el, { period: 300 }, { speed: 2 });
+  expect(animate.mock.lastCall?.[1]).toMatchObject({ duration: 600, iterations: Infinity });
+  expect(el.childElementCount).toBe(1);
+  stop();
+  stop();
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(el.childElementCount).toBe(0);
+});
+
+it('K812 startFlicker repeats the flicker overlay until stopped, then leaves the element as before', () => {
+  const el = document.createElement('div');
+  const stop = startFlicker(el, { period: 120, times: 3 }, { speed: 2 });
+  expect(animate.mock.lastCall?.[1]).toMatchObject({ duration: 240, iterations: Infinity });
+  expect(el.childElementCount).toBe(1);
+  stop();
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(el.childElementCount).toBe(0);
+  const buzz = startFlicker(el, { buzz: true });
+  expect(animate.mock.lastCall?.[1]).toMatchObject({ duration: 1000, iterations: Infinity });
+  buzz();
+  expect(cancel).toHaveBeenCalledTimes(2);
+});
+
+it.each([startSweep, startFlicker])('K812 loop with speed 0, or under reduced motion, starts nothing and stop is a no-op', (start) => {
+  const el = document.createElement('div');
+  start(el, {}, { speed: 0 })();
+  vi.mocked(matchMedia).mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as MediaQueryList);
+  start(el)();
+  expect(animate).not.toHaveBeenCalled();
+  expect(el.childElementCount).toBe(0);
 });
