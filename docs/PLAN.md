@@ -468,6 +468,8 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K799 | Search words: "any-time actions" finds `engine-core` legalTable with `prompt-host`; "scroll page pinned zones" finds `board-viewport` wheel pan. | S | owner (30 Nov 2026) | done |
 | K800 | `anchored-prompt`: a choice box placed beside the clicked target, never on it, in stage units on a fitted stage; on a phone the game uses the phone-mode dock. Wanted by two games' screen plans. | S | owner (1 Dec 2026) | done |
 | K801 | phone-mode menu rules scoped to its own menu layer (no longer move other `data-part="menu"` elements); tutorial `--tut-heading-font`; card-parts StateBanner letter-size cap `--kc-banner-max`; README Look sections give each variable's value type. | S | owner (1 Dec 2026) | done |
+| K802 | `player-board`: `matRect` draws one band of a printed board image as the mat; `matInset` offsets the mat inside its box. | S | owner (1 Dec 2026) | done |
+| K803 | `prompt-host` `PickOptions`: `readout(option, prompt)` previews the picked option, as `PickAmount` does (K305). | S | owner (1 Dec 2026) | done |
 | K804 | Guides: prompts.md leads to `anchored-prompt`; saves-settings-frame.md leads to `SetupSpec.locks` and `fitSetup`. | S | owner (1 Dec 2026) | done |
 | K805 | `sound-player` README rule 9: UI feedback cues on the player's own input play straight from the handler; only game-event cues go through motion-frame. | S | owner (1 Dec 2026) | done |
 
