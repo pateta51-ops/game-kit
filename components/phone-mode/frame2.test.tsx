@@ -154,3 +154,11 @@ describe('K801 menu rules scoped to the menu layer', () => {
     stray.remove();
   });
 });
+
+describe('K814 landscape right inset', () => {
+  it('the landscape frame pads --sar on the right, so the dock (docked) and main (folded) clear the notch', () => {
+    const land = css.slice(css.indexOf('@media (orientation: landscape) and (max-height: 500px)'));
+    const frame = land.match(/:where\(\[data-part='frame'\]\)\s*\{([^}]*)\}/)![1]!;
+    expect(frame).toMatch(/padding-right:\s*var\(--sar, 0px\)/);
+  });
+});
