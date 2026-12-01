@@ -7,8 +7,8 @@ import { bannerFit, LINE } from './bannerFit.ts'
 const text: CSSProperties = { fontWeight: 'var(--kc-banner-weight, 700)', lineHeight: LINE, fontFamily: 'var(--kc-banner-font, inherit)', letterSpacing: '0.12em', textTransform: 'uppercase', padding: '0 0.1em 0 0.22em', whiteSpace: 'nowrap' }
 
 
-/** The game's word (`word`, never fixed here) across the card on its diagonal, clipped to the card; put it last inside the positioned card. Letters are sized from the word's measured width so both ends stay inside. `grey` dims the face beneath (`--kc-banner-grey`). Look: `--kc-banner-bar|text|edge|font|weight|grey`. `variant="line"`: only a thin diagonal stroke (`--kc-banner-line`, `--kc-banner-line-width`), no word. Bar with no word, nothing. Still, no animation. */
-export function StateBanner({ word, grey, variant = 'bar', cls = (p) => `kc-${p}` }: { word?: string | null | undefined; grey?: boolean; variant?: 'bar' | 'line'; cls?: Cls }) {
+/** The game's word (`word`, never fixed here) across the card on its diagonal, clipped to the card; put it last inside the positioned card. Letters are sized from the word's measured width so both ends stay inside. `grey` dims the face beneath (`--kc-banner-grey`). Look: `--kc-banner-bar|text|edge|font|weight|grey`. `max` (px) or `--kc-banner-max` (px) caps the letter size; `variant="line"`: only a thin diagonal stroke (`--kc-banner-line`, `--kc-banner-line-width`), no word. Bar with no word, nothing. Still, no animation. */
+export function StateBanner({ word, grey, variant = 'bar', max, cls = (p) => `kc-${p}` }: { word?: string | null | undefined; grey?: boolean; max?: number; variant?: 'bar' | 'line'; cls?: Cls }) {
   const box = useRef<HTMLDivElement>(null)
   const probe = useRef<HTMLSpanElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
@@ -31,7 +31,9 @@ export function StateBanner({ word, grey, variant = 'bar', cls = (p) => `kc-${p}
   }, [word, variant])
   const line = variant === 'line'
   if (!line && !word) return null
-  const fs = bannerFit(size.w, size.h, em)
+  const cssMax = box.current ? parseFloat(getComputedStyle(box.current).getPropertyValue('--kc-banner-max')) : NaN
+  const cap = Math.min(max !== undefined && max > 0 ? max : Infinity, cssMax > 0 ? cssMax : Infinity)
+  const fs = bannerFit(size.w, size.h, em, cap === Infinity ? undefined : cap)
   const d = Math.hypot(size.w, size.h)
   const th = Math.atan2(size.h, size.w)
   return (

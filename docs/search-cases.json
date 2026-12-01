@@ -831,5 +831,8 @@
   {"q": "scroll page pinned zones", "first": "board-viewport"},
   {"q": "setup field fixed by scenario", "first": "screens"},
   {"q": "scenario narrows a setup choice", "first": "screens"},
-  {"q": "locked setup field with reason", "first": "screens"}
+  {"q": "locked setup field with reason", "first": "screens"},
+  {"q": "tutorial heading size", "first": "tutorial"},
+  {"q": "banner size cap", "first": "card-parts"},
+  {"q": "look variable types", "first": "tutorial"}
 ]
