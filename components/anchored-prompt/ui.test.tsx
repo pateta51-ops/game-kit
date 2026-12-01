@@ -144,8 +144,8 @@ describe('AnchoredPrompt', () => {
     frame();
     expect(box.style.top).not.toBe(before);
     const mid = box.style.top;
-    top = 100;
     r.rerender(<AnchoredPrompt target={() => card} track={false} replaceRef={ref}><button>Play</button></AnchoredPrompt>);
+    top = 100;
     q = q.filter((f) => f.toString() !== '() => {}');
     frame();
     expect(q.length).toBe(0);
@@ -189,7 +189,7 @@ describe('AnchoredPrompt', () => {
     const wd = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!, hd = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
     Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 150 });
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 100 });
-    const place = (kc: boolean) => { const r = render(<AnchoredPrompt target={() => card} keepClear={kc ? () => [other] : undefined}><button>Go</button></AnchoredPrompt>); const b = r.container.querySelector<HTMLElement>('[data-part=anchored-prompt]')!; const o = { x: parseFloat(b.style.left), y: parseFloat(b.style.top) }; r.unmount(); return o; };
+    const place = (kc: boolean) => { const r = render(<AnchoredPrompt target={() => card} {...(kc ? { keepClear: () => [other] } : {})}><button>Go</button></AnchoredPrompt>); const b = r.container.querySelector<HTMLElement>('[data-part=anchored-prompt]')!; const o = { x: parseFloat(b.style.left), y: parseFloat(b.style.top) }; r.unmount(); return o; };
     const without = place(false), withKc = place(true);
     Object.defineProperty(HTMLElement.prototype, 'offsetWidth', wd);
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', hd);

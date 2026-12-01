@@ -82,7 +82,7 @@ describe('anchorAt options (K811)', () => {
   it('a sides list that does not fit, or a far keepClear, equals the usual rule (K811)', () => {
     const edge = { x: 900, y: 330, w: 100, h: 140 };
     expect(anchorAt(edge, size, area, 8, { sides: ['right'] })).toEqual(anchorAt(edge, size, area, 8));
-    expect(anchorAt(t, size, area, 8, { keepClear: [{ x: 0, y: 700, w: 50, h: 50 }] })).toEqual(anchorAt(t, size, area, 8));
+    expect(anchorAt(t, size, area, 8, { keepClear: [{ x: 410, y: 310, w: 10, h: 10 }] })).toEqual(anchorAt(t, size, area, 8));
   });
   it('a target ringed by keepClear rects still gets a box inside the area, off the target (K811)', () => {
     const ring = [{ x: 0, y: 0, w: 1000, h: 290 }, { x: 0, y: 450, w: 1000, h: 350 }, { x: 0, y: 290, w: 390, h: 160 }, { x: 510, y: 290, w: 490, h: 160 }];
