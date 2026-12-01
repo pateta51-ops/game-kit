@@ -59,3 +59,36 @@ describe('anchorAt', () => {
     expect(anchorAt([t], size, area, 8)).toEqual(anchorAt(t, size, area, 8));
   });
 });
+
+describe('anchorAt options (K811)', () => {
+  const t = { x: 400, y: 300, w: 100, h: 140 };
+  it('sides: [right] puts the box right of the target where today picks above', () => {
+    expect(anchorAt(t, size, area, 8).y).toBeLessThan(300);
+    expect(anchorAt(t, size, area, 8, { sides: ['right'] })).toEqual({ x: 508, y: 320 });
+  });
+  it('sides falls through to the next side that fits, then to the default rule', () => {
+    const edge = { x: 900, y: 330, w: 100, h: 140 };
+    const a = anchorAt(edge, size, area, 8, { sides: ['right', 'left'] });
+    expect(a.x).toBe(692);
+    expect(hit(anchorAt(edge, size, area, 8, { sides: ['right'] }), edge)).toBe(false);
+  });
+  it('keepClear moves the box off an element it would cover today', () => {
+    const other = { x: 380, y: 160, w: 140, h: 120 };
+    expect(hit(anchorAt(t, size, area, 8), other)).toBe(true);
+    const a = anchorAt(t, size, area, 8, { keepClear: [other] });
+    expect(hit(a, other)).toBe(false);
+    expect(hit(a, t)).toBe(false);
+  });
+  it('a sides list that does not fit, or a far keepClear, equals the usual rule (K811)', () => {
+    const edge = { x: 900, y: 330, w: 100, h: 140 };
+    expect(anchorAt(edge, size, area, 8, { sides: ['right'] })).toEqual(anchorAt(edge, size, area, 8));
+    expect(anchorAt(t, size, area, 8, { keepClear: [{ x: 410, y: 310, w: 10, h: 10 }] })).toEqual(anchorAt(t, size, area, 8));
+    expect(anchorAt(t, size, area, 8, { keepClear: [{ x: 0, y: 740, w: 50, h: 50 }, { x: 940, y: 0, w: 50, h: 50 }] })).toEqual(anchorAt(t, size, area, 8));
+  });
+  it('a target ringed by keepClear rects still gets a box inside the area, off the target (K811)', () => {
+    const ring = [{ x: 0, y: 0, w: 1000, h: 290 }, { x: 0, y: 450, w: 1000, h: 350 }, { x: 0, y: 290, w: 390, h: 160 }, { x: 510, y: 290, w: 490, h: 160 }];
+    const a = anchorAt(t, size, area, 8, { keepClear: ring });
+    expect(hit(a, t)).toBe(false);
+    expect(a.x >= 0 && a.y >= 0 && a.x + size.w <= 1000 && a.y + size.h <= 800).toBe(true);
+  });
+});

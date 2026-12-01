@@ -134,12 +134,12 @@ The catalogue as data, achievements as pure functions over finished-game summari
 A choice box that appears beside the card or piece the player clicked, never on top of it (a popover menu), placed with tutorial `placePanel`, in a fitted stage's own units when given one.
 
 - **Also called:** Choice box beside the clicked card or piece
-- **Words:** card action menu, options beside card, popover choice menu, choice next to clicked card, decision panel beside its target, choice box beside several targets, popover beside two zones, popover, anchor, menu, clicked
+- **Words:** card action menu, options beside card, popover choice menu, choice next to clicked card, decision panel beside its target, choice box beside several targets, popover beside two zones, prompt preferred side, popup keep clear of targets, prompt follows panned board, popover, anchor, menu, clicked
 - **Release:** 1.0; not seen
 - **The game supplies:** The target element, the stage, the options (prompt-host) and the look.
 - **Use it when:** A choice box beside the card or piece the player clicked, never on it, in stage units on a fitted stage; on a phone the dock.
 - **Not for:** The prompt's options logic, a look, arrows or leaders, or the tutorial panel itself.
-- **Key exports:** `toStageRect`, `anchorAt`, `AnchoredPrompt`, `Rect`, `AnchoredPromptProps`
+- **Key exports:** `toStageRect`, `anchorAt`, `AnchoredPrompt`, `Side`, `AnchorOptions`, `Rect`, `AnchoredPromptProps`
 - **Needs:** [`tutorial`](#tutorial), [`prompt-host`](#prompt-host)
 - **Came from:** kit
 - **Docs:** [README](../components/anchored-prompt/README.md) ([rules for agents](../components/anchored-prompt/README.md#rules-for-agents))
@@ -279,7 +279,7 @@ Fit, zoom and pan a large SVG or DOM board, and move the camera to a game-suppli
 
 - **Also called:** Zoom and drag a big board
 - **Looks like:** A large board that zooms toward the pointer, drags to move and can fly to a spot.
-- **Words:** zoom, pan, drag, camera, fit, board, scroll, wheel, pans
+- **Words:** zoom, pan, drag, camera, fit, board, scroll, wheel, pans, await, focus, finished, done, callback, follows, action
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The board element and the rectangle to move to.
 - **Use it when:** Fit a large SVG or DOM board, zoom about a pointer, drag to pan, scroll a tall board with the mouse wheel (wheel pan mode), or move the camera to an action rect.

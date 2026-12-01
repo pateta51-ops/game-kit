@@ -6,7 +6,7 @@ import type { Point, Rect, View, ViewLimits } from "./index.ts";
 export interface BoardViewportHandle {
   readonly view: View;
   fit(): void;
-  focus(rect: Rect): void;
+  focus(rect: Rect): Promise<void>;
 }
 
 export interface BoardViewportProps {
@@ -40,7 +40,7 @@ export function BoardViewport({
   const viewport = useRef<HTMLDivElement>(null);
   const current = useRef(initialView);
   const [view, setView] = useState(initialView);
-  const camera = useRef<{ fit(): void; focus(rect: Rect): void }>(null);
+  const camera = useRef<{ fit(): void; focus(rect: Rect): Promise<void> }>(null);
 
   useImperativeHandle(
     ref,
@@ -49,7 +49,7 @@ export function BoardViewport({
         return current.current;
       },
       fit: () => camera.current?.fit(),
-      focus: (rect) => camera.current?.focus(rect),
+      focus: (rect) => camera.current?.focus(rect) ?? Promise.resolve(),
     }),
     [],
   );
@@ -80,7 +80,13 @@ export function BoardViewport({
     };
     let frame = 0;
     let target: Rect = bounds;
-    const stop = () => win.cancelAnimationFrame(frame);
+    let settle: (() => void) | undefined;
+    const stop = () => {
+      win.cancelAnimationFrame(frame);
+      const done = settle;
+      settle = undefined;
+      done?.();
+    };
     const show = (next: View) => {
       current.current = next;
       setView(next);
@@ -91,11 +97,11 @@ export function BoardViewport({
       target = bounds;
       if (range) show(fitRect(bounds, range));
     };
-    const focus = (rect: Rect) => {
+    const focus = (rect: Rect): Promise<void> => {
       stop();
       target = rect;
       const range = limits();
-      if (!range) return;
+      if (!range) return Promise.resolve();
       const from = current.current;
       const to = fitRect(rect, range);
       const speed = win.matchMedia?.("(prefers-reduced-motion: reduce)").matches
@@ -103,15 +109,19 @@ export function BoardViewport({
         : motionSpeed.current;
       if (speed <= 0) {
         show(to);
-        return;
+        return Promise.resolve();
       }
       const start = win.performance.now();
       function step(now: number) {
         const next = tweenView(from, to, now - start, speed);
         show(clampView(next, range!));
         if (next !== to) frame = win.requestAnimationFrame(step);
+        else stop();
       }
-      frame = win.requestAnimationFrame(step);
+      return new Promise<void>((resolve) => {
+        settle = resolve;
+        frame = win.requestAnimationFrame(step);
+      });
     };
     camera.current = { fit, focus };
 

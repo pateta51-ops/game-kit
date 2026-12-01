@@ -8,7 +8,7 @@ export function Grid() {
   return (
     <main style={{ fontFamily: 'system-ui' }}>
       <button onClick={() => camera.current?.fit()}>Fit board</button>{' '}
-      <button onClick={() => camera.current?.focus([700, 400, 200, 200])}>
+      <button onClick={() => void camera.current?.focus([700, 400, 200, 200])}>
         Focus cell
       </button>{' '}
       <output>{picked ? 'Cell selected' : ''}</output>
