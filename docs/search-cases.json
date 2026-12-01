@@ -831,5 +831,8 @@
   {"q": "scroll page pinned zones", "first": "board-viewport"},
   {"q": "setup field fixed by scenario", "first": "screens"},
   {"q": "scenario narrows a setup choice", "first": "screens"},
-  {"q": "locked setup field with reason", "first": "screens"}
+  {"q": "locked setup field with reason", "first": "screens"},
+  {"q": "mat crop", "first": "player-board"},
+  {"q": "mat offset", "first": "player-board"},
+  {"q": "board image band as mat", "first": "player-board"}
 ]
