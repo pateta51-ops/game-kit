@@ -185,12 +185,21 @@
   :where([data-part='frame']) {
     grid-template-areas: 'tabs top top' 'tabs banner banner' 'tabs main dock';
     grid-template-rows: auto auto minmax(0, 1fr);
-    grid-template-columns: calc(74px + var(--sal, 0px)) minmax(0, 1fr) var(--pm-dock-col, 270px);
+    grid-template-columns: calc(74px + var(--sal, 0px)) minmax(0, 1fr) calc(var(--pm-dock-col, 270px) + var(--sar, 0px));
   }
   :where([data-part='frame'][data-dock='folded']) {
     grid-template-areas: 'tabs top' 'tabs banner' 'tabs main' 'tabs dock';
     grid-template-rows: auto auto minmax(0, 1fr) auto;
     grid-template-columns: calc(74px + var(--sal, 0px)) minmax(0, 1fr);
+  }
+  :where([data-part='frame'] > [data-part='top']) {
+    padding-right: calc(6px + var(--sar, 0px));
+  }
+  :where([data-part='banner'], [data-part='dock']) {
+    padding-right: var(--sar, 0px);
+  }
+  :where([data-part='frame'][data-dock='folded'] [data-part='main']) {
+    padding-right: var(--sar, 0px);
   }
   :where([data-part='tabs']) {
     grid-template-columns: minmax(0, 1fr);
