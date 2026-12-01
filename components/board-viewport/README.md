@@ -45,7 +45,7 @@ import { BoardViewport, type BoardViewportHandle } from '../kit/board-viewport/u
 export function Board() {
   const camera = useRef<BoardViewportHandle>(null);
   return <><button onClick={() => camera.current?.fit()}>Fit</button>
-    <button onClick={() => camera.current?.focus([400, 300, 100, 100])}>Focus</button>
+    <button onClick={() => void camera.current?.focus([400, 300, 100, 100])}>Focus</button>
     <BoardViewport ref={camera} bounds={[0, 0, 1200, 800]} style={{ height: 400 }}>
       <svg width={1200} height={800}><rect x={400} y={300} width={100} height={100} /></svg>
     </BoardViewport></>;
