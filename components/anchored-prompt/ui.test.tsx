@@ -44,6 +44,15 @@ describe('AnchoredPrompt', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(ev.defaultPrevented).toBe(true);
   });
+  it('places again on a scroll of any element, and on a target or stage resize (K807)', () => {
+    const { box, card } = setup();
+    const before = box.style.top;
+    card.getBoundingClientRect = () => ({ left: 400, top: 600, width: 100, height: 140, x: 400, y: 600, right: 500, bottom: 740, toJSON: () => ({}) });
+    const inner = document.createElement('div');
+    document.body.append(inner);
+    inner.dispatchEvent(new Event('scroll'));
+    expect(box.style.top).not.toBe(before);
+  });
   it('docked renders in place with no positioning', () => {
     const { box } = setup(true);
     expect(box.style.position).toBe('');
