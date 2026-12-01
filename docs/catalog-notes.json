@@ -1555,7 +1555,10 @@
       "campaign panel tabs",
       "sheet keyboard ownership",
       "sheet child keys",
-      "sheet Escape ownership"
+      "sheet Escape ownership",
+      "landscape notch right inset",
+      "phone safe area padding",
+      "phone frame landscape"
     ],
     "looks": "A phone-sized layout with one bottom sheet and a second tap to confirm.",
     "visible": true,

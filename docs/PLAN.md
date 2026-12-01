@@ -411,6 +411,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K810 | `tools/game-server`: a per-PC repository location in the untracked `kit.local.json` (`repoRoot` replaces the `C:/projects` prefix of every game's `repo` in `ports.json`; `repos: { <id>: <path> }` names one game's checkout), so `update` and `copyIgnored` work on a PC whose repositories live elsewhere. | S |  | done |
 | K811 | anchored-prompt: a preferred side order (`sides`), re-place on a transform pan (`track` or a re-place handle), and `keepClear` elements the panel never covers. | M |  | done |
 | K813 | board-viewport: `focus(rect)` signals when the move is done (a promise), so games stop polling. | S | Unstoppable | done |
+| K814 | phone-mode: the landscape frame pads the right safe-area inset `--sar` as it does `--sal`. | S | Dieson Crusoe | done |
 
 ## Asked for by the owner
 
