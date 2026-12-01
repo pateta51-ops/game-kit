@@ -580,10 +580,12 @@
     ]
   },
   "card-parts": {
-    "use": "Drawing card faces: the layout as the game's own data (zones, anchors per card type), art with a device cache and decode-ahead, printed text with SVG icons inline, tokens at anchors. Recipe: docs/recipes/card-face-zoom.md.",
+    "use": "Drawing card faces: the layout as the game's own data (zones, anchors per card type), art with a device cache and decode-ahead, printed text with SVG icons inline, tokens at anchors. Recipe: docs/recipes/card-face-zoom.md. A state banner (StateBanner) whose banner size cap limits the letter size.",
     "not": "A fixed face, the game's look, or the zoomed transcription (K203).",
     "title": "Pieces to build a card face",
     "tags": [
+      "banner size cap",
+      "letter size cap",
       "value",
       "icon value",
       "marker",
@@ -2503,10 +2505,13 @@
     "gameSupplies": "The two transcriptions and the item list."
   },
   "tutorial": {
-    "use": "A scripted tutorial on a seed with the lock that allows only the scripted answer.",
+    "use": "A scripted tutorial on a seed with the lock that allows only the scripted answer. Look variable types: each --tut-* variable and its value type (colour, font shorthand, length).",
     "not": "Rules text or free-play hints.",
     "title": "Scripted tutorial on a fixed game",
     "tags": [
+      "heading size",
+      "heading font",
+      "look variable types",
       "tutorial",
       "script",
       "lesson",
