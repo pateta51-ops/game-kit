@@ -59,3 +59,24 @@ describe('anchorAt', () => {
     expect(anchorAt([t], size, area, 8)).toEqual(anchorAt(t, size, area, 8));
   });
 });
+
+describe('anchorAt options (K811)', () => {
+  const t = { x: 400, y: 300, w: 100, h: 140 };
+  it('sides: [right] puts the box right of the target where today picks above', () => {
+    expect(anchorAt(t, size, area, 8).y).toBeLessThan(300);
+    expect(anchorAt(t, size, area, 8, { sides: ['right'] })).toEqual({ x: 508, y: 320 });
+  });
+  it('sides falls through to the next side that fits, then to the default rule', () => {
+    const edge = { x: 900, y: 330, w: 100, h: 140 };
+    const a = anchorAt(edge, size, area, 8, { sides: ['right', 'left'] });
+    expect(a.x).toBe(692);
+    expect(hit(anchorAt(edge, size, area, 8, { sides: ['right'] }), edge)).toBe(false);
+  });
+  it('keepClear moves the box off an element it would cover today', () => {
+    const other = { x: 380, y: 160, w: 140, h: 120 };
+    expect(hit(anchorAt(t, size, area, 8), other)).toBe(true);
+    const a = anchorAt(t, size, area, 8, { keepClear: [other] });
+    expect(hit(a, other)).toBe(false);
+    expect(hit(a, t)).toBe(false);
+  });
+});

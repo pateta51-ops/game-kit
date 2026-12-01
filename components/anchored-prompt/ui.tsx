@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { anchorAt, toStageRect, type Rect } from './anchor.ts';
+import { anchorAt, toStageRect, type Rect, type Side } from './anchor.ts';
 
 export interface AnchoredPromptProps {
   /** The clicked card or piece; a list when the prompt belongs to several zones (placed clear of each). */
@@ -9,6 +9,14 @@ export interface AnchoredPromptProps {
   /** A CSS-scaled fitted stage the box is mounted inside: placing is done in its own units. */
   readonly stage?: () => Element | null;
   readonly gap?: number;
+  /** Preferred side order; the first that fits clear of every target (K811). */
+  readonly sides?: readonly Side[];
+  /** Elements the box never covers, e.g. the other valid targets (K811). */
+  readonly keepClear?: () => readonly Element[];
+  /** Re-place on every animation frame while mounted: the target moves with no scroll or resize, e.g. a CSS-transform pan (K811). */
+  readonly track?: boolean;
+  /** Filled with a function that re-places now (K811). */
+  readonly replaceRef?: { current: (() => void) | null };
   /** The phone: no positioning, children render in place (put it in phone-mode's dock). */
   readonly docked?: boolean;
   /** Esc, or a click outside the box. */
@@ -42,7 +50,7 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
     const loc = (r: Rect): Rect => (org ? toStageRect(r, org, { x: kx, y: ky }) : r);
     const a = q.area?.();
     const area = a ? loc(rectOf(a)) : st && sr ? loc({ x: sr.left + st.clientLeft * kx, y: sr.top + st.clientTop * ky, w: st.clientWidth * kx, h: st.clientHeight * ky }) : { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
-    const at = anchorAt(t.map((e) => loc(rectOf(e))), { w: el.offsetWidth, h: el.offsetHeight }, area, q.gap);
+    const at = anchorAt(t.map((e) => loc(rectOf(e))), { w: el.offsetWidth, h: el.offsetHeight }, area, q.gap, { sides: q.sides, keepClear: q.keepClear?.().map(rectOf).map(loc) });
     el.style.left = `${String(at.x)}px`;
     el.style.top = `${String(at.y)}px`;
   };
@@ -67,6 +75,18 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
       window.removeEventListener('scroll', place, true);
     };
   }, []);
+  useEffect(() => {
+    const r = props.current.replaceRef;
+    if (r) r.current = place;
+    return () => { if (r) r.current = null; };
+  }, [p.replaceRef]);
+  useEffect(() => {
+    if (p.track !== true) return;
+    let id = 0;
+    const tick = (): void => { place(); id = requestAnimationFrame(tick); };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [p.track]);
   useEffect(() => {
     const key = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
