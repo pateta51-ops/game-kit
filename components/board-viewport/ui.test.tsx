@@ -41,7 +41,7 @@ function board(speed = 0, wheel?: "pan") {
 
 it("allows a short drag to click a piece and suppresses the click after a pan", () => {
   const { ref, piece, click } = board();
-  act(() => ref.current?.focus([100, 50, 100, 50]));
+  act(() => { void ref.current?.focus([100, 50, 100, 50]); });
   const down = { pointerId: 1, button: 0, clientX: 50, clientY: 50 };
   fireEvent.pointerDown(piece, down);
   fireEvent.pointerMove(piece, { ...down, clientX: 53 });
@@ -97,13 +97,13 @@ it("animates focus from the current view and fits immediately", () => {
     frames.push(callback),
   );
   const { ref } = board(1);
-  act(() => ref.current?.focus([100, 50, 100, 50]));
+  act(() => { void ref.current?.focus([100, 50, 100, 50]); });
   expect(ref.current?.view.scale).toBe(0.5);
   act(() => frames.shift()!(275));
   expect(ref.current?.view.scale).toBe(1.25);
   act(() => frames.shift()!(450));
   expect(ref.current?.view.scale).toBe(2);
-  act(() => ref.current?.fit());
+  act(() => { void ref.current?.fit(); });
   expect(ref.current?.view.scale).toBe(0.5);
 });
 
@@ -163,8 +163,8 @@ it("K709 wheel pan: the wheel moves y and keeps the scale, shift or deltaX moves
   };
   const tall = (wheel?: "pan") => {
     const b = board(0, wheel);
-    act(() => b.ref.current?.focus([0, 0, 200, 200]));
-    act(() => b.ref.current?.focus([0, 0, 100, 50]));
+    act(() => { void b.ref.current?.focus([0, 0, 200, 200]); });
+    act(() => { void b.ref.current?.focus([0, 0, 100, 50]); });
     return b;
   };
   const { root, ref } = tall("pan");
@@ -195,7 +195,7 @@ it("K709 wheel pan: the wheel moves y and keeps the scale, shift or deltaX moves
 
 it("K709 wheel pan clamps at each board edge and shift keeps a real deltaX and deltaY", () => {
   const { root, ref } = board(0, "pan");
-  act(() => ref.current?.focus([0, 0, 100, 50]));
+  act(() => { void ref.current?.focus([0, 0, 100, 50]); });
   const send = (init: WheelEventInit) => fireEvent(root, new WheelEvent("wheel", { cancelable: true, clientX: 80, clientY: 30, ...init }));
   const start = { ...ref.current!.view };
   expect(start.scale).toBe(2);
@@ -211,4 +211,47 @@ it("K709 wheel pan clamps at each board edge and shift keeps a real deltaX and d
   expect(ref.current!.view.x).toBe(-7);
   expect(ref.current!.view.y).toBe(-4);
   expect(ref.current!.view.scale).toBe(2);
+});
+
+it("focus resolves when the eased move ends, not before (K813)", async () => {
+  vi.useFakeTimers();
+  try {
+    const { ref } = board(1);
+    let done = false;
+    const p = ref.current!.focus([100, 50, 100, 50]).then(() => (done = true));
+    await vi.advanceTimersByTimeAsync(200);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(300);
+    await p;
+    expect(done).toBe(true);
+    expect(ref.current!.view.x).toBe(-200);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("focus resolves at once with speed 0 (K813)", async () => {
+  const { ref } = board(0);
+  await expect(ref.current!.focus([100, 50, 100, 50])).resolves.toBeUndefined();
+});
+
+it("an interrupted focus resolves: newer focus and user wheel (K813)", async () => {
+  vi.useFakeTimers();
+  try {
+    const { ref, root } = board(1);
+    let a = false;
+    let b = false;
+    const first = ref.current!.focus([100, 50, 100, 50]).then(() => (a = true));
+    await vi.advanceTimersByTimeAsync(50);
+    expect(a).toBe(false);
+    const second = ref.current!.focus([0, 0, 100, 50]).then(() => (b = true));
+    await first;
+    expect(a).toBe(true);
+    expect(b).toBe(false);
+    fireEvent.wheel(root, { deltaY: -100 });
+    await second;
+    expect(b).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
 });
