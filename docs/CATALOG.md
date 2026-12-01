@@ -1441,7 +1441,7 @@ A mat with named zones from a layout: each zone fits its cards (largest size, tw
 - **Words:** player, mat, board, zones, cards, fit, tableau, crop, offset, band, image
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The layout of zones and the cards in each.
-- **Use it when:** A mat with named zones from a layout: each zone fits its cards (largest size, two rows, a fan below the readable minimum) and is a motion anchor; the mat can crop one band of a board image and offset; a pure plan plus a React board with slots the game fills.
+- **Use it when:** A mat with named zones from a layout: each zone fits its cards (largest size, two rows, a fan below the readable minimum) and is a motion anchor; the mat can show one band (crop) of a board image as the mat, and offset; a pure plan plus a React board with slots the game fills.
 - **Not for:** Where zones sit (the game's layout), card faces, tucked attachments (K245), piles.
 - **Key exports:** `layRow`, `fitZone`, `planBoard`, `handSink`, `DEFAULT_GAP`, `DEFAULT_MIN_CARD_WIDTH`, `Size`, `Rect`, `RowFit`, `Placed`, `ZonePlan`, `BoardPlanOpts`
 - **Needs:** [`card-zones`](#card-zones), [`board-layout`](#board-layout), [`card-attachments`](#card-attachments)
