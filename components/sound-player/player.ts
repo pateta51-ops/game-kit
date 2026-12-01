@@ -33,6 +33,8 @@ export interface MusicDef {
   fadeMs?: number;
   /** A state sounds at least this long before the next one starts. */
   holdMs?: number;
+  stateHoldMs?: Record<string, number>;
+  holdExempt?: string[];
   /** Layer name to file: loops of equal length. */
   layers: Readonly<Record<string, string>>;
   /** State name to the gain (0 to 1) of each layer it has. */
@@ -529,8 +531,8 @@ export function createSoundPlayer(o: SoundPlayerOptions): SoundPlayer {
     let layers: Map<string, Fader> | null = null;
     let epoch = 0;
     let starting = false;
-    let held: { at: number } | null = null;
-    let pending: { at: number } | null = null;
+    let held: { at: number; name: string | null } | null = null;
+    let pending: { at: number; name: string | null } | null = null;
     let asked: string | null | undefined;
     const tunes = new Map<string, AudioBuffer>();
     let once: { f: Fader; src: AudioBufferSourceNode; at: number; off: number; name: string } | null = null;
@@ -541,13 +543,13 @@ export function createSoundPlayer(o: SoundPlayerOptions): SoundPlayer {
       const now = ctx.currentTime;
       if (pending && pending.at <= now) held = pending;
       let at = now;
-      if (held) at = epoch + Math.ceil((Math.max(now, held.at + (m.holdMs ?? 0) / 1000) - epoch) / bar - 1e-6) * bar;
+      if (held) at = epoch + Math.ceil((Math.max(now, held.at + (wantState !== null && m.holdExempt?.includes(wantState) ? 0 : ((held.name === null ? undefined : m.stateHoldMs?.[held.name]) ?? m.holdMs ?? 0)) / 1000) - epoch) / bar - 1e-6) * bar;
       if (wantState !== null && m.states[wantState] === undefined && m.once?.[wantState] === undefined) warn(`music state ${wantState}`, 'not in the table');
       const gains = wantState === null ? {} : (m.states[wantState] ?? {});
       const fade = (wantState === null ? undefined : m.stateFadeMs?.[wantState]) ?? fadeMs;
       for (const [k, f] of layers) f.ramp(clamp01(gains[k] ?? 0), at, fade);
-      if (held) pending = { at };
-      else held = { at };
+      if (held) pending = { at, name: wantState };
+      else held = { at, name: wantState };
       if (once) {
         const len = tunes.get(once.name)?.duration ?? 0;
         if (wantState !== null && wantState !== once.name && m.interludes?.includes(wantState) && !m.interludes.includes(once.name) && once.at < at && at - once.at + once.off < len) shelf = { name: once.name, pos: at - once.at + once.off };

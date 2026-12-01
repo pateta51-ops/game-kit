@@ -2221,7 +2221,11 @@
       "intensity layers",
       "adaptive music",
       "game state",
-      "music state machine"
+      "music state machine",
+      "music state minimum hold",
+      "hold music per state",
+      "music state skips hold",
+      "stinger skips hold"
     ],
     "visible": false,
     "release": 1.2,

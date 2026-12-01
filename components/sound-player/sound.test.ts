@@ -310,6 +310,35 @@ describe('sound-player: music', () => {
     expect(ctx.heard(loop('long-pad.ogg'), at + 2 * BAR + 2)).toBeCloseTo(0);
   });
 
+  describe('K806 per-state hold', () => {
+    const run = async (music: Partial<NonNullable<SoundTable['music']>>, to: string) => {
+      const { ctx, player, loop } = await start({ table: { ...table, music: { ...table.music!, holdMs: 0, ...music } } });
+      player.setState('calm');
+      await tick();
+      const epoch = loop('long-lead.ogg').startedAt!;
+      ctx.currentTime = epoch + 5;
+      player.setState(to);
+      const drums = loop('long-drums.ogg');
+      return { epoch, started: (at: number) => ctx.heard(drums, at + 1) > 0.4 && ctx.heard(drums, at - 0.01) < 0.01 };
+    };
+    it('(a) stateHoldMs of the state left delays the next to the first bar line at or after it', async () => {
+      const r = await run({ stateHoldMs: { calm: 20000 } }, 'tense');
+      expect(r.started(r.epoch + 8 * BAR)).toBe(true);
+    });
+    it('(b) holdExempt skips the hold, still on the next bar line', async () => {
+      const r = await run({ holdMs: 20000, stateHoldMs: { calm: 20000 }, holdExempt: ['tense'] }, 'tense');
+      expect(r.started(r.epoch + 2 * BAR)).toBe(true);
+    });
+    it('(c) a state not in stateHoldMs uses holdMs', async () => {
+      const r = await run({ holdMs: 12000, stateHoldMs: { other: 1000 } }, 'tense');
+      expect(r.started(r.epoch + 5 * BAR)).toBe(true);
+    });
+    it('(d) no new fields: as before', async () => {
+      const r = await run({}, 'tense');
+      expect(r.started(r.epoch + 2 * BAR)).toBe(true);
+    });
+  });
+
   it('a state asked for before the first tap starts after it', async () => {
     const ctx = new FakeAudioContext();
     const player = createSoundPlayer({ table, context: () => ctx as unknown as AudioContext, fetch: fakeFetch().fetch });
