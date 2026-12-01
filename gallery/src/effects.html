@@ -158,6 +158,8 @@ FX.registerEffect(verbs, 'pileLift', ({ el: e, call }) => {
 });
 FX.registerEffect(verbs, 'startPulse', ({ el: e }) => FX.startPulse(e, {}, { speed: factor() }));
 FX.registerEffect(verbs, 'startIdle', ({ el: e }) => FX.startIdle(e, { kind: 'bob' }, { speed: factor() }));
+FX.registerEffect(verbs, 'startSweep', ({ el: e }) => FX.startSweep(e, {}, { speed: factor() }));
+FX.registerEffect(verbs, 'startFlicker', ({ el: e }) => FX.startFlicker(e, {}, { speed: factor() }));
 FX.registerEffect(verbs, 'countUp', ({ el: e }) => FX.countUp({ value: 12, speed: factor, show: (v) => { e.textContent = String(Math.round(v)); } }));
 FX.registerEffect(verbs, 'shakeAt', ({ call, run }) => {
   const { world } = tileOf(run);

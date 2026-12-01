@@ -6776,6 +6776,137 @@
   }
  },
  {
+  "id": "startSweep",
+  "was": [],
+  "title": "Sweeps a light band over a live element",
+  "looks": "A band of light crosses a page element again and again until the game stops it.",
+  "notThis": [
+   {
+    "id": "light-sweep",
+    "diff": "once, inside a beat"
+   }
+  ],
+  "pairs": [
+   "startFlicker"
+  ],
+  "use": "A card or button shines while it waits, outside any beat.",
+  "tags": [
+   "sweep",
+   "shine",
+   "shimmer",
+   "loop",
+   "glint"
+  ],
+  "group": "loops",
+  "ends": "as-started",
+  "needs": "one thing",
+  "ms": 1500,
+  "impactMs": null,
+  "fits": "rare",
+  "draws": {
+   "by": [
+    "elements"
+   ],
+   "phoneSafe": true
+  },
+  "options": {
+   "period": 1500,
+   "angle": "none",
+   "bandWidth": "none",
+   "colour": "none"
+  },
+  "since": "untagged",
+  "usedBy": [],
+  "demo": {
+   "id": "demo-startSweep",
+   "stage": "demo",
+   "maxMs": 1500,
+   "actors": [
+    {
+     "id": "A",
+     "at": "a"
+    },
+    {
+     "id": "B",
+     "at": "b"
+    }
+   ],
+   "steps": [
+    {
+     "t": 0,
+     "dur": 1500,
+     "actor": "A",
+     "do": "startSweep"
+    }
+   ]
+  }
+ },
+ {
+  "id": "startFlicker",
+  "was": [],
+  "title": "Flickers a live element until stopped",
+  "looks": "A colour flashes on and off over a page element until the game stops it.",
+  "notThis": [
+   {
+    "id": "flicker",
+    "diff": "a few times, inside a beat"
+   }
+  ],
+  "pairs": [
+   "startSweep"
+  ],
+  "use": "A piece stays unstable or warned, outside any beat.",
+  "tags": [
+   "flicker",
+   "blink",
+   "warning",
+   "loop",
+   "unstable"
+  ],
+  "group": "loops",
+  "ends": "as-started",
+  "needs": "one thing",
+  "ms": 1000,
+  "impactMs": null,
+  "fits": "rare",
+  "draws": {
+   "by": [
+    "elements"
+   ],
+   "phoneSafe": true
+  },
+  "options": {
+   "period": 1000,
+   "times": "none",
+   "colour": "none"
+  },
+  "since": "untagged",
+  "usedBy": [],
+  "demo": {
+   "id": "demo-startFlicker",
+   "stage": "demo",
+   "maxMs": 1000,
+   "actors": [
+    {
+     "id": "A",
+     "at": "a"
+    },
+    {
+     "id": "B",
+     "at": "b"
+    }
+   ],
+   "steps": [
+    {
+     "t": 0,
+     "dur": 1000,
+     "actor": "A",
+     "do": "startFlicker"
+    }
+   ]
+  }
+ },
+ {
   "id": "countUp",
   "was": [],
   "title": "Counts a number up in the game's text",

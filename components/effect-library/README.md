@@ -120,6 +120,8 @@ See [Effects by group](#effects-by-group) for available effects and variants, an
 - `drawPlasmaOrb`: Draws a crackling orb of energy
 - `startPulse`: Pulses a live element until stopped
 - `startIdle`: Keeps a live element bobbing or orbiting
+- `startSweep`: Sweeps a light band over a live element
+- `startFlicker`: Flickers a live element until stopped
 
 **camera**
 
@@ -370,7 +372,7 @@ The [combat lab](fake/retrofit/index.html?combat) shows the six verbs. Coordinat
 - `idle` takes `kind: 'bob' | 'breathe' | 'orbit'`. Bob sets the midpoint to `rise` pixels up (8 by default). Breathe varies opacity by default. Both accept pulse settings with a 2400 ms default period. Orbit draws on a canvas at the top of a positioned target and defaults to 2200 ms.
 - `orbit` settings use pixels at `referenceWidth` and scale with the target's width when supplied. Set `radii` (x and y), `centerY` (offset from the top), `phaseMs`, `count`, `size` and `alpha` (back and front values), `twinkle` (base, amplitude, ms per radian, phase step per star), and `spin` (rotation as a multiple of the orbit angle). `track` and `trackWidth` style the ellipse. `rgb` and `glowRgb` are comma-separated RGB channels.
 - Optional orbit settings add `crackle: { period, at, duration, margin?, arc?, sparkColour? }` for a seeded burst of arcs and sparks on each cycle, in milliseconds. Set `copySaturation` to overlay a decorative filtered copy, `jitter` to move that copy horizontally during each burst, and `popMs` for a one-time star entrance. Omit these settings to disable them. The margin and jitter use the same units as the orbit radii.
-- Beat loops run for the step's `dur` and cancel on skip. `target` optionally selects a descendant of the clone, and `signal` lets the game stop the loop early. For a live element, `startPulse(el, settings, { speed, signal })` and `startIdle(el, settings, { speed, signal })` return stop functions. Stopping removes the animation and any canvas. Reduced motion and `'instant'` keep the game's still state.
+- Beat loops run for the step's `dur` and cancel on skip. `target` optionally selects a descendant of the clone, and `signal` lets the game stop the loop early. For a live element, `startPulse(el, settings, { speed, signal })` and `startIdle(el, settings, { speed, signal })` return stop functions. K812: `startSweep(el, sheenSettings, state)` (the `light-sweep` band) and `startFlicker(el, flickerSettings, state)` (the `flicker` overlay or `buzz`) loop the same way until stopped; `period` is the cycle in ms (1500, 1000), `state.speed` 0, reduced motion or an aborted `signal` starts nothing and the stop does nothing; stopping removes the band or overlay. Stopping removes the animation and any canvas. Reduced motion and `'instant'` keep the game's still state.
 
 ### Text, line, reticle and debris settings
 
