@@ -409,6 +409,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K740 | llm-playtester: claude-haiku-5-5 price (with the over-100K-token rate) so --model claude-haiku-5-5 no longer throws "No price for model" | S |  | done |
 | K785 | finish: a batch's Must use orders are read from the game's committed build plan (the batch named by the branch), merged with the PR body's; a FAIL with package.json kit.rules 2 or more, a warning below | S |  | done |
 | K810 | `tools/game-server`: a per-PC repository location in the untracked `kit.local.json` (`repoRoot` replaces the `C:/projects` prefix of every game's `repo` in `ports.json`; `repos: { <id>: <path> }` names one game's checkout), so `update` and `copyIgnored` work on a PC whose repositories live elsewhere. | S |  | done |
+| K811 | anchored-prompt: a preferred side order (`sides`), re-place on a transform pan (`track` or a re-place handle), and `keepClear` elements the panel never covers. | M |  | done |
 
 ## Asked for by the owner
 
