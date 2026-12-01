@@ -19,7 +19,7 @@ Components: [`screens`](../../components/screens/README.md), [`saves`](../../com
 
 **Menu and set-up** ([`screens`](../../components/screens/README.md))
 1. A `SetupSpec` as data (seat kinds, scenarios, difficulties); `defaultSetup(spec)` is the first value, `validateSetup` lists failing fields.
-2. `<MainMenu entries onSelect>` and `<SetupForm spec onStart>`; `onStart` gets a valid set-up only. Start the game from it in the store (the reference game's `startGame`).
+2. `<MainMenu entries onSelect>` and `<SetupForm spec onStart>`; `onStart` gets a valid set-up only. A field a scenario fixes or narrows: `SetupSpec.locks` (the form fits every change with `fitSetup` and shows the reason); call `fitSetup` on a set-up you build yourself. Start the game from it in the store (the reference game's `startGame`).
 3. A campaign keeps its log beside the save: [game-systems.md](game-systems.md#campaign).
 
 **Screen states** that are not engine state (dialogs, sheets) are explicit machines (`defineMachine`), not scattered flags.
