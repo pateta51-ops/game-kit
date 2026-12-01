@@ -20,14 +20,15 @@ export const CardMenu = ({ card, stage, close }: { card: HTMLElement | null; sta
 );
 ```
 
-`<AnchoredPrompt target area? stage? gap? docked? onDismiss? className?>{children}</AnchoredPrompt>`. The children are yours (prompt-host `OptionList` / `OptionButton`s, or anything). It measures its own size and the target's rect, places itself beside the target inside `area` (default: the stage when `stage` is given, else the window), and re-places itself on every render, on window resize and when its own size changes. Esc, or a pointer press outside both the box and the target, calls `onDismiss` (a press on the target is the game's own toggle).
+`<AnchoredPrompt target area? stage? gap? docked? onDismiss? className?>{children}</AnchoredPrompt>`. The children are yours (prompt-host `OptionList` / `OptionButton`s, or anything). It measures its own size and the target's rect, places itself beside the target inside `area` (default: the stage when `stage` is given, else the window), and re-places itself on every render, on window resize when its own size, the target's or the stage's changes, and on a scroll of anything (a capture `scroll` listener on window, so a panned board-viewport counts). Esc (skipped when another owner already called `preventDefault` on it; the box calls it when it dismisses), or a pointer press outside both the box and the target, calls `onDismiss` (a press on the target is the game's own toggle).
 
-- No stage: `position: fixed`, window coordinates. With `stage`: mount it inside the stage element (which must be a positioned element, e.g. `position: relative`); it is `position: absolute` and every rect (target, area) is converted into the stage's units with `toStageRect(rect, stageRect, scale)`, the scale measured per axis as `TutorialHighlight` does.
-- `anchorAt(targetRect, size, areaRect, gap = 8)` is the pure placing step (a wrapper of `placePanel` for one target); `toStageRect` is pure too. Both are tested without a DOM.
+- No stage: `position: fixed`, window coordinates. With `stage`: mount it inside the stage element (which must be a positioned element, e.g. `position: relative`); it is `position: absolute`, placed against its `offsetParent` (rect plus `clientLeft`/`clientTop`, divided by the stage scale; a positioned zone inside the stage works), and every rect (target, area) is converted into the stage's units with `toStageRect(rect, stageRect, scale)`, the scale measured per axis as `TutorialHighlight` does.
+- `anchorAt(targetRect, size, areaRect, gap = 8)` is the pure placing step (a wrapper of `placePanel` for one target: never on the target; when no side fits inside the area it goes outside the area, on the side that leaves it least); `toStageRect` is pure too. Both are tested without a DOM.
 - Unstyled: the game gives the box its look (`className`, CSS variables). No arrow or leader.
 
 ## Rules for agents
 
+- You must expect Esc to be ignored when something earlier (modal-dialog, a Sheet, `useBoardPick`) already called `preventDefault` on it.
 - You must place the box with this component (or `anchorAt`); never with your own offset math, and never with CSS that puts it over the target.
 - You must pass `stage` when the box sits inside a CSS-scaled fitted stage, and mount it inside that stage; without it the placement is in window units and is wrong when scaled.
 - You must use phone-mode's dock on a phone: pass `docked` (the game decides). Docked does no positioning, no outside-click dismiss (Esc still calls `onDismiss`) and renders the children in place; put it in the dock.

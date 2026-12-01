@@ -471,6 +471,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K802 | `player-board`: `matRect` draws one band of a printed board image as the mat; `matInset` offsets the mat inside its box. | S | owner (1 Dec 2026) | done |
 | K803 | `prompt-host` `PickOptions`: `readout(option, prompt)` previews the picked option, as `PickAmount` does (K305). | S | owner (1 Dec 2026) | done |
 | K804 | Guides: prompts.md leads to `anchored-prompt`; saves-settings-frame.md leads to `SetupSpec.locks` and `fitSetup`. | S | owner (1 Dec 2026) | done |
+| K807 | `anchored-prompt`: README example type-checked; never placed on the target; Esc yields to an owner that handled it; re-placed on scroll and target or stage resize; stage-mode offsets from its offsetParent. | S |  | done |
 
 ## Candidates
 
