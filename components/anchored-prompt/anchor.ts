@@ -25,17 +25,17 @@ export interface AnchorOptions {
 export function anchorAt(targetRect: Rect | readonly Rect[], size: { readonly w: number; readonly h: number }, areaRect: Rect, gap = 8, opts?: AnchorOptions): { x: number; y: number } {
   const own: readonly Rect[] = Array.isArray(targetRect) ? (targetRect as readonly Rect[]) : [targetRect as Rect];
   const rs: readonly Rect[] = [...own, ...(opts?.keepClear ?? [])];
-  if (own.length > 0 && (opts?.sides?.length || opts?.keepClear?.length)) {
+  if (own.length > 0 && opts?.sides?.length) {
     const u = union(own), clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, Math.max(lo, hi)));
     const cx = clamp(u.x + u.w / 2 - size.w / 2, areaRect.x, areaRect.x + areaRect.w - size.w), cy = clamp(u.y + u.h / 2 - size.h / 2, areaRect.y, areaRect.y + areaRect.h - size.h);
     const at: Record<Side, { x: number; y: number }> = { above: { x: cx, y: u.y - gap - size.h }, below: { x: cx, y: u.y + u.h + gap }, right: { x: u.x + u.w + gap, y: cy }, left: { x: u.x - gap - size.w, y: cy } };
     const ok = (q: { x: number; y: number }): boolean => q.x >= areaRect.x && q.y >= areaRect.y && q.x + size.w <= areaRect.x + areaRect.w && q.y + size.h <= areaRect.y + areaRect.h && !rs.some((t) => q.x < t.x + t.w && q.x + size.w > t.x && q.y < t.y + t.h && q.y + size.h > t.y);
-    const hit = (opts?.sides ?? []).concat(['above', 'below', 'right', 'left']).map((k) => at[k]).find(ok);
+    const hit = opts.sides.map((k) => at[k]).find(ok);
     if (hit) return hit;
   }
   const p = placePanel(rs, size, areaRect, gap);
-  if (rs.length === 0 || !rs.some((t) => p.x < t.x + t.w && p.x + size.w > t.x && p.y < t.y + t.h && p.y + size.h > t.y)) return p;
-  const t = rs.length === 1 ? rs[0]! : union(rs);
+  if (own.length === 0 || !own.some((t) => p.x < t.x + t.w && p.x + size.w > t.x && p.y < t.y + t.h && p.y + size.h > t.y)) return p;
+  const t = own.length === 1 ? own[0]! : union(own);
   const cx = Math.min(Math.max(t.x + t.w / 2 - size.w / 2, areaRect.x), Math.max(areaRect.x, areaRect.x + areaRect.w - size.w));
   const cy = Math.min(Math.max(t.y + t.h / 2 - size.h / 2, areaRect.y), Math.max(areaRect.y, areaRect.y + areaRect.h - size.h));
   const out = (x: number, y: number): number => Math.max(0, areaRect.x - x) + Math.max(0, x + size.w - areaRect.x - areaRect.w) + Math.max(0, areaRect.y - y) + Math.max(0, y + size.h - areaRect.y - areaRect.h);

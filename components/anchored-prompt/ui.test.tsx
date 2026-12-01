@@ -145,9 +145,16 @@ describe('AnchoredPrompt', () => {
     expect(box.style.top).not.toBe(before);
     const mid = box.style.top;
     top = 100;
+    r.rerender(<AnchoredPrompt target={() => card} track={false} replaceRef={ref}><button>Play</button></AnchoredPrompt>);
+    q = q.filter((f) => f.toString() !== '() => {}');
+    frame();
+    expect(q.length).toBe(0);
+    expect(box.style.top).toBe(mid);
+    r.rerender(<AnchoredPrompt target={() => card} track replaceRef={ref}><button>Play</button></AnchoredPrompt>);
+    expect(q.length).toBe(1);
     r.unmount();
     frame();
-    expect(box.style.top).toBe(mid);
+    expect(q.length).toBe(0);
     expect(ref.current).toBeNull();
     vi.unstubAllGlobals();
   });
@@ -175,5 +182,19 @@ describe('AnchoredPrompt', () => {
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', hd);
     const box = r.container.querySelector<HTMLElement>('[data-part=anchored-prompt]')!;
     expect(parseFloat(box.style.left)).toBeGreaterThanOrEqual(508);
+  });
+  it('keepClear alone moves the box off the other element (K811)', () => {
+    const mk = (l: number, t: number, w: number, h: number) => { const e = document.createElement('div'); document.body.append(e); e.getBoundingClientRect = () => ({ left: l, top: t, width: w, height: h, x: l, y: t, right: l + w, bottom: t + h, toJSON: () => ({}) }); return e; };
+    const card = mk(400, 300, 100, 140), other = mk(380, 160, 140, 120);
+    const wd = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!, hd = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 150 });
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 100 });
+    const place = (kc: boolean) => { const r = render(<AnchoredPrompt target={() => card} keepClear={kc ? () => [other] : undefined}><button>Go</button></AnchoredPrompt>); const b = r.container.querySelector<HTMLElement>('[data-part=anchored-prompt]')!; const o = { x: parseFloat(b.style.left), y: parseFloat(b.style.top) }; r.unmount(); return o; };
+    const without = place(false), withKc = place(true);
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', wd);
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', hd);
+    const hits = (a: { x: number; y: number }) => a.x < 520 && a.x + 150 > 380 && a.y < 280 && a.y + 100 > 160;
+    expect(hits(without)).toBe(true);
+    expect(hits(withKc)).toBe(false);
   });
 });
