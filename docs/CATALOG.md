@@ -901,12 +901,12 @@ Director-spec DOM and canvas effects for the motion frame.
 
 - **Also called:** Visual effects for cards and pieces
 - **Looks like:** A set of motions and effects: moving, flipping, fading, sparks, glows and screen layers.
-- **Words:** effects, animation, particles, flip, move, fade, glow, screen, release-1.1, hideSourceUntil, keep the real piece visible until takeoff, hide source when its actor starts, skipped animation leaves source visible
+- **Words:** effects, animation, particles, flip, move, fade, glow, screen, release-1.1, hideSourceUntil, looping light sweep, flicker loop until stopped, repeating shine effect, keep the real piece visible until takeoff, hide source when its actor starts, skipped animation leaves source visible
 - **Release:** 1.1; seen on screen
 - **The game supplies:** The motion specs and the elements to move.
 - **Use it when:** Release 1.1 visual effects: registered effects listed in the component README, plus particles, ambience, canvas layers and an opt-in logo glitch. Per-actor source visibility follows actual playback.
 - **Not for:** Deciding which effect plays (the game's motion specs and motion-frame).
-- **Key exports:** `startPulse`, `startIdle`, `registerGlEffect`, `crumpleStill`, `MISSION_SHINE`, `MISSION_MS`, `missionSparks`, `decorativeCopy`, `endOnFinished`, `flushEnds`, `place`, `createEffectLayer`, `registerEffect`, `BUILT_IN`, and 156 more
+- **Key exports:** `startPulse`, `startSweep`, `startFlicker`, `startIdle`, `registerGlEffect`, `crumpleStill`, `MISSION_SHINE`, `MISSION_MS`, `missionSparks`, `decorativeCopy`, `endOnFinished`, `flushEnds`, `place`, `createEffectLayer`, and 158 more
 - **Hook:** hideSource + hideParts: choose beat-start or actual actor-start hiding, optionally for selected descendants; restore the source when the run ends
 - **Needs:** [`motion-frame`](#motion-frame), [`board-registry`](#board-registry)
 - **Came from:** stcc

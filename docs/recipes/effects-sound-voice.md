@@ -9,6 +9,7 @@ Components: [`motion-frame`](../../components/motion-frame/README.md) plays the 
 3. `speed` honours reduced motion (`withReducedMotion`) and automation (`withAutomationOff`). `paced-view` shows an answer's events one step at a time.
 4. Import `movements` from `effect-library` to get piece moves between two registries.
 5. `token-flights`: tokens (coins, damage, discs) that moved between two views fly there; a ledger draws each in one place at a time.
+7. A shine or flicker that repeats on a live element until the game stops it (outside a beat): `startSweep` and `startFlicker` in `effect-library`, each returns a stop function.
 6. `target-arrow`: the curved arrow from the asking card to the pointer that snaps to a target, collapses into it and hits; `strikes.hold` makes token-flights wait for the hit.
 
 6. `token-bag`: a bag with its count; the draw is a 2D flight from `[data-bag]` or a 3D shake-and-draw (three.js loaded lazily, falls back to 2D); the engine has drawn already.

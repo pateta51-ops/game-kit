@@ -1110,6 +1110,9 @@
       "screen",
       "release-1.1",
       "hideSourceUntil",
+      "looping light sweep",
+      "flicker loop until stopped",
+      "repeating shine effect",
       "keep the real piece visible until takeoff",
       "hide source when its actor starts",
       "skipped animation leaves source visible"
