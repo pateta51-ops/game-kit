@@ -420,6 +420,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K820 | Glossary text can link each entry only at its first occurrence in a text or across an ordered block. | S | Unstoppable | done |
 | K821 | Catalogue searches find card availability marks, card text previews and glossary popover styling and placement. | S | kit search misses | done |
 | K822 | The glossary lookup (EntryBody, LookupHost) can link each entry only at its first occurrence across its summary and body. | S | Unstoppable | done |
+| K823 | board-viewport: `hold({ keepOnInput: true })` keeps a queued camera move through wheel, pinch and drag input. | S | Unstoppable | done |
 
 ## Asked for by the owner
 
