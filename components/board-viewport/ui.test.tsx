@@ -286,3 +286,32 @@ it("focus resolves on unmount, on fit() mid-move and on a resize refit mid-move 
     vi.useRealTimers();
   }
 });
+
+it("hold: a focus waits, the last runs on the last release, release counts once (K817)", async () => {
+  const { ref } = board();
+  const x0 = ref.current!.view.x;
+  const a = ref.current!.hold();
+  const b = ref.current!.hold();
+  void ref.current!.focus([0, 0, 100, 50]);
+  const last = ref.current!.focus([100, 50, 100, 50]);
+  expect(ref.current!.view.x).toBe(x0);
+  a(); a();
+  expect(ref.current!.view.x).toBe(x0);
+  await act(async () => { b(); await last; });
+  expect(ref.current!.view.x).toBe(-200);
+});
+
+it("hold survives a re-render and unmount clears it (K817)", async () => {
+  const { ref, rerender, unmount } = board();
+  const release = ref.current!.hold();
+  rerender(<BoardViewport ref={ref} bounds={[0, 0, 400, 200]} speed={0}><b /></BoardViewport>);
+  const x0 = ref.current!.view.x;
+  void ref.current!.focus([100, 50, 100, 50]);
+  expect(ref.current!.view.x).toBe(x0);
+  await act(async () => { release(); });
+  expect(ref.current!.view.x).toBe(-200);
+  ref.current!.hold();
+  const p = ref.current!.focus([0, 0, 100, 50]);
+  unmount();
+  await p;
+});

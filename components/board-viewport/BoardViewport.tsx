@@ -1,4 +1,4 @@
-import { useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode, Ref } from "react";
 import { clampView, fitRect, tweenView, zoomAbout } from "./index.ts";
 import type { Point, Rect, View, ViewLimits } from "./index.ts";
@@ -7,6 +7,7 @@ export interface BoardViewportHandle {
   readonly view: View;
   fit(): void;
   focus(rect: Rect): Promise<void>;
+  hold(): () => void;
 }
 
 export interface BoardViewportProps {
@@ -40,7 +41,21 @@ export function BoardViewport({
   const viewport = useRef<HTMLDivElement>(null);
   const current = useRef(initialView);
   const [view, setView] = useState(initialView);
-  const camera = useRef<{ fit(): void; focus(rect: Rect): Promise<void> }>(null);
+  const camera = useRef<{ fit(): void; focus(rect: Rect): Promise<void>; refit(): void }>(null);
+  const holds = useRef(new Set<object>());
+  const pending = useRef<{ run(): Promise<void>; end(): void } | null>(null);
+  const defer = (run: () => Promise<void>) => {
+    pending.current?.end();
+    return new Promise<void>((end) => {
+      pending.current = { run, end };
+    });
+  };
+  const clearHolds = () => {
+    holds.current.clear();
+    pending.current?.end();
+    pending.current = null;
+  };
+  useEffect(() => clearHolds, []);
 
   useImperativeHandle(
     ref,
@@ -48,8 +63,24 @@ export function BoardViewport({
       get view() {
         return current.current;
       },
-      fit: () => camera.current?.fit(),
-      focus: (rect) => camera.current?.focus(rect) ?? Promise.resolve(),
+      fit: () => {
+        if (!holds.current.size) return camera.current?.fit();
+        void defer(() => { camera.current?.fit(); return Promise.resolve(); });
+      },
+      focus: (rect) =>
+        holds.current.size
+          ? defer(() => camera.current?.focus(rect) ?? Promise.resolve())
+          : camera.current?.focus(rect) ?? Promise.resolve(),
+      hold: () => {
+        const token = {};
+        holds.current.add(token);
+        return () => {
+          if (!holds.current.delete(token) || holds.current.size) return;
+          const next = pending.current;
+          pending.current = null;
+          void next?.run().then(next.end);
+        };
+      },
     }),
     [],
   );
@@ -123,7 +154,12 @@ export function BoardViewport({
         frame = win.requestAnimationFrame(step);
       });
     };
-    camera.current = { fit, focus };
+    const refit = () => {
+      stop();
+      const range = limits();
+      if (range) show(fitRect(target, range));
+    };
+    camera.current = { fit, focus, refit };
 
     // Convert client coordinates through any scaling applied by the game's stage.
     const local = ([cx, cy]: Point): Point => {
@@ -270,12 +306,15 @@ export function BoardViewport({
         return;
       previousWidth = el.clientWidth;
       previousHeight = el.clientHeight;
-      stop();
-      const range = limits();
-      if (range) show(fitRect(target, range));
+      if (holds.current.size) {
+        pending.current ??= { run: () => { refit(); return Promise.resolve(); }, end() {} };
+        return;
+      }
+      refit();
     });
     resize.observe(el);
-    fit();
+    if (holds.current.size) void defer(() => { fit(); return Promise.resolve(); });
+    else fit();
     return () => {
       stop();
       resize.disconnect();
