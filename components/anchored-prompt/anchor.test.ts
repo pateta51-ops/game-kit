@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorAt, toStageRect } from './anchor.ts';
+import { anchorAt, coveredBy, toStageRect } from './anchor.ts';
 
 const area = { x: 0, y: 0, w: 1000, h: 800 };
 const size = { w: 200, h: 100 };
@@ -90,5 +90,26 @@ describe('anchorAt options (K811)', () => {
     const a = anchorAt(t, size, area, 8, { keepClear: ring });
     expect(hit(a, t)).toBe(false);
     expect(a.x >= 0 && a.y >= 0 && a.x + size.w <= 1000 && a.y + size.h <= 800).toBe(true);
+  });
+});
+
+describe('coveredBy (K818)', () => {
+  const t = { x: 450, y: 330, w: 100, h: 140 };
+  const ring = [{ x: 450, y: 150, w: 100, h: 170 }, { x: 450, y: 480, w: 100, h: 170 }, { x: 250, y: 330, w: 190, h: 140 }, { x: 560, y: 330, w: 190, h: 140 }];
+  it('a ringed target: every side blocked, the placed box reports what it covers', () => {
+    const kc = [{ x: 0, y: 0, w: 10, h: 10 }, ...ring];
+    const at = anchorAt(t, { w: 200, h: 100 }, { x: 0, y: 0, w: 1000, h: 800 }, 8, { keepClear: kc });
+    const c = coveredBy(at, { w: 200, h: 100 }, kc);
+    expect(c.length).toBeGreaterThan(0);
+    expect(c).not.toContain(0);
+  });
+  it('a free side reports []', () => {
+    const kc = [ring[0]!];
+    const at = anchorAt(t, { w: 200, h: 100 }, { x: 0, y: 0, w: 1000, h: 800 }, 8, { keepClear: kc });
+    expect(coveredBy(at, { w: 200, h: 100 }, kc)).toEqual([]);
+  });
+  it('touching edges is not covered', () => {
+    expect(coveredBy({ x: 0, y: 0 }, { w: 100, h: 100 }, [{ x: 100, y: 0, w: 50, h: 50 }, { x: 0, y: 100, w: 50, h: 50 }])).toEqual([]);
+    expect(coveredBy({ x: 0, y: 0 }, { w: 100, h: 100 }, [{ x: 99, y: 0, w: 50, h: 50 }])).toEqual([0]);
   });
 });
