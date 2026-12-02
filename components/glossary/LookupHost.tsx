@@ -49,6 +49,7 @@ export function EntryBody({
       {once === true ? (
         <GlossaryOnce
           lines={[entry.summary, ...paragraphs(entry.body)]}
+          skip={[id]}
           renderLine={(c, i) => (i === 0 ? <p className="kit-glo-summary" data-testid="lookup-summary">{c}</p> : <p className="kit-glo-para">{c}</p>)}
           {...on}
         />
