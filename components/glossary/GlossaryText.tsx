@@ -5,7 +5,7 @@
 //   'hold'   inside a control a press already answers: a press still does what the control does, and the entry opens on a
 //            right-click or a long press, so a lookup never answers a decision by accident.
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { buildIndex, matchText, type GlossaryEntry } from './match.ts';
+import { buildIndex, firstTermOccurrences, matchText, type GlossaryEntry, type Segment } from './match.ts';
 import { GlossaryContext, useGlossary, type Ctx, type RenderIcon } from './context.ts';
 import { openEntry } from './lookupStore.ts';
 import './glossary.css';
@@ -133,11 +133,35 @@ export function GlossaryLink({ id, children, onTerm = openEntry, mode = 'auto' }
   );
 }
 
-export function GlossaryText({ text, onTerm, mode }: { text: string; onTerm?: OnTerm; mode?: LinkMode }) {
+type TextOptions = { onTerm?: OnTerm; mode?: LinkMode };
+
+export function GlossaryText({ text, once, ...options }: TextOptions & { text: string; once?: boolean }) {
+  const { index } = useGlossary();
+  const segments = matchText(index, text);
+  return <GlossarySegments {...options} segments={once === true ? firstTermOccurrences(segments).segments : segments} />;
+}
+
+export function GlossaryOnce({
+  lines,
+  renderLine = (content) => <div>{content}</div>,
+  ...options
+}: TextOptions & { lines: readonly string[]; renderLine?: (content: ReactNode, index: number) => ReactNode }) {
+  const { index } = useGlossary();
+  let seen: ReadonlySet<string> | undefined;
+  const rendered = [];
+  for (const [i, line] of lines.entries()) {
+    const result = firstTermOccurrences(matchText(index, line), seen);
+    seen = result.seen;
+    rendered.push(<Fragment key={i}>{renderLine(<GlossarySegments {...options} segments={result.segments} />, i)}</Fragment>);
+  }
+  return rendered;
+}
+
+function GlossarySegments({ segments, onTerm, mode }: TextOptions & { segments: readonly Segment[] }) {
   const { index, renderIcon } = useGlossary();
   return (
     <>
-      {matchText(index, text).map((seg, i) => {
+      {segments.map((seg, i) => {
         if (seg.kind === 'text') return <Fragment key={i}>{seg.text}</Fragment>;
         const entry = seg.id === null ? undefined : index.entries.get(seg.id);
         const inner =

@@ -417,6 +417,8 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K817 | board-viewport: `hold()` keeps the camera still for a scripted shot; moves asked meanwhile wait and the last runs on the last release, each release counts once, unmount clears. | S | Unstoppable | done |
 | K818 | anchored-prompt: `onCovers` (and a pure helper) tells the caller the covered keepClear elements the placed box still covers when no side kept clear. | S | Unstoppable | done |
 | K819 | target-arrow: `headLength`, `headWidth` and `head` (built-in shapes or a game's own outline) give a larger, shaped arrowhead; defaults unchanged. | S | Unstoppable | done |
+| K820 | Glossary text can link each entry only at its first occurrence in a text or across an ordered block. | S | Unstoppable | done |
+| K821 | Catalogue searches find card availability marks, card text previews and glossary popover styling and placement. | S | kit search misses | done |
 
 ## Asked for by the owner
 

@@ -373,7 +373,7 @@ A hand of cards as a fan that fits any number of cards in a width, lifts the car
 
 - **Also called:** Fan of cards in hand
 - **Looks like:** A row of cards fanned to fit the width; the one under the pointer lifts.
-- **Words:** hand, fan, cards, lift, hover, drag, opponent, face-down
+- **Words:** locked card darken, dim unavailable card filter, darken locked cards, unplayable card greyed out, hand, fan, cards, lift, hover, drag, opponent, face-down
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The cards, their face view and the look.
 - **Use it when:** Showing a hand of cards (or an opponent's face-down hand) as a fan that fits any width, lifts on pointer or focus, marks legal, picked and barred cards from the prompt, reports taps, is a drag source, and animates draw-in and play glide; or, with layout=grid, the phone hand: whole cards in rows with a header slot.
@@ -562,7 +562,7 @@ A zoomed card as a full transcription: the printed text decoded with its icons, 
 
 - **Also called:** Big card view with full text
 - **Looks like:** A card shown large with its printed text decoded, icons, tokens and a legend.
-- **Words:** zoom, big, card, text, icons, glossary, transcription, card zoom preview
+- **Words:** card hover text panel, zoom, big, card, text, icons, glossary, transcription, card zoom preview
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The card data, its icons and glossary terms.
 - **Use it when:** The zoomed card as a full transcription: decoded printed text with icons, engine notes (errata, rulings), tokens, an icon legend and glossary links, rule ids stripped; unstyled sections with slots. Recipe: docs/recipes/card-face-zoom.md.
@@ -1029,12 +1029,12 @@ A prompt choice whose source card has left play (an "after this is discarded" tr
 Links every glossary term and icon code in the game's texts to a lookup, and checks the glossary covers what the game shows. The game passes its entries as data and keeps its words, routes and look. Needs `phone-mode` (and so `state-machines`) and the packages `react` and `zustand`. `index.ts` draws nothing and loads in node; `ui.ts` holds the React parts.
 
 - **Also called:** Glossary links in game text
-- **Words:** glossary, terms, links, tooltip, icons, lookup, text, victory points term, scoring term
+- **Words:** glossary first occurrence, link term only once, repeated glossary term plain, glossary popover dark theme, glossary window placement beside panel, glossary, terms, links, tooltip, icons, lookup, text, victory points term, scoring term
 - **Release:** 1.0; not seen
 - **The game supplies:** The glossary entries and icon codes.
 - **Use it when:** Linking glossary terms and icon codes in any shown text to a lookup, with a coverage check.
 - **Not for:** Writing glossary text; the game owns it.
-- **Key exports:** `ICON`, `isPrinted`, `nameKey`, `GLOSSARY_ID`, `buildIndex`, `iconEntry`, `matchText`, `linkedIds`, `coveredChars`, `paragraphs`, `searchEntries`, `glossaryProblems`, `checkGlossary`, `runGlossaryCheck`, and 12 more
+- **Key exports:** `ICON`, `isPrinted`, `nameKey`, `GLOSSARY_ID`, `buildIndex`, `iconEntry`, `matchText`, `firstTermOccurrences`, `linkedIds`, `coveredChars`, `paragraphs`, `searchEntries`, `glossaryProblems`, `checkGlossary`, and 13 more
 - **Needs:** [`phone-mode`](#phone-mode), [`state-machines`](#state-machines)
 - **Came from:** warps
 - **Docs:** [README](../components/glossary/README.md) ([rules for agents](../components/glossary/README.md#rules-for-agents))

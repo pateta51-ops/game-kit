@@ -188,6 +188,20 @@ export function matchText(index: GlossaryIndex, text: string): Segment[] {
   return out;
 }
 
+export function firstTermOccurrences(
+  input: readonly Segment[],
+  alreadySeen: ReadonlySet<string> = new Set(),
+): { segments: Segment[]; seen: ReadonlySet<string> } {
+  const seen = new Set(alreadySeen);
+  const segments = input.map((seg): Segment => {
+    if (seg.kind !== 'term') return seg;
+    if (seen.has(seg.id)) return { kind: 'text', text: seg.text };
+    seen.add(seg.id);
+    return seg;
+  });
+  return { segments, seen };
+}
+
 /** The entry ids a text links to, in order. */
 export function linkedIds(index: GlossaryIndex, text: string): string[] {
   return matchText(index, text).flatMap((s) => (s.kind === 'term' ? [s.id] : s.kind === 'icon' && s.id !== null ? [s.id] : []));

@@ -390,6 +390,10 @@
     "not": "The card face, shadows, glow, badges, colours (the game's, on data-part hooks); reordering a hand.",
     "title": "Fan of cards in hand",
     "tags": [
+      "locked card darken",
+      "dim unavailable card filter",
+      "darken locked cards",
+      "unplayable card greyed out",
       "hand",
       "fan",
       "cards",
@@ -750,6 +754,7 @@
     "not": "The card face (card-parts), the zoom's layout or look, or the glossary lookup itself (glossary).",
     "title": "Big card view with full text",
     "tags": [
+      "card hover text panel",
       "zoom",
       "big",
       "card",
@@ -1264,6 +1269,11 @@
     "not": "Writing glossary text; the game owns it.",
     "title": "Glossary links in game text",
     "tags": [
+      "glossary first occurrence",
+      "link term only once",
+      "repeated glossary term plain",
+      "glossary popover dark theme",
+      "glossary window placement beside panel",
       "glossary",
       "terms",
       "links",
