@@ -877,6 +877,7 @@
   { "q": "glossary window placement beside panel", "first": "glossary" },
   { "q": "locked card darken", "first": "card-hand" },
   { "q": "dim unavailable card filter", "first": "card-hand" },
+  { "q": "darken locked cards", "first": "card-hand" },
   { "q": "card hover text panel", "first": "card-zoom" },
   { "q": "pin hover panel right click", "first": "none" }
 ]
