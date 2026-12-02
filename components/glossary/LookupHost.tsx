@@ -6,7 +6,7 @@ import { useEffect, useId, useLayoutEffect, useRef, type ComponentType, type Rea
 import { isPhone, useViewport } from '../phone-mode/index.ts';
 import { Sheet } from '../phone-mode/ui.ts';
 import { paragraphs, type GlossaryEntry } from './match.ts';
-import { GlossaryLink, GlossaryText, type OnTerm } from './GlossaryText.tsx';
+import { GlossaryLink, GlossaryOnce, GlossaryText, type OnTerm } from './GlossaryText.tsx';
 import { useGlossary } from './context.ts';
 import { besideAnchor, useLookup, type LookupAnchor } from './lookupStore.ts';
 
@@ -26,11 +26,14 @@ export function EntryBody({
   onTerm,
   ruleHref,
   hideRules,
+  once,
   words = WORDS,
 }: {
   id: string;
   /** Leave the rule ids out of the DOM. */
   hideRules?: boolean;
+  /** Link each entry only at its first occurrence across the summary and body. */
+  once?: boolean;
   onTerm?: OnTerm;
   ruleHref?: (rule: string) => string;
   words?: LookupWords;
@@ -43,14 +46,24 @@ export function EntryBody({
   const see = entry.see ?? [];
   return (
     <>
-      <p className="kit-glo-summary" data-testid="lookup-summary">
-        <GlossaryText text={entry.summary} {...on} />
-      </p>
-      {paragraphs(entry.body).map((p, i) => (
-        <p key={i} className="kit-glo-para">
-          <GlossaryText text={p} {...on} />
-        </p>
-      ))}
+      {once === true ? (
+        <GlossaryOnce
+          lines={[entry.summary, ...paragraphs(entry.body)]}
+          renderLine={(c, i) => (i === 0 ? <p className="kit-glo-summary" data-testid="lookup-summary">{c}</p> : <p className="kit-glo-para">{c}</p>)}
+          {...on}
+        />
+      ) : (
+        <>
+          <p className="kit-glo-summary" data-testid="lookup-summary">
+            <GlossaryText text={entry.summary} {...on} />
+          </p>
+          {paragraphs(entry.body).map((p, i) => (
+            <p key={i} className="kit-glo-para">
+              <GlossaryText text={p} {...on} />
+            </p>
+          ))}
+        </>
+      )}
       {rules.length > 0 && (
         <p className="kit-glo-rules">
           {rules.length === 1 ? words.rule : words.rules}{' '}
@@ -99,8 +112,11 @@ export function LookupHost({
   prefer,
   avoid,
   closeOn,
+  once,
 }: {
   hideRules?: boolean;
+  /** Link each entry only at its first occurrence across the entry's summary and body. */
+  once?: boolean;
   /** Close the lookup when this value changes (a route, a path); popstate and hashchange always close it. */
   closeOn?: unknown;
   /** The game's own wrapper for the popover's content (the head, body and buttons). */
@@ -197,7 +213,7 @@ export function LookupHost({
   );
   const body = (
     <div className="kit-glo-body" data-lookup={id} data-testid="lookup-body">
-      <EntryBody id={id} words={words} {...(hideRules === true ? { hideRules } : {})} {...(ruleHref === undefined ? {} : { ruleHref })} />
+      <EntryBody id={id} words={words} {...(hideRules === true ? { hideRules } : {})} {...(once === true ? { once } : {})} {...(ruleHref === undefined ? {} : { ruleHref })} />
     </div>
   );
   if (sheet)

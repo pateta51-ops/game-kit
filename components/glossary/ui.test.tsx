@@ -240,3 +240,25 @@ it('shares first occurrences across lines and stays stable in StrictMode and on 
   rerender(block(['energy', 'enemy', 'stunned']));
   expect(links()).toEqual(['energy', 'enemy', 'stunned']);
 });
+
+it('K822 EntryBody and LookupHost once link each entry only at its first occurrence in the summary and body', () => {
+  const R: GlossaryEntry[] = [
+    { id: 'stun', term: 'stun', summary: 'Stun an enemy; a stunned enemy waits.', body: 'Stun it again.\n\nThe enemy stays.' },
+    { id: 'enemy', term: 'enemy', summary: 'A foe.' },
+  ];
+  const count = (once?: boolean) => {
+    const { container, unmount } = render(
+      <GlossaryProvider entries={R}>
+        <p><GlossaryText text="stun" /></p>
+        <LookupHost {...(once === undefined ? {} : { once })} />
+      </GlossaryProvider>,
+    );
+    fireEvent.click(screen.getAllByTestId('glossary-link')[0]!);
+    const n = [...container.ownerDocument.querySelectorAll('.kit-glo-summary [data-glossary], .kit-glo-para [data-glossary]')].map((l) => (l as HTMLElement).dataset['glossary']);
+    act(() => { useLookup.getState().close(); });
+    unmount();
+    return n;
+  };
+  expect(count()).toEqual(['stun', 'enemy', 'stun', 'enemy', 'stun', 'enemy']);
+  expect(count(true)).toEqual(['stun', 'enemy']);
+});
