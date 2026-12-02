@@ -321,7 +321,7 @@ export function BoardViewport({
       refit();
     });
     resize.observe(el);
-    if (holds.current.size) void defer(() => { fit(); return Promise.resolve(); });
+    if (holds.current.size) pending.current ??= { run: () => { camera.current?.fit(); return Promise.resolve(); }, end() {} };
     else fit();
     return () => {
       stop();
