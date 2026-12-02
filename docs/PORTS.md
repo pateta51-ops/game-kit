@@ -26,3 +26,4 @@ Tool heavy-queue: local 6005
 | Astra Imperium | 6120 | 6121 | 6122 | 6123 | 4171 | https://<host>:8441 |
 | Dieson Crusoe | 6130 | 6131 | 6132 | 6133 | 4172 | https://<host>:8442 |
 | Dice Commandos | 6140 | 6141 | 6142 | 6143 | 4184 | https://<host>:8454 |
+| Civolution | 6150 | 6151 | 6152 | 6153 | 4185 | https://<host>:8455 |
