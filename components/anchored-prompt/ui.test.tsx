@@ -230,7 +230,7 @@ describe('AnchoredPrompt', () => {
     const ui = (kc: Element[]) => <AnchoredPrompt target={() => card} keepClear={() => kc} onCovers={onCovers}><button>Go</button></AnchoredPrompt>;
     const r = render(ui(ring));
     const first = onCovers.mock.calls[0]![0] as Element[];
-    const i = ring.indexOf(first[0]!);
+    const i = (ring as Element[]).indexOf(first[0]!);
     r.rerender(ui(twin));
     expect(onCovers).toHaveBeenCalledTimes(2);
     expect(onCovers.mock.calls[1]![0]).toContain(twin[i]);
