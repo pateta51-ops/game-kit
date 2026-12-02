@@ -413,6 +413,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K812 | effect-library: looping light-sweep and flicker that run until stopped (exported start functions returning stop). | S | Unstoppable | done |
 | K813 | board-viewport: `focus(rect)` signals when the move is done (a promise), so games stop polling. | S | Unstoppable | done |
 | K814 | phone-mode: the landscape frame pads the right safe-area inset `--sar` as it does `--sal`. | S | Dieson Crusoe | done |
+| K816 | table-panels: `LogPanel wholeLines` measures entries in stage px, so inside a stage scaled with `transform` or `zoom` it fills the box instead of snapping to the on-screen (scaled) heights. | S | Unstoppable | done |
 
 ## Asked for by the owner
 
