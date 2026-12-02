@@ -414,6 +414,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K813 | board-viewport: `focus(rect)` signals when the move is done (a promise), so games stop polling. | S | Unstoppable | done |
 | K814 | phone-mode: the landscape frame pads the right safe-area inset `--sar` as it does `--sal`. | S | Dieson Crusoe | done |
 | K816 | table-panels: `LogPanel wholeLines` measures entries in stage px, so inside a stage scaled with `transform` or `zoom` it fills the box instead of snapping to the on-screen (scaled) heights. | S | Unstoppable | done |
+| K818 | anchored-prompt: `onCovers` (and a pure helper) tells the caller the covered keepClear elements the placed box still covers when no side kept clear. | S | Unstoppable | done |
 
 ## Asked for by the owner
 
