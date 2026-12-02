@@ -397,6 +397,17 @@ it("hold: a plain click by the player keeps the pending move (K817)", async () =
   expect(ref.current!.view.x).toBe(-200);
 });
 
+it("hold: a board change during a hold keeps the waiting focus (K817)", async () => {
+  const ref = createRef<BoardViewportHandle>();
+  const v = (w: number) => <BoardViewport ref={ref} bounds={[0, 0, w, 200]} speed={0}><button>Piece</button></BoardViewport>;
+  const r = render(v(400));
+  const release = ref.current!.hold();
+  const p = ref.current!.focus([100, 50, 100, 50]);
+  r.rerender(v(800));
+  await act(async () => { release(); await p; });
+  expect(ref.current!.view.x).toBe(-200);
+});
+
 it("hold: opened mid-tween it stops the move (K817)", async () => {
   const frames = animated();
   const { ref } = board(1);
