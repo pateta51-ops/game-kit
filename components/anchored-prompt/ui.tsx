@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { anchorAt, toStageRect, type Rect, type Side } from './anchor.ts';
+import { anchorAt, coveredBy, toStageRect, type Rect, type Side } from './anchor.ts';
 
 export interface AnchoredPromptProps {
   /** The clicked card or piece; a list when the prompt belongs to several zones (placed clear of each). */
@@ -13,6 +13,8 @@ export interface AnchoredPromptProps {
   readonly sides?: readonly Side[];
   /** Elements the box keeps clear of when a side allows it, e.g. the other valid targets (K811). */
   readonly keepClear?: () => readonly Element[];
+  /** Called after a placement whose set of covered keepClear rects (their indexes in the keepClear list) differs from the last, `[]` included: no side kept clear (K818). */
+  readonly onCovers?: (indexes: number[]) => void;
   /** Re-place on every animation frame while mounted: the target moves with no scroll or resize, e.g. a CSS-transform pan (K811). */
   readonly track?: boolean;
   /** Filled with a function that re-places now (K811). */
@@ -35,6 +37,7 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
   const box = useRef<HTMLDivElement>(null);
   const props = useRef(p);
 
+  const lastCovers = useRef<number[]>([]);
   const place = (): void => {
     const el = box.current;
     const q = props.current;
@@ -50,7 +53,13 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
     const loc = (r: Rect): Rect => (org ? toStageRect(r, org, { x: kx, y: ky }) : r);
     const a = q.area?.();
     const area = a ? loc(rectOf(a)) : st && sr ? loc({ x: sr.left + st.clientLeft * kx, y: sr.top + st.clientTop * ky, w: st.clientWidth * kx, h: st.clientHeight * ky }) : { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
-    const at = anchorAt(t.map((e) => loc(rectOf(e))), { w: el.offsetWidth, h: el.offsetHeight }, area, q.gap, { sides: q.sides, keepClear: q.keepClear?.().map(rectOf).map(loc) });
+    const size = { w: el.offsetWidth, h: el.offsetHeight };
+    const kc = q.keepClear?.().map(rectOf).map(loc);
+    const at = anchorAt(t.map((e) => loc(rectOf(e))), size, area, q.gap, { sides: q.sides, keepClear: kc });
+    if (q.onCovers) {
+      const c = coveredBy(at, size, kc ?? []);
+      if (c.join() !== lastCovers.current.join()) { lastCovers.current = c; q.onCovers(c); }
+    }
     el.style.left = `${String(at.x)}px`;
     el.style.top = `${String(at.y)}px`;
   };
