@@ -13,8 +13,8 @@ export interface AnchoredPromptProps {
   readonly sides?: readonly Side[];
   /** Elements the box keeps clear of when a side allows it, e.g. the other valid targets (K811). */
   readonly keepClear?: () => readonly Element[];
-  /** Called after a placement whose set of covered keepClear rects (their indexes in the keepClear list) differs from the last, `[]` included: no side kept clear (K818). */
-  readonly onCovers?: (indexes: number[]) => void;
+  /** Called after a placement whose set of covered keepClear elements differs from the last, `[]` included: no side kept clear (K818). */
+  readonly onCovers?: (covered: readonly Element[]) => void;
   /** Re-place on every animation frame while mounted: the target moves with no scroll or resize, e.g. a CSS-transform pan (K811). */
   readonly track?: boolean;
   /** Filled with a function that re-places now (K811). */
@@ -37,12 +37,13 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
   const box = useRef<HTMLDivElement>(null);
   const props = useRef(p);
 
-  const lastCovers = useRef<number[]>([]);
+  const lastCovers = useRef<readonly Element[]>([]);
+  const clearCovers = (): void => { if (lastCovers.current.length > 0) { lastCovers.current = []; props.current.onCovers?.([]); } };
   const place = (): void => {
     const el = box.current;
     const q = props.current;
     const t = listOf(q.target());
-    if (el === null || q.docked === true || t.length === 0) return;
+    if (el === null || q.docked === true || t.length === 0) { clearCovers(); return; }
     const st = q.stage?.() ?? null;
     const sr = st?.getBoundingClientRect();
     const kx = st && sr && st.clientWidth > 0 && sr.width > 0 ? sr.width / st.clientWidth : 1;
@@ -54,14 +55,15 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
     const a = q.area?.();
     const area = a ? loc(rectOf(a)) : st && sr ? loc({ x: sr.left + st.clientLeft * kx, y: sr.top + st.clientTop * ky, w: st.clientWidth * kx, h: st.clientHeight * ky }) : { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
     const size = { w: el.offsetWidth, h: el.offsetHeight };
-    const kc = q.keepClear?.().map(rectOf).map(loc);
+    const kel = q.keepClear?.() ?? [];
+    const kc = q.keepClear ? kel.map(rectOf).map(loc) : undefined;
     const at = anchorAt(t.map((e) => loc(rectOf(e))), size, area, q.gap, { sides: q.sides, keepClear: kc });
-    if (q.onCovers) {
-      const c = coveredBy(at, size, kc ?? []);
-      if (c.join() !== lastCovers.current.join()) { lastCovers.current = c; q.onCovers(c); }
-    }
     el.style.left = `${String(at.x)}px`;
     el.style.top = `${String(at.y)}px`;
+    if (q.onCovers) {
+      const c = coveredBy(at, size, kc ?? []).map((i) => kel[i]!), l = lastCovers.current;
+      if (c.length !== l.length || c.some((e, i) => e !== l[i])) { lastCovers.current = c; q.onCovers(c); }
+    }
   };
   const ro = useRef<ResizeObserver | null>(null);
   const seen = useRef(new Set<Element>());
@@ -72,6 +74,7 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
     for (const e of [...seen.current]) if (!now.includes(e)) { seen.current.delete(e); ro.current?.unobserve(e); }
     for (const e of now) if (!seen.current.has(e)) { seen.current.add(e); ro.current?.observe(e); }
   });
+  useEffect(() => clearCovers, []);
   useEffect(() => {
     ro.current = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
     if (box.current) ro.current?.observe(box.current);
