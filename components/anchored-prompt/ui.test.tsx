@@ -208,7 +208,7 @@ describe('AnchoredPrompt', () => {
     const ui = <AnchoredPrompt target={() => card} keepClear={() => kc} onCovers={onCovers} replaceRef={replaceRef} track><button>Go</button></AnchoredPrompt>;
     const r = render(ui);
     expect(onCovers).toHaveBeenCalledTimes(1);
-    expect(onCovers.mock.calls[0]![0].length).toBeGreaterThan(0);
+    expect((onCovers.mock.calls[0]![0] as number[]).length).toBeGreaterThan(0);
     r.rerender(ui); replaceRef.current!();
     expect(onCovers).toHaveBeenCalledTimes(1);
     kc = [];
