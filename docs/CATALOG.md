@@ -279,7 +279,7 @@ Fit, zoom and pan a large SVG or DOM board, and move the camera to a game-suppli
 
 - **Also called:** Zoom and drag a big board
 - **Looks like:** A large board that zooms toward the pointer, drags to move and can fly to a spot.
-- **Words:** zoom, pan, drag, camera, fit, board, scroll, wheel, pans, await, focus, finished, done, callback, follows, action, hold, cutscene, during, still, keep
+- **Words:** zoom, pan, drag, camera, fit, board, scroll, wheel, pans, await, focus, finished, done, callback, follows, action, hold, cutscene, during, still, keep, keepOnInput, move, input, scripted, shot, ignores, player, through
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The board element and the rectangle to move to.
 - **Use it when:** Fit a large SVG or DOM board, zoom about a pointer, drag to pan, scroll a tall board with the mouse wheel (wheel pan mode), or move the camera to an action rect.

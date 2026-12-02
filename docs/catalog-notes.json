@@ -262,7 +262,15 @@
       "cutscene",
       "during",
       "still",
-      "keep"
+      "keep",
+      "keepOnInput",
+      "move",
+      "input",
+      "scripted",
+      "shot",
+      "ignores",
+      "player",
+      "through"
     ],
     "looks": "A large board that zooms toward the pointer, drags to move and can fly to a spot.",
     "visible": true,
