@@ -16,7 +16,7 @@ export function LogPanel({ lines, seats, seatName = (s) => s, turnName = (t) => 
     if (!wholeLines || !el) { setFit(null); return; }
     const measure = () => {
       el.style.height = '';
-      const r = el.getBoundingClientRect(), s = r.height && el.offsetHeight ? r.height / el.offsetHeight : 1;
+      const r = el.getBoundingClientRect(), s = r.height && el.offsetHeight && Math.abs(r.height - el.offsetHeight) >= 1 ? r.height / el.offsetHeight : 1;
       const h = typeof wholeLines === 'number' ? (wholeLines > 0 ? wholeLinesHeight(el.clientHeight, wholeLines) : null) : wholeEntriesHeight(el.clientHeight, [...el.querySelectorAll('h4, li')].map((x) => { const b = x.getBoundingClientRect(); return { top: (b.top - r.top) / s + el.scrollTop, bottom: (b.bottom - r.top) / s + el.scrollTop }; }), !newest, el.scrollHeight);
       el.style.height = h === null ? '' : `${h}px`;
       setFit(h);
