@@ -386,6 +386,20 @@ it("hold: a wheel by the player drops the pending move (K817)", async () => {
   expect(h.view).toEqual(moved);
 });
 
+it("hold: once the keepOnInput hold is released and only a plain hold stays, a wheel drops the pending move (K823)", async () => {
+  const { ref, root } = board(0);
+  const h = ref.current!;
+  const plain = h.hold();
+  const keep = h.hold({ keepOnInput: true });
+  const p = h.focus([100, 50, 100, 50]);
+  keep();
+  fireEvent.wheel(root, { deltaY: -100 });
+  await p;
+  const moved = h.view;
+  act(() => plain());
+  expect(h.view).toEqual(moved);
+});
+
 it("hold: a plain click by the player keeps the pending move (K817)", async () => {
   const { ref, piece } = board();
   const release = ref.current!.hold();
