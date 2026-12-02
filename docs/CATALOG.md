@@ -1821,12 +1821,12 @@ A curved arrow from the card that asks for a target to the pointer; it snaps to 
 
 - **Also called:** Arrow from a card to its target
 - **Looks like:** A curved arrow from the card to the pointer that snaps to a legal target.
-- **Words:** arrow, target, aim, pointer, choose, card, legal
+- **Words:** arrow, target, aim, pointer, choose, card, legal, arrowhead shape, target arrow head size, stylized arrow head
 - **Release:** 1.1; seen on screen
 - **The game supplies:** The card, the legal targets and the look.
 - **Use it when:** A curved targeting arrow from the card that asks to the pointer: snaps to legal targets, collapses into the chosen one, then a hit; holds token flights until the hit.
 - **Not for:** Prompt kinds, which prompts are targets, the prompt panel (prompt-host) or the arrow's colours.
-- **Key exports:** `MAX_HOLD_MS`, `createStrikes`, `BEND`, `MAX_BEND`, `curveOf`, `pointOn`, `partOf`, `HEAD_LENGTH`, `HEAD_WIDTH`, `lengthOf`, `arrowShape`, `aimedZone`, `centreOf`, `STRIKE_MS`, and 11 more
+- **Key exports:** `MAX_HOLD_MS`, `createStrikes`, `BEND`, `MAX_BEND`, `curveOf`, `pointOn`, `partOf`, `HEAD_LENGTH`, `HEAD_WIDTH`, `lengthOf`, `arrowShape`, `aimedZone`, `centreOf`, `STRIKE_MS`, and 12 more
 - **Needs:** nothing
 - **Came from:** unstoppable-fan-prototype
 - **Docs:** [README](../components/target-arrow/README.md) ([rules for agents](../components/target-arrow/README.md#rules-for-agents))

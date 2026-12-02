@@ -1,6 +1,6 @@
 import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AIM_ATTR, TargetArrow, createStrikes, type ArrowPrompt } from './ui.ts';
+import { AIM_ATTR, TargetArrow, arrowShape, createStrikes, curveOf, type ArrowPrompt } from './ui.ts';
 
 const prompt = (): ArrowPrompt => ({ id: 'p7', options: [{ id: 't1' }, { id: 't2', disabled: true }] });
 const box = (left: number, top: number, width: number, height: number): DOMRect =>
@@ -48,6 +48,17 @@ describe('TargetArrow', () => {
     expect(arrow()).toHaveAttribute('data-state', 'follow');
     expect(arrow().querySelector('[data-part="target-arrow-body"]')?.getAttribute('d')).toMatch(/^M 50 570 Q /);
     expect(arrow().querySelector('[data-part="target-arrow-glow"]')?.getAttribute('d')).toMatch(/^M 50 570 Q /);
+  });
+
+  it('draws the configured head with the requested dimensions', async () => {
+    const head = [{ x: 0, y: 0 }, { x: -1, y: 0.5 }, { x: -0.5, y: 0 }, { x: -1, y: -0.5 }];
+    render(<TargetArrow {...props(prompt())} head={head} headLength={40} headWidth={36} />);
+    await move(300, 300);
+    const q = curveOf({ x: 50, y: 570 }, { x: 300, y: 300 });
+    const expected = arrowShape(q, { head, headLength: 40, headWidth: 36 });
+    expect(expected.head).not.toBe(arrowShape(q).head);
+    expect(arrow().querySelector('polygon')).toHaveAttribute('points', expected.head);
+    expect(arrow().querySelector('[data-part="target-arrow-body"]')).toHaveAttribute('d', expected.d);
   });
 
   it('snaps to a legal target and brightens it; a disabled option is no target', async () => {

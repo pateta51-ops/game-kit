@@ -2342,7 +2342,10 @@
       "pointer",
       "choose",
       "card",
-      "legal"
+      "legal",
+      "arrowhead shape",
+      "target arrow head size",
+      "stylized arrow head"
     ],
     "looks": "A curved arrow from the card to the pointer that snaps to a legal target.",
     "visible": true,

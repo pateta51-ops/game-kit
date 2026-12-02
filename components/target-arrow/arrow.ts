@@ -1,4 +1,4 @@
-// Port of unstoppable-fan-prototype src/ui/play/arrow.ts (e395a7c4): the geometry of the targeting arrow. Pure; verbatim.
+// Port of unstoppable-fan-prototype src/ui/play/arrow.ts (e395a7c4): the geometry of the targeting arrow. Pure.
 
 export interface Point {
   x: number;
@@ -53,7 +53,7 @@ export function partOf(q: Quad, t0: number, t1: number): Quad {
   return { p0: pointOn(head, s), c: lerp(head.c, head.p2, s), p2: head.p2 };
 }
 
-/** What the overlay draws: the body's path (SVG `d`), the head's three corners (SVG `points`), and the curve's rough length. */
+/** What the overlay draws: the body's path (SVG `d`), the head's outline (SVG `points`), and the curve's rough length. */
 export interface ArrowShape {
   d: string;
   head: string;
@@ -62,6 +62,47 @@ export interface ArrowShape {
 
 export const HEAD_LENGTH = 22;
 export const HEAD_WIDTH = 24;
+
+export interface ArrowHeadOptions {
+  headLength?: number;
+  headWidth?: number;
+  head?: 'triangle' | 'barbed' | 'chisel' | readonly Point[];
+}
+
+const HEADS = {
+  triangle: [
+    { x: 0, y: 0 },
+    { x: -1, y: 0.5 },
+    { x: -1, y: -0.5 },
+  ],
+  barbed: [
+    { x: 0, y: 0 },
+    { x: -1, y: 0.5 },
+    { x: -0.7, y: 0 },
+    { x: -1, y: -0.5 },
+  ],
+  chisel: [
+    { x: 0, y: 0 },
+    { x: -0.75, y: 0.5 },
+    { x: -1, y: 0.18 },
+    { x: -1, y: -0.18 },
+    { x: -0.75, y: -0.5 },
+  ],
+};
+
+function rearOf(outline: readonly Point[]): number {
+  let rear = 0;
+  let previous = outline.at(-1);
+  for (const point of outline) {
+    if (point.y === 0) rear = Math.min(rear, point.x);
+    if (previous !== undefined && previous.y * point.y < 0) {
+      const crossing = previous.x + (point.x - previous.x) * (-previous.y / (point.y - previous.y));
+      rear = Math.min(rear, crossing);
+    }
+    previous = point;
+  }
+  return rear;
+}
 
 const fmt = (n: number): string => String(Math.round(n * 10) / 10);
 const pt = (p: Point): string => `${fmt(p.x)} ${fmt(p.y)}`;
@@ -77,7 +118,11 @@ export function lengthOf(q: Quad): number {
  * The arrow on a curve: the head's tip at the curve's end, turned along the curve's last direction, and the body up to the head's
  * base. A curve shorter than two heads gets a smaller head; a curve of no length draws nothing.
  */
-export function arrowShape(q: Quad, headLength = HEAD_LENGTH, headWidth = HEAD_WIDTH): ArrowShape {
+export function arrowShape(q: Quad, options?: ArrowHeadOptions): ArrowShape;
+export function arrowShape(q: Quad, headLength?: number, headWidth?: number): ArrowShape;
+export function arrowShape(q: Quad, options: ArrowHeadOptions | number = HEAD_LENGTH, width = HEAD_WIDTH): ArrowShape {
+  const { headLength = HEAD_LENGTH, headWidth = HEAD_WIDTH, head = 'triangle' } =
+    typeof options === 'number' ? { headLength: options, headWidth: width } : options;
   const length = lengthOf(q);
   if (length < 1) return { d: '', head: '', length: 0 };
   // the direction at the end: from the control point to the end (from the start when the control point lies on the end)
@@ -93,12 +138,14 @@ export function arrowShape(q: Quad, headLength = HEAD_LENGTH, headWidth = HEAD_W
   const scale = Math.min(1, length / (headLength * 2));
   const hl = headLength * scale;
   const hw = headWidth * scale;
-  const base = { x: q.p2.x - ux * hl, y: q.p2.y - uy * hl };
-  const left = { x: base.x - uy * (hw / 2), y: base.y + ux * (hw / 2) };
-  const right = { x: base.x + uy * (hw / 2), y: base.y - ux * (hw / 2) };
-  // the body ends at the head's base: the curve from its start to there, pulled the same way
+  const project = ({ x, y }: Point): Point => ({
+    x: q.p2.x + ux * (hl * x) - uy * (hw * y),
+    y: q.p2.y + uy * (hl * x) + ux * (hw * y),
+  });
+  const outline = typeof head === 'string' ? HEADS[head] : head;
+  const base = project({ x: rearOf(outline), y: 0 });
   const d = `M ${pt(q.p0)} Q ${pt(q.c)} ${pt(base)}`;
-  return { d, head: `${pt(q.p2)} ${pt(left)} ${pt(right)}`, length };
+  return { d, head: outline.map((point) => pt(project(point))).join(' '), length };
 }
 
 /** A place on the page that a pointer can aim at: the option it stands for, and its box in the window. */
