@@ -14,7 +14,7 @@ A curved arrow from the card that asks for a target to the pointer; it snaps to 
 6. Import from `ui` for React; `index` is pure.
 7. Restyle through the `data-part` hooks (zero-specificity `target-arrow.css`); the layer is fixed, click-through and `aria-hidden`.
 
-8. Use `headLength` and `headWidth` for pixel dimensions and `head` for the outline. Custom points must follow the perimeter in order, with the tip at `{ x: 0, y: 0 }`, a back at `x = -1`, and width coordinates between `-0.5` and `0.5`.
+8. Use `headLength` and `headWidth` for pixel dimensions and `head` for the outline. Custom points must follow the perimeter in order, with the tip at `{ x: 0, y: 0 }`, a back at `x = -1`, and width coordinates between `-0.5` and `0.5`. The outline must cross the centreline (y = 0) at its back, or the body runs on to the tip.
 
 **Common mistakes:**
 - Announcing after the dispatch: the targets are gone and the arrow cannot collapse onto them.
