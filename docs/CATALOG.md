@@ -1029,7 +1029,7 @@ A prompt choice whose source card has left play (an "after this is discarded" tr
 Links every glossary term and icon code in the game's texts to a lookup, and checks the glossary covers what the game shows. The game passes its entries as data and keeps its words, routes and look. Needs `phone-mode` (and so `state-machines`) and the packages `react` and `zustand`. `index.ts` draws nothing and loads in node; `ui.ts` holds the React parts.
 
 - **Also called:** Glossary links in game text
-- **Words:** glossary first occurrence, link term only once, repeated glossary term plain, glossary popover dark theme, glossary window placement beside panel, glossary, terms, links, tooltip, icons, lookup, text, victory points term, scoring term
+- **Words:** glossary first occurrence, link term only once, repeated glossary term plain, glossary entry links its own term, glossary self link, skip term link in lookup, glossary popover dark theme, glossary window placement beside panel, glossary, terms, links, tooltip, icons, lookup, text, victory points term, scoring term
 - **Release:** 1.0; not seen
 - **The game supplies:** The glossary entries and icon codes.
 - **Use it when:** Linking glossary terms and icon codes in any shown text to a lookup, with a coverage check.

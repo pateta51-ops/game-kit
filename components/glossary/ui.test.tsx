@@ -260,5 +260,6 @@ it('K822 EntryBody and LookupHost once link each entry only at its first occurre
     return n;
   };
   expect(count()).toEqual(['stun', 'enemy', 'stun', 'enemy', 'stun', 'enemy']);
-  expect(count(true)).toEqual(['stun', 'enemy']);
+  // K824: with once the entry's own term is not linked in its own lookup.
+  expect(count(true)).toEqual(['enemy']);
 });

@@ -144,10 +144,11 @@ export function GlossaryText({ text, once, ...options }: TextOptions & { text: s
 export function GlossaryOnce({
   lines,
   renderLine = (content) => <div>{content}</div>,
+  skip,
   ...options
-}: TextOptions & { lines: readonly string[]; renderLine?: (content: ReactNode, index: number) => ReactNode }) {
+}: TextOptions & { lines: readonly string[]; renderLine?: (content: ReactNode, index: number) => ReactNode; skip?: readonly string[] }) {
   const { index } = useGlossary();
-  let seen: ReadonlySet<string> | undefined;
+  let seen: ReadonlySet<string> | undefined = skip === undefined ? undefined : new Set(skip);
   const rendered = [];
   for (const [i, line] of lines.entries()) {
     const result = firstTermOccurrences(matchText(index, line), seen);
