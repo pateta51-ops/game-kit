@@ -15215,10 +15215,11 @@ var K = (() => {
         refit();
       });
       resize.observe(el);
-      if (holds2.current.size) void defer(() => {
-        fit();
+      if (holds2.current.size) pending.current ??= { run: () => {
+        camera.current?.fit();
         return Promise.resolve();
-      });
+      }, end() {
+      } };
       else fit();
       return () => {
         stop();
