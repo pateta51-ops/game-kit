@@ -873,6 +873,8 @@
   { "q": "glossary first occurrence", "first": "glossary" },
   { "q": "link term only once", "first": "glossary" },
   { "q": "glossary popover repeated links", "first": "glossary" },
+  { "q": "lookup text links term once", "first": "glossary" },
+  { "q": "too many links in glossary entry", "first": "glossary" },
   { "q": "repeated glossary term plain", "first": "glossary" },
   { "q": "glossary popover dark theme", "first": "glossary" },
   { "q": "glossary window placement beside panel", "first": "glossary" },
