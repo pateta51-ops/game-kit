@@ -257,7 +257,12 @@
       "done",
       "callback",
       "follows",
-      "action"
+      "action",
+      "hold",
+      "cutscene",
+      "during",
+      "still",
+      "keep"
     ],
     "looks": "A large board that zooms toward the pointer, drags to move and can fly to a spot.",
     "visible": true,

@@ -286,3 +286,151 @@ it("focus resolves on unmount, on fit() mid-move and on a resize refit mid-move 
     vi.useRealTimers();
   }
 });
+
+it("hold: a focus waits, the last runs on the last release, release counts once (K817)", async () => {
+  const { ref } = board();
+  const x0 = ref.current!.view.x;
+  const a = ref.current!.hold();
+  const b = ref.current!.hold();
+  void ref.current!.focus([0, 0, 100, 50]);
+  const last = ref.current!.focus([100, 50, 100, 50]);
+  expect(ref.current!.view.x).toBe(x0);
+  a(); a();
+  expect(ref.current!.view.x).toBe(x0);
+  await act(async () => { b(); await last; });
+  expect(ref.current!.view.x).toBe(-200);
+});
+
+it("hold survives a re-render and unmount clears it (K817)", async () => {
+  const { ref, rerender, unmount } = board();
+  const release = ref.current!.hold();
+  rerender(<BoardViewport ref={ref} bounds={[0, 0, 400, 200]} speed={0}><b /></BoardViewport>);
+  const x0 = ref.current!.view.x;
+  void ref.current!.focus([100, 50, 100, 50]);
+  expect(ref.current!.view.x).toBe(x0);
+  act(() => { release(); });
+  expect(ref.current!.view.x).toBe(-200);
+  ref.current!.hold();
+  const p = ref.current!.focus([0, 0, 100, 50]);
+  unmount();
+  await p;
+});
+
+function animated() {
+  const frames: FrameRequestCallback[] = [];
+  vi.spyOn(window.performance, "now").mockReturnValue(100);
+  vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => frames.push(cb));
+  vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => { frames.length = 0; });
+  return frames;
+}
+
+it("hold: a replaced focus resolves, the newest runs on release at speed 1 (K817)", async () => {
+  const frames = animated();
+  const { ref } = board(1);
+  const h = ref.current!;
+  const release = h.hold();
+  let first = false;
+  const p1 = h.focus([0, 0, 100, 50]).then(() => (first = true));
+  const p2 = h.focus([100, 50, 100, 50]);
+  await p1;
+  expect(first).toBe(true);
+  expect(frames.length).toBe(0);
+  expect(h.view.scale).toBe(0.5);
+  act(() => release());
+  act(() => frames.shift()!(450));
+  await p2;
+  expect(h.view.scale).toBe(2);
+});
+
+it("hold: fit() waits for the release (K817)", () => {
+  const { ref } = board(0);
+  const h = ref.current!;
+  act(() => { void h.focus([100, 50, 100, 50]); });
+  expect(h.view.scale).toBe(2);
+  const release = h.hold();
+  h.fit();
+  expect(h.view.scale).toBe(2);
+  act(() => release());
+  expect(h.view.scale).toBe(0.5);
+});
+
+it("hold: a resize refit waits for the release (K817)", () => {
+  let resize: () => void = () => {};
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(cb: () => void) { resize = cb; }
+    observe() {}
+    disconnect() {}
+  });
+  const { ref } = board(0);
+  const h = ref.current!;
+  act(() => { void h.focus([100, 50, 100, 50]); });
+  expect(h.view.x).toBe(-200);
+  const release = h.hold();
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+  act(() => resize());
+  expect(h.view.x).toBe(-200);
+  act(() => release());
+  expect(h.view.x).toBe(-150);
+});
+
+it("hold: a wheel by the player drops the pending move (K817)", async () => {
+  const { ref, root } = board(0);
+  const h = ref.current!;
+  const release = h.hold();
+  const p = h.focus([100, 50, 100, 50]);
+  fireEvent.wheel(root, { deltaY: -100 });
+  await p;
+  const moved = h.view;
+  expect(moved.scale).toBeGreaterThan(0.5);
+  act(() => release());
+  expect(h.view).toEqual(moved);
+});
+
+it("hold: a plain click by the player keeps the pending move (K817)", async () => {
+  const { ref, piece } = board();
+  const release = ref.current!.hold();
+  const p = ref.current!.focus([100, 50, 100, 50]);
+  const down = { pointerId: 1, button: 0, clientX: 50, clientY: 50 };
+  fireEvent.pointerDown(piece, down);
+  fireEvent.pointerUp(piece, down);
+  await act(async () => { release(); await p; });
+  expect(ref.current!.view.x).toBe(-200);
+});
+
+it("hold: a board change during a hold keeps the waiting focus (K817)", async () => {
+  const ref = createRef<BoardViewportHandle>();
+  const v = (w: number) => <BoardViewport ref={ref} bounds={[0, 0, w, 200]} speed={0}><button>Piece</button></BoardViewport>;
+  const r = render(v(400));
+  const release = ref.current!.hold();
+  const p = ref.current!.focus([100, 50, 100, 50]);
+  r.rerender(v(800));
+  await act(async () => { release(); await p; });
+  expect(ref.current!.view.x).toBe(-200);
+});
+
+it("hold: opened mid-tween it stops the move (K817)", async () => {
+  const frames = animated();
+  const { ref } = board(1);
+  const h = ref.current!;
+  let done = false;
+  const p = h.focus([100, 50, 100, 50]).then(() => (done = true));
+  act(() => frames.shift()!(275));
+  expect(h.view.scale).toBe(1.25);
+  const release = h.hold();
+  await p;
+  expect(done).toBe(true);
+  expect(frames.length).toBe(0);
+  expect(h.view.scale).toBe(1.25);
+  release();
+});
+
+it("hold: unmount with a pending move leaves the view alone and resolves it (K817)", async () => {
+  const { ref, unmount } = board(0);
+  const h = ref.current!;
+  h.hold();
+  const before = h.view;
+  const p = h.focus([100, 50, 100, 50]);
+  unmount();
+  await p;
+  expect(h.view).toEqual(before);
+});
