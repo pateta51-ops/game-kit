@@ -78,7 +78,7 @@ export function BoardViewport({
           if (!holds.current.delete(token) || holds.current.size) return;
           const next = pending.current;
           pending.current = null;
-          void next?.run().then(next.end);
+          if (next) void next.run().then(() => next.end());
         };
       },
     }),
@@ -307,7 +307,7 @@ export function BoardViewport({
       previousWidth = el.clientWidth;
       previousHeight = el.clientHeight;
       if (holds.current.size) {
-        pending.current ??= { run: () => { refit(); return Promise.resolve(); }, end() {} };
+        pending.current ??= { run: () => { camera.current?.refit(); return Promise.resolve(); }, end() {} };
         return;
       }
       refit();
