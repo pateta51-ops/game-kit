@@ -14960,14 +14960,44 @@ var K = (() => {
     const current = (0, import_react.useRef)(initialView);
     const [view, setView] = (0, import_react.useState)(initialView);
     const camera = (0, import_react.useRef)(null);
+    const holds2 = (0, import_react.useRef)(/* @__PURE__ */ new Set());
+    const pending = (0, import_react.useRef)(null);
+    const defer = (run) => {
+      pending.current?.end();
+      return new Promise((end) => {
+        pending.current = { run, end };
+      });
+    };
+    const clearHolds = () => {
+      holds2.current.clear();
+      pending.current?.end();
+      pending.current = null;
+    };
+    (0, import_react.useEffect)(() => clearHolds, []);
     (0, import_react.useImperativeHandle)(
       ref,
       () => ({
         get view() {
           return current.current;
         },
-        fit: () => camera.current?.fit(),
-        focus: (rect) => camera.current?.focus(rect) ?? Promise.resolve()
+        fit: () => {
+          if (!holds2.current.size) return camera.current?.fit();
+          void defer(() => {
+            camera.current?.fit();
+            return Promise.resolve();
+          });
+        },
+        focus: (rect) => holds2.current.size ? defer(() => camera.current?.focus(rect) ?? Promise.resolve()) : camera.current?.focus(rect) ?? Promise.resolve(),
+        hold: () => {
+          const token = {};
+          holds2.current.add(token);
+          return () => {
+            if (!holds2.current.delete(token) || holds2.current.size) return;
+            const next = pending.current;
+            pending.current = null;
+            if (next) void next.run().then(() => next.end());
+          };
+        }
       }),
       []
     );
@@ -15037,7 +15067,12 @@ var K = (() => {
           frame = win.requestAnimationFrame(step);
         });
       };
-      camera.current = { fit, focus };
+      const refit = () => {
+        stop();
+        const range = limits();
+        if (range) show(fitRect(target, range));
+      };
+      camera.current = { fit, focus, refit };
       const local = ([cx, cy]) => {
         const box = el.getBoundingClientRect();
         return [
@@ -15161,12 +15196,22 @@ var K = (() => {
           return;
         previousWidth = el.clientWidth;
         previousHeight = el.clientHeight;
-        stop();
-        const range = limits();
-        if (range) show(fitRect(target, range));
+        if (holds2.current.size) {
+          pending.current ??= { run: () => {
+            camera.current?.refit();
+            return Promise.resolve();
+          }, end() {
+          } };
+          return;
+        }
+        refit();
       });
       resize.observe(el);
-      fit();
+      if (holds2.current.size) void defer(() => {
+        fit();
+        return Promise.resolve();
+      });
+      else fit();
       return () => {
         stop();
         resize.disconnect();

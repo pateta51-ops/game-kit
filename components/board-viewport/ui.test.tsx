@@ -308,7 +308,7 @@ it("hold survives a re-render and unmount clears it (K817)", async () => {
   const x0 = ref.current!.view.x;
   void ref.current!.focus([100, 50, 100, 50]);
   expect(ref.current!.view.x).toBe(x0);
-  await act(async () => { release(); });
+  act(() => { release(); });
   expect(ref.current!.view.x).toBe(-200);
   ref.current!.hold();
   const p = ref.current!.focus([0, 0, 100, 50]);
