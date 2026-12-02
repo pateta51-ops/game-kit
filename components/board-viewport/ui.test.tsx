@@ -315,3 +315,100 @@ it("hold survives a re-render and unmount clears it (K817)", async () => {
   unmount();
   await p;
 });
+
+function animated() {
+  const frames: FrameRequestCallback[] = [];
+  vi.spyOn(window.performance, "now").mockReturnValue(100);
+  vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => frames.push(cb));
+  vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => { frames.length = 0; });
+  return frames;
+}
+
+it("hold: a replaced focus resolves, the newest runs on release at speed 1 (K817)", async () => {
+  const frames = animated();
+  const { ref } = board(1);
+  const h = ref.current!;
+  const release = h.hold();
+  let first = false;
+  const p1 = h.focus([0, 0, 100, 50]).then(() => (first = true));
+  const p2 = h.focus([100, 50, 100, 50]);
+  await p1;
+  expect(first).toBe(true);
+  expect(frames.length).toBe(0);
+  expect(h.view.scale).toBe(0.5);
+  act(() => release());
+  act(() => frames.shift()!(450));
+  await p2;
+  expect(h.view.scale).toBe(2);
+});
+
+it("hold: fit() waits for the release (K817)", () => {
+  const { ref } = board(0);
+  const h = ref.current!;
+  act(() => { void h.focus([100, 50, 100, 50]); });
+  expect(h.view.scale).toBe(2);
+  const release = h.hold();
+  h.fit();
+  expect(h.view.scale).toBe(2);
+  act(() => release());
+  expect(h.view.scale).toBe(0.5);
+});
+
+it("hold: a resize refit waits for the release (K817)", () => {
+  let resize: () => void = () => {};
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(cb: () => void) { resize = cb; }
+    observe() {}
+    disconnect() {}
+  });
+  const { ref } = board(0);
+  const h = ref.current!;
+  act(() => { void h.focus([100, 50, 100, 50]); });
+  expect(h.view.x).toBe(-200);
+  const release = h.hold();
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+  act(() => resize());
+  expect(h.view.x).toBe(-200);
+  act(() => release());
+  expect(h.view.x).toBe(-150);
+});
+
+it("hold: a wheel by the player drops the pending move (K817)", async () => {
+  const { ref, root } = board(0);
+  const h = ref.current!;
+  const release = h.hold();
+  const p = h.focus([100, 50, 100, 50]);
+  fireEvent.wheel(root, { deltaY: -100 });
+  await p;
+  const moved = h.view;
+  expect(moved.scale).toBeGreaterThan(0.5);
+  act(() => release());
+  expect(h.view).toEqual(moved);
+});
+
+it("hold: opened mid-tween it stops the move (K817)", async () => {
+  const frames = animated();
+  const { ref } = board(1);
+  const h = ref.current!;
+  let done = false;
+  const p = h.focus([100, 50, 100, 50]).then(() => (done = true));
+  act(() => frames.shift()!(275));
+  expect(h.view.scale).toBe(1.25);
+  const release = h.hold();
+  await p;
+  expect(done).toBe(true);
+  expect(frames.length).toBe(0);
+  expect(h.view.scale).toBe(1.25);
+  release();
+});
+
+it("hold: unmount with a pending move leaves the view alone and resolves it (K817)", async () => {
+  const { ref, unmount } = board(0);
+  const h = ref.current!;
+  h.hold();
+  const before = h.view;
+  const p = h.focus([100, 50, 100, 50]);
+  unmount();
+  await p;
+  expect(h.view).toEqual(before);
+});

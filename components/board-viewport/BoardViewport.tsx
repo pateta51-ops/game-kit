@@ -41,7 +41,7 @@ export function BoardViewport({
   const viewport = useRef<HTMLDivElement>(null);
   const current = useRef(initialView);
   const [view, setView] = useState(initialView);
-  const camera = useRef<{ fit(): void; focus(rect: Rect): Promise<void>; refit(): void }>(null);
+  const camera = useRef<{ fit(): void; focus(rect: Rect): Promise<void>; refit(): void; stop(): void }>(null);
   const holds = useRef(new Set<object>());
   const pending = useRef<{ run(): Promise<void>; end(): void } | null>(null);
   const defer = (run: () => Promise<void>) => {
@@ -74,6 +74,7 @@ export function BoardViewport({
       hold: () => {
         const token = {};
         holds.current.add(token);
+        camera.current?.stop();
         return () => {
           if (!holds.current.delete(token) || holds.current.size) return;
           const next = pending.current;
@@ -159,7 +160,11 @@ export function BoardViewport({
       const range = limits();
       if (range) show(fitRect(target, range));
     };
-    camera.current = { fit, focus, refit };
+    const player = () => {
+      pending.current?.end();
+      pending.current = null;
+    };
+    camera.current = { fit, focus, refit, stop };
 
     // Convert client coordinates through any scaling applied by the game's stage.
     const local = ([cx, cy]: Point): Point => {
@@ -175,6 +180,7 @@ export function BoardViewport({
       const range = limits();
       if (!range) return;
       event.preventDefault();
+      player();
       stop();
       const unit =
         event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? range.size[1] : 1;
@@ -209,6 +215,7 @@ export function BoardViewport({
         (contacts.size && event.pointerType !== "touch")
       )
         return;
+      player();
       stop();
       if (!contacts.size) {
         dragging = false;
@@ -233,6 +240,7 @@ export function BoardViewport({
       )
         return;
       dragging = true;
+      player();
       stop();
       const [ax, ay] = local(contact.point);
       const [bx, by] = local(point);
