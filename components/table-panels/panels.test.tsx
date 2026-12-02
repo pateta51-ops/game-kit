@@ -221,6 +221,23 @@ describe('log order and whole lines (K710)', () => {
       } finally { un2(); }
     } finally { un1(); if (rect) Object.defineProperty(Element.prototype, 'getBoundingClientRect', rect); }
   });
+  it('K816 wholeLines={true} in a stage scaled to 0.375 snaps to the same entries as at scale 1', () => {
+    const z = 0.375, un1 = stub('clientHeight', (el) => (el.style.height ? parseFloat(el.style.height) : 200)), un0 = stub('offsetHeight', () => 200);
+    const heights = [20, 29, 87, 58, 87];
+    const rect = Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect');
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const all = [...(this.closest('[data-part=log-lines]')?.querySelectorAll('h4, li') ?? [])];
+      const i = all.indexOf(this);
+      if (i < 0) return { top: 0, bottom: 200 * z, left: 0, right: 0, width: 0, height: 200 * z, x: 0, y: 0, toJSON() {} };
+      const top = heights.slice(0, i).reduce((a, b) => a + b, 0) * z, h = (heights[i] ?? 29) * z;
+      return { top, bottom: top + h, left: 0, right: 0, width: 0, height: h, x: 0, y: top, toJSON() {} };
+    };
+    try {
+      const two = [{ id: 1, turn: 1, text: 'one' }, { id: 2, turn: 1, text: 'three lines' }, { id: 3, turn: 1, text: 'two lines' }, { id: 4, turn: 1, text: 'three lines' }];
+      const { container } = render(<LogPanel lines={two} wholeLines order="newest-first" />);
+      expect((container.querySelector('[data-part=log-lines]') as HTMLElement).style.height).toBe('194px');
+    } finally { un1(); un0(); if (rect) Object.defineProperty(Element.prototype, 'getBoundingClientRect', rect); }
+  });
   it('K716 fromEnd counts from the scroll end, so trailing margin or padding does not cut the first whole entry', () => {
     const e = [{ top: 0, bottom: 29 }, { top: 29, bottom: 116 }, { top: 116, bottom: 174 }, { top: 174, bottom: 261 }];
     expect(wholeEntriesHeight(200, e, true, 271)).toBe(155);
