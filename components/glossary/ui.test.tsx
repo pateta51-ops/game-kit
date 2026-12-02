@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { StrictMode, useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useLookup, type GlossaryEntry } from './index.ts';
-import { GlossaryProvider, GlossaryText, HOLD_MS, LookupHost } from './ui.ts';
+import { GlossaryOnce, GlossaryProvider, GlossaryText, HOLD_MS, LookupHost } from './ui.ts';
 
 const E: GlossaryEntry[] = [
   { id: 'stun', term: 'stun', kind: 'term', summary: 'Stops an enemy.', body: 'One.\n\nTwo.', rules: ['R-1', 'R-2'], see: ['enemy'] },
@@ -202,3 +202,41 @@ function within(testId: string, glossary: string): HTMLElement {
   const box = screen.getByTestId(testId);
   return [...box.querySelectorAll<HTMLElement>('[data-glossary]')].find((l) => l.dataset['glossary'] === glossary)!;
 }
+
+it('keeps all default links but links only the first word form with once', () => {
+  render(
+    <GlossaryProvider entries={E}>
+      <p data-testid="default"><GlossaryText text="Stun stunned stuns" /></p>
+      <p data-testid="once"><GlossaryText once text="Stun stunned stuns" /></p>
+    </GlossaryProvider>,
+  );
+  expect(screen.getByTestId('default').querySelectorAll('[data-glossary]')).toHaveLength(3);
+  const once = screen.getByTestId('once');
+  expect(once.querySelectorAll('[data-glossary]')).toHaveLength(1);
+  expect(once.textContent).toBe('Stun stunned stuns');
+});
+
+function Line({ children }: { children: ReactNode }) {
+  const [updated, setUpdated] = useState(false);
+  return <div onClick={() => setUpdated(true)}>{children}{updated && ' updated'}</div>;
+}
+
+it('shares first occurrences across lines and stays stable in StrictMode and on re-render', () => {
+  const block = (lines: string[]) => (
+    <StrictMode>
+      <GlossaryProvider entries={E}>
+        <GlossaryOnce lines={lines} renderLine={(content) => <Line>{content}</Line>} />
+      </GlossaryProvider>
+    </StrictMode>
+  );
+  const { rerender } = render(block(['Stun', 'enemy', 'stunned']));
+  const links = () => screen.getAllByTestId('glossary-link').map((link) => link.textContent);
+  expect(links()).toEqual(['Stun', 'enemy']);
+  fireEvent.click(screen.getByText('stunned'));
+  expect(screen.getByText('stunned updated')).toBeInTheDocument();
+  expect(links()).toEqual(['Stun', 'enemy']);
+  rerender(block(['Stun', 'enemy', 'stunned']));
+  expect(links()).toEqual(['Stun', 'enemy']);
+  rerender(block(['energy', 'enemy', 'stunned']));
+  expect(links()).toEqual(['energy', 'enemy', 'stunned']);
+});

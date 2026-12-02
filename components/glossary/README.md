@@ -14,6 +14,7 @@ Links every glossary term and icon code in the game's texts to a lookup, and che
 5. Add a script that calls `runGlossaryCheck({ entries, texts, ... })` to the check chain; it exits 1 on findings.
 6. Run `node kit/glossary/printed.ts --entries ... --source ...` in the check chain so summaries match the printed text.
 7. Set `--glo-*` variables for the look.
+8. Use `once` for one text and `GlossaryOnce` for a block whose lines must share first occurrences.
 
 **Common mistakes:**
 - Showing rule ids on screen: use `hideRules`.
@@ -25,6 +26,7 @@ Links every glossary term and icon code in the game's texts to a lookup, and che
 
 - `GlossaryEntry`: `id`, `term`, `aliases?`, `kind?`, `icon?`, `tokens?`, `searchAliases?`, `plain?`, `summary`, `body?` (blank-line paragraphs), `rules?`, `see?`.
 - `buildIndex(entries, { coverage?, icon? })`; `matchText(index, text)` gives text, term and icon segments; `linkedIds`, `coveredChars`, `iconEntry`. Longest name first, word boundaries, endings (s, es, d, ed, ing, doubled consonant), names in capitals only as written. Icons are `{code}` or `[[code]]` (or the game's `icon` regex); in an entry's `icon`/`tokens`, `*` is any value and `#` a number.
+- `firstTermOccurrences(segments, seen?)` returns filtered segments and a new seen set for the next line. It tracks terms by entry id and leaves icons and both inputs intact.
 - Linking index (default): `searchAliases` never link, a `plain` entry links only its names in capitals. `coverage: true` keeps every name.
 - `glossaryProblems(entries)`, `searchEntries(entries, query)`, `paragraphs(body)`, `isPrinted`, `nameKey`.
 
@@ -37,8 +39,10 @@ Printed words (`printed.ts`, node only, not in `index.ts`): `node kit/glossary/p
 ## UI (`ui.ts`)
 
 - `<GlossaryProvider entries icon? renderIcon?>`: `renderIcon(code, entry | undefined)` draws an icon; without it the entry's term (or the code) stands in. `useGlossary()`.
-- `<GlossaryText text onTerm? mode?>`: `mode` default `auto`: a link inside a control (closest `button`, `[role=button]`, `label` or `[data-glossary-hold]`) is `hold`, elsewhere `click`; force either. `click` opens on a press; `hold` opens on right-click or a long press (`HOLD_MS`), a tap presses the control. `<GlossaryLink id>`.
-- `<LookupHost closeOn? phone? words? kindTitle? ruleHref? glossaryHref? slideMs? hideRules? frame?>`: mounted once inside the provider. A popover beside the link (`besideAnchor`), or phone-mode's `Sheet` when `phone` (default: phone-mode's layout). Links inside follow, Back returns, Escape, Close or a press outside close. `hideRules` leaves rule ids out of the DOM (also on `EntryBody`). `frame` is a component `({icon, name, children})` that replaces the popover's head and wraps its body and buttons (desktop popover only; `icon` is the entry's `icon` through `renderIcon`). `closeOn`: the lookup also closes when this value changes (the game passes its route or path) and on `popstate` / `hashchange` (no router dependency). Store: `useLookup` (also exported from `ui.ts`), `openEntry`.
+- `<GlossaryText text onTerm? mode? once?>`: `mode` default `auto`: a link inside a control (closest `button`, `[role=button]`, `label` or `[data-glossary-hold]`) is `hold`, elsewhere `click`; force either. `click` opens on a press; `hold` opens on right-click or a long press (`HOLD_MS`), a tap presses the control. `<GlossaryLink id>`.
+- With `once`, the first word form per entry links and subsequent forms render as plain text. Icon links stay active.
+- `<GlossaryOnce lines renderLine? onTerm? mode?>` links first occurrences across the ordered array of texts. Each line renders in a `div` by default. Use `renderLine(content, index)` to wrap each line in document order. Computing the matches from the full array keeps links stable when a line renders independently.
+- `<LookupHost closeOn? phone? words? kindTitle? ruleHref? glossaryHref? slideMs? hideRules? frame? prefer? avoid?>`: mounted once inside the provider. A popover beside the link (`besideAnchor`), or phone-mode's `Sheet` when `phone` (default: phone-mode's layout). `prefer` orders the placement sides, and `avoid` returns rectangles to keep clear of, such as a panel. Links inside follow, Back returns, Escape, Close or a press outside close. `hideRules` leaves rule ids out of the DOM (also on `EntryBody`). `frame` is a component `({icon, name, children})` that replaces the popover's head and wraps its body and buttons (desktop popover only; `icon` is the entry's `icon` through `renderIcon`). `closeOn`: the lookup also closes when this value changes (the game passes its route or path) and on `popstate` / `hashchange` (no router dependency). Store: `useLookup` (also exported from `ui.ts`), `openEntry`.
 
 ## Look
 

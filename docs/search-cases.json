@@ -869,5 +869,14 @@
   { "q": "music state skips hold", "first": "sound-player" },
   { "q": "looping light sweep", "first": "startSweep" },
   { "q": "flicker loop until stopped", "first": "startFlicker" },
-  { "q": "repeating shine effect", "first": "effect-library" }
+  { "q": "repeating shine effect", "first": "effect-library" },
+  { "q": "glossary first occurrence", "first": "glossary" },
+  { "q": "link term only once", "first": "glossary" },
+  { "q": "repeated glossary term plain", "first": "glossary" },
+  { "q": "glossary popover dark theme", "first": "glossary" },
+  { "q": "glossary window placement beside panel", "first": "glossary" },
+  { "q": "locked card darken", "first": "card-hand" },
+  { "q": "dim unavailable card filter", "first": "card-hand" },
+  { "q": "card hover text panel", "first": "card-zoom" },
+  { "q": "pin hover panel right click", "first": "none" }
 ]

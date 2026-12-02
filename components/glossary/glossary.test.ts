@@ -7,6 +7,7 @@ import {
   iconEntry,
   linkedIds,
   matchText,
+  firstTermOccurrences,
   paragraphs,
   runGlossaryCheck,
   searchEntries,
@@ -149,4 +150,26 @@ describe('check', () => {
     expect(runGlossaryCheck({ entries: [E[0]!, E[0]!], texts: [] }, { err: (l) => err.push(l) })).toBe(1);
     expect(err).toEqual(['SCHEMA duplicate id laser', 'glossary:check: 1 finding(s)']);
   });
+});
+
+it('filters repeated entry ids while leaving the input and icons intact', () => {
+  const input = matchText(index, '{laser-token:2} laser token laser lasers stunned Stun PROTECTED protected PROTECTED');
+  const seen = new Set(['stun']);
+  const { segments, seen: next } = firstTermOccurrences(input, seen);
+  expect(segments.flatMap((seg) => (seg.kind === 'text' ? [] : [seg.id]))).toEqual([
+    'laser-token',
+    'laser-token',
+    'laser',
+    'protected',
+  ]);
+  expect(segments.filter((seg) => seg.kind === 'text').map((seg) => seg.text.trim()).filter(Boolean)).toEqual([
+    'lasers',
+    'stunned',
+    'Stun',
+    'protected',
+    'PROTECTED',
+  ]);
+  expect([...seen]).toEqual(['stun']);
+  expect([...next]).toEqual(['stun', 'laser-token', 'laser', 'protected']);
+  expect(input.filter((seg) => seg.kind === 'term')).toHaveLength(7);
 });
