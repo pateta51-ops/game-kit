@@ -197,4 +197,27 @@ describe('AnchoredPrompt', () => {
     expect(hits(without)).toBe(true);
     expect(hits(withKc)).toBe(false);
   });
+  it('onCovers fires once per change, back to clear included, not on an unchanged re-place or every frame (K818)', () => {
+    const mk = (l: number, t: number, w: number, h: number) => { const e = document.createElement('div'); document.body.append(e); e.getBoundingClientRect = () => ({ left: l, top: t, width: w, height: h, x: l, y: t, right: l + w, bottom: t + h, toJSON: () => ({}) }); return e; };
+    const card = mk(400, 300, 100, 140), ring = [mk(380, 100, 140, 190), mk(380, 450, 140, 190), mk(100, 300, 290, 140), mk(510, 300, 390, 140)];
+    const wd = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!, hd = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 150 });
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 100 });
+    let kc = ring;
+    const onCovers = vi.fn(), replaceRef: { current: (() => void) | null } = { current: null };
+    const ui = <AnchoredPrompt target={() => card} keepClear={() => kc} onCovers={onCovers} replaceRef={replaceRef} track><button>Go</button></AnchoredPrompt>;
+    const r = render(ui);
+    expect(onCovers).toHaveBeenCalledTimes(1);
+    expect(onCovers.mock.calls[0]![0].length).toBeGreaterThan(0);
+    r.rerender(ui); replaceRef.current!();
+    expect(onCovers).toHaveBeenCalledTimes(1);
+    kc = [];
+    replaceRef.current!();
+    expect(onCovers).toHaveBeenCalledTimes(2);
+    expect(onCovers).toHaveBeenLastCalledWith([]);
+    replaceRef.current!();
+    expect(onCovers).toHaveBeenCalledTimes(2);
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', wd);
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', hd);
+  });
 });
