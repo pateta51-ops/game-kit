@@ -42,3 +42,8 @@ export function anchorAt(targetRect: Rect | readonly Rect[], size: { readonly w:
   const sides = [{ x: cx, y: t.y - gap - size.h }, { x: cx, y: t.y + t.h + gap }, { x: t.x + t.w + gap, y: cy }, { x: t.x - gap - size.w, y: cy }];
   return sides.reduce((b, s) => (out(s.x, s.y) < out(b.x, b.y) ? s : b));
 }
+
+/** Indexes of the rects a placed box (top-left `at`, `size`) overlaps; `[]` when clear. Touching edges do not count (K818). */
+export function coveredBy(at: { readonly x: number; readonly y: number }, size: { readonly w: number; readonly h: number }, rects: readonly Rect[]): number[] {
+  return rects.flatMap((t, i) => (at.x < t.x + t.w && t.x < at.x + size.w && at.y < t.y + t.h && t.y < at.y + size.h ? [i] : []));
+}
