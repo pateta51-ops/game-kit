@@ -7,7 +7,7 @@ import { afterAll, expect, it } from 'vitest'
 const kit = path.resolve(import.meta.dirname, '../..')
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-upgrade-'))
 const target = 'v0.289.0'
-const commit = '18d67aee7e56805ff5d54f10a5e3e20a45784412'
+const commit = 'ca65251b5ea6a3f78eb67850220247d443420d7a'
 const run = (file, ...args) => spawnSync(process.execPath, [path.join(kit, file), ...args], { encoding: 'utf8', cwd: dir })
 const report = (...args) => run('tools/package-plan/upgrade.mjs', dir, target, ...args)
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
