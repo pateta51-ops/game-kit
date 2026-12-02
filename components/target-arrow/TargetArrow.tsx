@@ -7,7 +7,7 @@
 // Drawn through refs once a frame: a pointer move re-renders nothing.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { aimedZone, arrowShape, centreOf, curveOf, strikeFrame, strikePlan, untilHit, type Point, type Quad, type Zone } from './arrow.ts';
+import { aimedZone, arrowShape, centreOf, curveOf, strikeFrame, strikePlan, untilHit, type ArrowHeadOptions, type Point, type Quad, type Zone } from './arrow.ts';
 import type { Strike, StrikeStore } from './strike.ts';
 import './target-arrow.css';
 
@@ -19,7 +19,7 @@ export interface ArrowPrompt {
   options: readonly { id: string; disabled?: boolean }[];
 }
 
-export interface TargetArrowProps<P extends ArrowPrompt> {
+export interface TargetArrowProps<P extends ArrowPrompt> extends ArrowHeadOptions {
   /** The open prompt when it asks for a target (the game's predicate), else null. */
   prompt: P | null;
   strikes: StrikeStore<P>;
@@ -142,7 +142,7 @@ export function TargetArrow<P extends ArrowPrompt>(props: TargetArrowProps<P>) {
       el.setAttribute('data-state', 'hidden');
       return;
     }
-    const shape = arrowShape(q);
+    const shape = arrowShape(q, now.current.props);
     for (const path of el.querySelectorAll('path')) path.setAttribute('d', shape.d);
     el.querySelector('polygon')?.setAttribute('points', shape.head);
     el.setAttribute('data-state', shape.d === '' ? 'hidden' : state);

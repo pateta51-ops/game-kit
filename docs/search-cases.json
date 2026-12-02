@@ -1,4 +1,7 @@
 [
+  { "q": "arrowhead shape", "first": "target-arrow" },
+  { "q": "target arrow head size", "first": "target-arrow" },
+  { "q": "stylized arrow head", "first": "target-arrow" },
   { "q": "three equal dice", "first": "dice-patterns" },
   { "q": "missing npm packages", "first": "package-plan" },
   { "q": "compare pinned package ranges", "first": "package-plan" },

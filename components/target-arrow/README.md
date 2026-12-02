@@ -14,6 +14,8 @@ A curved arrow from the card that asks for a target to the pointer; it snaps to 
 6. Import from `ui` for React; `index` is pure.
 7. Restyle through the `data-part` hooks (zero-specificity `target-arrow.css`); the layer is fixed, click-through and `aria-hidden`.
 
+8. Use `headLength` and `headWidth` for pixel dimensions and `head` for the outline. Custom points must follow the perimeter in order, with the tip at `{ x: 0, y: 0 }`, a back at `x = -1`, and width coordinates between `-0.5` and `0.5`.
+
 **Common mistakes:**
 - Announcing after the dispatch: the targets are gone and the arrow cannot collapse onto them.
 - Expecting an arrow on touch, at speed 0 or under reduced motion: only the hit plays.
@@ -26,6 +28,9 @@ A curved arrow from the card that asks for a target to the pointer; it snaps to 
 - `board(prompt, optionId)` (default `[data-target-id="<id>"]`) and `panel(prompt, optionId)` (default `[data-option="<id>"], [data-option-id="<id>"]`, what prompt-host and drag-drop mark): the places a pointer can aim at; the aimed one gets `data-arrow-aim="true"` (the game styles it).
 - `damage(prompt)`: true for a hit (flash + shake), else a glow. `onHit(el, damage)` lets the game add its own effect (effect-library shake/glow, a sound).
 - `speed` (1, 2, 0 none), `enabled` (the game's switch), `undoNo` (a change cancels the strike), `reduced()` (default `prefers-reduced-motion`), `finePointer()` (default `(pointer: fine)`).
+- `headLength` (default 22) and `headWidth` (default 24) set the length and full width in CSS pixels. Both shrink proportionally when the curve is shorter than twice the requested head length.
+- `head`: `'triangle'` (default), `'barbed'` (a swept head with a rear notch), `'chisel'` (broad shoulders and a clipped heel), or a readonly array of `{ x, y }` points in head units. The head follows the end tangent and the body meets the rear edge at the centreline.
+- The pure helper takes the same options as `arrowShape(curve, { headLength, headWidth, head })` and returns the head as SVG `points`. Positional dimensions are also supported.
 - Token flights: `<TokenFlights hold={strikes.hold} />` sets tokens off at the hit; a strike that never ends lets go after 3 s.
 
 ## Look and rules
