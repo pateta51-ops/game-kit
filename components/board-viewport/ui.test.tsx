@@ -386,6 +386,17 @@ it("hold: a wheel by the player drops the pending move (K817)", async () => {
   expect(h.view).toEqual(moved);
 });
 
+it("hold: a plain click by the player keeps the pending move (K817)", async () => {
+  const { ref, piece } = board();
+  const release = ref.current!.hold();
+  const p = ref.current!.focus([100, 50, 100, 50]);
+  const down = { pointerId: 1, button: 0, clientX: 50, clientY: 50 };
+  fireEvent.pointerDown(piece, down);
+  fireEvent.pointerUp(piece, down);
+  await act(async () => { release(); await p; });
+  expect(ref.current!.view.x).toBe(-200);
+});
+
 it("hold: opened mid-tween it stops the move (K817)", async () => {
   const frames = animated();
   const { ref } = board(1);
