@@ -15,7 +15,7 @@ Links every glossary term and icon code in the game's texts to a lookup, and che
 6. Run `node kit/glossary/printed.ts --entries ... --source ...` in the check chain so summaries match the printed text.
 7. Set `--glo-*` variables for the look.
 
-**Optional (off by default):** to link only a term's first occurrence, pass `once` to one `GlossaryText`, or draw a block's lines with `GlossaryOnce lines`; for lines you match yourself, pass each line's `matchText` segments through `firstTermOccurrences(segments, seen)` and carry `seen` to the next line. The lookup's own text: `LookupHost once` (or `EntryBody once`) links each entry only at its first occurrence across the summary and body, and never links the entry's own term. `card-zoom` and `rules-screen` link every occurrence.
+**Optional (off by default):** to link only a term's first occurrence, pass `once` to one `GlossaryText`, or draw a block's lines with `GlossaryOnce lines`; for lines you match yourself, pass each line's `matchText` segments through `firstTermOccurrences(segments, seen)` and carry `seen` to the next line. The lookup's own text: `LookupHost once` (or `EntryBody once`) links each entry only at its first occurrence across the summary and body, and never links the entry's own term (icon links stay). `card-zoom` and `rules-screen` link every occurrence.
 
 **Common mistakes:**
 - Showing rule ids on screen: use `hideRules`.
