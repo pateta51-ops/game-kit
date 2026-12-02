@@ -221,15 +221,15 @@ describe('log order and whole lines (K710)', () => {
       } finally { un2(); }
     } finally { un1(); if (rect) Object.defineProperty(Element.prototype, 'getBoundingClientRect', rect); }
   });
-  it('K816 wholeLines={true} in a stage scaled to 0.375 snaps to the same entries as at scale 1', () => {
-    const z = 0.375, un1 = stub('clientHeight', (el) => (el.style.height ? parseFloat(el.style.height) : 200)), un0 = stub('offsetHeight', () => 200);
+  it.each([0.375, 200.4 / 200])('K816 wholeLines={true} in a stage scaled to %d snaps to the same entries as at scale 1 (a fractional box height at scale 1 is not a scale)', (z) => {
+    const un1 = stub('clientHeight', (el) => (el.style.height ? parseFloat(el.style.height) : 200)), un0 = stub('offsetHeight', () => 200);
     const heights = [20, 29, 87, 58, 87];
     const rect = Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect');
     Element.prototype.getBoundingClientRect = function (this: Element) {
       const all = [...(this.closest('[data-part=log-lines]')?.querySelectorAll('h4, li') ?? [])];
       const i = all.indexOf(this);
       if (i < 0) return { top: 0, bottom: 200 * z, left: 0, right: 0, width: 0, height: 200 * z, x: 0, y: 0, toJSON() {} };
-      const top = heights.slice(0, i).reduce((a, b) => a + b, 0) * z, h = (heights[i] ?? 29) * z;
+      const e = z < 1 ? z : 1, top = heights.slice(0, i).reduce((a, b) => a + b, 0) * e, h = (heights[i] ?? 29) * e;
       return { top, bottom: top + h, left: 0, right: 0, width: 0, height: h, x: 0, y: top, toJSON() {} };
     };
     try {
