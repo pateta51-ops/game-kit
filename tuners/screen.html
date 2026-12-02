@@ -15119,7 +15119,6 @@ var K = (() => {
           if (event.timeStamp - c.time > STALE_MS) contacts.delete(id);
         if (contacts.size === 2 || contacts.size && event.pointerType !== "touch")
           return;
-        player();
         stop();
         if (!contacts.size) {
           dragging = false;

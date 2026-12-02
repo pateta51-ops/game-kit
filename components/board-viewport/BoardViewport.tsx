@@ -215,7 +215,6 @@ export function BoardViewport({
         (contacts.size && event.pointerType !== "touch")
       )
         return;
-      player();
       stop();
       if (!contacts.size) {
         dragging = false;
