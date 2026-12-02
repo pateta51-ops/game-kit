@@ -7,7 +7,7 @@ export interface BoardViewportHandle {
   readonly view: View;
   fit(): void;
   focus(rect: Rect): Promise<void>;
-  hold(): () => void;
+  hold(opts?: { keepOnInput?: boolean }): () => void;
 }
 
 export interface BoardViewportProps {
@@ -42,7 +42,7 @@ export function BoardViewport({
   const current = useRef(initialView);
   const [view, setView] = useState(initialView);
   const camera = useRef<{ fit(): void; focus(rect: Rect): Promise<void>; refit(): void; stop(): void }>(null);
-  const holds = useRef(new Set<object>());
+  const holds = useRef(new Map<object, boolean>());
   const pending = useRef<{ run(): Promise<void>; end(): void } | null>(null);
   const defer = (run: () => Promise<void>) => {
     pending.current?.end();
@@ -71,9 +71,9 @@ export function BoardViewport({
         holds.current.size
           ? defer(() => camera.current?.focus(rect) ?? Promise.resolve())
           : camera.current?.focus(rect) ?? Promise.resolve(),
-      hold: () => {
+      hold: (opts) => {
         const token = {};
-        holds.current.add(token);
+        holds.current.set(token, opts?.keepOnInput === true);
         camera.current?.stop();
         return () => {
           if (!holds.current.delete(token) || holds.current.size) return;
@@ -161,6 +161,7 @@ export function BoardViewport({
       if (range) show(fitRect(target, range));
     };
     const player = () => {
+      for (const keepOnInput of holds.current.values()) if (keepOnInput) return;
       pending.current?.end();
       pending.current = null;
     };

@@ -386,6 +386,20 @@ it("hold: a wheel by the player drops the pending move (K817)", async () => {
   expect(h.view).toEqual(moved);
 });
 
+it("hold: once the keepOnInput hold is released and only a plain hold stays, a wheel drops the pending move (K823)", async () => {
+  const { ref, root } = board(0);
+  const h = ref.current!;
+  const plain = h.hold();
+  const keep = h.hold({ keepOnInput: true });
+  const p = h.focus([100, 50, 100, 50]);
+  keep();
+  fireEvent.wheel(root, { deltaY: -100 });
+  await p;
+  const moved = h.view;
+  act(() => plain());
+  expect(h.view).toEqual(moved);
+});
+
 it("hold: a plain click by the player keeps the pending move (K817)", async () => {
   const { ref, piece } = board();
   const release = ref.current!.hold();
@@ -434,3 +448,50 @@ it("hold: unmount with a pending move leaves the view alone and resolves it (K81
   await p;
   expect(h.view).toEqual(before);
 });
+
+it.each(["wheel", "drag", "pinch"] as const)(
+  "hold with keepOnInput: %s moves the view and the waiting focus runs after the last release",
+  async (input) => {
+    const frames = animated();
+    const { ref, root, piece } = board(1);
+    const h = ref.current!;
+    act(() => { void h.focus([100, 50, 100, 50]); });
+    act(() => frames.shift()!(450));
+
+    const release = h.hold({ keepOnInput: true });
+    const releasePlain = h.hold();
+    const done = vi.fn();
+    const pending = h.focus([0, 0, 100, 50]).then(done);
+    const before = h.view;
+    if (input === "wheel") {
+      fireEvent.wheel(root, { deltaY: -100 });
+    } else if (input === "drag") {
+      const down = { pointerId: 1, button: 0, clientX: 50, clientY: 50 };
+      fireEvent.pointerDown(piece, down);
+      fireEvent.pointerMove(window, { ...down, clientX: 80 });
+      fireEvent.pointerUp(piece, down);
+    } else {
+      fireEvent.pointerDown(piece, touchDown(1));
+      fireEvent.pointerDown(piece, touchDown(2, 80));
+      fireEvent.pointerMove(window, touchDown(2, 100));
+      fireEvent.pointerUp(piece, touchDown(2, 100));
+      fireEvent.pointerUp(piece, touchDown(1));
+    }
+    expect(h.view).not.toEqual(before);
+    await Promise.resolve();
+    expect(done).not.toHaveBeenCalled();
+
+    release();
+    release();
+    expect(frames).toHaveLength(0);
+    act(() => releasePlain());
+    expect(frames).toHaveLength(1);
+    act(() => frames.shift()!(275));
+    await Promise.resolve();
+    expect(done).not.toHaveBeenCalled();
+    act(() => frames.shift()!(450));
+    await pending;
+    expect(done).toHaveBeenCalledOnce();
+    expect(h.view).toEqual({ x: 0, y: 0, scale: 2 });
+  },
+);

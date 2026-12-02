@@ -14960,7 +14960,7 @@ var K = (() => {
     const current = (0, import_react.useRef)(initialView);
     const [view, setView] = (0, import_react.useState)(initialView);
     const camera = (0, import_react.useRef)(null);
-    const holds2 = (0, import_react.useRef)(/* @__PURE__ */ new Set());
+    const holds2 = (0, import_react.useRef)(/* @__PURE__ */ new Map());
     const pending = (0, import_react.useRef)(null);
     const defer = (run) => {
       pending.current?.end();
@@ -14988,9 +14988,9 @@ var K = (() => {
           });
         },
         focus: (rect) => holds2.current.size ? defer(() => camera.current?.focus(rect) ?? Promise.resolve()) : camera.current?.focus(rect) ?? Promise.resolve(),
-        hold: () => {
+        hold: (opts) => {
           const token = {};
-          holds2.current.add(token);
+          holds2.current.set(token, opts?.keepOnInput === true);
           camera.current?.stop();
           return () => {
             if (!holds2.current.delete(token) || holds2.current.size) return;
@@ -15074,6 +15074,7 @@ var K = (() => {
         if (range) show(fitRect(target, range));
       };
       const player = () => {
+        for (const keepOnInput of holds2.current.values()) if (keepOnInput) return;
         pending.current?.end();
         pending.current = null;
       };
