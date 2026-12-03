@@ -39,6 +39,76 @@ function board(speed = 0, wheel?: "pan") {
   };
 }
 
+const focusRect = [100, 50, 100, 50] as const;
+
+it("keeps the exact upright transform and view output without rotate", () => {
+  const { ref, root } = board();
+  const style = (root.firstElementChild as HTMLElement).style;
+  expect(style.transform).toBe("translate(0px, 0px) scale(0.5)");
+  act(() => { void ref.current!.focus(focusRect); });
+  expect(style.transform).toBe("translate(-200px, -100px) scale(2)");
+  expect(JSON.stringify(ref.current!.view)).toBe('{"x":-200,"y":-100,"scale":2}');
+});
+
+it.each([0, 1])("rotates immediately with speed %i or reduced motion", async (speed) => {
+  if (speed) vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const { ref, root } = board(speed);
+  const style = (root.firstElementChild as HTMLElement).style;
+  await act(async () => {
+    const done = ref.current!.focus(focusRect, { rotate: 90 });
+    expect(ref.current!.view.rotate).toBe(90);
+    await done;
+  });
+  expect(style.transform).toBe("translate(200px, -100px) scale(1) rotate(90deg)");
+});
+
+it("pans with a screen drag and keeps the rotation through pinch", () => {
+  const { ref, piece } = board();
+  act(() => { void ref.current!.focus([150, 75, 50, 50], { rotate: 90 }); });
+  const before = ref.current!.view;
+  const down = { pointerId: 1, button: 0, clientX: 50, clientY: 50 };
+  fireEvent.pointerDown(piece, down);
+  fireEvent.pointerMove(window, { ...down, clientX: 80, clientY: 40 });
+  fireEvent.pointerUp(window, down);
+  expect(ref.current!.view).toEqual({ x: before.x + 30, y: before.y - 10, scale: 2, rotate: 90 });
+  fireEvent.pointerDown(piece, touchDown(1));
+  fireEvent.pointerDown(piece, touchDown(2, 80));
+  fireEvent.pointerMove(window, touchDown(2, 65));
+  expect(ref.current!.view.scale).toBe(1);
+  expect(ref.current!.view.rotate).toBe(90);
+});
+
+it.each(["fit", "focus"] as const)("returns upright after a rotate with %s", (reset) => {
+  const { ref, root } = board();
+  const style = (root.firstElementChild as HTMLElement).style;
+  act(() => { void ref.current!.focus(focusRect, { rotate: 270 }); });
+  expect(style.transform).toBe("translate(0px, 200px) scale(1) rotate(270deg)");
+  act(() => { void (reset === "fit" ? ref.current!.fit() : ref.current!.focus(focusRect)); });
+  expect(style.transform).toBe(reset === "fit" ? "translate(0px, 0px) scale(0.5)" : "translate(-200px, -100px) scale(2)");
+});
+
+it("holds a rotating focus until released, then eases its angle and keeps it on resize", async () => {
+  let resize = () => {};
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(cb: () => void) { resize = cb; }
+    observe() {}
+    disconnect() {}
+  });
+  const frames = animated();
+  const { ref } = board(1);
+  const release = ref.current!.hold();
+  const done = ref.current!.focus(focusRect, { rotate: 90 });
+  expect(frames).toHaveLength(0);
+  act(() => release());
+  act(() => frames.shift()!(275));
+  expect(ref.current!.view.rotate).toBe(45);
+  act(() => frames.shift()!(450));
+  await done;
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+  act(() => resize());
+  expect(ref.current!.view).toEqual({ x: 250, y: -100, scale: 1, rotate: 90 });
+});
+
 it("allows a short drag to click a piece and suppresses the click after a pan", () => {
   const { ref, piece, click } = board();
   act(() => { void ref.current?.focus([100, 50, 100, 50]); });
