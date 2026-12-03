@@ -2,6 +2,8 @@
 // halogenandtoast/LordOfTheRings frontend/src/composables/dealing.ts (a3f3c01). BSD-3 notice: LICENSE-LordOfTheRings.txt in this folder.
 export const DEAL_MS = 520;
 export const STAGGER_MS = 90;
+export const UNDER_LIFT_MS = 250;
+export const UNDER_SETTLE_MS = 300;
 /** The refill starts once the departing card has landed (a share of its flight), plus this pause. */
 export const REFILL_AFTER = 1;
 export const REFILL_GAP_MS = 160;
@@ -36,6 +38,8 @@ export interface Move {
   at: At;
   /** Turns over on the way (a back leaves a pile, a card goes face down into one). K406: unset = the pile's `data-face` (face down unless "up"); a pile marked `data-face="down"` always turns. */
   faceDown?: boolean;
+  /** Slide an incoming card beneath its pile, withdrawing first if it starts on the pile. */
+  under?: true;
   /** A refill: waits for the departing card, may fly far, lifts. */
   refill?: boolean;
   far?: boolean;
@@ -78,10 +82,16 @@ export function planDeal(moves: readonly Move[], opts: { speed?: number | undefi
   const ins = moves.filter((m) => m.dir === 'in');
   const outs = moves.filter((m) => m.dir === 'out');
   const shuffling = [...new Set((opts.shuffled ?? []).filter((p) => ins.some((m) => m.pile === p)))];
-  const shuffleAt = ins.length ? (ins.length - 1) * stagger + deal : 0;
+  const underEnds = new Map<string, number>();
+  const timed: Timed[] = ins.map((move, i) => {
+    const delay = move.under ? Math.max(i * stagger, underEnds.get(move.pile) ?? 0) : i * stagger;
+    const ms = move.under ? deal + (UNDER_LIFT_MS + UNDER_SETTLE_MS) * speed : deal;
+    if (move.under) underEnds.set(move.pile, delay + ms);
+    return { move, delay, ms, lift: 1, vanish: move.faceDown === true };
+  });
+  const shuffleAt = Math.max(0, ...timed.map((t) => t.delay + t.ms));
   const dealAt = shuffling.length ? shuffleAt + (opts.riffleMs ?? RIFFLE_MS) * speed : 0;
   const refillAt = opts.departs ? deal * REFILL_AFTER + REFILL_GAP_MS * speed : 0;
-  const timed: Timed[] = ins.map((move, i) => ({ move, delay: i * stagger, ms: deal, lift: 1, vanish: move.faceDown === true }));
   let dealt = 0;
   for (const move of outs) {
     if (move.refill) timed.push({ move, delay: refillAt, ms: deal * (move.far ? REFILL_FAR_SCALE : 1), lift: REFILL_LIFT, vanish: false });

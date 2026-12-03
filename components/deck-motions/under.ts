@@ -1,0 +1,92 @@
+import { UNDER_LIFT_MS, UNDER_SETTLE_MS, type Timed } from './plan.ts';
+
+interface Lift {
+  settle(): void | Promise<void> | Animation;
+  end?(): void;
+}
+export type LiftPile = (pile: HTMLElement, speed: number) => Lift | undefined;
+export interface Side { el: HTMLElement; frames: Keyframe[] }
+
+const px = (n: number) => `${String(n)}px`;
+
+/** Keep both faces in the pile's stacking context, in viewport pixels even on a scaled table. */
+export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Side[], speed: number, lift?: LiftPile) {
+  const carrier = document.createElement('div');
+  carrier.setAttribute('aria-hidden', 'true');
+  Object.assign(carrier.style, { position: 'fixed', left: '0', top: '0', width: px(to.width), height: px(to.height),
+    pointerEvents: 'none', visibility: 'hidden', transformOrigin: '0 0' });
+  pile.before(carrier);
+  const space = carrier.getBoundingClientRect();
+  const sx = space.width / to.width || 1;
+  const sy = space.height / to.height || 1;
+  Object.assign(carrier.style, { left: px((to.left - space.left) / sx), top: px((to.top - space.top) / sy), scale: `${String(1 / sx)} ${String(1 / sy)}` });
+  for (const { el, frames } of sides) {
+    Object.assign(el.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', margin: '0', zIndex: 'auto',
+      transform: frames[0]!.transform, opacity: frames[0]!.opacity ?? '1' });
+    carrier.append(el);
+  }
+  const card = sides[0]!.el.getBoundingClientRect();
+  const deck = pile.getBoundingClientRect();
+  const left = Math.min(deck.left, to.left);
+  const right = Math.max(deck.right, to.right);
+  const overlaps = card.left < right && card.right > left && card.top < Math.max(deck.bottom, to.bottom) && card.bottom > Math.min(deck.top, to.top);
+  const clearance = card.left - left < right - card.right ? left - card.right : right - card.left;
+  const clear = `translateX(${px(clearance)})`;
+  const flightMs = t.ms - (UNDER_LIFT_MS + UNDER_SETTLE_MS) * speed;
+  const withdraw = overlaps ? flightMs / 2 : 0;
+  const insert = withdraw + UNDER_LIFT_MS * speed;
+  const land = t.ms - UNDER_SETTLE_MS * speed;
+  const style = getComputedStyle(pile);
+  const depth = Math.max(2, Number(style.zIndex) || 0);
+  let raised: Lift | undefined;
+  let settled = false;
+  let settling: Promise<void> | undefined;
+  const animations: Animation[] = [];
+  const timers: number[] = [];
+  let resolve!: (value?: void | Promise<void>) => void;
+  const done = new Promise<void>((r) => { resolve = r; });
+  const at = (offset: number, f: () => void) => {
+    if (t.delay + offset > 0) timers.push(window.setTimeout(f, t.delay + offset));
+    else f();
+  };
+  const travel = (el: HTMLElement, frames: Keyframe[], duration: number) => {
+    animations.push(el.animate(frames, { duration, easing: 'ease-in-out', fill: 'both' }));
+  };
+  const settle = () => {
+    settled = true;
+    const result = raised?.settle();
+    if (result && 'then' in result) settling = result;
+  };
+  const finish = (skip = true) => {
+    timers.forEach((id) => window.clearTimeout(id));
+    if (skip && !settled && !raised?.end) settle();
+    raised?.end?.();
+    raised = undefined;
+    animations.forEach((a) => a.cancel());
+    carrier.remove();
+    resolve(skip ? undefined : settling);
+  };
+  at(0, () => {
+    carrier.style.visibility = 'visible';
+    carrier.style.zIndex = String(depth + 1);
+    // A static pile needs a positioned layer too. Cancelling restores the game's CSS on exit.
+    const layer = { position: style.position === 'static' || !style.position ? 'relative' : style.position, zIndex: depth };
+    animations.push(pile.animate([layer, layer], { duration: t.ms, fill: 'both' }));
+    if (withdraw) travel(carrier, [{ transform: 'none' }, { transform: clear }], withdraw);
+  });
+  at(withdraw, () => {
+    if (withdraw) animations.at(-1)!.finish();
+    carrier.style.zIndex = String(depth - 1);
+    raised = lift?.(pile, speed);
+  });
+  at(insert, () => {
+    if (withdraw) travel(carrier, [{ transform: clear }, { transform: 'none' }], land - insert);
+    for (const { el, frames } of sides) travel(el, frames, land - insert);
+  });
+  at(land, () => {
+    for (const a of animations.slice(1)) a.finish();
+    settle();
+  });
+  at(t.ms, () => finish(false));
+  return { done, finish };
+}
