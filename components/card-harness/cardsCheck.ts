@@ -235,8 +235,8 @@ export function restrictionCounts(clauses: readonly CatalogueClause[], words: Re
 export interface PatternInput {
   readonly catalogue: Catalogue;
   readonly records: readonly CardRecord[];
-  /** AR-map rows of patterns: `ar` the ruling ids or `not read`; a split row can map clause ids to subgroup names. */
-  readonly arMap: readonly { readonly id: string; readonly ar: string; readonly split?: boolean; readonly groups?: Readonly<Record<string, string>> }[];
+  /** AR-map rows of patterns: `ar` the ruling ids or `not read`; `fixed` names keys whose values the recipe fixes. A split row can map clause ids to subgroup names. */
+  readonly arMap: readonly { readonly id: string; readonly ar: string; readonly split?: boolean; readonly groups?: Readonly<Record<string, string>>; readonly fixed?: readonly string[] }[];
   /** A record's shape (default: its sorted keys but `id`, `clause` and `why`). */
   readonly shape?: (r: CardRecord) => string;
   /** K509: compare shapes only among clauses of one wording key (`true`: the text with numbers as N, `maskClause`). */
@@ -258,6 +258,17 @@ export function deepShapeOf(keys: readonly string[]): (record: CardRecord) => st
 /** The deep shape callback with no restriction keys supplied. */
 export const deepShape = deepShapeOf([]);
 
+function fixedValues(record: CardRecord, keys: readonly string[], missing: Set<string>): string {
+  const pairs: [string, unknown][] = [];
+  for (const { value } of nodes(record, SKIP, true)) for (const key of keys) {
+    if (!Object.hasOwn(value, key)) continue;
+    missing.delete(key);
+    const v = value[key];
+    pairs.push([key, v !== null && typeof v === 'object' ? v : val(v)]);
+  }
+  return pairs.length ? ' ' + stable(pairs) : '';
+}
+
 /** K509: `<clause> excused: <reason>` for each encoded pattern clause `allowShape` excuses (notes, not problems). */
 export function patternNotes(i: PatternInput): string[] {
   return i.catalogue.patterns.flatMap((p) => p.clauses.flatMap((c) => {
@@ -272,6 +283,8 @@ export function patternProblems(i: PatternInput): string[] {
   const key = i.wording === undefined ? undefined : i.wording === true ? (c: CatalogueClause) => c.text.replace(/\{[^}]*\}|\d+/g, (m) => (m.startsWith('{') ? m : 'N')) : i.wording;
   for (const p of i.catalogue.patterns) {
     const row = i.arMap.find((r) => r.id === p.id);
+    const fixed = row?.fixed;
+    const missing = new Set(fixed);
     const assignments = row?.groups && new Map(Object.entries(row.groups));
     if (assignments) {
       if (row?.split !== true) out.push(`${p.id}: groups needs split`);
@@ -287,13 +300,15 @@ export function patternProblems(i: PatternInput): string[] {
       encoded = true;
       const subgroup = assignments?.get(c.id);
       if (row?.split === true && assignments && subgroup === undefined) out.push(`${p.id}: clause ${c.id} is in no subgroup of the AR map`);
+      const suffixes = fixed?.length ? recs.map((r) => fixedValues(r, fixed, missing)) : undefined;
       if (i.allowShape?.(c.id, recs) != null) continue;
-      const s = recs.map(shape).sort().join(' + ');
+      const s = recs.map(suffixes ? (r, index) => shape(r) + suffixes[index]! : shape).sort().join(' + ');
       if (key) addShape(wordingShapes, `${p.id} wording "${key(c)}"`, s, c.id);
       if (row?.split !== true) addShape(patternShapes, p.id, s, c.id);
       else if (subgroup !== undefined) addShape(patternShapes, `${p.id} subgroup "${subgroup}"`, s, c.id);
     }
     if (!encoded) continue;
+    for (const k of missing) out.push(`${p.id}: fixed key ${k} is on no record`);
     if (row === undefined) out.push(`${p.id} has no AR-map row`);
     else if (row.ar.trim() === '' || /not read/i.test(row.ar)) out.push(`${p.id}: AR-map row is not read`);
     for (const [label, shapes] of [...wordingShapes, ...patternShapes]) {
