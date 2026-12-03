@@ -16,6 +16,7 @@ Rule-citation gate. The game passes a `trace.config.json` (any subset of the opt
 7. Use `citeFiles` to require rule citations in comments for engine folders.
 
 8. For [executable arbiter fixtures](rule-evidence.md), set `executableSuite`, configure rule discovery, and declare the intended inventory in `executableRuleIds` to catch partial discovery. Bind every case rule to a setup or action assertion. Have the arbiter validate each mapping and require a rejection control for rules that forbid an action.
+9. If the catalogue distinguishes `SC-10` and `SC-10b`, set `scenarioSuffix: '[a-z]?'` and cite the full id in test titles. Set `scenarioDigits: '2,3'` for mixed two- and three-digit ids.
 
 **Common mistakes:**
 - Citing an id in a `.skip`, `.todo` or `.fails` test: it counts for none unless `countSkipped` is set.
@@ -36,6 +37,7 @@ Rule-citation gate. The game passes a `trace.config.json` (any subset of the opt
 | `requireComment` (true) | false: a test title alone covers an id. | Unstoppable, Imperium, STCC, EBR |
 | `reportUnknown` (true) | false: an undefined id in a title is not a finding. | Unstoppable, Imperium, STCC, Warp's, EBR |
 | `scenarioPrefix` (`SC`), `scenarioDigits` (`3`) | `''` turns the scenario check off; digits is the `\d{…}` count (`2`, `1,`). | off: Unstoppable, Imperium, STCC, Warp's, Rome; `2,3`: EBR |
+| `scenarioSuffix` (`''`) | Regex fragment after the digits. With `scenarioDigits: '2,3'` and an empty suffix, a title naming `SC-10b` covers `SC-10` and the catalogue skips the `SC-10b` row. With `[a-z]?`, rows and titles distinguish the two ids. The id must end before a non-alphanumeric character or at the end of the title, so `SC-10beta` matches neither. | |
 | `scenarios` (`once`) | `once`: at most one title per scenario, missing ones are fine. `required`: at least one title each, unless its row (or a `pending: <phase>` line under its heading) waits for a phase not yet merged. | EBR |
 | `pending` | The pending file (id to batch); `--release` fails while it is not empty. | STCC, Warp's, Rome, Jarl |
 | `phaseTable` (`''`), `progress`, `phaseDone`, `strictFromPhase` | Phase mode: a family is due once the phase listing it in the table under this heading (phase in column 1, families in column 3) matches `phaseDone` in the progress file; a rule line with `pending: <phase>` waits for that phase; a family in no row is a finding; strict once `strictFromPhase` is merged. | EBR |
