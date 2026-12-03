@@ -14889,8 +14889,7 @@ var K = (() => {
   // components/board-viewport/BoardViewport.tsx
   var import_react = __toESM(require_react(), 1);
 
-  // components/board-viewport/index.ts
-  var clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  // components/board-viewport/rotation.ts
   function turn([x, y], degrees = 0) {
     const angle = degrees % 360;
     if (!angle) return [x, y];
@@ -14900,10 +14899,6 @@ var K = (() => {
     const rad = angle * Math.PI / 180;
     const c = Math.cos(rad), s = Math.sin(rad);
     return [c * x - s * y, s * x + c * y];
-  }
-  function boardToViewport(view, point) {
-    const [x, y] = turn(point, view.rotate);
-    return [view.x + x * view.scale, view.y + y * view.scale];
   }
   function rotatedRect(rect, rotate = 0) {
     if (!(rotate % 360)) return rect;
@@ -14921,6 +14916,13 @@ var K = (() => {
   function fitScale(rect, [w, h2], rotate) {
     const [, , width, height] = rotatedRect(rect, rotate);
     return Math.min(w / width, h2 / height);
+  }
+
+  // components/board-viewport/index.ts
+  var clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  function boardToViewport(view, point) {
+    const [x, y] = turn(point, view.rotate);
+    return [view.x + x * view.scale, view.y + y * view.scale];
   }
   function clampAxis(offset, size, start, length, scale) {
     const spare = size - length * scale;
@@ -16669,7 +16671,7 @@ P.push({ id: 'board-viewport', title: 'Board viewport', parts: 'board-viewport z
     const fit = (st) => Math.min(host.clientWidth / 1200, host.clientHeight / 800);
     return { apply(s) { const f = fit(); v.render({ speed: s.speed, minScale: f * s.minX, maxScale: f * s.maxX }); }, play(s) { cancel(); const h = v.ref.current; if (!h) return; const z = s.focus; h.focus([500 - z / 2, 400 - z / 2, z, z], { rotate: s.rotate }); let dead = false; cancel = () => { dead = true; }; sleep(350 * s.speed + 900).then(() => { if (!dead) h.fit(); }); } }; },
   replay: false,
-  code: (s) => `<BoardViewport bounds={[0, 0, 1200, 800]} speed={${s.speed}} minScale={${s.minX} * fitScale} maxScale={${s.maxX} * fitScale}>\n  {board}\n</BoardViewport>\n// fitScale is the scale that fits the whole board; leave minScale and maxScale out for the kit default (1 and 8 times)\nawait camera.current.focus([x, y, w, h], { rotate: ${s.rotate} })\ncamera.current.fit()` });
+  code: (s) => `<BoardViewport bounds={[0, 0, 1200, 800]} speed={${s.speed}} minScale={${s.minX} * fitScale} maxScale={${s.maxX} * fitScale}>\n  {board}\n</BoardViewport>\n// fitScale is the scale that fits the whole board; leave minScale and maxScale out for the kit default (1 and 8 times)\n${s.rotate ? `await camera.current.focus([x, y, w, h], { rotate: ${s.rotate} })\ncamera.current.fit()` : 'camera.current.focus([x, y, w, h]) // eased fit to a board rectangle'}` });
 
 P.push({ id: 'modal', title: 'Modal dialog', parts: 'modal-dialog', about: 'The dialog fades in over a backdrop. This stage draws the kit\'s own modal classes and CSS inside the stage (the kit\'s Modal portals to the page body).',
   html: `<div class="stage" style="height:300px" data-r><div class="pg">The board sits here behind the dialog.${fill('Board')}</div><div class="kc-modal-backdrop" hidden inert><div class="kc-modal" tabindex="-1"><h2 class="kc-modal-title">Reset board?</h2><div class="kc-modal-body">Your current turn will be cleared.</div><div class="kc-modal-actions"><button class="kc-modal-button" type="button">Cancel</button><button class="kc-modal-button kc-modal-danger" type="button">Reset</button></div></div></div></div>`,

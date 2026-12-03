@@ -286,7 +286,7 @@ Fit, zoom and pan a large SVG or DOM board, and move the camera to a game-suppli
 - **The game supplies:** The board element and the rectangle to move to.
 - **Use it when:** Fit a large SVG or DOM board, zoom about a pointer, drag to pan, scroll a tall board with the mouse wheel (wheel pan mode), or focus and turn the board so sideways print reads upright.
 - **Not for:** Phone app layout (phone-mode) or scrolling a target into view during a beat (motion-frame).
-- **Key exports:** `boardToViewport`, `viewportToBoard`, `fitScale`, `clampView`, `zoomAbout`, `fitRect`, `tweenView`, `Point`, `Size`, `Rect`, `View`, `ViewLimits`
+- **Key exports:** `boardToViewport`, `viewportToBoard`, `clampView`, `zoomAbout`, `fitRect`, `tweenView`, `Point`, `Size`, `Rect`, `View`, `ViewLimits`
 - **Needs:** nothing
 - **Came from:** earthborne-rangers
 - **Docs:** [README](../components/board-viewport/README.md) ([rules for agents](../components/board-viewport/README.md#rules-for-agents))

@@ -30,7 +30,7 @@ A `Rect` is `[x, y, width, height]` in board units with positive width and heigh
 - `boardToViewport(view, point)` maps a board point to viewport pixels. `viewportToBoard(view, point)` maps viewport pixels back to board units for coordinate-based picks.
 - `zoomAbout(view, factor, point, limits)` uses a viewport pixel point. Clamping at a board edge or centering an undersized axis can move the point.
 - `clampView(view, limits)` holds the board's rotated extents against the viewport edges and centers any axis that fits.
-- `fitScale(rect, size, rotate?)` gives the scale that fits the rotated rect. `fitRect(rect, limits, rotate?)` centers it as closely as the board bounds and scale limits allow.
+- `fitRect(rect, limits, rotate?)` centers the rotated rect as closely as the board bounds and scale limits allow.
 - `tweenView(from, to, elapsedMs, speed?, around?)` uses a duration of 350 ms multiplied by speed. Speed 0 returns the target immediately. Rotation follows the shortest turn around the `around` board point (default `[0, 0]`).
 
 ## React

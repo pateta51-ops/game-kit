@@ -1,7 +1,8 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode, Ref } from "react";
-import { clampView, fitRect, fitScale, tweenView, zoomAbout } from "./index.ts";
+import { clampView, fitRect, tweenView, zoomAbout } from "./index.ts";
 import type { Point, Rect, View, ViewLimits } from "./index.ts";
+import { fitScale } from "./rotation.ts";
 
 type FocusOptions = { rotate?: number };
 

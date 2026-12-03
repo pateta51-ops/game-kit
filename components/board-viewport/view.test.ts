@@ -27,6 +27,15 @@ it('fits the extents of a 45° rectangle and maps its center both ways', () => {
   expect(viewportToBoard(view, [100, 50])[1]).toBeCloseTo(75);
 });
 
+it.each([[270, 0, 90], [0, 270, -90]])('eases from %i° to %i° through a %i° turn', (from, to, turn) => {
+  for (let elapsed = 0; elapsed <= 350; elapsed += 43.75) {
+    const { rotate = 0 } = tweenView({ ...fitted, rotate: from }, { ...fitted, rotate: to }, elapsed);
+    const traveled = ((rotate - from) % 360 + 540) % 360 - 180;
+    expect(traveled, `angle at ${elapsed} ms`).toBeGreaterThanOrEqual(Math.min(0, turn));
+    expect(traveled, `angle at ${elapsed} ms`).toBeLessThanOrEqual(Math.max(0, turn));
+  }
+});
+
 describe('view math', () => {
   it('keeps the board point under the cursor when zooming', () => {
     const view = zoomAbout(fitted, 2, [80, 30], limits);
