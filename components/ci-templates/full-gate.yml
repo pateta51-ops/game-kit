@@ -72,6 +72,7 @@ jobs:
         if: always() && steps.prepare.outputs.sha != ''
         shell: node {0}
         env:
+          REF: ${{ inputs.ref }}
           RELEASE_SHA: ${{ steps.prepare.outputs.sha }}
           STARTED_AT: ${{ steps.prepare.outputs.startedAt }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -88,3 +89,4 @@ jobs:
           name: full-gate-receipt-${{ steps.prepare.outputs.sha7 }}
           path: ${{ runner.temp }}/full-gate-receipt.json
           if-no-files-found: error
+          overwrite: true

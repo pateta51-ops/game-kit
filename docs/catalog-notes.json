@@ -862,7 +862,10 @@
       "build",
       "server",
       "runner",
-      "gate"
+      "gate",
+      "release ref check",
+      "full gate on tag",
+      "check merged commit"
     ],
     "visible": false,
     "release": 1,

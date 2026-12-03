@@ -182,7 +182,7 @@ describe('rendered files', () => {
       expect(wf(f).split('\n').slice(1).join('\n'), f).toBe(render(f).replaceAll('.github/scripts/', 'kit/ci-templates/').replaceAll('tools/architect/', 'kit/ci-templates/'));
     }
     expect(wf('full-gate.yml')).toContain('run: node kit/ci-templates/full-gate.mjs prepare');
-    expect((YAML.parse(wf('full-gate.yml')) as Record<string, unknown>)['run-name']).toBe('Full gate PR #${{ inputs.pr }} ${{ inputs.sha }}');
+    expect((YAML.parse(wf('full-gate.yml')) as Record<string, unknown>)['run-name']).toBe("Full gate ${{ inputs.ref && format('release ref {0}', inputs.ref) || format('PR #{0} {1}', inputs.pr, inputs.sha) }}");
     expect(go('--check').status).toBe(0);
     writeFileSync(join(root, '.github/workflows/ci.yml'), wf('ci.yml').replace('timeout-minutes: 15', 'timeout-minutes: 99'));
     const edited = go('--check');
@@ -242,10 +242,11 @@ describe('rendered files', () => {
     expect(ci.slice(0, ci.indexOf('jobs:'))).toBe(plainCi.slice(0, plainCi.indexOf('jobs:')));
     expect(gate()).toBe(
       plainGate
-        .replace('Full gate (check, e2e) on PR head merged with main', 'Full gate (check, sim, e2e)')
+        .replace("Full gate (check, e2e) on ${{ inputs.ref && 'release ref' || 'PR head merged with main' }}", 'Full gate (check, sim, e2e)')
         .replace('timeout-minutes: 30', 'timeout-minutes: 90')
         .replace('full-gate/.nvmrc\n', 'full-gate/.nvmrc\n          cache: npm\n')
-        .replace('      - run: npm run check\n', `${pyYaml}      - name: npm run check\n        run: npm run check\n        env:\n          P: python\n      - run: npm run sim\n`),
+        .replace('      - run: npm run check\n        id: check\n', `${pyYaml}        id: lane_actions_setup_python_v7\n      - name: npm run check\n        run: npm run check\n        env:\n          P: python\n        id: lane_npm_run_check\n      - run: npm run sim\n        id: lane_npm_run_sim\n`)
+        .replace('"check":"${{ steps.check.outcome }}"', ['lane_actions_setup_python_v7', 'lane_npm_run_check', 'lane_npm_run_sim'].map(id => `"${id}":"\${{ steps.${id}.outcome }}"`).join(',')),
     );
     const on = go({ push: false, prTypes: ['opened', 'edited'], pathsIgnore: ['bugs/**'] });
     expect(on).toContain('on:\n  pull_request:\n    types: [opened, edited]\n\nconcurrency:');
@@ -502,9 +503,22 @@ describe('K190: what the four games need (examples/<game>.json renders their wor
     } });
     expect(r.status, r.stderr).toBe(0);
     const receipt = JSON.parse(readFileSync(join(runDir, 'full-gate-receipt.json'), 'utf8')) as { finishedAt: string };
-    expect(receipt).toEqual({ ref: 'v1', sha, lanes: results, startedAt, finishedAt: expect.any(String), runUrl });
+    expect(receipt).toEqual({ ref: 'v1', sha, lanes: results, startedAt, finishedAt: receipt.finishedAt, runUrl });
     expect(Date.parse(receipt.finishedAt)).toBeGreaterThanOrEqual(Date.parse(startedAt));
     expect(upload.with?.path).toBe('${{ runner.temp }}/full-gate-receipt.json');
+  });
+
+  it('K832 preserves custom step IDs that also name receipt or preparation steps', () => {
+    const custom = ['prepare', 'node', 'receipt'].map(id => ({ id, run: 'npm test' }));
+    const wf = mk('receipt-ids', { repo: 'acme/widget', runnerLabel: 'widget', gate: { steps: custom } })('full-gate.yml');
+    const steps = wf.jobs.gate!.steps as { id?: string; run?: string; if?: string; with?: { name?: string } }[];
+    const ids = steps.flatMap(s => s.id ? [s.id] : []);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(steps.filter(s => s.run === 'npm test').map(s => s.id)).toEqual(custom.map(s => s.id));
+    const prepare = steps.find(s => s.run?.endsWith('full-gate.mjs prepare'))!.id!;
+    const writer = steps.at(-2)!;
+    expect(writer.if).toContain(`steps.${prepare}.outputs.sha`);
+    expect(steps.at(-1)?.if).toContain(`steps.${String(writer.id)}.outcome`);
   });
 
   // the differences that stay: the kit's action versions, and a permission the kit's gate asks for and the game's does not
@@ -628,7 +642,7 @@ describe('K190: what the four games need (examples/<game>.json renders their wor
   });
   it('K453: the gate keeps its run title and a 30 minute job cap; a capped e2e prints the running test', () => {
     const gate = mk('cap-gate', { repo: 'acme/widget', runnerLabel: 'widget', queueWaitMinutes: false })('full-gate.yml');
-    expect(gate['run-name']).toBe('Full gate PR #${{ inputs.pr }} ${{ inputs.sha }}');
+    expect(gate['run-name']).toBe("Full gate ${{ inputs.ref && format('release ref {0}', inputs.ref) || format('PR #{0} {1}', inputs.pr, inputs.sha) }}");
     expect(gate.jobs.gate!['timeout-minutes']).toBe(30);
     const root = join(dir, 'cap-run');
     mkdirSync(root);

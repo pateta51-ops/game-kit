@@ -13,10 +13,13 @@ on:
     inputs:
       pr:
         description: Pull request number
-        required: true
+        required: false
       sha:
         description: The pull request's head commit (40 hex characters) that the gate must test
-        required: true
+        required: false
+      ref:
+        description: Release tag or 40-hex commit on main (leave pr and sha empty)
+        required: false
       runner:
         description: Where to run (self-hosted = the owner's runner, label warp)
         type: choice
@@ -28,7 +31,7 @@ on:
         default: false
 
 concurrency:
-  group: full-gate-${{ inputs.pr }}
+  group: full-gate-${{ inputs.pr || format('release-{0}', inputs.ref) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -43,6 +46,7 @@ jobs:
     env:
       PR: ${{ inputs.pr }}
       SHA: ${{ inputs.sha }}
+      REF: ${{ inputs.ref }}
     # The checkout lives in its own directory, not the workspace root, which ci.yml shares on this runner.
     defaults:
       run:
@@ -53,37 +57,71 @@ jobs:
           ref: main
           fetch-depth: 0
           path: full-gate
-      - name: Check the inputs and that the PR head is in this repository; merge it into main
+      - name: ${{ inputs.ref && 'Check out the release ref on main' || 'Check the inputs and that the PR head is in this repository; merge it into main' }}
+        id: prepare
         run: node .github/scripts/full-gate.mjs prepare
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/setup-node@v7
+        id: node
         with:
           node-version-file: full-gate/.nvmrc
           # Cache only on GitHub-hosted runs: the save step fails on the Windows runner (see ci.yml).
           cache: ${{ inputs.runner == 'ubuntu-latest' && 'npm' || '' }}
           cache-dependency-path: full-gate/package-lock.json
       - run: npm ci --no-audit --no-fund
+        id: install
       - run: npm run check
       # docs/rust-port/ARCHITECTURE.md "Gate": the Rust port (fmt, clippy -D warnings, cargo test, conformance on the sample).
       # The owner's runner is Windows: cargo runs in its WSL Ubuntu, where rustup lives (engine-rs/rust-toolchain.toml).
+        id: check
       - name: Rust port (WSL)
         if: ${{ inputs.runner == 'self-hosted' }}
         run: wsl -d Ubuntu -- bash engine-rs/scripts/gate.sh
+        id: lane_rust_port_wsl
       - name: Rust port
         if: ${{ inputs.runner != 'self-hosted' }}
         run: bash engine-rs/scripts/gate.sh
       # BUILD_PLAN 10.6: 500 games over every fighter x mothership pairing; a failed band is an error (since v1.0).
+        id: lane_rust_port
       - name: Simulation with sanity bands
         run: npm run sim -- --games 500 --all --bands
       # BUILD_PLAN 10.6: the 500-game run cannot judge the "0 greedy wins in 200 games" band (about 7 games per pairing)
+        id: lane_simulation_with_sanity_bands
       - name: Per-pairing band run (200 greedy games per 1-3 star pairing)
         if: ${{ inputs.bands }}
         run: npm run sim:bands
       # BUILD_PLAN 10.6 "Perf budget": applyAction p95 under 5 ms (S10 review: here, not in check)
+        id: lane_per_pairing_band_run_200_greedy_games_per_1_3_st
       - name: Perf budget
         run: node .github/scripts/full-gate.mjs perf
+        id: lane_perf_budget
       - name: Playwright's Chromium
+        id: browsers
         run: node .github/scripts/full-gate.mjs browsers
       - name: End-to-end tests
+        id: e2e
         run: node .github/scripts/full-gate.mjs e2e
+      - name: Write release receipt
+        id: receipt
+        if: always() && steps.prepare.outputs.sha != ''
+        shell: node {0}
+        env:
+          REF: ${{ inputs.ref }}
+          RELEASE_SHA: ${{ steps.prepare.outputs.sha }}
+          STARTED_AT: ${{ steps.prepare.outputs.startedAt }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          LANES: '{"node":"${{ steps.node.outcome }}","install":"${{ steps.install.outcome }}","check":"${{ steps.check.outcome }}","lane_rust_port_wsl":"${{ steps.lane_rust_port_wsl.outcome }}","lane_rust_port":"${{ steps.lane_rust_port.outcome }}","lane_simulation_with_sanity_bands":"${{ steps.lane_simulation_with_sanity_bands.outcome }}","lane_per_pairing_band_run_200_greedy_games_per_1_3_st":"${{ steps.lane_per_pairing_band_run_200_greedy_games_per_1_3_st.outcome }}","lane_perf_budget":"${{ steps.lane_perf_budget.outcome }}","browsers":"${{ steps.browsers.outcome }}","e2e":"${{ steps.e2e.outcome }}"}'
+        run: |
+          const { REF, RELEASE_SHA, LANES, STARTED_AT, RUN_URL, RUNNER_TEMP } = process.env;
+          const lanes = Object.entries(JSON.parse(LANES)).map(([name, result]) => ({ name, result }));
+          const receipt = { ref: REF, sha: RELEASE_SHA, lanes, startedAt: STARTED_AT, finishedAt: new Date().toISOString(), runUrl: RUN_URL };
+          require('node:fs').writeFileSync(require('node:path').join(RUNNER_TEMP, 'full-gate-receipt.json'), JSON.stringify(receipt) + '\n');
+      - name: Upload release receipt
+        if: always() && steps.receipt.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-gate-receipt-${{ steps.prepare.outputs.sha7 }}
+          path: ${{ runner.temp }}/full-gate-receipt.json
+          if-no-files-found: error
+          overwrite: true
