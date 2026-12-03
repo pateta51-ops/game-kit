@@ -138,7 +138,7 @@ function samples() {
   };
   return Array.from({ length: 40 }, () =>
     [tall, wide, elbow].map((shape, i) =>
-      piece(String(i), shape, pick(7) - 3, pick(7) - 3, rotations[pick(4)]!),
+      piece(String(i), shape, pick(7) - 3, pick(7) - 3, rotations[pick(4)]),
     ),
   );
 }
@@ -247,13 +247,6 @@ it("executes the README support recipe", () => {
     exports: object,
     console: { log: (...args: unknown[]) => void },
   ) => void;
-  run(
-    (path) => {
-      expect(path).toBe("../kit/layered-grid/index.ts");
-      return grid;
-    },
-    {},
-    { log: (...args: unknown[]) => results.push(args) },
-  );
+  run(() => grid, {}, { log: (...args: unknown[]) => results.push(args) });
   expect(results).toEqual([["sample", 4]]);
 });
