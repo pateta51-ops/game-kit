@@ -55,7 +55,7 @@ const sum = (d: readonly number[]) => d.reduce((a, b) => a + b, 0);
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The element of a pile: `[data-pile="<id>"]`, the anchor card-pile draws. */
-export const pileElement = (pile: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-pile="${pile}"]`);
+export const pileElement = (pile: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-pile="${pile}"]:not([data-motion-under] *)`);
 /** The top card of a pile: its last child, or the pile itself when it has none. */
 export const topOf = (at: HTMLElement): HTMLElement => (at.lastElementChild as HTMLElement | null) ?? at;
 const resolveAt = (at: At): HTMLElement | null => {
@@ -131,15 +131,19 @@ export function dealFrom(given: readonly Move[], o: DeckMotionOpts & { shuffled?
   const mine: Animation[] = [];
   const mineUnder: ReturnType<typeof underFlight>[] = [];
   const lastUnder = new Map<string, Promise<void>>();
+  const startedAt = performance.now();
   const mineTimers = new Set<{ t: number; r: () => void }>();
   const began = (move: Move) => { if (!o.signal?.aborted) o.onCardStart?.(moves.indexOf(move as typeof moves[number]), move.id); };
   if (!plan.timed.length) for (const m of moves) began(m);
   for (const t of plan.timed) {
     const { move } = t;
+    const previous = move.dir === 'in' && move.under ? lastUnder.get(move.pile) : undefined;
     if (o.onCardStart) {
       if (t.delay > 0) {
         const x = { t: 0, r: () => { mineTimers.delete(x); began(move); } };
-        x.t = window.setTimeout(() => { timers.delete(x); mineTimers.delete(x); began(move); }, t.delay);
+        const start = () => { if (timers.delete(x)) x.r(); };
+        const discard = () => { timers.delete(x); mineTimers.delete(x); };
+        x.t = window.setTimeout(() => { if (previous) void previous.then(start, discard); else start(); }, t.delay);
         timers.add(x);
         mineTimers.add(x);
       } else began(move);
@@ -189,11 +193,11 @@ export function dealFrom(given: readonly Move[], o: DeckMotionOpts & { shuffled?
       fly(el, [{ transform: start, offset: 0 }, ...mid, { transform: end, offset: 1, ...(t.vanish ? { opacity: 0 } : {}) }]);
     }
     if (under) {
-      const u = underFlight(t, under, to, sides, speed, o.lift, lastUnder.get(move.pile));
+      const u = underFlight(t, under, to, sides, speed, startedAt, o.lift, previous);
       lastUnder.set(move.pile, u.done);
       underFlights.add(u);
       mineUnder.push(u);
-      ends.push(u.done.then(() => { underFlights.delete(u); }));
+      ends.push(u.done.finally(() => { underFlights.delete(u); }));
     }
   }
   let stopRif = () => undefined as void;
@@ -217,7 +221,8 @@ export function dealFrom(given: readonly Move[], o: DeckMotionOpts & { shuffled?
   };
   if (o.signal?.aborted) abort();
   else o.signal?.addEventListener('abort', abort, { once: true });
-  return { plan, done: Promise.all([...ends, rif]).then(() => { o.signal?.removeEventListener('abort', abort); }) };
+  const unbind = () => { o.signal?.removeEventListener('abort', abort); };
+  return { plan, done: Promise.all([...ends, rif]).then(unbind, (error: unknown) => { unbind(); throw error; }) };
 }
 
 /**

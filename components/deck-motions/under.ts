@@ -10,9 +10,10 @@ export interface Side { el: HTMLElement; frames: Keyframe[] }
 const px = (n: number) => `${String(n)}px`;
 
 /** Keep both faces in the pile's stacking context, in viewport pixels even on a scaled table. */
-export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Side[], speed: number, lift?: LiftPile, previous?: Promise<void>) {
+export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Side[], speed: number, startedAt: number, lift?: LiftPile, previous?: Promise<void>) {
   const carrier = document.createElement('div');
   carrier.setAttribute('aria-hidden', 'true');
+  carrier.dataset['motionUnder'] = '';
   Object.assign(carrier.style, { position: 'fixed', left: '0', top: '0', width: px(to.width), height: px(to.height),
     pointerEvents: 'none', visibility: 'hidden', transformOrigin: '0 0' });
   pile.before(carrier);
@@ -44,11 +45,18 @@ export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Sid
   let settling: Promise<void> | undefined;
   const animations: Animation[] = [];
   const timers: number[] = [];
-  let resolve!: (value?: void | Promise<void>) => void;
-  const done = new Promise<void>((r) => { resolve = r; });
+  let resolve!: () => void;
+  let reject!: (error: unknown) => void;
+  const done = new Promise<void>((ok, fail) => { resolve = ok; reject = fail; });
+  const fail = (error: unknown) => { reject(error); finish(); };
   const at = (offset: number, f: () => void) => {
-    if (offset > 0) timers.push(window.setTimeout(f, offset));
-    else f();
+    const run = () => {
+      if (stopped) return;
+      try { f(); } catch (error) { fail(error); }
+    };
+    const wait = startedAt + t.delay + offset - performance.now();
+    if (wait > 0) timers.push(window.setTimeout(run, wait));
+    else run();
   };
   const travel = (el: HTMLElement, frames: Keyframe[], duration: number) => {
     animations.push(el.animate(frames, { duration, easing: 'ease-in-out', fill: 'both' }));
@@ -56,19 +64,23 @@ export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Sid
   const settle = () => {
     settled = true;
     const result = raised?.settle();
-    if (result && 'then' in result) settling = result;
+    if (result && 'then' in result) {
+      settling = result;
+      void result.catch((error: unknown) => { if (!stopped) fail(error); });
+    }
   };
-  const finish = (skip = true) => {
+  function finish() {
     if (stopped) return;
     stopped = true;
     timers.forEach((id) => window.clearTimeout(id));
-    if (skip && !settled && !raised?.end) settle();
-    raised?.end?.();
-    raised = undefined;
+    try {
+      if (!settled && !raised?.end) settle();
+      raised?.end?.();
+    } catch (error) { reject(error); }
     animations.forEach((a) => a.cancel());
     carrier.remove();
-    resolve(skip ? undefined : settling);
-  };
+    resolve();
+  }
   const start = () => {
     if (stopped) return;
     carrier.style.visibility = 'visible';
@@ -90,8 +102,8 @@ export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Sid
       for (const a of animations.slice(1)) a.finish();
       settle();
     });
-    at(t.ms, () => finish(false));
+    at(t.ms, () => { if (settling) void settling.then(finish, fail); else finish(); });
   };
-  at(t.delay, () => { if (previous) void previous.then(start); else start(); });
+  at(0, () => { if (previous) void previous.then(start).catch(fail); else start(); });
   return { done, finish };
 }

@@ -80,7 +80,7 @@ it('lifts, slides and settles each incoming card in order within its planned tim
   });
   void d.done.then(() => record('done'));
   await vi.runAllTimersAsync();
-  expect(log).toEqual([['a', 0], ['lift', 0], ['settle', 1300], ['b', 1900], ['settled', 1900], ['lift', 1900], ['settle', 3200], ['settled', 3800], ['done', 3800]]);
+  expect(log).toEqual([['a', 0], ['lift', 0], ['settle', 1300], ['settled', 1900], ['b', 1900], ['lift', 1900], ['settle', 3200], ['settled', 3800], ['done', 3800]]);
   expect(d.plan).toEqual(plan);
   expect(plan.total).toBe(log.at(-1)![1]);
   expect(plan.shuffleAt).toBe(plan.total);
@@ -125,4 +125,27 @@ it.each(['abort', 'finish'])('releases the active lift and skips queued lifts on
   await vi.runAllTimersAsync();
   expect(lift).toHaveBeenCalledOnce();
   expect(end).toHaveBeenCalledOnce();
+});
+
+it('cleans up the pile and queued card if settling rejects', async () => {
+  const end = vi.fn();
+  const lift = vi.fn(() => ({ settle: () => Promise.reject(new Error('settle interrupted')), end }));
+  const d = dealFrom([move(), move('b')], { lift });
+  const rejected = expect(d.done).rejects.toThrow('settle interrupted');
+  await vi.runAllTimersAsync();
+  await rejected;
+  expect(stands()).toHaveLength(0);
+  expect(end).toHaveBeenCalledOnce();
+  expect(lift).toHaveBeenCalledOnce();
+});
+
+it('keeps a leaf pile as the destination when its face clone also carries the pile id', async () => {
+  const deck = pile();
+  deck.replaceChildren();
+  const m: Move = { ...move(), at: 'deck' };
+  const lift = vi.fn();
+  const d = dealFrom([m, { ...m, id: 'b' }], { lift });
+  await vi.runAllTimersAsync();
+  await d.done;
+  expect(lift.mock.calls.map(([el]) => el === deck)).toEqual([true, true]);
 });

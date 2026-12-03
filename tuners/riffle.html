@@ -264,9 +264,10 @@ var DM = (() => {
 
   // components/deck-motions/under.ts
   var px = (n) => `${String(n)}px`;
-  function underFlight(t, pile, to, sides, speed, lift, previous) {
+  function underFlight(t, pile, to, sides, speed, startedAt, lift, previous) {
     const carrier = document.createElement("div");
     carrier.setAttribute("aria-hidden", "true");
+    carrier.dataset["motionUnder"] = "";
     Object.assign(carrier.style, {
       position: "fixed",
       left: "0",
@@ -315,12 +316,27 @@ var DM = (() => {
     const animations = [];
     const timers2 = [];
     let resolve;
-    const done = new Promise((r) => {
-      resolve = r;
+    let reject;
+    const done = new Promise((ok, fail2) => {
+      resolve = ok;
+      reject = fail2;
     });
+    const fail = (error) => {
+      reject(error);
+      finish();
+    };
     const at = (offset, f) => {
-      if (offset > 0) timers2.push(window.setTimeout(f, offset));
-      else f();
+      const run = () => {
+        if (stopped) return;
+        try {
+          f();
+        } catch (error) {
+          fail(error);
+        }
+      };
+      const wait = startedAt + t.delay + offset - performance.now();
+      if (wait > 0) timers2.push(window.setTimeout(run, wait));
+      else run();
     };
     const travel = (el, frames, duration) => {
       animations.push(el.animate(frames, { duration, easing: "ease-in-out", fill: "both" }));
@@ -328,19 +344,27 @@ var DM = (() => {
     const settle = () => {
       settled = true;
       const result = raised?.settle();
-      if (result && "then" in result) settling = result;
+      if (result && "then" in result) {
+        settling = result;
+        void result.catch((error) => {
+          if (!stopped) fail(error);
+        });
+      }
     };
-    const finish = (skip = true) => {
+    function finish() {
       if (stopped) return;
       stopped = true;
       timers2.forEach((id) => window.clearTimeout(id));
-      if (skip && !settled && !raised?.end) settle();
-      raised?.end?.();
-      raised = void 0;
+      try {
+        if (!settled && !raised?.end) settle();
+        raised?.end?.();
+      } catch (error) {
+        reject(error);
+      }
       animations.forEach((a) => a.cancel());
       carrier.remove();
-      resolve(skip ? void 0 : settling);
-    };
+      resolve();
+    }
     const start = () => {
       if (stopped) return;
       carrier.style.visibility = "visible";
@@ -361,10 +385,13 @@ var DM = (() => {
         for (const a of animations.slice(1)) a.finish();
         settle();
       });
-      at(t.ms, () => finish(false));
+      at(t.ms, () => {
+        if (settling) void settling.then(finish, fail);
+        else finish();
+      });
     };
-    at(t.delay, () => {
-      if (previous) void previous.then(start);
+    at(0, () => {
+      if (previous) void previous.then(start).catch(fail);
       else start();
     });
     return { done, finish };
@@ -960,7 +987,7 @@ var DM = (() => {
   var riffles = /* @__PURE__ */ new Set();
   var sum = (d) => d.reduce((a, b) => a + b, 0);
   var reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var pileElement = (pile) => document.querySelector(`[data-pile="${pile}"]`);
+  var pileElement = (pile) => document.querySelector(`[data-pile="${pile}"]:not([data-motion-under] *)`);
   var topOf = (at) => at.lastElementChild ?? at;
   var resolveAt = (at) => {
     if (typeof at !== "string") return at();
@@ -1020,6 +1047,7 @@ var DM = (() => {
     const mine = [];
     const mineUnder = [];
     const lastUnder = /* @__PURE__ */ new Map();
+    const startedAt = performance.now();
     const mineTimers = /* @__PURE__ */ new Set();
     const began = (move) => {
       if (!o.signal?.aborted) o.onCardStart?.(moves.indexOf(move), move.id);
@@ -1027,16 +1055,23 @@ var DM = (() => {
     if (!plan.timed.length) for (const m of moves) began(m);
     for (const t of plan.timed) {
       const { move } = t;
+      const previous = move.dir === "in" && move.under ? lastUnder.get(move.pile) : void 0;
       if (o.onCardStart) {
         if (t.delay > 0) {
           const x = { t: 0, r: () => {
             mineTimers.delete(x);
             began(move);
           } };
-          x.t = window.setTimeout(() => {
+          const start2 = () => {
+            if (timers.delete(x)) x.r();
+          };
+          const discard = () => {
             timers.delete(x);
             mineTimers.delete(x);
-            began(move);
+          };
+          x.t = window.setTimeout(() => {
+            if (previous) void previous.then(start2, discard);
+            else start2();
           }, t.delay);
           timers.add(x);
           mineTimers.add(x);
@@ -1097,11 +1132,11 @@ var DM = (() => {
         fly(el, [{ transform: start, offset: 0 }, ...mid, { transform: end, offset: 1, ...t.vanish ? { opacity: 0 } : {} }]);
       }
       if (under) {
-        const u = underFlight(t, under, to, sides, speed, o.lift, lastUnder.get(move.pile));
+        const u = underFlight(t, under, to, sides, speed, startedAt, o.lift, previous);
         lastUnder.set(move.pile, u.done);
         underFlights.add(u);
         mineUnder.push(u);
-        ends.push(u.done.then(() => {
+        ends.push(u.done.finally(() => {
           underFlights.delete(u);
         }));
       }
@@ -1136,8 +1171,12 @@ var DM = (() => {
     };
     if (o.signal?.aborted) abort();
     else o.signal?.addEventListener("abort", abort, { once: true });
-    return { plan, done: Promise.all([...ends, rif]).then(() => {
+    const unbind = () => {
       o.signal?.removeEventListener("abort", abort);
+    };
+    return { plan, done: Promise.all([...ends, rif]).then(unbind, (error) => {
+      unbind();
+      throw error;
     }) };
   }
   var riffle = (deck, speed = 1, o = {}) => startRiffle(deck, sum(o.durations ?? RIFFLE_PHASES_MS) * speed, o)?.done ?? Promise.resolve();
