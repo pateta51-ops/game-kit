@@ -74,13 +74,13 @@ it('lifts, slides and settles each incoming card in order within its planned tim
       record('lift');
       return { settle() {
         record('settle');
-        return new Promise<void>((r) => window.setTimeout(r, 300 * speed));
+        return new Promise<void>((r) => window.setTimeout(() => { record('settled'); r(); }, 300 * speed));
       } };
     },
   });
   void d.done.then(() => record('done'));
   await vi.runAllTimersAsync();
-  expect(log).toEqual([['a', 0], ['lift', 0], ['settle', 1300], ['b', 1900], ['lift', 1900], ['settle', 3200], ['done', 3800]]);
+  expect(log).toEqual([['a', 0], ['lift', 0], ['settle', 1300], ['b', 1900], ['settled', 1900], ['lift', 1900], ['settle', 3200], ['settled', 3800], ['done', 3800]]);
   expect(d.plan).toEqual(plan);
   expect(plan.total).toBe(log.at(-1)![1]);
   expect(plan.shuffleAt).toBe(plan.total);

@@ -130,6 +130,7 @@ export function dealFrom(given: readonly Move[], o: DeckMotionOpts & { shuffled?
   const ends: Promise<void>[] = [];
   const mine: Animation[] = [];
   const mineUnder: ReturnType<typeof underFlight>[] = [];
+  const lastUnder = new Map<string, Promise<void>>();
   const mineTimers = new Set<{ t: number; r: () => void }>();
   const began = (move: Move) => { if (!o.signal?.aborted) o.onCardStart?.(moves.indexOf(move as typeof moves[number]), move.id); };
   if (!plan.timed.length) for (const m of moves) began(m);
@@ -188,7 +189,8 @@ export function dealFrom(given: readonly Move[], o: DeckMotionOpts & { shuffled?
       fly(el, [{ transform: start, offset: 0 }, ...mid, { transform: end, offset: 1, ...(t.vanish ? { opacity: 0 } : {}) }]);
     }
     if (under) {
-      const u = underFlight(t, under, to, sides, speed, o.lift);
+      const u = underFlight(t, under, to, sides, speed, o.lift, lastUnder.get(move.pile));
+      lastUnder.set(move.pile, u.done);
       underFlights.add(u);
       mineUnder.push(u);
       ends.push(u.done.then(() => { underFlights.delete(u); }));

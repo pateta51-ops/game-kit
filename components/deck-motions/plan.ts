@@ -89,7 +89,7 @@ export function planDeal(moves: readonly Move[], opts: { speed?: number | undefi
     if (move.under) underEnds.set(move.pile, delay + ms);
     return { move, delay, ms, lift: 1, vanish: move.faceDown === true };
   });
-  const shuffleAt = Math.max(0, ...timed.map((t) => t.delay + t.ms));
+  const shuffleAt = underEnds.size ? Math.max(...timed.map((t) => t.delay + t.ms)) : ins.length ? (ins.length - 1) * stagger + deal : 0;
   const dealAt = shuffling.length ? shuffleAt + (opts.riffleMs ?? RIFFLE_MS) * speed : 0;
   const refillAt = opts.departs ? deal * REFILL_AFTER + REFILL_GAP_MS * speed : 0;
   let dealt = 0;

@@ -434,6 +434,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K834 | Card harness accepts an optional `excuses` map of ruling IDs by clause and restriction key. It checks record and step citations against that map and validates its entries. Explicit record exceptions still apply independently. | S |  | done |
 | K835 | The top riffle accepts an indexed painter or a cycling list of backs. WebGL and the 2D fallback use the same baked back for every strip of a physical card. A shared back still bakes once. | S |  | done |
 | K836 | The side riffle projects each bent card in its own stacking context so its strips stay together throughout the shuffle, including the 18-card portrait release. | S |  | done |
+| K837 | Incoming `deck-motions` cards with `under: true` withdraw if needed and slide beneath their destination in order. The optional pile lift and settle fit each planned move. | M |  | done |
 | K838 | `cardPack<G, E, S>` checks the game's own steps throughout nested pack branches. `PackStepOf<S>` types those branches, and `PackStep` keeps the open `Step` default. | S |  | done |
 
 ## Asked for by the owner
@@ -608,7 +609,6 @@ A candidate is a part some game wants and nobody builds yet. A second game that 
 | K794 | `scan-ingest`: printed_edge thick pieces lose their cast shadow and keep their size; a mark on the backing touching a piece is not cut with it. | S | Unstoppable (28 Nov 2026) | done |
 | K806 | `sound-player` music table: a minimum hold per state (a state sounds at least its own time before the next state may fade in), with states that leave at once (results, a storm, a stinger), instead of the one global `holdMs`. | S | Dieson Crusoe | done |
 | K827 | `cheat-options`: a `CheatDef` may name a game action (built by the game from the choice) that the store plays as a recorded debug step, instead of path `edits`, so a cheat that moves pieces between finite stocks keeps every piece in one place; `cheatFields`, `cheatsFrom`, `cheatProblem` and the cheated mark unchanged. | S | Civolution | candidate |
-| K837 | deck-motions `dealFrom`: an opt-in under layer for an incoming card, so it passes beneath the destination pile and lands at the bottom (lifting the pile as it goes), instead of flying over the document. | M | Unstoppable | candidate |
 
 ## Harvest from the existing games (owner, 15 Nov 2026)
 

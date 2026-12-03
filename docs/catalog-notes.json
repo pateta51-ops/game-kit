@@ -984,6 +984,9 @@
     "tags": [
       "deal",
       "riffle",
+      "card slides under pile",
+      "deal to bottom of deck",
+      "incoming card under destination pile",
       "riffle face per card",
       "riffle top different card each strip",
       "side riffle card pierces another",
