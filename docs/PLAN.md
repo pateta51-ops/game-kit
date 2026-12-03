@@ -425,7 +425,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K824 | With once, a glossary lookup never links the entry's own term; GlossaryOnce takes skip, entry ids never linked. | S | Unstoppable | done |
 | K825 | Include the last section of each Read first range in the batch output. | S | Civolution | done |
 | K826 | Card harness compares ordered effect verbs and nested keys within a pattern with opt-in `shape: deepShape` or `shape: 'deep'` in `cardsCheckMain`. The default is unchanged and compares top-level keys. | S |  | done |
-| K830 | Game PRs can waive one ordered export with `Waived: <part>:<export> | architect | <why>`. The order check reports the remaining missing exports and flags a waiver naming an export absent from both the PR and the plan. | S |  | done |
+| K830 | An architect can waive one ordered export in a game PR by naming `<part>:<export>`. The order check reports the remaining missing exports and flags a waiver naming an export absent from both the PR and the plan. | S |  | done |
 
 ## Asked for by the owner
 
