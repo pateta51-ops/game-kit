@@ -585,7 +585,8 @@ var DM = (() => {
         position: "absolute",
         width: `${String(290 * unit)}px`,
         height: `${String(135 * unit)}px`,
-        translate: "-50% -50%",
+        left: `${String(-145 * unit)}px`,
+        top: `${String(-67.5 * unit)}px`,
         background: "radial-gradient(ellipse, #070809be, transparent 69%)"
       });
       plane.append(shadow);
@@ -594,14 +595,11 @@ var DM = (() => {
       const levels = [0, 0];
       const packetCards = Array.from({ length: count }, (_, index) => {
         seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
-        const group = layer.ownerDocument.createElement("div");
-        Object.assign(group.style, { position: "absolute", zIndex: String(index) });
-        layer.append(group);
-        const { card, strips } = makeSurface(group, top, back, length, depth, segments2);
-        card.style.transformStyle = "preserve-3d";
+        const { card, strips } = makeSurface(layer, top, back, length, depth, segments2);
         const hand = drops?.[index] ?? index % 2;
-        return { card, slices: strips, index, rank: levels[hand]++, direction: hand * 2 - 1, jitter: seed / 4294967296 - 0.5 };
+        return { card, slices: strips, index, rank: levels[hand]++, direction: hand * 2 - 1, jitter: seed / 4294967296 - 0.5, height: 0 };
       });
+      const lighterHand = levels[0] < levels[1] ? -1 : 1;
       return (time) => {
         const out = phase(time - (enter + riffleTime + bridgeTime), exit);
         const tilt = ease(phase(time, enter)) * (1 - ease(out)) * (1 - ease((out - 0.75) / 0.2));
@@ -613,7 +611,8 @@ var DM = (() => {
         const split = ease(riffle2 / 0.24);
         const square = ease((bridge - 0.7) / 0.22);
         const tap = bridge === 1 ? 0 : Math.sin(Math.PI * ease((bridge - 0.91) / 0.09));
-        for (const { card, slices, index, rank, direction, jitter } of packetCards) {
+        for (const packet of packetCards) {
+          const { card, slices, index, rank, direction, jitter } = packet;
           const releaseStart = 0.28 + 0.52 * (index + jitter * 0.66) / count;
           const release = ease((riffle2 - releaseStart) / 0.17);
           const arch = ease(bridge / 0.29) * (1 - ease((bridge - 0.32 - 0.19 * index / count) / 0.23));
@@ -621,21 +620,31 @@ var DM = (() => {
           const z = mix(index, rank, split * (1 - release)) * pitch * tilt;
           const curl = split * (1 - release) * (24 + rank * 0.65);
           const flutter = Math.sin(release * Math.PI * 2) * Math.sin(release * Math.PI) * (3 + 2 * jitter);
-          card.style.transform = `${rotation} translate3d(${String(x * unit)}px, ${String((count - index - 1) * 0.17 * (1 - tilt) * unit)}px, ${String(z * unit)}px)`;
           const bend2 = (localX) => {
             const inner = 0.5 - direction * localX / 132;
             const crown = Math.max(0, 1 - ((x + localX) / (132 / 2 + 22)) ** 2);
             return curl * inner ** 3 + flutter * inner ** 2 + 39 * arch * crown;
           };
+          const tip = lighterHand * (Math.abs(x) - 66) - x;
+          const overlap = split < 1 ? Math.max(-66, Math.min(66, tip)) : arch ? -x : direction * 33;
+          packet.height = z + bend2(overlap);
           let left = -132 / 2;
+          let crownOffset = 0;
           for (const [segment, slice] of slices.entries()) {
             const start = -132 / 2 + segment * sliceWidth;
             const z0 = bend2(start);
             const angle = Math.asin(Math.max(-0.86, Math.min(0.86, (bend2(start + sliceWidth) - z0) / sliceWidth)));
-            slice.style.transform = `translate3d(${String(left * unit)}px, 0, ${String(z0 * unit)}px) rotateY(${String(-angle)}rad)`;
-            left += sliceWidth * Math.cos(angle);
+            const run = sliceWidth * Math.cos(angle);
+            if (arch && x + start <= 0 && x + start + sliceWidth > 0) crownOffset = x + left - (x + start) * run / sliceWidth;
+            slice.style.transform = `var(--riffle-pose) translate3d(${String(left * unit)}px, 0, ${String(z0 * unit)}px) rotateY(${String(-angle)}rad)`;
+            left += run;
           }
+          card.style.setProperty("--riffle-pose", `${rotation} translate3d(${String((x - crownOffset) * unit)}px, ${String((count - index - 1) * 0.17 * (1 - tilt) * unit)}px, ${String(z * unit)}px)`);
         }
+        packetCards.sort((a, b) => a.height - b.height || a.index - b.index);
+        packetCards.forEach(({ card }, order) => {
+          card.style.zIndex = String(order);
+        });
         return bridge === 1 && tilt === 0;
       };
     });

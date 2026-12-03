@@ -310,7 +310,10 @@ describe('deck-motions DOM', () => {
       });
       expect(new Set(groups).size).toBe(18);
       for (let i = 0; i < strips.length; i += 7) {
+        expect(groups[i]!.style.zIndex).toMatch(/^\d+$/);
         expect(groups.slice(i, i + 7).every(group => group === groups[i])).toBe(true);
+        const pose = groups[i]!.style.getPropertyValue('--riffle-pose');
+        expect(strips[i]!.style.transform.replace('var(--riffle-pose)', pose)).toMatch(/^perspective\(.*rotateY\(/);
       }
     }
     finishDeckMotions();
@@ -330,31 +333,23 @@ describe('deck-motions DOM', () => {
     finishDeckMotions();
   });
   it.each([
-    { drops: '0110010111001000110101100', higher: 21, lower: 25 },
-    { drops: '', higher: 22, lower: 24 },
-  ])('K840: paints released card $higher above $lower until the latter rises past it', ({ drops, higher, lower }) => {
+    { drops: '0110010111001000110101100', time: 1590, higher: 21, lower: 25 },
+    { drops: undefined, time: 1590, higher: 22, lower: 24 },
+    { drops: '0001000', time: 585, higher: 4, lower: 7 },
+    { drops: '1000000', time: 585, higher: 1, lower: 7 },
+    { drops: '1110111', time: 585, higher: 4, lower: 7 },
+  ])('K840: paints card $higher above $lower at $time ms with cut $drops, then below it after release', ({ drops, time, higher, lower }) => {
     setup();
     fakeCanvas();
     void riffle(document.querySelector<HTMLElement>('[data-pile=deck]')!, 1, {
-      view: 'side', cards: 25, durations: [450, 1350, 750, 450],
+      view: 'side', cards: drops?.length ?? 25, durations: [450, 1350, 750, 450],
       drops: drops ? Array.from(drops, hand => hand === '0' ? 0 : 1) : undefined,
     });
     const order = (card: number) => Number((layer()!.children[card] as HTMLElement).style.zIndex);
-    frame(1590);
+    frame(time);
     expect(order(higher)).toBeGreaterThan(order(lower));
     frame(1800);
     expect(order(lower)).toBeGreaterThan(order(higher));
-    finishDeckMotions();
-  });
-  it.each([{ drops: '0001000', tip: 4 }, { drops: '1000000', tip: 1 }])('K840: paints the raised split tip of card $tip over the other packet', ({ drops, tip }) => {
-    setup();
-    fakeCanvas();
-    void riffle(document.querySelector<HTMLElement>('[data-pile=deck]')!, 1, {
-      view: 'side', durations: [450, 1350, 750, 450], drops: Array.from(drops, hand => hand === '0' ? 0 : 1),
-    });
-    frame(585);
-    const groups = layer()!.children;
-    expect(Number((groups[tip] as HTMLElement).style.zIndex)).toBeGreaterThan(Number((groups[7] as HTMLElement).style.zIndex));
     finishDeckMotions();
   });
   it('paints the flat side pile before handing back the real deck even after a dropped frame', () => {

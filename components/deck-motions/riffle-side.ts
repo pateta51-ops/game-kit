@@ -36,7 +36,8 @@ export function riffleSide(deck: HTMLElement, {
       position: 'absolute',
       width: `${String(290 * unit)}px`,
       height: `${String(135 * unit)}px`,
-      translate: '-50% -50%',
+      left: `${String(-145 * unit)}px`,
+      top: `${String(-67.5 * unit)}px`,
       background: 'radial-gradient(ellipse, #070809be, transparent 69%)',
     });
     plane.append(shadow);
@@ -47,8 +48,9 @@ export function riffleSide(deck: HTMLElement, {
       seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
       const { card, strips } = makeSurface(layer, top, back, length, depth, segments);
       const hand = drops?.[index] ?? index % 2;
-      return { card, slices: strips, index, rank: levels[hand]!++, direction: hand * 2 - 1, jitter: seed / 4294967296 - 0.5 };
+      return { card, slices: strips, index, rank: levels[hand]!++, direction: hand * 2 - 1, jitter: seed / 4294967296 - 0.5, height: 0 };
     });
+    const lighterHand = levels[0]! < levels[1]! ? -1 : 1;
     return (time) => {
       const out = phase(time - (enter + riffleTime + bridgeTime), exit);
       // Ease the last few degrees to rest and hold the flat pose for the final 5% of tilt-out.
@@ -61,7 +63,8 @@ export function riffleSide(deck: HTMLElement, {
       const split = ease(riffle / 0.24);
       const square = ease((bridge - 0.7) / 0.22);
       const tap = bridge === 1 ? 0 : Math.sin(Math.PI * ease((bridge - 0.91) / 0.09));
-      for (const { card, slices, index, rank, direction, jitter } of packetCards) {
+      for (const packet of packetCards) {
+        const { card, slices, index, rank, direction, jitter } = packet;
         const releaseStart = 0.28 + 0.52 * (index + jitter * 0.66) / count;
         const release = ease((riffle - releaseStart) / 0.17);
         const arch = ease(bridge / 0.29) * (1 - ease((bridge - 0.32 - 0.19 * index / count) / 0.23));
@@ -74,10 +77,11 @@ export function riffleSide(deck: HTMLElement, {
           const crown = Math.max(0, 1 - ((x + localX) / (132 / 2 + 22)) ** 2);
           return curl * inner ** 3 + flutter * inner ** 2 + 39 * arch * crown;
         };
-        // At the split, compare heights where the right tip overlaps the left packet. During
+        // At the split, compare heights where the smaller packet's tip overlaps the other. During
         // release the held part of each card overlaps its pile. Both halves bridge at the crown.
-        const overlap = riffle < 0.24 ? Math.min(66, Math.abs(x) - 66 - x) : arch ? -x : direction * 33;
-        card.style.zIndex = String(Math.round((z + bend(overlap)) * 1000));
+        const tip = lighterHand * (Math.abs(x) - 66) - x;
+        const overlap = split < 1 ? Math.max(-66, Math.min(66, tip)) : arch ? -x : direction * 33;
+        packet.height = z + bend(overlap);
         let left = -132 / 2;
         let crownOffset = 0;
         for (const [segment, slice] of slices.entries()) {
@@ -93,6 +97,8 @@ export function riffleSide(deck: HTMLElement, {
         // Project on the strips themselves: WebKit flattens the bend before a parent's camera transform.
         card.style.setProperty('--riffle-pose', `${rotation} translate3d(${String((x - crownOffset) * unit)}px, ${String((count - index - 1) * 0.17 * (1 - tilt) * unit)}px, ${String(z * unit)}px)`);
       }
+      packetCards.sort((a, b) => a.height - b.height || a.index - b.index);
+      packetCards.forEach(({ card }, order) => { card.style.zIndex = String(order); });
       return bridge === 1 && tilt === 0;
     };
   });
