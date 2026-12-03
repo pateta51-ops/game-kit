@@ -603,6 +603,8 @@ A candidate is a part some game wants and nobody builds yet. A second game that 
 | K829 | card-harness readings: the judge's comment carries the records hash it judged, and `--record` refuses when the records have changed since, so an old review cannot certify a changed record. | S | SETI | candidate |
 | K831 | traceability: scenario ids may carry an optional letter suffix (SC-10b), extracted from tables and matched in test titles as their own id, never counted as the id without it. | S | SETI | candidate |
 | K832 | ci-templates `full-gate.mjs`: a release-ref mode that checks out a given tag or main commit, runs the same lanes and publishes its receipt as a run artifact, without changing that commit. | M | SETI | candidate |
+| K833 | card-harness pattern shapes: an opt-in list of keys whose values a pattern's recipe fixes (per pattern, or for named keys), so two records of one pattern with the same verbs but a different fixed value (one resource for another) report two shapes. | S | SETI | candidate |
+| K834 | card-harness `restrictionProblems`: an opt-in map of which restriction keys a clause's ruling may excuse (`excuses: { <clause>: [<key>] }`), so a record's `why` no longer excuses every restriction key on it. | S | SETI | candidate |
 
 ## Harvest from the existing games (owner, 15 Nov 2026)
 
