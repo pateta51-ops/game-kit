@@ -84,7 +84,7 @@ export function transcriptionCheck<D = unknown>(o: Options<D>) {
     } else {
       name = (pics ?? pictures()).find((p) => p.startsWith(prefix) && (!o.requirePicture || isPictureFile(p)));
     }
-    const missing = o.requirePicture && !name ? `no source picture (${source?.picture || prefix})` : undefined;
+    const missing = (o.requirePicture || source?.picture) && !name ?`no source picture (${source?.picture || prefix})` : undefined;
     return { name, region: source?.region, missing };
   };
   /** Hash of A, B and the source picture together: a change to any of them undoes the verification. */
@@ -148,7 +148,7 @@ export function transcriptionCheck<D = unknown>(o: Options<D>) {
       const f = a.get(id);
       const e = v.find((x) => x.id === id);
       if (!f) return [{ id, message: 'transcription missing' }];
-      if (e || o.requirePicture) {
+      if (e || o.requirePicture || o.picture === 'source') {
         const picture = pictureOf(id, f);
         if (picture.missing) return [{ id, message: picture.missing }];
         if (e) return e.sha256 === digest(f, b.get(id), picture) ? [] : [{ id, message: 'changed since it was verified' }];

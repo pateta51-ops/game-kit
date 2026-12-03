@@ -114,6 +114,12 @@ describe('transcription-check', () => {
     left = 1;
     expect(c.gate()).toEqual([{ id: 'x', message: 'changed since it was verified' }]);
   });
+  it('reports a named picture that is missing even without requirePicture', () => {
+    const root = itemWithPicture('board.png');
+    const c = transcriptionCheck({ root, items: ['x'], picture: 'source' });
+    expect(() => c.verify(['x'], 'd')).toThrow(/no source picture \(board\.png\)/);
+    expect(c.gate()).toEqual([{ id: 'x', message: 'no source picture (board.png)' }]);
+  });
   it('refuses a missing named picture even with an id-prefixed file', () => {
     const root = itemWithPicture('board.png');
     writeFileSync(join(root, 'pictures', 'x.jpg'), 'other');
@@ -136,7 +142,7 @@ describe('transcription-check', () => {
     const root = itemWithPicture('board.png');
     const file = join(root, 'pictures', 'board.png');
     const c = transcriptionCheck({ root, items: ['x'], picture: 'source' });
-    c.verify(['x'], 'd');
+    expect(() => c.verify(['x'], 'd')).toThrow(/no source picture/);
     const strict = transcriptionCheck({ root, items: ['x'], picture: 'source', requirePicture: true });
     expect.soft(strict.progressMarkdown()).toContain('| x | - | yes | yes | clean | - |');
     writeFileSync(file, 'face');

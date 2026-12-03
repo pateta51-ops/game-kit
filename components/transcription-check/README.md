@@ -13,7 +13,7 @@ Every printed item (card, tile, board) is transcribed twice, independently, then
 4. Call `verify(ids, date)` only after the owner says the item is verified; it refuses while B is missing or a difference is open.
 5. Run `gate()` in the content check and before the real-pack build: it reports any required item not verified, or whose A, B or picture changed since.
 6. Run `faceFitCheck` over the faces a game lays out, with the game's `floor`, boxes and measure function; it fails on `below-floor` and `overflow`. The Python `face-tools/` need Python 3.11+, numpy and Pillow, run from that folder.
-7. For a shared picture or crop (K841), you can set `picture: 'source'` to use A's `source.picture` relative to `pictureDir` (default `pictures/`). Verification hashes the whole file and any region coordinates. With no named picture it uses the first filename starting with `<id>.`. With either lookup, `requirePicture: true` makes `verify` refuse and `gate` report a missing picture by path or prefix.
+7. For a shared picture or crop (K841), you can set `picture: 'source'` to use A's `source.picture` relative to `pictureDir` (default `pictures/`). Verification hashes the whole file and any region coordinates. With no named picture it uses the first filename starting with `<id>.`. A named picture that does not exist is always reported (`verify` refuses, `gate` reports `no source picture (<path>)`). With either lookup, `requirePicture: true` makes `verify` refuse and `gate` report a missing picture by path or prefix.
 
 **Common mistakes:**
 - Writing B while looking at A (or copying A): the check is only worth its independence.
