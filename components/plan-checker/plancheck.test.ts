@@ -412,13 +412,21 @@ Unit, e2e, LLM playtest.
 });
 
 describe('plancheck --batch read-first ranges (K515)', () => {
-  it('a range of one major lists every section in it', () => {
+  it.each([
+    { read: '§3.4-§3.7, §5.1, BRIEF §2.1–2.3', sections: ['3.4', '3.5', '3.6', '3.7', '5.1'] },
+    {
+      read: '§3.1–3.5, §3.14–3.18, §5.15–5.19, BRIEF §2.1–2.3',
+      sections: ['3.1', '3.2', '3.3', '3.4', '3.5', '3.14', '3.15', '3.16', '3.17', '3.18', '5.15', '5.16', '5.17', '5.18', '5.19'],
+    },
+  ])('lists each section once for $read', ({ read, sections }) => {
     const d = tmp('pc-range-');
     const f = join(d, 'PLAN.md');
-    writeFileSync(f, '# Plan\n\n## Batch S1\n\n**Read first:** §3.4-§3.7, §5.1, BRIEF §2.1–2.3\n\nBody.\n');
+    writeFileSync(f, `# Plan\n\n## Batch S1\n\n**Read first:** ${read}\n\nBody.\n\n${sections.map((s) => `## ${s} Section\n\nBody.\n`).join('\n')}`);
     const py = candidates(process.env, process.platform)[0] ?? ['python'];
-    const o = spawnSync(py[0] ?? 'python', [...py.slice(1), '-X', 'utf8', fileURLToPath(new URL('./plancheck.py', import.meta.url)), f, '--batch', 'S1'], { encoding: 'utf-8' }).stdout;
-    for (const s of ['§3.4', '§3.5', '§3.6', '§3.7', '§5.1', 'BRIEF §2.2']) expect(o).toContain(s);
+    const o = spawnSync(py[0] ?? 'python', [...py.slice(1), '-X', 'utf8', fileURLToPath(new URL('./plancheck.py', import.meta.url)), f, '--batch', 'S1'], { encoding: 'utf-8' });
+    expect(o.status).toBe(0);
+    expect(Array.from(o.stdout.matchAll(/^ {2}§([\d.]+): lines /gm), (m) => m[1]).sort()).toEqual([...sections].sort());
+    expect(Array.from(o.stdout.matchAll(/^BRIEF §([\d.]+): section /gm), (m) => m[1])).toEqual(['2.1', '2.2', '2.3']);
   });
 });
 

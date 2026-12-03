@@ -423,6 +423,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K822 | The glossary lookup (EntryBody, LookupHost) can link each entry only at its first occurrence across its summary and body. | S | Unstoppable | done |
 | K823 | board-viewport: `hold({ keepOnInput: true })` keeps a queued camera move through wheel, pinch and drag input. | S | Unstoppable | done |
 | K824 | With once, a glossary lookup never links the entry's own term; GlossaryOnce takes skip, entry ids never linked. | S | Unstoppable | done |
+| K825 | Include the last section of each Read first range in the batch output. | S | Civolution | done |
 
 ## Asked for by the owner
 
