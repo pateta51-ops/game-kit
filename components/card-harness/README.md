@@ -13,6 +13,7 @@ Card tests on real cards. Test code only; the engine imports nothing here but `c
 - `expectNotFired`: test that a forced effect did not fire, even with a routine prompt open
 - `runInventory`: every printed clause is cited by a test
 - `cardsCheckMain`: the game cards check of clauses and records
+- `recordReadings`: refuse a review that certifies a changed record
 - `screenMain`: the screen text matches the engine
 - `recordPrompt` + `recordOpened`: record each prompt shown in e2e or a simulation
 - `createProbe` + `recordRan` + `readRanLog`: record the pieces each card test ran; count a piece only when a full-resolve test ran it
