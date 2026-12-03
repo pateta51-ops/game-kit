@@ -70,6 +70,21 @@ describe("payments", () => {
     expect(performance.now() - start).toBeLessThan(500);
   });
 
+  it("rejects costs no payer set can reach, before any table or search", () => {
+    const zoned = (n: number) => ({
+      zones: newZones({
+        [row]: { seen: "all", cards: Array.from({ length: n }, (_, i) => String(i)) },
+        discard: { seen: "all" },
+      }),
+    });
+    const start = performance.now();
+    const huge = Array.from({ length: 6000 }, (_, i) => `d${i}`);
+    expect(payments(zoned(6000), huge, { rows: [row], discard: "discard", icons: () => [] })).toEqual([]);
+    const both = [...Array<string>(15).fill("x"), ...Array<string>(16).fill("y")];
+    expect(payments(zoned(30), both, { rows: [row], discard: "discard", icons: () => ["x", "y"] })).toEqual([]);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it("omits extra payments and rejects their ids without a spend callback", () => {
     const s = state();
     const spec: PaymentSpec = {

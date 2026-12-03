@@ -90,6 +90,15 @@ export function payments(
     ...payer,
     icons: payer.icons.filter((icon) => left.has(icon)).sort(),
   }));
+  const room = (p: (typeof payers)[number], icon?: string) =>
+    p.whole ? 0 : Math.min(p.max, icon === undefined ? p.icons.length : p.icons.filter((i) => i === icon).length);
+  const wholeFits = left.size === 1 && payers.some((p) => p.whole && p.icons.length > 0);
+  if (
+    !wholeFits &&
+    (payers.reduce((n, p) => n + room(p), 0) < due.length ||
+      [...left].some(([icon, need]) => payers.reduce((n, p) => n + room(p, icon), 0) < need))
+  )
+    return [];
   const capacity = new Map<string, number[]>();
   for (const icon of left.keys()) {
     const suffix: number[] = [];
