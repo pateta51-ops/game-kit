@@ -2564,7 +2564,10 @@
       "cite",
       "trace",
       "gate",
-      "citations"
+      "citations",
+      "scenario id suffix",
+      "scenario id letter suffix",
+      "sub scenario id traceability"
     ],
     "visible": false,
     "release": 1,

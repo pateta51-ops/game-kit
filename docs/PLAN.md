@@ -425,6 +425,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K824 | With once, a glossary lookup never links the entry's own term; GlossaryOnce takes skip, entry ids never linked. | S | Unstoppable | done |
 | K825 | Include the last section of each Read first range in the batch output. | S | Civolution | done |
 | K826 | Card harness compares ordered effect verbs and nested keys within a pattern with opt-in `shape: deepShape` or `shape: 'deep'` in `cardsCheckMain`. The default is unchanged and compares top-level keys. | S |  | done |
+| K831 | Traceability accepts a `scenarioSuffix` regex fragment. With `[a-z]?`, catalogue rows and test titles distinguish `SC-10b` from `SC-10`. The empty default preserves existing reports. | S |  | done |
 
 ## Asked for by the owner
 
@@ -601,7 +602,6 @@ A candidate is a part some game wants and nobody builds yet. A second game that 
 | K828 | card-harness `patternProblems`: a pattern marked split compares shapes within each subgroup the map names (clause to subgroup), instead of skipping the shape check for the whole pattern. | M | SETI | candidate |
 | K829 | card-harness readings: the judge's comment carries the records hash it judged, and `--record` refuses when the records have changed since, so an old review cannot certify a changed record. | S | SETI | candidate |
 | K830 | `agent.mjs` orders: a waiver may name one export (`Waived: <part>:<export> | architect | <why>`) and clears only that export; the other ordered exports of the part are still checked. | S | SETI | candidate |
-| K831 | traceability: scenario ids may carry an optional letter suffix (SC-10b), extracted from tables and matched in test titles as their own id, never counted as the id without it. | S | SETI | candidate |
 | K832 | ci-templates `full-gate.mjs`: a release-ref mode that checks out a given tag or main commit, runs the same lanes and publishes its receipt as a run artifact, without changing that commit. | M | SETI | candidate |
 
 ## Harvest from the existing games (owner, 15 Nov 2026)

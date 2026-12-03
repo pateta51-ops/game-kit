@@ -42,6 +42,7 @@ export interface Config {
   extraRuleHeadings: string[];
   hollowTitlePrefixes: string[];
   scenarioDigits: string;
+  scenarioSuffix?: string;
   scenarios: 'once' | 'required';
   phaseTable: string;
   progress: string;
@@ -90,6 +91,7 @@ export const DEFAULT_CONFIG: Config = {
   extraRuleHeadings: [],
   hollowTitlePrefixes: [],
   scenarioDigits: '3',
+  scenarioSuffix: '',
   scenarios: 'once',
   phaseTable: '',
   progress: 'docs/PROGRESS.md',
@@ -452,12 +454,13 @@ export function groupByPrefix(ids: readonly string[]): string[] {
 // ---------------------------------------------------------------------------------------------------------------------
 // Scenarios (§10.3: every SC id of §10.4 appears in exactly one test title)
 
-const scId = (cfg: Config): RegExp => new RegExp(`(?<![A-Za-z0-9-])${cfg.scenarioPrefix}-\\d{${cfg.scenarioDigits}}(?![0-9])`, 'g');
+const scenarioIdPattern = (cfg: Config): string => `${cfg.scenarioPrefix}-\\d{${cfg.scenarioDigits}}(?:${cfg.scenarioSuffix ?? ''})`;
+const scenarioRow = (cfg: Config, flags = ''): RegExp => new RegExp(`^\\| (${scenarioIdPattern(cfg)}) \\|`, flags);
 
 /** The SC ids of the plan's scenario catalogue (table rows starting `| SC-nnn |`). */
 export function extractScenarioIds(markdown: string, cfg: Config = DEFAULT_CONFIG): string[] {
   const out: string[] = [];
-  for (const m of markdown.matchAll(new RegExp(`^\\| (${cfg.scenarioPrefix}-\\d{${cfg.scenarioDigits}}) \\|`, 'gm'))) if (!out.includes(m[1] as string)) out.push(m[1] as string);
+  for (const m of markdown.matchAll(scenarioRow(cfg, 'gm'))) if (!out.includes(m[1] as string)) out.push(m[1] as string);
   return out;
 }
 
@@ -475,9 +478,11 @@ export interface ScenarioCoverage {
 export function scenarioCoverage(plan: string, tests: readonly SourceFile[], cfg: Config = DEFAULT_CONFIG): ScenarioCoverage {
   const ids = extractScenarioIds(plan, cfg);
   const counts = new Map<string, number>();
+  const end = cfg.scenarioSuffix ? '(?![A-Za-z0-9])' : '(?![0-9])';
+  const scId = new RegExp(`(?<![A-Za-z0-9-])${scenarioIdPattern(cfg)}${end}`, 'g');
   for (const file of tests) {
     for (const title of extractTitles(file.text, cfg, file.path)) {
-      for (const id of new Set([...title.matchAll(scId(cfg))].map((m) => m[0]))) counts.set(id, (counts.get(id) ?? 0) + 1);
+      for (const id of new Set([...title.matchAll(scId)].map((m) => m[0]))) counts.set(id, (counts.get(id) ?? 0) + 1);
     }
   }
   return {
@@ -676,7 +681,7 @@ export function run(args: readonly string[], io: Io, cfg: Config = DEFAULT_CONFI
   const sc: ScenarioCoverage =
     cfg.scenarioPrefix === '' ? { counts: new Map(), missing: [], repeated: [], unknown: [] } : scenarioCoverage(plan, tests, cfg);
   const required = cfg.scenarios === 'required';
-  const scRow = new RegExp(`^\\| (${cfg.scenarioPrefix}-\\d{${cfg.scenarioDigits}}) \\|`);
+  const scRow = scenarioRow(cfg);
   const scWaits = inlinePending(plan.split(/\r?\n/), (l) => scRow.exec(l)?.[1]);
   const scMissing = required
     ? sc.missing.filter((id) => {
