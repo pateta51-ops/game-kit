@@ -475,6 +475,38 @@ describe('K190: what the four games need (examples/<game>.json renders their wor
     expect(spawnSync(process.execPath, ['kit/ci-templates/render.mjs', '--check'], { cwd: root }).status).toBe(0);
     return (f) => YAML.parse(readFileSync(join(root, '.github/workflows', f), 'utf8')) as Doc;
   };
+  it('K832 writes and uploads the configured lane outcomes after a release lane fails', () => {
+    const wf = mk('receipt', { repo: 'acme/widget', runnerLabel: 'widget', gate: { steps: [{ id: 'lint', run: 'npm run lint' }, 'npm test'] } })('full-gate.yml');
+    const inputs = (wf.on as { workflow_dispatch: { inputs: Record<string, { required: boolean }> } }).workflow_dispatch.inputs;
+    expect(inputs).toHaveProperty('ref');
+    for (const key of ['pr', 'sha', 'ref']) expect(inputs[key]?.required).toBe(false);
+    type Step = { id?: string; if?: string; run?: string; uses?: string; env?: Record<string, string>; with?: Record<string, string> };
+    const steps = wf.jobs.gate!.steps as Step[];
+    const [writer, upload] = steps.slice(-2) as [Step, Step];
+    expect(writer.if).toContain('always()');
+    expect(upload.if).toContain('always()');
+    expect(upload.uses).toMatch(/^actions\/upload-artifact@/);
+    expect(upload.with?.name).toBe('full-gate-receipt-${{ steps.prepare.outputs.sha7 }}');
+    const lanes = steps.slice(steps.findIndex(s => s.id === 'prepare') + 1, -2);
+    const failed = lanes.findIndex(s => s.id === 'lint');
+    expect(failed).toBeGreaterThanOrEqual(0);
+    const results = lanes.map((s, i) => ({ name: s.id, result: i < failed ? 'success' : i === failed ? 'failure' : 'skipped' }));
+    let laneEnv = writer.env!.LANES!;
+    for (const lane of results) laneEnv = laneEnv.replace(`\${{ steps.${String(lane.name)}.outcome }}`, lane.result);
+    const runDir = mkdtempSync(join(dir, 'artifact-'));
+    const sha = 'a'.repeat(40);
+    const startedAt = '2026-01-01T00:00:00.000Z';
+    const runUrl = 'https://github.com/acme/widget/actions/runs/7';
+    const r = spawnSync(process.execPath, ['-e', writer.run!], { cwd: runDir, encoding: 'utf8', env: {
+      ...process.env, RUNNER_TEMP: runDir, REF: 'v1', RELEASE_SHA: sha, STARTED_AT: startedAt, RUN_URL: runUrl, LANES: laneEnv,
+    } });
+    expect(r.status, r.stderr).toBe(0);
+    const receipt = JSON.parse(readFileSync(join(runDir, 'full-gate-receipt.json'), 'utf8')) as { finishedAt: string };
+    expect(receipt).toEqual({ ref: 'v1', sha, lanes: results, startedAt, finishedAt: expect.any(String), runUrl });
+    expect(Date.parse(receipt.finishedAt)).toBeGreaterThanOrEqual(Date.parse(startedAt));
+    expect(upload.with?.path).toBe('${{ runner.temp }}/full-gate-receipt.json');
+  });
+
   // the differences that stay: the kit's action versions, and a permission the kit's gate asks for and the game's does not
   const left: Record<string, string[]> = { ebr: ['ci.yml step 0', 'ci.yml step 1'], imp: ['full-gate.yml permissions'], warps: [], stcc: [] };
   const files: Record<string, string[]> = { ebr: ['ci.yml'], imp: ['ci.yml', 'full-gate.yml'], warps: ['full-gate.yml'], stcc: ['full-gate.yml'] };
