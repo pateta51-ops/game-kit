@@ -227,7 +227,7 @@ it('K843 links the longest card name first and opens the card at the pressed lin
   expect(table).not.toHaveBeenCalled();
   const anchor = { left: 5, top: 6, right: 12, bottom: 14 };
   expect(onCard.mock.calls.every((c) => c[2] instanceof HTMLElement && c[2].dataset['cardLink'] === c[0])).toBe(true);
-  expect(onCard.mock.calls.map((c) => c.slice(0, 2))).toEqual([['long', { left: 1, top: 2, right: 4, bottom: 6 }], ['short', anchor], ['short', anchor]]);
+  expect(onCard.mock.calls.map((c): unknown[] => c.slice(0, 2))).toEqual([['long', { left: 1, top: 2, right: 4, bottom: 6 }], ['short', anchor], ['short', anchor]]);
 });
 
 it('K843 cards win inside glossary terms, while once, mode, onTerm and icons still apply to the rest of the line', () => {
