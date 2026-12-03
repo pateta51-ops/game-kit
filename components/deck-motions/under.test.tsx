@@ -53,15 +53,34 @@ it('withdraws above the pile, then lowers both sides at full clearance', async (
   await d.done;
 });
 
-it('approaches from the table below the pile even without a lift', async () => {
+it('flies over the document from the table, then lands below the pile even without a lift', async () => {
   const d = dealFrom([move()]);
   expect(stands()).toHaveLength(1);
-  expect(layer(stands()[0]!)).toBeLessThan(7);
-  await vi.advanceTimersByTimeAsync(600);
+  expect(stands()[0]!.closest('[data-motion-under]')?.parentElement === document.body).toBe(true);
+  await vi.advanceTimersByTimeAsync(770);
+  expect(stands()[0]!.closest('[data-motion-under]')?.parentElement).toBe(pile().parentElement);
   expect(layer(stands()[0]!)).toBeLessThan(7);
   await vi.runAllTimersAsync();
   await d.done;
   expect(stands()).toHaveLength(0);
+});
+
+it('plays every phase from the second withdrawal when the first settle runs late', async () => {
+  source().getBoundingClientRect = () => box(0);
+  const lifts: number[] = [];
+  const lands: number[] = [];
+  const d = dealFrom([move(), move('b')], { lift: () => {
+    lifts.push(Date.now());
+    return { settle() {
+      lands.push(Date.now());
+      if (lands.length === 1) return new Promise<void>(r => window.setTimeout(r, 600));
+    } };
+  } });
+  await vi.runAllTimersAsync();
+  await d.done;
+  expect(lifts).toEqual([260, 1370 + 260]);
+  expect(lands).toEqual([770, 1370 + 770]);
+  expect(Date.now()).toBe(d.plan.total + 300);
 });
 
 it('lifts, slides and settles each incoming card in order within its planned time', async () => {

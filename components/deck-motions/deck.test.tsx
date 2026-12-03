@@ -330,6 +330,21 @@ describe('deck-motions DOM', () => {
     }
     finishDeckMotions();
   });
+  it('paints the flat side pile before handing back the real deck even after a dropped frame', () => {
+    setup();
+    fakeCanvas();
+    const deck = document.querySelector<HTMLElement>('[data-pile=deck]')!;
+    void riffle(deck, 1, { view: 'side' });
+    const top = layer()!.lastElementChild!.firstElementChild as HTMLElement;
+    const flat = top.style.transform;
+    frame(2035);
+    expect(top.style.transform).not.toBe(flat);
+    frame(2210);
+    expect(top.isConnected).toBe(true);
+    expect(top.style.transform).toBe(flat);
+    frame(2227);
+    expect(layer()).toBeNull();
+  });
 });
 
 describe('riffle verb', () => {
