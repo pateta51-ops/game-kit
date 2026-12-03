@@ -73,6 +73,8 @@ graph LR
   dice_odds["dice-odds"]
   dice_patterns["dice-patterns"]
   dice_tray["dice-tray"] --> state_machines["state-machines"]
+  discard_row["discard-row"] --> card_zones["card-zones"]
+  discard_row["discard-row"] --> engine_core["engine-core"]
   drag_drop["drag-drop"] --> prompt_host["prompt-host"]
   drag_drop["drag-drop"] --> motion_frame["motion-frame"]
   drag_drop["drag-drop"] --> engine_core["engine-core"]
@@ -209,6 +211,7 @@ graph LR
 - `dice-odds`
 - `dice-patterns`
 - `dice-tray`
+- `discard-row`
 - `e2e-helpers`
 - `ghost-card`
 - `grid-map`

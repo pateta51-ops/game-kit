@@ -1,0 +1,10 @@
+{
+  "name": "discard-row",
+  "source": {
+    "game": "plans",
+    "commit": "written for the kit (K520)",
+    "paths": []
+  },
+  "needs": ["card-zones", "engine-core"],
+  "packages": []
+}
