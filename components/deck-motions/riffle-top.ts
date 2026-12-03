@@ -5,15 +5,18 @@ import { animatePile, ease, mix, phase, type PileMotion } from './riffle-surface
 
 /** A card back for the top view: a draw function on a 2D context sized to the card, or an image. */
 export type TopBack = ((ctx: CanvasRenderingContext2D, width: number, height: number) => void) | CanvasImageSource;
+type CardBack = ((ctx: CanvasRenderingContext2D, width: number, height: number, index: number) => void) | CanvasImageSource;
+const isBackList = (back: CardBack | readonly CardBack[]): back is readonly CardBack[] => Array.isArray(back);
 export interface RiffleTopOpts {
   speed?: number;
   cards?: number;
   orientation?: 'portrait' | 'landscape' | undefined;
   /** Seconds at speed 1: split, riffle, bridge, square. */
   durations?: readonly number[];
-  back?: TopBack;
+  back?: CardBack | readonly CardBack[];
 }
 interface Strips {
+  selectCard?(index: number): void;
   quad(x: number, y: number, dx: number, dy: number, vx: number, vy: number, u0: number, u1: number, left: number, right: number): void;
   flush(): void;
   clear?: () => void;
@@ -65,10 +68,15 @@ export function riffleTop(deck: HTMLElement, {
     const pitch = unit * 0.092 / (count - 1);
     const document = layer.ownerDocument;
     const pad = 2;
-    const face = bitmap(document, width + 2 * pad, height + 2 * pad, dpr, (paint) => {
-      paint.translate(pad, pad);
-      if (typeof back === 'function') back(paint, width, height);
-      else paint.drawImage(back, 0, 0, width, height);
+    const perCard = isBackList(back) ? back.length > 0 : typeof back === 'function' && back.length >= 4;
+    const faces = Array.from({ length: perCard ? count : 1 }, (_, index) => {
+      const source = isBackList(back) ? back[index % back.length] ?? drawNeutralBack : back;
+      return bitmap(document, width + 2 * pad, height + 2 * pad, dpr, (paint) => {
+        paint.translate(pad, pad);
+        if (typeof source !== 'function') paint.drawImage(source, 0, 0, width, height);
+        else if (perCard) source(paint, width, height, index);
+        else (source as typeof drawNeutralBack)(paint, width, height);
+      });
     });
     const shadows = [0, 1].map(() => {
       const el = document.createElement('div');
@@ -115,7 +123,7 @@ export function riffleTop(deck: HTMLElement, {
     canvas.height = Math.round(overlayHeight * dpr);
     Object.assign(canvas.style, { position: 'absolute', left: `${String(left)}px`, top: `${String(top)}px`, width: `${String(overlayWidth)}px`, height: `${String(overlayHeight)}px` });
     layer.append(canvas);
-    draw = stripRenderer(canvas, left - shiftX, top - shiftY, overlayWidth, overlayHeight, face, count * segments, width, height, pad);
+    draw = stripRenderer(canvas, left - shiftX, top - shiftY, overlayWidth, overlayHeight, faces, count * segments, width, height, pad);
     return frame;
     function frame(time: number) {
       draw.clear?.();
@@ -133,6 +141,7 @@ export function riffleTop(deck: HTMLElement, {
         shadows[hand]!.style.opacity = String(mix(0.93, 0.66, press * (1 - square)));
       }
       for (let index = 0; index < count; index++) {
+        draw.selectCard?.(index);
         const { hand, level, beat } = packet[index]!;
         const side = hand * 2 - 1;
         const fall = ease((drop - 0.04 - beat * 0.72) / 0.22);
@@ -196,9 +205,9 @@ function shade(slope: number, lift: number) {
   return Math.max(-0.55, Math.min(0.39, slope * -0.58 + lift * 0.14));
 }
 
-function stripRenderer(canvas: HTMLCanvasElement, originX: number, originY: number, width: number, height: number, face: HTMLCanvasElement, capacity: number, cardWidth: number, cardHeight: number, pad: number): Strips {
+function stripRenderer(canvas: HTMLCanvasElement, originX: number, originY: number, width: number, height: number, faces: HTMLCanvasElement[], capacity: number, cardWidth: number, cardHeight: number, pad: number): Strips {
   const gl = canvas.getContext('webgl2', { depth: false, antialias: true });
-  if (!gl) return canvasStrips(canvas, originX, originY, width, height, face, cardWidth, cardHeight, pad);
+  if (!gl) return canvasStrips(canvas, originX, originY, width, height, faces, cardWidth, cardHeight, pad);
   const program = gl.createProgram();
   function attach(type: number, source: string) {
     const shader = gl!.createShader(type)!;
@@ -235,12 +244,16 @@ function stripRenderer(canvas: HTMLCanvasElement, originX: number, originY: numb
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, face);
+  const textures = faces.map(face => {
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, face);
+    return texture;
+  });
   const stride = 8;
   const vertices = new Float32Array(capacity * 4 * stride);
   const indices = new Uint16Array(capacity * 6);
@@ -269,6 +282,12 @@ function stripRenderer(canvas: HTMLCanvasElement, originX: number, originY: numb
     vertices[length++] = Math.abs(light);
   }
   return {
+    selectCard(index) {
+      if (textures.length === 1) return;
+      if (length) this.flush();
+      gl.bindTexture(gl.TEXTURE_2D, textures[index]!);
+    },
+    clear() { gl.clear(gl.COLOR_BUFFER_BIT); },
     quad(x, y, dx, dy, vx, vy, u0, u1, left, right) {
       {
         const along = pad / ((u1 - u0) * cardWidth);
@@ -290,7 +309,6 @@ function stripRenderer(canvas: HTMLCanvasElement, originX: number, originY: numb
       vertex(x + dx + vx, y + dy + vy, u1, 1, right);
     },
     flush() {
-      gl.clear(gl.COLOR_BUFFER_BIT);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices, 0, length);
       gl.drawElements(gl.TRIANGLES, length / (4 * stride) * 6, gl.UNSIGNED_SHORT, 0);
       length = 0;
@@ -298,14 +316,15 @@ function stripRenderer(canvas: HTMLCanvasElement, originX: number, originY: numb
   };
 }
 
-function canvasStrips(canvas: HTMLCanvasElement, originX: number, originY: number, width: number, height: number, face: HTMLCanvasElement, cardWidth: number, cardHeight: number, pad: number): Strips {
+function canvasStrips(canvas: HTMLCanvasElement, originX: number, originY: number, width: number, height: number, faces: HTMLCanvasElement[], cardWidth: number, cardHeight: number, pad: number): Strips {
   const ctx = canvas.getContext('2d')!;
   const scaleX = canvas.width / width;
   const scaleY = canvas.height / height;
   const color = (light: number) => light < 0 ? `rgba(19,11,10,${String(-light)})` : `rgba(255,223,173,${String(light)})`;
+  let image = faces[0]!;
   return {
+    selectCard(index) { image = faces[index] ?? faces[0]!; },
     quad(x, y, dx, dy, vx, vy, u0, u1, left, right) {
-      const image = face;
       ctx.setTransform(dx * scaleX, dy * scaleY, vx * scaleX, vy * scaleY,
         (x - originX) * scaleX, (y - originY) * scaleY);
       const scale = image.width / (cardWidth + 2 * pad);

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMotionPlayer, createVerbs } from '../motion-frame/player.ts';
 import { dealFrom, finishDeckMotions, registerRiffle, riffle, type RiffleVerbOpts } from './ui.ts';
@@ -19,9 +20,9 @@ const setup = () => {
 // K396: a fake frame clock and canvas (jsdom has neither WebGL2 nor a 2D context): `frame(ms)` draws the riffle at ms.
 let next: FrameRequestCallback | undefined;
 const asked: string[] = [];
-const drawn: unknown[] = [];
+const drawn: unknown[][] = [];
 const frame = (ms: number) => { const f = next; next = undefined; f?.(ms); };
-const fakeCanvas = () => {
+const fakeCanvas = (transforms: number[][] = []) => {
   next = undefined;
   asked.length = 0;
   drawn.length = 0;
@@ -32,7 +33,8 @@ const fakeCanvas = () => {
     asked.push(type);
     askedOpts.push(opts);
     if (type !== '2d') return null;
-    const target = { canvas: this, drawImage: (...a: unknown[]) => { drawn.push(a); } } as Record<string, unknown>;
+    const target = { canvas: this, drawImage: (...a: unknown[]) => { drawn.push(a); },
+      setTransform: (...args: number[]) => { transforms.push(args); } } as Record<string, unknown>;
     return new Proxy(target, { get: (t, k: string) => k in t ? t[k] : () => ({ addColorStop: () => undefined }), set: () => true }) as never;
   } as never);
 };
@@ -237,6 +239,80 @@ describe('deck-motions DOM', () => {
     expect(asked).toContain('webgl2');
     expect(asked.at(-1)).toBe('2d');
     expect(drawn.length).toBeGreaterThan(0);
+    finishDeckMotions();
+  });
+  it('K835: bakes an indexed back once per card and paints every bent strip from its card', () => {
+    setup();
+    fakeCanvas();
+    const faces: HTMLCanvasElement[] = [];
+    const indices: number[] = [];
+    void riffle(document.querySelector<HTMLElement>('[data-pile=deck]')!, 1, { cards: 5,
+      topBack: (ctx, _w, _h, index) => { faces.push(ctx.canvas); indices.push(index); } });
+    drawn.length = 0;
+    frame(200);
+    expect(indices).toEqual([0, 1, 2, 3, 4]);
+    expect(new Set(faces).size).toBe(5);
+    expect(drawn.map(([source]) => faces.indexOf(source as HTMLCanvasElement)))
+      .toEqual(indices.flatMap(index => Array<number>(10).fill(index)));
+    finishDeckMotions();
+  });
+  it('K835: cycles a mixed list of image and draw backs by physical index', () => {
+    setup();
+    fakeCanvas();
+    const image = document.createElement('img');
+    const indices: number[] = [];
+    const painted: HTMLCanvasElement[] = [];
+    void riffle(document.querySelector<HTMLElement>('[data-pile=deck]')!, 1, { cards: 5,
+      topBack: [image, (ctx, _w, _h, index) => { indices.push(index); painted.push(ctx.canvas); }] });
+    expect(indices).toEqual([1, 3]);
+    expect(drawn.filter(([source]) => source === image)).toHaveLength(3);
+    const sources = drawn.slice(-5).map(([source]) => source);
+    expect(new Set(sources).size).toBe(5);
+    expect(sources[1]).toBe(painted[0]);
+    expect(sources[3]).toBe(painted[1]);
+    finishDeckMotions();
+  });
+  it('K835: keeps a single back bake and the original top-view draw commands', () => {
+    setup();
+    const transforms: number[][] = [];
+    fakeCanvas(transforms);
+    const back = vi.fn((_ctx: CanvasRenderingContext2D, _w: number, _h: number) => {});
+    const deck = document.querySelector<HTMLElement>('[data-pile=deck]')!;
+    void riffle(deck, 1, { topBack: back });
+    for (const time of [200, 950, 1600, 2199]) frame(time);
+    expect(back.mock.calls).toEqual([[expect.anything(), rect.width, rect.height]]);
+    expect(new Set(drawn.map(([source]) => source)).size).toBe(1);
+    const commands = JSON.stringify([transforms, drawn.map(args => args.slice(1))]);
+    expect(createHash('sha256').update(commands).digest('hex')).toBe('ed2a807a2ea7d168370f0f28ea0bd585fca6aeac1f52e67b3dee4ba07aa59c74');
+    finishDeckMotions();
+    const image = document.createElement('img');
+    drawn.length = 0;
+    void riffle(deck, 1, { topBack: image });
+    expect(drawn.filter(([source]) => source === image)).toHaveLength(1);
+    expect(new Set(drawn.slice(1).map(([source]) => source)).size).toBe(1);
+    finishDeckMotions();
+  });
+  it('K836: paints each portrait side card as a group at 950 ms and through the shuffle', () => {
+    setup();
+    fakeCanvas();
+    void riffle(document.querySelector<HTMLElement>('[data-pile=deck]')!, 1, {
+      view: 'side', orientation: 'portrait', cards: 18, back: () => document.createElement('b'),
+    });
+    for (const time of [950, 1100, 1500, 2050]) {
+      frame(time);
+      const strips = Array.from(layer()!.querySelectorAll('b'), face => face.parentElement!);
+      expect(strips).toHaveLength(18 * 7);
+      // A flat ancestor composites its 3D descendants together at one depth.
+      const groups = strips.map(strip => {
+        let group = strip.parentElement!;
+        while (group.style.transformStyle === 'preserve-3d') group = group.parentElement!;
+        return group;
+      });
+      expect(new Set(groups).size).toBe(18);
+      for (let i = 0; i < strips.length; i += 7) {
+        expect(groups.slice(i, i + 7).every(group => group === groups[i])).toBe(true);
+      }
+    }
     finishDeckMotions();
   });
 });
