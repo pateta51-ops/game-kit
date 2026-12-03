@@ -315,6 +315,31 @@ describe('deck-motions DOM', () => {
     }
     finishDeckMotions();
   });
+  it('K842: paints whole side cards by depth at the interleave edge, breaking ties by index', () => {
+    setup();
+    fakeCanvas();
+    const drops = [...'0110010111001000110101100'].map(h => h === '0' ? 0 : 1);
+    void riffle(document.querySelector<HTMLElement>('[data-pile=deck]')!, 1, {
+      view: 'side', drops, durations: [450, 1350, 750, 450],
+    });
+    const translateZ = (el: HTMLElement) => Number(/translate3d\([^,]+, [^,]+, ([^)]+)px\)/.exec(el.style.transform)![1]);
+    for (const time of [774, 1200, 1590, 2025, 2140, 2999]) {
+      frame(time);
+      const cards = [...layer()!.children].slice(1).map((group, index) => {
+        const card = group.firstElementChild as HTMLElement;
+        const right = drops[index] === 1;
+        const strip = (right ? card.firstElementChild : card.lastElementChild) as HTMLElement;
+        const angle = Number(/rotateY\(([^)]+)rad\)/.exec(strip.style.transform)![1]);
+        // The left packet releases its last strip's right end. The right packet releases its first strip's origin.
+        const depth = translateZ(card) + translateZ(strip) - (right ? 0 : parseFloat(strip.style.width) * Math.sin(angle));
+        return { index, depth, paint: Number((group as HTMLElement).style.zIndex) };
+      });
+      const byEdge = [...cards].sort((a, b) => Math.abs(a.depth - b.depth) < 1e-10 ? a.index - b.index : a.depth - b.depth);
+      if (time === 1200) expect(byEdge).not.toEqual(cards);
+      expect([...cards].sort((a, b) => a.paint - b.paint).map(c => c.index), `at ${String(time)} ms`).toEqual(byEdge.map(c => c.index));
+    }
+    finishDeckMotions();
+  });
   it('K839: the flat side pile keeps its top card at depth 0, so it does not snap at the start or the end', () => {
     setup();
     fakeCanvas();
@@ -372,10 +397,10 @@ describe('deck-motions DOM', () => {
       ? transforms.filter((_, i) => i % 10 === 0).map((matrix, index) => ({
           index, hand: Number(matrix[2]! > 0), height: -matrix[5]!,
         }))
-      : [...layer()!.children].slice(1).map(group => {
+      : [...layer()!.children].slice(1).map((group, index) => {
           const card = group.firstElementChild as HTMLElement;
           const [, x, z] = /translate3d\(([^,]+)px, [^,]+, ([^)]+)px\)/.exec(card.style.transform)!;
-          return { index: Number((group as HTMLElement).style.zIndex), hand: Number(Number(x) > 0), height: Number(z) };
+          return { index, hand: Number(Number(x) > 0), height: Number(z) };
         });
     expect(cards.map(card => card.hand)).toEqual(drops);
     const stacks = [0, 1].map(hand => cards.filter(card => card.hand === hand).sort((a, b) => a.height - b.height));

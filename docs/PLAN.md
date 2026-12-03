@@ -439,6 +439,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K839 | The side riffle scales each card's depth with the tilt and paints a final flat frame, so the pile matches the real deck's size at the start and the end (no 2.5% snap) and stays on its shadow; at full tilt the riffle is as before, and the pile is thinner while it tilts in and out. | S |  | done |
 | K840 | A game can pass `drops` to choose the half of each final card in either riffle view. Each half keeps its card order, the kit keeps its seeded timing, and invalid cuts raise a `RangeError`. | S |  | done |
 | K841 | Transcription verification and progress can use A's named picture relative to the picture folder. Changes to the shared file or its pixel region invalidate verification. Either lookup can require a picture. The default preserves existing ledger hashes. | S |  | done |
+| K842 | The side riffle paints whole cards by their height at the released inner edge on every frame, breaking ties by final pile index for both supplied and default cuts. | S |  | done |
 
 ## Asked for by the owner
 
