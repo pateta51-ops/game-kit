@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const escRe = (p: string) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -10,7 +10,7 @@ export const sha256 = (text: string) => createHash('sha256').update(text).digest
 
 export interface Transcript<D = unknown> {
   id: string;
-  source: { transcriber: 'A' | 'B'; from: string; picture?: string; session?: string };
+  source: { transcriber: 'A' | 'B'; from: string; picture?: string; region?: [x: number, y: number, w: number, h: number]; session?: string };
   flags: string[];
   data: D;
 }
@@ -40,6 +40,9 @@ export interface Options<D> {
   /** The game's transcript schema: throw on a bad file. Default: checks the Transcript shape only. */
   parse?: (raw: unknown) => Transcript<D>;
   dirA?: string; dirB?: string; pictureDir?: string; ledger?: string;
+  /** Use A's picture path relative to pictureDir and include its pixel region in the hash. */
+  picture?: 'source';
+  requirePicture?: boolean;
   /** A difference is resolved when an A flag starts with this prefix and names its path. */
   noteFlag?: string;
 }
@@ -70,15 +73,25 @@ export function transcriptionCheck<D = unknown>(o: Options<D>) {
   const loadA = () => load(o.dirA ?? 'a');
   const loadB = () => load(o.dirB ?? 'b');
   const verifications = (): Verification[] => (existsSync(ledgerFile) ? (JSON.parse(readFileSync(ledgerFile, 'utf8')) as Verification[]) : []);
-  const pictureOf = (id: string) => pictures().find((p) => p.startsWith(`${id}.`));
-  /** Hash of A, B and the source picture together: a change to any of them undoes the verification. */
-  const digest = (id: string, a: Map<string, Loaded<D>>, b: Map<string, Loaded<D>>) => {
-    const p = pictureOf(id);
-    return sha256(`${a.get(id)?.text ?? ''}
-${b.get(id)?.text ?? ''}
-${p ? sha256(readFileSync(join(pictureDir, p)).toString('latin1')) : ''}`);
-  };
   const pictures = () => (existsSync(pictureDir) ? readdirSync(pictureDir) : []);
+  const isPictureFile = (name: string) => statSync(join(pictureDir, name), { throwIfNoEntry: false })?.isFile();
+  const pictureOf = (id: string, a: Loaded<D> | undefined, pics?: string[]) => {
+    const source = o.picture === 'source' ? a?.transcript.source : undefined;
+    const prefix = `${id}.`;
+    let name = source?.picture;
+    if (name) {
+      if (!isPictureFile(name)) name = undefined;
+    } else {
+      name = (pics ?? pictures()).find((p) => p.startsWith(prefix) && (!o.requirePicture || isPictureFile(p)));
+    }
+    const missing = o.requirePicture && !name ? `no source picture (${source?.picture || prefix})` : undefined;
+    return { name, region: source?.region, missing };
+  };
+  /** Hash of A, B and the source picture together: a change to any of them undoes the verification. */
+  const digest = (a: Loaded<D>, b: Loaded<D> | undefined, { name, region }: ReturnType<typeof pictureOf>) => {
+    const pictureHash = name ? sha256(readFileSync(join(pictureDir, name)).toString('latin1')) : '';
+    return sha256(`${a.text}\n${b?.text ?? ''}\n${pictureHash}${region ? `\n${JSON.stringify(region)}` : ''}`);
+  };
 
   /** A against B per item; a difference is resolved when a NOTE flag in A names its path. */
   const diff = (): ItemDiff[] => {
@@ -119,8 +132,9 @@ ${p ? sha256(readFileSync(join(pictureDir, p)).toString('latin1')) : ''}`);
     for (const x of d) {
       const f = a.get(x.id);
       const e = v.find((y) => y.id === x.id);
-      const ok = f && e && e.sha256 === digest(x.id, a, b);
-      lines.push(`| ${x.id} | ${pics.some((p) => p.startsWith(`${x.id}.`)) ? 'yes' : '-'} | ${x.status === 'no-a' ? '-' : 'yes'} | ${x.status === 'no-a' || x.status === 'no-b' ? '-' : 'yes'} | ${x.status} | ${ok ? `yes (${e.date})` : '-'} |`);
+      const picture = pictureOf(x.id, f, pics);
+      const ok = f && e && !picture.missing && e.sha256 === digest(f, b.get(x.id), picture);
+      lines.push(`| ${x.id} | ${picture.name ? 'yes' : '-'} | ${x.status === 'no-a' ? '-' : 'yes'} | ${x.status === 'no-a' || x.status === 'no-b' ? '-' : 'yes'} | ${x.status} | ${ok ? `yes (${e.date})` : '-'} |`);
     }
     return `${lines.join('\n')}\n`;
   };
@@ -134,8 +148,12 @@ ${p ? sha256(readFileSync(join(pictureDir, p)).toString('latin1')) : ''}`);
       const f = a.get(id);
       const e = v.find((x) => x.id === id);
       if (!f) return [{ id, message: 'transcription missing' }];
-      if (!e) return [{ id, message: 'not verified' }];
-      return e.sha256 === digest(id, a, b) ? [] : [{ id, message: 'changed since it was verified' }];
+      if (e || o.requirePicture) {
+        const picture = pictureOf(id, f);
+        if (picture.missing) return [{ id, message: picture.missing }];
+        if (e) return e.sha256 === digest(f, b.get(id), picture) ? [] : [{ id, message: 'changed since it was verified' }];
+      }
+      return [{ id, message: 'not verified' }];
     });
   };
 
@@ -150,7 +168,9 @@ ${p ? sha256(readFileSync(join(pictureDir, p)).toString('latin1')) : ''}`);
       const x = d.find((y) => y.id === id);
       if (!f) throw new Error(`${id}: no transcription A`);
       if (!x || x.status === 'no-b' || x.diffs.some((y) => !y.resolved)) throw new Error(`${id}: B missing or a difference is open`);
-      v.push({ id, sha256: digest(id, a, b), date, verifiedBy, method });
+      const picture = pictureOf(id, f);
+      if (picture.missing) throw new Error(`${id}: ${picture.missing}`);
+      v.push({ id, sha256: digest(f, b.get(id), picture), date, verifiedBy, method });
     }
     writeFileSync(ledgerFile, `${JSON.stringify(v, null, 2)}\n`);
     return v;

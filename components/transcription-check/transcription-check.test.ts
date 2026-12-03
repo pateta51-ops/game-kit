@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { jsonDiff, transcriptionCheck } from './index.ts';
+import { jsonDiff, transcriptionCheck, type Transcript } from './index.ts';
 
 const t = (id: string, who: 'A' | 'B', data: unknown, flags: string[] = []) => JSON.stringify({ id, source: { transcriber: who, from: 'photo', picture: `${id}.jpg`, session: 's1' }, flags, data });
 function setup() {
@@ -10,6 +10,15 @@ function setup() {
   for (const d of ['a', 'b', 'pictures']) mkdirSync(join(root, d));
   const put = (d: string, id: string, s: string) => writeFileSync(join(root, d, `${id}.json`), s);
   return { root, put };
+}
+
+function itemWithPicture(picture?: string) {
+  const { root, put } = setup();
+  for (const who of ['A', 'B'] as const) {
+    const source = { transcriber: who, from: 'photo', picture: who === 'A' ? picture : 'board.png' };
+    put(who.toLowerCase(), 'x', JSON.stringify({ id: 'x', source, flags: [], data: 1 }));
+  }
+  return root;
 }
 
 describe('transcription-check', () => {
@@ -78,5 +87,86 @@ describe('transcription-check', () => {
     const { root, put } = setup();
     put('a', 'x', '{"id":"x"}');
     expect(() => transcriptionCheck({ root, items: ['x'] }).loadA()).toThrow('not a Transcript');
+  });
+  it('detects edits to the shared picture named by A', () => {
+    const root = itemWithPicture('faces/board.png');
+    mkdirSync(join(root, 'scans', 'faces'), { recursive: true });
+    const picture = join(root, 'scans', 'faces', 'board.png');
+    writeFileSync(picture, Buffer.from([0, 255]));
+    const c = transcriptionCheck({ root, items: ['x'], picture: 'source', pictureDir: 'scans' });
+    c.verify(['x'], 'd');
+    expect(c.gate()).toEqual([]);
+    writeFileSync(picture, Buffer.from([0, 254]));
+    expect(c.gate()).toEqual([{ id: 'x', message: 'changed since it was verified' }]);
+  });
+  it('binds the parsed pixel region even when the transcript bytes stay the same', () => {
+    const root = itemWithPicture('board.png');
+    writeFileSync(join(root, 'pictures', 'board.png'), 'face');
+    let left = 0;
+    const parse = (raw: unknown) => {
+      const t = raw as Transcript;
+      if (t.source.transcriber === 'A') t.source.region = [left, 0, 10, 20];
+      return t;
+    };
+    const c = transcriptionCheck({ root, items: ['x'], picture: 'source', parse });
+    c.verify(['x'], 'd');
+    expect(c.gate()).toEqual([]);
+    left = 1;
+    expect(c.gate()).toEqual([{ id: 'x', message: 'changed since it was verified' }]);
+  });
+  it('refuses a missing named picture even with an id-prefixed file', () => {
+    const root = itemWithPicture('board.png');
+    writeFileSync(join(root, 'pictures', 'x.jpg'), 'other');
+    const c = transcriptionCheck({ root, items: ['x'], picture: 'source', requirePicture: true });
+    expect.soft(() => c.verify(['x'], 'd')).toThrow('x: no source picture (board.png)');
+    expect(c.gate()).toEqual([{ id: 'x', message: 'no source picture (board.png)' }]);
+  });
+  it.each([{}, { picture: 'source' }] as const)('requires the id prefix when A has no picture (options %j)', (options) => {
+    const root = itemWithPicture();
+    const file = join(root, 'pictures', 'x.png');
+    const c = transcriptionCheck({ root, items: ['x'], ...options, requirePicture: true });
+    writeFileSync(file, 'face');
+    c.verify(['x'], 'd');
+    expect(c.gate()).toEqual([]);
+    unlinkSync(file);
+    expect.soft(() => c.verify(['x'], 'd')).toThrow('x: no source picture (x.)');
+    expect(c.gate()).toEqual([{ id: 'x', message: 'no source picture (x.)' }]);
+  });
+  it('shows the selected picture and its verification in progress', () => {
+    const root = itemWithPicture('board.png');
+    const file = join(root, 'pictures', 'board.png');
+    const c = transcriptionCheck({ root, items: ['x'], picture: 'source' });
+    c.verify(['x'], 'd');
+    const strict = transcriptionCheck({ root, items: ['x'], picture: 'source', requirePicture: true });
+    expect.soft(strict.progressMarkdown()).toContain('| x | - | yes | yes | clean | - |');
+    writeFileSync(file, 'face');
+    expect.soft(c.progressMarkdown()).toContain('| x | yes | yes | yes | clean | - |');
+    c.verify(['x'], 'd');
+    expect(c.progressMarkdown()).toContain('| x | yes | yes | yes | clean | yes (d) |');
+  });
+  it('reads and rewrites the legacy ledger byte for byte after a shared picture changes', () => {
+    const root = itemWithPicture('board.png');
+    const ledger = join(root, 'VERIFIED.json');
+    const pinned = `[
+  {
+    "id": "x",
+    "sha256": "a07e698f65010a5029f3504458d90515aedbd7a0e919b173a99e9583057860d5",
+    "date": "d",
+    "verifiedBy": "owner",
+    "method": "physical-item"
+  }
+]
+`;
+    writeFileSync(ledger, pinned);
+    writeFileSync(join(root, 'pictures', 'x.jpg'), Buffer.from([0, 128, 255]));
+    const shared = join(root, 'pictures', 'board.png');
+    writeFileSync(shared, 'one');
+    const c = transcriptionCheck({ root, items: ['x'] });
+    expect(c.gate()).toEqual([]);
+    writeFileSync(shared, 'two');
+    expect(c.gate()).toEqual([]);
+    c.verify(['x'], 'd');
+    expect(readFileSync(ledger, 'utf8')).toBe(pinned);
+    expect(transcriptionCheck({ root, items: ['x'], picture: 'source' }).gate()).toEqual([{ id: 'x', message: 'changed since it was verified' }]);
   });
 });

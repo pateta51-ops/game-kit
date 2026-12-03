@@ -1990,7 +1990,7 @@ A row of spaces with a marker that glides, on a drawn row or on spots of a mat i
 Every printed item (card, tile, board) is transcribed twice, independently, then the owner checks it against the physical item. Nothing enters the real pack before that. Node only (reads files); no packages.
 
 - **Also called:** Double-checked card transcription
-- **Words:** transcribe, twice, verify, cards, owner, check, printed, transcriptions, two, agree
+- **Words:** transcribe, twice, verify, cards, owner, check, printed, transcriptions, two, agree, transcription shared picture hash, verify crop of a board face, transcript source picture changed
 - **Release:** 1.0; not seen
 - **The game supplies:** The two transcriptions and the item list.
 - **Use it when:** Printed items (cards, tiles, boards) are transcribed twice independently and the owner verifies them before they enter the real pack; also the face fit check (printed text fits its box at a pixel floor) and Python tools to measure, fit, autotune and crop-sheet faces.
