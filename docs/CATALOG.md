@@ -1006,7 +1006,7 @@ The game's log, derived from engine events by one table. Cards and rules write n
 - **The game supplies:** The table of event types and their words.
 - **Use it when:** A readable game log derived from engine events through one table; rebuilt from the saved actions on load (replayLog, logKeeper), never saved as text.
 - **Not for:** Engine event design (engine-core).
-- **Key exports:** `text`, `num`, `delta`, `ref`, `icon`, `appendLog`, `blocks`, `plainParts`, `plainLine`, `wordingProblems`, `stepOf`, `rewindLog`, `previewAt`, `refsOf`, and 16 more
+- **Key exports:** `text`, `num`, `delta`, `ref`, `icon`, `cardNames`, `appendLog`, `blocks`, `plainParts`, `plainLine`, `wordingProblems`, `stepOf`, `rewindLog`, `previewAt`, and 17 more
 - **Needs:** [`engine-core`](#engine-core)
 - **Came from:** ArkhamHorror
 - **Docs:** [README](../components/game-log/README.md) ([rules for agents](../components/game-log/README.md#rules-for-agents))
@@ -1047,10 +1047,10 @@ A prompt choice whose source card has left play (an "after this is discarded" tr
 Links every glossary term and icon code in the game's texts to a lookup, and checks the glossary covers what the game shows. The game passes its entries as data and keeps its words, routes and look. Needs `phone-mode` (and so `state-machines`) and the packages `react` and `zustand`. `index.ts` draws nothing and loads in node; `ui.ts` holds the React parts.
 
 - **Also called:** Glossary links in game text
-- **Words:** glossary first occurrence, link term only once, repeated glossary term plain, glossary entry links its own term, glossary self link, skip term link in lookup, glossary popover dark theme, glossary window placement beside panel, glossary, terms, links, tooltip, icons, lookup, text, victory points term, scoring term
+- **Words:** card name link in log opens card zoom, log card reference link, click card name open card view, glossary first occurrence, link term only once, repeated glossary term plain, glossary entry links its own term, glossary self link, skip term link in lookup, glossary popover dark theme, glossary window placement beside panel, glossary, terms, links, tooltip, icons, lookup, text, victory points term, scoring term
 - **Release:** 1.0; not seen
 - **The game supplies:** The glossary entries and icon codes.
-- **Use it when:** Linking glossary terms and icon codes in any shown text to a lookup, with a coverage check.
+- **Use it when:** Linking glossary terms and icon codes in any shown text to a lookup, with a coverage check. Link card names in a log line to the game's card view.
 - **Not for:** Writing glossary text; the game owns it.
 - **Key exports:** `ICON`, `isPrinted`, `nameKey`, `GLOSSARY_ID`, `buildIndex`, `iconEntry`, `matchText`, `firstTermOccurrences`, `linkedIds`, `coveredChars`, `paragraphs`, `searchEntries`, `glossaryProblems`, `checkGlossary`, and 13 more
 - **Needs:** [`phone-mode`](#phone-mode), [`state-machines`](#state-machines)

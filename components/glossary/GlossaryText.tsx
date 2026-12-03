@@ -181,7 +181,7 @@ export function GlossaryText({ text, once, cards, onCard, ...options }: TextOpti
       rendered.push(<span key={i} className="kit-glo-link" {...linkProps((el) => openCard(part.id, anchorOf(el)))} data-card-link={part.id}>{part.name}</span>);
     }
   }
-  return rendered;
+  return <>{rendered}</>;
 }
 
 export function GlossaryOnce({
