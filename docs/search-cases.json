@@ -911,5 +911,14 @@
   { "q": "check merged commit", "first": "ci-templates" },
   { "q": "riffle face per card", "first": "deck-motions" },
   { "q": "riffle top different card each strip", "first": "deck-motions" },
-  { "q": "side riffle card pierces another", "first": "deck-motions" }
+  { "q": "side riffle card pierces another", "first": "deck-motions" },
+  { "q": "citation excuses one key", "first": "card-harness" },
+  { "q": "why excuses every restriction", "first": "card-harness" },
+  { "q": "ruling excuses key per clause", "first": "card-harness" },
+  { "q": "pattern fixed values", "first": "card-harness" },
+  { "q": "shape compares values", "first": "card-harness" },
+  { "q": "recipe fixed keys", "first": "card-harness" },
+  { "q": "nested game steps typed", "first": "card-language" },
+  { "q": "pack branch game step type", "first": "card-language" },
+  { "q": "typed step union in may then", "first": "card-language" }
 ]

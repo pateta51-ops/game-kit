@@ -122,6 +122,8 @@ export interface RestrictionInput {
   readonly durationKey?: string;
   /** The key holding a record's ruling id(s) (default `why`). */
   readonly whyKey?: string;
+  /** Ruling ids a citation may use for each clause and restriction key. */
+  readonly excuses?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
   /** A problem allowed as data: the record or clause, the key, the ruling. Uncited or matching nothing fails. */
   readonly exceptions?: readonly { readonly id: string; readonly key: string; readonly ar: string }[];
   /** K665: the span each of these matches in a text segment (split at ' ¶ ' and line breaks) is removed before the printed words are read, e.g. `/\([^)]*?\)/` for reminder text. Default: none. */
@@ -187,6 +189,22 @@ export function restrictionProblems(i: RestrictionInput): string[] {
   const rulings = new Set(i.rulings);
   const text = new Map(catalogueClauses(i.catalogue).map((c) => [c.id, i.ignore ? c.text.split(/ ¶ |\r?\n/).map((x) => (i.ignore ?? []).reduce((y, re) => y.replace(new RegExp(re.source, re.flags.replace('g', '') + 'g'), ''), x.trim())).filter((x) => x.trim() !== '').join(' ¶ ') : c.text]));
   const whyKey = i.whyKey ?? 'why', dk = i.durationKey ?? 'duration';
+  const excuses = new Map<string, Map<string, Set<string>>>();
+  const excuseProblems: string[] = [];
+  for (const [clause, keys] of Object.entries(i.excuses ?? {})) {
+    const byKey = new Map<string, Set<string>>();
+    if (text.has(clause)) excuses.set(clause, byKey);
+    else excuseProblems.push(`excuses for ${clause} names a clause that does not exist`);
+    for (const [key, ids] of Object.entries(keys)) {
+      if (key !== dk && !i.keys.includes(key)) excuseProblems.push(`excuses for ${clause} names ${key}, which is not a restriction key`);
+      const known = new Set<string>();
+      for (const ar of ids) {
+        if (rulings.has(ar)) known.add(ar);
+        else excuseProblems.push(`excuses for ${clause} ${key} cites no known ruling (${ar})`);
+      }
+      byKey.set(key, known);
+    }
+  }
   const found: { id: string; key: string; message: string }[] = [];
   const skip = new Set([...i.keys, dk, whyKey]);
   const all = (r: CardRecord) => nodes(r, skip).map((n) => n.value);
@@ -196,7 +214,9 @@ export function restrictionProblems(i: RestrictionInput): string[] {
     for (const k of new Set([...i.keys, ...(i.lasting?.(r) ? [dk] : [])])) for (const n of all(r)) {
       if (n[k] === undefined) continue;
       const v = val(n[k]);
-      if ((!not(t, `${k}:${v}`) && (i.words[`${k}:${v}`] ?? []).some((p) => has(t, p, i.slashJoins))) || cites(n[whyKey], rulings) || cites(r[whyKey], rulings)) continue;
+      const allowed = i.excuses === undefined ? rulings : excuses.get(r.clause)?.get(k);
+      if (!not(t, `${k}:${v}`) && (i.words[`${k}:${v}`] ?? []).some((p) => has(t, p, i.slashJoins))) continue;
+      if (allowed && (cites(n[whyKey], allowed) || cites(r[whyKey], allowed))) continue;
       found.push({ id: r.id, key: k, message: `${r.id}: ${k}=${v} has no printed source and no AR` });
     }
     if (i.lasting?.(r) && !all(r).some((n) => n[dk] !== undefined)) found.push({ id: r.id, key: dk, message: `${r.id}: lasting effect with no duration` });
@@ -221,7 +241,7 @@ export function restrictionProblems(i: RestrictionInput): string[] {
     if (!rulings.has(e.ar)) out.push(`exception ${e.id} ${e.key} cites no known ruling (${e.ar})`);
     else if (!used.has(e)) out.push(`exception ${e.id} ${e.key} matches nothing`);
   }
-  return out;
+  return out.concat(excuseProblems);
 }
 /** The clauses with the most restriction words, most first (`--list-restrictions`). */
 export function restrictionCounts(clauses: readonly CatalogueClause[], words: Readonly<Record<string, readonly Phrase[]>>): { clause: CatalogueClause; count: number; words: string[] }[] {
@@ -235,8 +255,8 @@ export function restrictionCounts(clauses: readonly CatalogueClause[], words: Re
 export interface PatternInput {
   readonly catalogue: Catalogue;
   readonly records: readonly CardRecord[];
-  /** AR-map rows of patterns: `ar` the ruling ids or `not read`; a split row can map clause ids to subgroup names. */
-  readonly arMap: readonly { readonly id: string; readonly ar: string; readonly split?: boolean; readonly groups?: Readonly<Record<string, string>> }[];
+  /** AR-map rows of patterns: `ar` the ruling ids or `not read`; `fixed` names keys whose values the recipe fixes. A split row can map clause ids to subgroup names. */
+  readonly arMap: readonly { readonly id: string; readonly ar: string; readonly split?: boolean; readonly groups?: Readonly<Record<string, string>>; readonly fixed?: readonly string[] }[];
   /** A record's shape (default: its sorted keys but `id`, `clause` and `why`). */
   readonly shape?: (r: CardRecord) => string;
   /** K509: compare shapes only among clauses of one wording key (`true`: the text with numbers as N, `maskClause`). */
@@ -258,6 +278,17 @@ export function deepShapeOf(keys: readonly string[]): (record: CardRecord) => st
 /** The deep shape callback with no restriction keys supplied. */
 export const deepShape = deepShapeOf([]);
 
+function fixedValues(record: CardRecord, keys: readonly string[], missing: Set<string>): string {
+  const pairs: [string, unknown][] = [];
+  for (const { value } of nodes(record, SKIP, true)) for (const key of keys) {
+    if (!Object.hasOwn(value, key)) continue;
+    missing.delete(key);
+    const v = value[key];
+    pairs.push([key, v !== null && typeof v === 'object' ? v : val(v)]);
+  }
+  return pairs.length ? ' ' + stable(pairs) : '';
+}
+
 /** K509: `<clause> excused: <reason>` for each encoded pattern clause `allowShape` excuses (notes, not problems). */
 export function patternNotes(i: PatternInput): string[] {
   return i.catalogue.patterns.flatMap((p) => p.clauses.flatMap((c) => {
@@ -272,6 +303,8 @@ export function patternProblems(i: PatternInput): string[] {
   const key = i.wording === undefined ? undefined : i.wording === true ? (c: CatalogueClause) => c.text.replace(/\{[^}]*\}|\d+/g, (m) => (m.startsWith('{') ? m : 'N')) : i.wording;
   for (const p of i.catalogue.patterns) {
     const row = i.arMap.find((r) => r.id === p.id);
+    const fixed = row?.fixed;
+    const missing = new Set(fixed);
     const assignments = row?.groups && new Map(Object.entries(row.groups));
     if (assignments) {
       if (row?.split !== true) out.push(`${p.id}: groups needs split`);
@@ -287,13 +320,15 @@ export function patternProblems(i: PatternInput): string[] {
       encoded = true;
       const subgroup = assignments?.get(c.id);
       if (row?.split === true && assignments && subgroup === undefined) out.push(`${p.id}: clause ${c.id} is in no subgroup of the AR map`);
+      const suffixes = fixed?.length ? recs.map((r) => fixedValues(r, fixed, missing)) : undefined;
       if (i.allowShape?.(c.id, recs) != null) continue;
-      const s = recs.map(shape).sort().join(' + ');
+      const s = recs.map(suffixes ? (r, index) => shape(r) + suffixes[index]! : shape).sort().join(' + ');
       if (key) addShape(wordingShapes, `${p.id} wording "${key(c)}"`, s, c.id);
       if (row?.split !== true) addShape(patternShapes, p.id, s, c.id);
       else if (subgroup !== undefined) addShape(patternShapes, `${p.id} subgroup "${subgroup}"`, s, c.id);
     }
     if (!encoded) continue;
+    for (const k of missing) out.push(`${p.id}: fixed key ${k} is on no record`);
     if (row === undefined) out.push(`${p.id} has no AR-map row`);
     else if (row.ar.trim() === '' || /not read/i.test(row.ar)) out.push(`${p.id}: AR-map row is not read`);
     for (const [label, shapes] of [...wordingShapes, ...patternShapes]) {
