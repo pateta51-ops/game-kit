@@ -31,13 +31,13 @@ export type PackStepOf<S extends Step = Step> =
   | { readonly op: 'scout'; readonly from?: string; readonly count: Amount }
   | Marker<'flip' | 'exhaust' | 'ready'>
   | { readonly op: 'chooseCards'; readonly zone: string; readonly min?: number; readonly max: Amount; readonly filter?: string; readonly then: Eff<S> }
-  | { readonly op: 'chooseOption'; readonly options: readonly Eff[] }
+  | { readonly op: 'chooseOption'; readonly options: readonly Eff<S>[] }
   | { readonly op: 'may'; readonly then: Eff<S> }
   | { readonly op: 'chooseNumber'; readonly min?: number; readonly max: Amount; readonly then: Eff<S> }
   | (Cards & { readonly op: 'chooseDestination'; readonly to: readonly string[]; readonly at?: At })
   | { readonly op: 'choosePlayer'; readonly others?: boolean; readonly then: Eff<S> }
-  | { readonly op: 'choosePayment'; readonly ways: readonly Eff[]; readonly then: Eff<S> }
-  | { readonly op: 'orderEffects'; readonly effects: readonly Eff[] }
+  | { readonly op: 'choosePayment'; readonly ways: readonly Eff<S>[]; readonly then: Eff<S> }
+  | { readonly op: 'orderEffects'; readonly effects: readonly Eff<S>[] }
   | { readonly op: 'gainResource'; readonly res: string; readonly amount: Amount }
   | { readonly op: 'pay'; readonly res: string; readonly amount: Amount }
   | { readonly op: 'convert'; readonly res: string; readonly amount: Amount; readonly into: string; readonly get: Amount }

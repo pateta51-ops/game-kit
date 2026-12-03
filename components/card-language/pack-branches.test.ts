@@ -6,7 +6,7 @@ import { cardPack, type PackEnv, type PackStep, type PackStepOf } from './pack.t
 it('keeps open branches when the game omits its step union', () => {
   const pack = cardPack<GameTypes>();
   type DefaultStep = StepOf<typeof pack.verbs>;
-  expectTypeOf<DefaultStep>().toEqualTypeOf<PackStep>();
+  expectTypeOf(pack.verbs).toEqualTypeOf<VerbTable<GameTypes, PackStep, PackEnv>>();
   const step: DefaultStep = { op: 'may', then: [{ op: 'unknown' }] };
   expect(effectTasks([step], { seat: 'a' })).toEqual([{ kind: 'verb', step, env: { seat: 'a' } }]);
 });
@@ -19,7 +19,7 @@ it('checks inline game steps at each depth in the combined table', () => {
   };
   const verbs = { ...cardPack<GameTypes, PackEnv, GameStep>().verbs, ...game };
   type Combined = StepOf<typeof verbs>;
-  expectTypeOf<Combined>().toEqualTypeOf<GameStep | PackStepOf<GameStep>>();
+  expectTypeOf(verbs).toExtend<VerbTable<GameTypes, GameStep | PackStepOf<GameStep>, PackEnv>>();
   expectTypeOf({
     op: 'may', then: [
       { op: 'moveProbe', n: 2 },
@@ -45,4 +45,13 @@ it('checks inline game steps at each depth in the combined table', () => {
 it('allows a pack step inside a game branch', () => {
   type Branch = { op: 'branch'; then: readonly (Branch | PackStepOf<Branch>)[] };
   expectTypeOf({ op: 'branch', then: [{ op: 'may', then: [{ op: 'branch', then: [] }] }] } satisfies Branch).toBeObject();
+});
+
+it('checks the steps in each option, payment way and ordered effect', () => {
+  type GameStep = { op: 'moveProbe'; n: number };
+  type Pack = PackStepOf<GameStep>;
+  type Effects = readonly (Pack | GameStep)[];
+  expectTypeOf<Extract<Pack, { op: 'chooseOption' }>['options']>().toEqualTypeOf<readonly Effects[]>();
+  expectTypeOf<Extract<Pack, { op: 'choosePayment' }>['ways']>().toEqualTypeOf<readonly Effects[]>();
+  expectTypeOf<Extract<Pack, { op: 'orderEffects' }>['effects']>().toEqualTypeOf<readonly Effects[]>();
 });
