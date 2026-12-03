@@ -167,27 +167,29 @@ function cutCards(text: string, cards: readonly CardName[]): (string | CardName)
   return parts;
 }
 
-export function GlossaryText({ text, once, cards, onCard, ...options }: TextOptions & { text: string; once?: boolean; cards?: readonly CardName[]; onCard?: OnCard }) {
-  const { index, onCard: providerCard } = useGlossary();
-  const openCard = onCard ?? providerCard;
+type CardOptions = { cards?: readonly CardName[]; onCard?: OnCard };
+
+function renderParts(text: string, cards: CardOptions['cards'], openCard: OnCard | undefined, renderWords: (text: string, key: number) => ReactNode) {
   const parts = cards?.length ? cutCards(text, cards) : [text];
-  const rendered = [];
+  return parts.map((part, i) => {
+    if (typeof part === 'string') return renderWords(part, i);
+    if (openCard === undefined) return <Fragment key={i}>{part.name}</Fragment>;
+    return <span key={i} className="kit-glo-link" {...linkProps((el) => openCard(part.id, anchorOf(el), el))} data-card-link={part.id}>{part.name}</span>;
+  });
+}
+
+export function GlossaryText({ text, once, cards, onCard, ...options }: TextOptions & CardOptions & { text: string; once?: boolean }) {
+  const { index, onCard: providerCard } = useGlossary();
   let seen: ReadonlySet<string> | undefined;
-  for (const [i, part] of parts.entries()) {
-    if (typeof part === 'string') {
-      let segments = matchText(index, part);
-      if (once === true) {
-        const result = firstTermOccurrences(segments, seen);
-        segments = result.segments;
-        seen = result.seen;
-      }
-      rendered.push(<GlossarySegments key={i} {...options} segments={segments} />);
-    } else if (openCard === undefined) {
-      rendered.push(<Fragment key={i}>{part.name}</Fragment>);
-    } else {
-      rendered.push(<span key={i} className="kit-glo-link" {...linkProps((el) => openCard(part.id, anchorOf(el), el))} data-card-link={part.id}>{part.name}</span>);
+  const rendered = renderParts(text, cards, onCard ?? providerCard, (part, i) => {
+    let segments = matchText(index, part);
+    if (once === true) {
+      const result = firstTermOccurrences(segments, seen);
+      segments = result.segments;
+      seen = result.seen;
     }
-  }
+    return <GlossarySegments key={i} {...options} segments={segments} />;
+  });
   return <>{rendered}</>;
 }
 
@@ -195,15 +197,21 @@ export function GlossaryOnce({
   lines,
   renderLine = (content) => <div>{content}</div>,
   skip,
+  cards,
+  onCard,
   ...options
-}: TextOptions & { lines: readonly string[]; renderLine?: (content: ReactNode, index: number) => ReactNode; skip?: readonly string[] }) {
-  const { index } = useGlossary();
+}: TextOptions & CardOptions & { lines: readonly string[]; renderLine?: (content: ReactNode, index: number) => ReactNode; skip?: readonly string[] }) {
+  const { index, onCard: providerCard } = useGlossary();
   let seen: ReadonlySet<string> | undefined = skip === undefined ? undefined : new Set(skip);
   const rendered = [];
   for (const [i, line] of lines.entries()) {
-    const result = firstTermOccurrences(matchText(index, line), seen);
-    seen = result.seen;
-    rendered.push(<Fragment key={i}>{renderLine(<GlossarySegments {...options} segments={result.segments} />, i)}</Fragment>);
+    const text = (part: string, key?: number) => {
+      const result = firstTermOccurrences(matchText(index, part), seen);
+      seen = result.seen;
+      return <GlossarySegments key={key} {...options} segments={result.segments} />;
+    };
+    const content = cards?.length ? renderParts(line, cards, onCard ?? providerCard, text) : text(line);
+    rendered.push(<Fragment key={i}>{renderLine(content, i)}</Fragment>);
   }
   return rendered;
 }

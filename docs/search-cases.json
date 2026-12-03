@@ -935,5 +935,8 @@
   { "q": "typed step union in may then", "first": "card-language" },
   { "q": "card name link in log opens card zoom", "first": "glossary" },
   { "q": "log card reference link", "first": "glossary" },
-  { "q": "click card name open card view", "first": "glossary" }
+  { "q": "click card name open card view", "first": "glossary" },
+  { "q": "glossary screen full page", "first": "glossary" },
+  { "q": "glossary page grouped by kind", "first": "glossary" },
+  { "q": "search glossary terms page", "first": "glossary" }
 ]

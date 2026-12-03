@@ -6,8 +6,8 @@ import { useEffect, useId, useLayoutEffect, useRef, type ComponentType, type Rea
 import { isPhone, useViewport } from '../phone-mode/index.ts';
 import { Sheet } from '../phone-mode/ui.ts';
 import { paragraphs, type GlossaryEntry } from './match.ts';
-import { GlossaryLink, GlossaryOnce, GlossaryText, type OnTerm } from './GlossaryText.tsx';
-import { useGlossary } from './context.ts';
+import { GlossaryLink, GlossaryOnce, GlossaryText, type CardName, type OnTerm } from './GlossaryText.tsx';
+import { useGlossary, type OnCard } from './context.ts';
 import { besideAnchor, useLookup, type LookupAnchor } from './lookupStore.ts';
 
 export interface LookupWords {
@@ -27,6 +27,8 @@ export function EntryBody({
   ruleHref,
   hideRules,
   once,
+  cards,
+  onCard,
   words = WORDS,
 }: {
   id: string;
@@ -35,6 +37,8 @@ export function EntryBody({
   /** Link each entry only at its first occurrence across the summary and body. */
   once?: boolean;
   onTerm?: OnTerm;
+  cards?: readonly CardName[];
+  onCard?: OnCard;
   ruleHref?: (rule: string) => string;
   words?: LookupWords;
 }) {
@@ -42,6 +46,7 @@ export function EntryBody({
   const entries = useGlossary().index.entries;
   if (entry === undefined) return null;
   const on = onTerm === undefined ? {} : { onTerm };
+  const cardOptions = { ...(cards === undefined ? {} : { cards }), ...(onCard === undefined ? {} : { onCard }) };
   const rules = hideRules === true ? [] : (entry.rules ?? []);
   const see = entry.see ?? [];
   return (
@@ -52,15 +57,16 @@ export function EntryBody({
           skip={[id]}
           renderLine={(c, i) => (i === 0 ? <p className="kit-glo-summary" data-testid="lookup-summary">{c}</p> : <p className="kit-glo-para">{c}</p>)}
           {...on}
+          {...cardOptions}
         />
       ) : (
         <>
           <p className="kit-glo-summary" data-testid="lookup-summary">
-            <GlossaryText text={entry.summary} {...on} />
+            <GlossaryText text={entry.summary} {...on} {...cardOptions} />
           </p>
           {paragraphs(entry.body).map((p, i) => (
             <p key={i} className="kit-glo-para">
-              <GlossaryText text={p} {...on} />
+              <GlossaryText text={p} {...on} {...cardOptions} />
             </p>
           ))}
         </>
