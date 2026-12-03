@@ -18,6 +18,7 @@
     "astra-imperium": {"name": "Astra Imperium", "repo": "C:/projects/astra-imperium", "block": 6120, "serve": {"local": 4171, "https": 8441, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}},
     "dieson-crusoe": {"name": "Dieson Crusoe", "repo": "C:/projects/dieson-crusoe-fan-prototype", "block": 6130, "serve": {"local": 4172, "https": 8442, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}},
     "dice-commandos": {"name": "Dice Commandos", "repo": "C:/projects/dice-commandos-fan-prototype", "block": 6140, "serve": {"local": 4184, "https": 8454, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}},
-    "civolution": {"name": "Civolution", "repo": "C:/projects/civolution-fan-prototype", "block": 6150, "serve": {"local": 4185, "https": 8455, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}}
+    "civolution": {"name": "Civolution", "repo": "C:/projects/civolution-fan-prototype", "block": 6150, "serve": {"local": 4185, "https": 8455, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}},
+    "seti": {"name": "SETI", "repo": "C:/projects/seti-fan-prototype", "block": 6160, "serve": {"local": 4186, "https": 8456, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}}
   }
 }
