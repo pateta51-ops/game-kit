@@ -932,5 +932,8 @@
   { "q": "recipe fixed keys", "first": "card-harness" },
   { "q": "nested game steps typed", "first": "card-language" },
   { "q": "pack branch game step type", "first": "card-language" },
-  { "q": "typed step union in may then", "first": "card-language" }
+  { "q": "typed step union in may then", "first": "card-language" },
+  { "q": "card name link in log opens card zoom", "first": "glossary" },
+  { "q": "log card reference link", "first": "glossary" },
+  { "q": "click card name open card view", "first": "glossary" }
 ]

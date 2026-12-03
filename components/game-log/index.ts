@@ -46,6 +46,16 @@ export const delta = (n: number): Part => ({ t: 'delta', n });
 export const ref = (type: string, id: string, label?: string): Part => (label === undefined ? { t: 'ref', ref: { type, id } } : { t: 'ref', ref: { type, id }, label });
 export const icon = (name: string): Part => ({ t: 'icon', name });
 
+/** Card refs as named in the line, including lists. The game can supply missing labels by id. */
+export function cardNames(parts: readonly Part[], resolve?: (id: string) => string | undefined): { name: string; id: string }[] {
+  return parts.flatMap((part) => {
+    if (part.t === 'list') return part.items.flatMap((item) => cardNames(item, resolve));
+    if (part.t !== 'ref' || part.ref.type !== 'card') return [];
+    const name = part.label ?? resolve?.(part.ref.id);
+    return name ? [{ name, id: part.ref.id }] : [];
+  });
+}
+
 /** Rows for events, appended to `log` (a new array; `log` is untouched). A narration that throws becomes a problem row. */
 export function appendLog<E extends TypedEvent>(log: readonly LogEntry[], events: readonly E[], table: Narrator<E>, step: number): LogEntry[] {
   const out = [...log];

@@ -7,6 +7,7 @@
 4. **Load as a checked pack:** `content-pack` `load` / `loadText` (CSV or JSON) with one zod schema per record kind; it refuses duplicate ids, dangling references, schema failures and unknown verbs, all problems at once. Load at start-up and in a test, so a bad file fails CI.
 5. **Glossary:** `glossary` links terms and icon codes in shown text; `checkGlossary` fails when the game shows a word it does not cover.
    Use `GlossaryText once` for first-occurrence links in a single text or `GlossaryOnce` across an ordered block of lines; `LookupHost once` does the same for the lookup's own summary and body and never links the entry's own term (`GlossaryOnce skip`).
+   For a log line, pass game-log's `cardNames(row.parts, resolve)` as `GlossaryText`'s `cards` and use the provider's `onCard(id, anchor)` to open the game's card view.
 6. **Show it:** `card-zoom` shows the full transcription ([card-face-zoom.md](card-face-zoom.md)); effects are tested on real cards ([card-effect.md](card-effect.md)).
 
 Proof: the pack loads (`loadOrThrow` in a test), `transcriptionCheck` clean, `checkGlossary` clean, patch log in the PR.

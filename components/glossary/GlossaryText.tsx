@@ -4,10 +4,10 @@
 //   'click'  a press opens the entry (text that is not itself a control);
 //   'hold'   inside a control a press already answers: a press still does what the control does, and the entry opens on a
 //            right-click or a long press, so a lookup never answers a decision by accident.
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { buildIndex, firstTermOccurrences, matchText, type GlossaryEntry, type Segment } from './match.ts';
-import { GlossaryContext, useGlossary, type Ctx, type RenderIcon } from './context.ts';
-import { openEntry } from './lookupStore.ts';
+import { GlossaryContext, useGlossary, type Ctx, type OnCard, type RenderIcon } from './context.ts';
+import { anchorOf, openEntry } from './lookupStore.ts';
 import './glossary.css';
 
 export type OnTerm = (id: string, el: Element) => void;
@@ -20,19 +20,36 @@ export function GlossaryProvider({
   entries,
   icon,
   renderIcon,
+  onCard,
   children,
 }: {
   entries: readonly GlossaryEntry[];
   /** The game's icon markup (default `{code}` and `[[code]]`). */
   icon?: RegExp;
   renderIcon?: RenderIcon;
+  onCard?: OnCard;
   children: ReactNode;
 }) {
   const value = useMemo<Ctx>(
-    () => ({ index: buildIndex(entries, icon === undefined ? {} : { icon }), ...(renderIcon === undefined ? {} : { renderIcon }) }),
-    [entries, icon, renderIcon],
+    () => ({ index: buildIndex(entries, icon === undefined ? {} : { icon }), ...(renderIcon === undefined ? {} : { renderIcon }), ...(onCard === undefined ? {} : { onCard }) }),
+    [entries, icon, renderIcon, onCard],
   );
   return <GlossaryContext.Provider value={value}>{children}</GlossaryContext.Provider>;
+}
+
+function linkProps(open: (el: Element) => void): HTMLAttributes<HTMLSpanElement> {
+  const press = (event: MouseEvent<HTMLSpanElement> | KeyboardEvent<HTMLSpanElement>): void => {
+    event.preventDefault();
+    event.stopPropagation();
+    open(event.currentTarget);
+  };
+  return {
+    role: 'link',
+    tabIndex: 0,
+    onClick: press,
+    onPointerDown: (event) => event.stopPropagation(),
+    onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') press(event); },
+  };
 }
 
 export function GlossaryLink({ id, children, onTerm = openEntry, mode = 'auto' }: { id: string; children: ReactNode; onTerm?: OnTerm; mode?: LinkMode }) {
@@ -105,28 +122,14 @@ export function GlossaryLink({ id, children, onTerm = openEntry, mode = 'auto' }
       </span>
     );
   }
-  const press = (event: MouseEvent<HTMLSpanElement> | KeyboardEvent<HTMLSpanElement>): void => {
-    event.preventDefault();
-    event.stopPropagation();
-    onTerm(id, event.currentTarget);
-  };
   return (
     <span
       ref={el}
       className="kit-glo-link"
-      role="link"
-      tabIndex={0}
+      {...linkProps((el) => onTerm(id, el))}
       data-glossary={id}
       data-testid="glossary-link"
       title={summary}
-      onClick={press}
-      // a press on a link must not start anything under it (a drag, a pick)
-      onPointerDown={(event) => {
-        event.stopPropagation();
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') press(event);
-      }}
     >
       {children}
     </span>
@@ -135,10 +138,50 @@ export function GlossaryLink({ id, children, onTerm = openEntry, mode = 'auto' }
 
 type TextOptions = { onTerm?: OnTerm; mode?: LinkMode };
 
-export function GlossaryText({ text, once, ...options }: TextOptions & { text: string; once?: boolean }) {
-  const { index } = useGlossary();
-  const segments = matchText(index, text);
-  return <GlossarySegments {...options} segments={once === true ? firstTermOccurrences(segments).segments : segments} />;
+export interface CardName { name: string; id: string }
+
+function cutCards(text: string, cards: readonly CardName[]): (string | CardName)[] {
+  const names = cards.filter((card) => card.name !== '').sort((a, b) => b.name.length - a.name.length);
+  const parts: (string | CardName)[] = [];
+  let start = 0;
+  let i = 0;
+  while (i < text.length) {
+    const card = names.find(({ name }) => text.startsWith(name, i));
+    if (card === undefined) {
+      i += 1;
+      continue;
+    }
+    if (start < i) parts.push(text.slice(start, i));
+    parts.push(card);
+    i += card.name.length;
+    start = i;
+  }
+  if (start < text.length) parts.push(text.slice(start));
+  return parts;
+}
+
+export function GlossaryText({ text, once, cards, onCard, ...options }: TextOptions & { text: string; once?: boolean; cards?: readonly CardName[]; onCard?: OnCard }) {
+  const { index, onCard: providerCard } = useGlossary();
+  const openCard = onCard ?? providerCard;
+  const parts = cards?.length ? cutCards(text, cards) : [text];
+  const rendered = [];
+  let seen: ReadonlySet<string> | undefined;
+  for (const [i, part] of parts.entries()) {
+    if (typeof part === 'string') {
+      let segments = matchText(index, part);
+      if (once === true) {
+        const result = firstTermOccurrences(segments, seen);
+        segments = result.segments;
+        seen = result.seen;
+      }
+      rendered.push(<GlossarySegments key={i} {...options} segments={segments} />);
+    } else if (openCard === undefined) {
+      rendered.push(<Fragment key={i}>{part.name}</Fragment>);
+    } else {
+      rendered.push(<span key={i} className="kit-glo-link" {...linkProps((el) => openCard(part.id, anchorOf(el)))} data-card-link={part.id}>{part.name}</span>);
+    }
+  }
+  return rendered;
 }
 
 export function GlossaryOnce({
