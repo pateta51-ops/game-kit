@@ -235,8 +235,8 @@ export function restrictionCounts(clauses: readonly CatalogueClause[], words: Re
 export interface PatternInput {
   readonly catalogue: Catalogue;
   readonly records: readonly CardRecord[];
-  /** AR-map rows of patterns: `ar` the ruling ids or `not read`; `split` when the map splits the pattern. */
-  readonly arMap: readonly { readonly id: string; readonly ar: string; readonly split?: boolean }[];
+  /** AR-map rows of patterns: `ar` the ruling ids or `not read`; a split row can map clause ids to subgroup names. */
+  readonly arMap: readonly { readonly id: string; readonly ar: string; readonly split?: boolean; readonly groups?: Readonly<Record<string, string>> }[];
   /** A record's shape (default: its sorted keys but `id`, `clause` and `why`). */
   readonly shape?: (r: CardRecord) => string;
   /** K509: compare shapes only among clauses of one wording key (`true`: the text with numbers as N, `maskClause`). */
@@ -271,26 +271,45 @@ export function patternProblems(i: PatternInput): string[] {
   const shape = i.shape ?? ((r: CardRecord) => Object.keys(r).filter((k) => !SKIP.has(k)).sort().join(','));
   const key = i.wording === undefined ? undefined : i.wording === true ? (c: CatalogueClause) => c.text.replace(/\{[^}]*\}|\d+/g, (m) => (m.startsWith('{') ? m : 'N')) : i.wording;
   for (const p of i.catalogue.patterns) {
-    const shapes = new Map<string, string>();
-    const groups = new Map<string, Map<string, string>>();
+    const row = i.arMap.find((r) => r.id === p.id);
+    const assignments = row?.groups && new Map(Object.entries(row.groups));
+    if (assignments) {
+      if (row?.split !== true) out.push(`${p.id}: groups needs split`);
+      const ids = new Set(p.clauses.map((c) => c.id));
+      for (const id of assignments.keys()) if (!ids.has(id)) out.push(`${p.id}: clause ${id} in AR-map groups is not in the pattern`);
+    }
+    const wordingShapes = new Map<string, Map<string, string>>();
+    const patternShapes = new Map<string, Map<string, string>>();
     let encoded = false;
     for (const c of p.clauses) {
       const recs = i.records.filter((r) => r.clause === c.id);
       if (!recs.length) continue;
       encoded = true;
+      const subgroup = assignments?.get(c.id);
+      if (row?.split === true && assignments && subgroup === undefined) out.push(`${p.id}: clause ${c.id} is in no subgroup of the AR map`);
       if (i.allowShape?.(c.id, recs) != null) continue;
       const s = recs.map(shape).sort().join(' + ');
-      if (!shapes.has(s)) shapes.set(s, c.id);
-      if (key) { const k = key(c); const g = groups.get(k) ?? new Map<string, string>(); groups.set(k, g); if (!g.has(s)) g.set(s, c.id); }
+      if (key) addShape(wordingShapes, `${p.id} wording "${key(c)}"`, s, c.id);
+      if (row?.split !== true) addShape(patternShapes, p.id, s, c.id);
+      else if (subgroup !== undefined) addShape(patternShapes, `${p.id} subgroup "${subgroup}"`, s, c.id);
     }
     if (!encoded) continue;
-    const row = i.arMap.find((r) => r.id === p.id);
     if (row === undefined) out.push(`${p.id} has no AR-map row`);
     else if (row.ar.trim() === '' || /not read/i.test(row.ar)) out.push(`${p.id}: AR-map row is not read`);
-    for (const [k, g] of groups) if (g.size > 1) out.push(`${p.id} wording "${k}" has ${String(g.size)} shapes: ${[...g].map(([s, c]) => `${c} {${s}}`).join('; ')}`);
-    if (shapes.size > 1 && row?.split !== true) out.push(`${p.id} has ${String(shapes.size)} shapes: ${[...shapes].map(([s, c]) => `${c} {${s}}`).join('; ')}`);
+    for (const [label, shapes] of [...wordingShapes, ...patternShapes]) {
+      if (shapes.size > 1) out.push(`${label} has ${String(shapes.size)} shapes: ${[...shapes].map(([s, c]) => `${c} {${s}}`).join('; ')}`);
+    }
   }
   return out;
+}
+
+function addShape(groups: Map<string, Map<string, string>>, label: string, shape: string, clause: string): void {
+  let shapes = groups.get(label);
+  if (!shapes) {
+    shapes = new Map<string, string>();
+    groups.set(label, shapes);
+  }
+  if (!shapes.has(shape)) shapes.set(shape, clause);
 }
 
 // ---- part 4: readings ----
