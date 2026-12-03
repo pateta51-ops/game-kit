@@ -155,21 +155,64 @@ describe('--record', () => {
   // A fake git: the branch, the staged list, and the readings file's status: `dirty` before the write, `changed` after it.
   const fake = (comments: string[], o: { branch?: string; staged?: string; dirty?: boolean; changed?: boolean } = {}) => {
     const calls: string[][] = [], files: Record<string, string> = {};
+    let written = false;
     const io: RecordIo = {
-      comments: () => comments, write: (p, t) => void (files[p] = t),
+      comments: () => comments, write: (p, t) => { files[p] = t; written = true; },
       git: (a) => {
         calls.push([...a]);
         const c = a.join(' ');
         if (c === 'rev-parse --abbrev-ref HEAD') return `${o.branch ?? 'b1-cards'}\n`;
         if (c.startsWith('symbolic-ref')) return 'origin/trunk\n';
         if (c === 'diff --cached --name-only') return o.staged ?? '';
-        if (c.startsWith('status')) return (Object.keys(files).length ? o.changed ?? true : o.dirty) ? ' M x\n' : '';
+        if (c.startsWith('status')) return (written ? o.changed ?? true : o.dirty) ? ' M x\n' : '';
+        if (c === 'push') written = false;
         return '';
       },
     };
     return { io, calls, files, writes: () => calls.filter((x) => ['add', 'commit', 'push'].includes(x[0] ?? '')) };
   };
   const judge = 'scout#1 | ok | reads right\nscout#2 | ambiguous | AR-1 decides';
+  it('--hashes prints one line per batch clause using all its current records', () => {
+    const extra = { id: 'next', clause: 'scout#1' };
+    const current = [...records, extra];
+    const log: string[] = [];
+    const input = { ...game, records: current, readings: okLines(current), batch: (id: string) => id === 'B1' ? ['scout#2', 'scout#1'] : [] };
+    expect(cardsCheckMain(['--hashes', 'B1'], input, (l) => log.push(l))).toBe(0);
+    expect(log).toEqual([`scout#2 | ${recordsHash([records[1]!])}`, `scout#1 | ${recordsHash([records[0]!, extra])}`]);
+  });
+  it('records a matching judge hash and preserves that file when the same ok is stale', () => {
+    const input = { batch: 'B1', pr: 7, clauses: ['scout#1'], records };
+    const hash = recordsHash([records[0]!]);
+    const f = fake([`scout#1 | ok | reads right | ${hash}`]);
+    const first = recordReadings({ ...input, requireHash: true }, f.io);
+    expect(first.failed).toBe(false);
+    const saved = f.files[first.path]!;
+    expect(parseReadings(saved)).toEqual([{ clause: 'scout#1', verdict: 'ok', note: 'reads right', hash }]);
+    const writes = f.writes();
+    const changed = set('scout#1 r0', { n: 3 });
+    const retry = recordReadings({ ...input, records: changed }, f.io);
+    expect(retry.problems).toEqual([`scout#1: judged records ${hash}, records now ${recordsHash([changed[0]!])}: judge again`]);
+    expect(retry.failed).toBe(true);
+    expect(f.files[first.path]).toBe(saved);
+    expect(f.writes()).toEqual(writes);
+  });
+  it('records unhashed lines byte for byte by default and refuses them with requireHash', () => {
+    const args = ['--record', 'B1', '--pr', '7'];
+    const f = fake([judge]), log: string[] = [];
+    expect(cardsCheckMain(args, game, (l) => log.push(l), f.io)).toBe(0);
+    expect(log).toEqual(['recorded docs/cards/readings/B1.md']);
+    expect(f.files['docs/cards/readings/B1.md']).toBe([
+      '# Readings: B1', '',
+      "The reading judge's lines from PR #7, recorded by `--record`; the last cell is the hash of the clause's records when judged. Never edit by hand.", '',
+      '| Clause | Verdict | Note | Hash |', '|---|---|---|---|',
+      '| scout#1 | ok | reads right | 4609526b34f6 |', '| scout#2 | ambiguous | AR-1 decides | 37d762eeb15a |', '',
+    ].join('\n'));
+    const strict = fake([judge]), failures: string[] = [];
+    expect(cardsCheckMain(args, { ...game, requireHash: true }, (l) => failures.push(l), strict.io)).toBe(1);
+    expect(failures).toEqual(['FAIL scout#1: judge line has no hash', 'FAIL scout#2: judge line has no hash']);
+    expect(strict.files).toEqual({});
+    expect(strict.writes()).toEqual([]);
+  });
   it('writes the latest judge comment with a hash per clause, commits and pushes; the file then passes readings', () => {
     const f = fake(['scout#1 | wrong | old', judge, 'thanks']);
     const r = recordReadings({ batch: 'B1', pr: 7, clauses: ['scout#1', 'scout#2'], records }, f.io);
