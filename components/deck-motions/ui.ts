@@ -2,6 +2,7 @@
 // src/ui/motion/dealing.ts (main 8e6f55b), from LordOfTheRings (a3f3c01, BSD-3: LICENSE-LordOfTheRings.txt).
 import type { VerbRegistry } from '../motion-frame/player.ts';
 import { FLIP_LIFT, RIFFLE_DECK_CARDS, RIFFLE_PHASES_MS, flipFrames, planDeal, type At, type DealPlan, type Move } from './plan.ts';
+import { underFlight, type LiftPile, type Side } from './under.ts';
 import { riffleSide } from './riffle-side.ts';
 import { riffleTop, type RiffleTopOpts } from './riffle-top.ts';
 
@@ -12,6 +13,8 @@ export { riffleSide, type RiffleSideOpts } from './riffle-side.ts';
 export interface DeckMotionOpts {
   /** Time factor from the game's setting; 0 = none. Reduced motion is none too. */
   speed?: number;
+  /** Raise the destination during a bottom insertion. The motion cues settle and releases an optional end handle. */
+  lift?: LiftPile;
   /** A stand-in showing a card back over `rect` (the game's back image). Default: an empty div with `data-pile-back`. */
   back?: (pile: string, rect: { width: number; height: number }) => HTMLElement;
   /** The face laid in place when a face-down card turns up, or flies into a pile (default: a clone of the place's element). */
@@ -46,12 +49,13 @@ export interface DeckMotionOpts {
 const live = new Set<Animation>();
 const timers = new Set<{ t: number; r: () => void }>();
 const riffling = new WeakMap<HTMLElement, { done: Promise<void>; finish: () => void }>();
+const underFlights = new Set<ReturnType<typeof underFlight>>();
 const riffles = new Set<{ finish: () => void }>();
 const sum = (d: readonly number[]) => d.reduce((a, b) => a + b, 0);
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The element of a pile: `[data-pile="<id>"]`, the anchor card-pile draws. */
-export const pileElement = (pile: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-pile="${pile}"]`);
+export const pileElement = (pile: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-pile="${pile}"]:not([data-motion-under] *)`);
 /** The top card of a pile: its last child, or the pile itself when it has none. */
 export const topOf = (at: HTMLElement): HTMLElement => (at.lastElementChild as HTMLElement | null) ?? at;
 const resolveAt = (at: At): HTMLElement | null => {
@@ -87,6 +91,7 @@ const track = (a: Animation, el: HTMLElement): Promise<void> => {
 export const finishDeckMotions = (): void => {
   for (const x of [...timers]) { window.clearTimeout(x.t); timers.delete(x); x.r(); }
   for (const a of [...live]) a.finish();
+  for (const u of underFlights) u.finish();
   for (const r of [...riffles]) r.finish();
 };
 /** Any press or key finishes the motions at once. Returns the unbind. */
@@ -124,15 +129,21 @@ export function dealFrom(given: readonly Move[], o: DeckMotionOpts & { shuffled?
   const face = o.face ?? ((_id: string, el: HTMLElement) => el.cloneNode(true) as HTMLElement);
   const ends: Promise<void>[] = [];
   const mine: Animation[] = [];
+  const mineUnder: ReturnType<typeof underFlight>[] = [];
+  const lastUnder = new Map<string, Promise<void>>();
+  const startedAt = performance.now();
   const mineTimers = new Set<{ t: number; r: () => void }>();
   const began = (move: Move) => { if (!o.signal?.aborted) o.onCardStart?.(moves.indexOf(move as typeof moves[number]), move.id); };
   if (!plan.timed.length) for (const m of moves) began(m);
   for (const t of plan.timed) {
     const { move } = t;
+    const previous = move.dir === 'in' && move.under ? lastUnder.get(move.pile) : undefined;
     if (o.onCardStart) {
       if (t.delay > 0) {
         const x = { t: 0, r: () => { mineTimers.delete(x); began(move); } };
-        x.t = window.setTimeout(() => { timers.delete(x); mineTimers.delete(x); began(move); }, t.delay);
+        const start = () => { if (timers.delete(x)) x.r(); };
+        const discard = () => { timers.delete(x); mineTimers.delete(x); };
+        x.t = window.setTimeout(() => { if (previous) void previous.then(start, discard); else start(); }, t.delay);
         timers.add(x);
         mineTimers.add(x);
       } else began(move);
@@ -140,7 +151,10 @@ export function dealFrom(given: readonly Move[], o: DeckMotionOpts & { shuffled?
     const pileEl = resolveAt(move.pile);
     const atEl = resolveAt(move.at);
     if (!pileEl || !atEl || typeof atEl.animate !== 'function') continue;
-    const pr = pileEl.getBoundingClientRect();
+    const under = move.dir === 'in' && move.under ? pileElement(move.pile) : null;
+    if (under && o.signal?.aborted) continue;
+    const base = under?.querySelector<HTMLElement>('[data-part="stack-card"]') ?? pileEl;
+    const pr = base.getBoundingClientRect();
     const ar = atEl.getBoundingClientRect();
     const [from, to] = move.dir === 'out' ? [pr, ar] : [ar, pr];
     const f0 = move.from;
@@ -151,31 +165,44 @@ export function dealFrom(given: readonly Move[], o: DeckMotionOpts & { shuffled?
     const rest = move.turn ? `rotate(${String(move.turn)}deg)` : '';
     const start = `translate(${String(dx)}px, ${String(dy)}px) scale(${String(sx)}, ${String(sy)})${f0?.tilt ? ` rotate(${String(f0.tilt)}deg)` : ''}`;
     const end = rest ? `${REST} ${rest}` : REST;
-    const stand = (el: HTMLElement) => {
-      el.removeAttribute('data-card-id');
-      el.dataset['motionStandin'] = '';
-      lay(el, to);
-      return el;
+    const sides: Side[] = [];
+    const stand = (render: () => HTMLElement) => {
+      const make = () => {
+        const el = render();
+        el.removeAttribute('data-card-id');
+        el.dataset['motionStandin'] = '';
+        if (!under) lay(el, to);
+        return el;
+      };
+      return { el: make(), make };
     };
-    const fly = (el: HTMLElement, frames: Keyframe[]) => {
+    const fly = ({ el, make }: Pick<Side, 'el' | 'make'>, frames: Keyframe[]) => {
+      if (under) { sides.push({ el, make, frames }); return; }
       const a = el.animate(frames, { duration: t.ms, delay: t.delay, fill: 'both', easing: 'ease-in-out' });
       mine.push(a);
       ends.push(track(a, el));
     };
     if (move.faceDown) {
-      const back = stand((o.back ?? cardBack)(move.pile, from));
-      const card = stand(face(move.id, atEl));
+      const back = stand(() => (o.back ?? cardBack)(move.pile, from));
+      const card = stand(() => face(move.id, atEl));
       const [first, second] = move.dir === 'out' ? [back, card] : [card, back];
       const fr = flipFrames({ x: dx, y: dy, sx, sy, rot: f0?.tilt, rest: move.turn }, {
         lift: o.flipLift ?? (t.lift !== 1 ? t.lift : FLIP_LIFT), perspective: o.perspective, start: o.flipStart, end: o.flipEnd, axis: o.axis, direction: o.direction, vanish: t.vanish, liftCurve: o.liftCurve,
       });
       fly(first, fr.first);
       fly(second, fr.second);
-      continue;
+    } else {
+      const card = stand(() => face(move.id, atEl));
+      const mid = t.lift !== 1 ? [{ transform: `${end} scale(${String(t.lift)})`, offset: 0.5 }] : [];
+      fly(card, [{ transform: start, offset: 0 }, ...mid, { transform: end, offset: 1, ...(t.vanish ? { opacity: 0 } : {}) }]);
     }
-    const el = stand(move.faceDown ? (o.back ?? cardBack)(move.pile, from) : face(move.id, atEl));
-    const mid = t.lift !== 1 ? [{ transform: `${end} scale(${String(t.lift)})`, offset: 0.5 }] : [];
-    fly(el, [{ transform: start, offset: 0 }, ...mid, { transform: end, offset: 1, ...(t.vanish ? { opacity: 0 } : {}) }]);
+    if (under) {
+      const u = underFlight(t, under, to, sides, speed, startedAt, o.lift, previous);
+      lastUnder.set(move.pile, u.done);
+      underFlights.add(u);
+      mineUnder.push(u);
+      ends.push(u.done.finally(() => { underFlights.delete(u); }));
+    }
   }
   let stopRif = () => undefined as void;
   const rif = plan.shuffling.length
@@ -193,11 +220,13 @@ export function dealFrom(given: readonly Move[], o: DeckMotionOpts & { shuffled?
     for (const x of [...mineTimers]) { window.clearTimeout(x.t); timers.delete(x); mineTimers.delete(x); }
     stopRif();
     for (const a of mine) a.finish();
+    for (const u of mineUnder) u.finish();
     for (const p of plan.shuffling) { const at = pileElement(p); if (at) riffling.get(at)?.finish(); }
   };
   if (o.signal?.aborted) abort();
   else o.signal?.addEventListener('abort', abort, { once: true });
-  return { plan, done: Promise.all([...ends, rif]).then(() => { o.signal?.removeEventListener('abort', abort); }) };
+  const unbind = () => { o.signal?.removeEventListener('abort', abort); };
+  return { plan, done: Promise.all([...ends, rif]).then(unbind, (error: unknown) => { unbind(); throw error; }) };
 }
 
 /**

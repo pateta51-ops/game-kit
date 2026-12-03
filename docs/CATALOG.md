@@ -783,12 +783,12 @@ Cards fly from a pile to their places (deal, refill turn-over, deck cycle) and a
 
 - **Also called:** Dealing, refilling and shuffling motions
 - **Looks like:** Cards fly from a pile to their places; a pile riffles.
-- **Words:** deal, riffle, riffle face per card, riffle top different card each strip, side riffle card pierces another, shuffle, refill, cards, fly, pile, deck
+- **Words:** deal, riffle, card slides under pile, deal to bottom of deck, incoming card under destination pile, riffle face per card, riffle top different card each strip, side riffle card pierces another, shuffle, refill, cards, fly, pile, deck
 - **Release:** 1.1; seen on screen
 - **The game supplies:** The piles with their ids and the deal or refill events.
 - **Use it when:** Cards fly from a pile to their places (deal, refill turn-over, deck cycle) and a pile riffles; piles found by data-pile; timing pure.
 - **Not for:** Which cards move (the game diffs its views), the card look, a market row slide or a fan (card-pile).
-- **Key exports:** `DEAL_MS`, `STAGGER_MS`, `REFILL_AFTER`, `REFILL_GAP_MS`, `REFILL_FAR_SCALE`, `REFILL_LIFT`, `RIFFLE_MS`, `RIFFLE_CARDS`, `RIFFLE_STUDY_MS`, `RIFFLE_PHASES_MS`, `RIFFLE_DECK_CARDS`, `MOCK_U`, `FLIP_LIFT`, `FLIP_PERSPECTIVE`, and 11 more
+- **Key exports:** `DEAL_MS`, `STAGGER_MS`, `UNDER_LIFT_MS`, `UNDER_SETTLE_MS`, `REFILL_AFTER`, `REFILL_GAP_MS`, `REFILL_FAR_SCALE`, `REFILL_LIFT`, `RIFFLE_MS`, `RIFFLE_CARDS`, `RIFFLE_STUDY_MS`, `RIFFLE_PHASES_MS`, `RIFFLE_DECK_CARDS`, `MOCK_U`, and 13 more
 - **Needs:** [`motion-frame`](#motion-frame)
 - **Came from:** stcc
 - **Docs:** [README](../components/deck-motions/README.md) ([rules for agents](../components/deck-motions/README.md#rules-for-agents))

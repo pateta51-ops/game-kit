@@ -315,6 +315,36 @@ describe('deck-motions DOM', () => {
     }
     finishDeckMotions();
   });
+  it('K839: the flat side pile keeps its top card at depth 0, so it does not snap at the start or the end', () => {
+    setup();
+    fakeCanvas();
+    void riffle(document.querySelector<HTMLElement>('[data-pile=deck]')!, 1, {
+      view: 'side', orientation: 'portrait', cards: 18, back: () => document.createElement('b'),
+    });
+    for (const time of [0, 2199]) {
+      frame(time);
+      const groups = [...layer()!.children].filter(el => el.querySelector('b'));
+      const top = groups.at(-1)!.firstElementChild as HTMLElement;
+      const z = Number(/translate3d\([^,]+, [^,]+, ([^)]+)px\)$/.exec(top.style.transform)?.[1]);
+      expect(Math.abs(z)).toBeLessThan(0.01);
+    }
+    finishDeckMotions();
+  });
+  it('paints the flat side pile before handing back the real deck even after a dropped frame', () => {
+    setup();
+    fakeCanvas();
+    const deck = document.querySelector<HTMLElement>('[data-pile=deck]')!;
+    void riffle(deck, 1, { view: 'side' });
+    const top = layer()!.lastElementChild!.firstElementChild as HTMLElement;
+    const flat = top.style.transform;
+    frame(2035);
+    expect(top.style.transform).not.toBe(flat);
+    frame(2210);
+    expect(top.isConnected).toBe(true);
+    expect(top.style.transform).toBe(flat);
+    frame(2227);
+    expect(layer()).toBeNull();
+  });
 });
 
 describe('riffle verb', () => {
