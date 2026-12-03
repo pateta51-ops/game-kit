@@ -75,6 +75,45 @@ describe('clauses', () => {
 
 describe('restrictions', () => {
   const p = (o: Partial<Parameters<typeof restrictionProblems>[0]>) => restrictionProblems({ catalogue: cat, records, keys, words, rulings, ...o });
+  it('pins the default cards:check output and reports an owner when only phase is excused', () => {
+    const recs = set('scout#1 r0', { owner: 'self', phase: 'night', why: 'see AR-2' });
+    const input = { ...game, keys: [...keys, 'owner'], records: recs, readings: okLines(recs) };
+    const log: string[] = [];
+    expect(cardsCheckMain([], input, (line) => log.push(line))).toBe(0);
+    expect(log.join('\n')).toBe('ok   clauses (0)\nok   restrictions (0)\nok   patterns (0)\nok   readings (0)');
+    log.length = 0;
+    expect(cardsCheckMain([], { ...input, excuses: { 'scout#1': { phase: ['AR-2'] } } }, (line) => log.push(line))).toBe(1);
+    expect(log).toEqual(['ok   clauses (0)', 'FAIL restrictions (1)', '  scout#1 r0: owner=self has no printed source and no AR', 'ok   patterns (0)', 'ok   readings (0)']);
+  });
+  it.each([
+    ['record', { phase: 'night', why: 'see AR-2' }],
+    ['step', { steps: [{ phase: 'night', why: ['see AR-2'] }] }],
+    ['record citing for a step', { why: 'see AR-2', steps: [{ phase: 'night' }] }],
+  ] as const)('%s needs the cited ruling on that clause and key', (_label, fields) => {
+    const recs = set('guard#1 r0', fields);
+    const missing = ['guard#1 r0: phase=night has no printed source and no AR'];
+    expect(p({ records: recs, excuses: { 'guard#1': { phase: ['AR-1', 'AR-2'] } } })).toEqual([]);
+    expect(p({ records: recs, excuses: { 'guard#1': { phase: ['AR-1'] } } })).toEqual(missing);
+    expect(p({ records: recs, excuses: { 'mage#1': { phase: ['AR-2'] } } })).toEqual(missing);
+  });
+  it('allows a mapped duration key and a separate one-record exception', () => {
+    const rec = { clause: 'guard#1', until: 'end', phase: 'night', why: 'AR-2' };
+    expect(p({
+      records: [{ id: 'a', ...rec }, { id: 'b', ...rec }], lasting: () => true, durationKey: 'until',
+      excuses: { 'guard#1': { until: ['AR-2'] } }, exceptions: [{ id: 'a', key: 'phase', ar: 'AR-1' }],
+    })).toEqual(['b: phase=night has no printed source and no AR']);
+  });
+  it('reports unknown clauses, keys and rulings in excuses and rejects an unknown citation', () => {
+    expect(p({
+      records: set('guard#1 r0', { phase: 'night', why: 'AR-9' }),
+      excuses: { absent: {}, 'guard#1': { typo: [], phase: ['AR-9'] } },
+    })).toEqual([
+      'guard#1 r0: phase=night has no printed source and no AR',
+      'excuses for absent names a clause that does not exist',
+      'excuses for guard#1 names typo, which is not a restriction key',
+      'excuses for guard#1 phase cites no known ruling (AR-9)',
+    ]);
+  });
   it('a restriction with no printed words and no ruling', () => {
     expect(p({ records: set('guard#1 r0', { phase: 'night' }) })).toEqual(['guard#1 r0: phase=night has no printed source and no AR']);
     expect(p({ records: set('guard#1 r0', { phase: 'night', why: 'AR-2' }) })).toEqual([]);
