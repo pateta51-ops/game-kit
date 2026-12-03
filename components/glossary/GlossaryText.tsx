@@ -140,19 +140,26 @@ type TextOptions = { onTerm?: OnTerm; mode?: LinkMode };
 
 export interface CardName { name: string; id: string }
 
+const WORD = /[\p{L}\p{N}]/u;
+
 function cutCards(text: string, cards: readonly CardName[]): (string | CardName)[] {
   const names = cards.filter((card) => card.name !== '').sort((a, b) => b.name.length - a.name.length);
   const parts: (string | CardName)[] = [];
+  const used = new Map<string, number>();
   let start = 0;
   let i = 0;
   while (i < text.length) {
-    const card = names.find(({ name }) => text.startsWith(name, i));
+    // whole words only, never inside {code} or [[code]]; same-name cards are taken in order (the last repeats)
+    const card = WORD.test(text[i - 1] ?? '') || text[i - 1] === '{' || text[i - 1] === '[' ? undefined : names.find(({ name }) => text.startsWith(name, i) && !WORD.test(text[i + name.length] ?? ''));
     if (card === undefined) {
       i += 1;
       continue;
     }
     if (start < i) parts.push(text.slice(start, i));
-    parts.push(card);
+    const same = names.filter(({ name }) => name === card.name);
+    const n = used.get(card.name) ?? 0;
+    used.set(card.name, n + 1);
+    parts.push(same[Math.min(n, same.length - 1)]!);
     i += card.name.length;
     start = i;
   }
