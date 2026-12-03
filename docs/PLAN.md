@@ -436,6 +436,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K836 | The side riffle projects each bent card in its own stacking context so its strips stay together throughout the shuffle, including the 18-card portrait release. | S |  | done |
 | K837 | Incoming `deck-motions` cards with `under: true` withdraw if needed and slide beneath their destination in order. The optional pile lift and settle fit each planned move. | M |  | done |
 | K838 | `cardPack<G, E, S>` checks the game's own steps throughout nested pack branches. `PackStepOf<S>` types those branches, and `PackStep` keeps the open `Step` default. | S |  | done |
+| K839 | The side riffle keeps the flat pile's top card at depth 0 at the start and the end, so the shuffle no longer snaps about 2.5% when the real deck is hidden or restored; the tilted riffle is unchanged. | S |  | done |
 
 ## Asked for by the owner
 

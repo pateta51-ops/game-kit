@@ -69,7 +69,7 @@ export function riffleSide(deck: HTMLElement, {
         const release = ease((riffle - releaseStart) / 0.17);
         const arch = ease(bridge / 0.29) * (1 - ease((bridge - 0.32 - 0.19 * index / count) / 0.23));
         const x = direction * split * mix(78, 22, release) * (1 - square) + 2 * tap;
-        const z = mix(index, rank, split * (1 - release)) * pitch;
+        const z = (mix(index, rank, split * (1 - release)) - (count - 1) * (1 - tilt)) * pitch;
         const curl = split * (1 - release) * (24 + rank * 0.65);
         const flutter = Math.sin(release * Math.PI * 2) * Math.sin(release * Math.PI) * (3 + 2 * jitter);
         card.style.transform = `${rotation} translate3d(${String(x * unit)}px, ${String((count - index - 1) * 0.17 * (1 - tilt) * unit)}px, ${String(z * unit)}px)`;

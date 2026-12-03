@@ -315,6 +315,21 @@ describe('deck-motions DOM', () => {
     }
     finishDeckMotions();
   });
+  it('K839: the flat side pile keeps its top card at depth 0, so it does not snap at the start or the end', () => {
+    setup();
+    fakeCanvas();
+    void riffle(document.querySelector<HTMLElement>('[data-pile=deck]')!, 1, {
+      view: 'side', orientation: 'portrait', cards: 18, back: () => document.createElement('b'),
+    });
+    for (const time of [0, 2199]) {
+      frame(time);
+      const groups = [...layer()!.children].filter(el => el.querySelector('b'));
+      const top = groups.at(-1)!.firstElementChild as HTMLElement;
+      const z = Number(/translate3d\([^,]+, [^,]+, ([^)]+)px\)$/.exec(top.style.transform)?.[1]);
+      expect(Math.abs(z)).toBeLessThan(0.01);
+    }
+    finishDeckMotions();
+  });
 });
 
 describe('riffle verb', () => {
