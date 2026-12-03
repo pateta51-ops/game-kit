@@ -20,6 +20,7 @@ Needs Node 22.18+: tools run with plain `node` (no tsx, no build); relative impo
 - Owner host and paths for phone serving live in an untracked `kit.local.json` (copy `kit.local.example.json`); on a PC whose repositories are not under `C:/projects`, set `repoRoot` (or `repos: { "<id>": "<path>" }`) there, never in `ports.json` ([tools/game-server/README.md](tools/game-server/README.md)).
 - Start a new game: `node kit.mjs new <dir> <id> "<Name>"` does it all (port block, repo, kit pull, first commit, GitHub repo).
 - Workers: `node kit.mjs worktree` (or `worktree --here` when you already are in a worktree), `finish` and `teardown`; no install needed. `next-id --reserve` holds a row id. What `finish` checks (Built new lines, claim rules, `worktree --here`) is in [agent-workflow](docs/recipes/agent-workflow.md), "What finish checks". For a row in this repository the proof is GitHub's check on the PR head, no `finish`.
+- In a game PR body, `Waived: <part>:<export> | architect | <why>` clears one export named by a `Must use:` line in the PR body or build plan. An unordered export is an error. Use `<part>` or `<part>:*` as the waiver target to clear the whole part.
 - `reference-game` is the contract test of the kit's pieces; `card-parts` and `card-zoom`: the game owns its layout, the kit gives parts.
 - Pulling a newer tag happens only when the game needs something in it. Commit `kit/` and any updated kit-managed block in `AGENTS.md` together.
 
