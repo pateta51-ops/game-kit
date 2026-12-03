@@ -356,11 +356,13 @@ describe('deck-motions DOM', () => {
     expect(createHash('sha256').update(JSON.stringify(frames)).digest('hex')).toBe('2894bdc4badbe478497dfdbcf7a625c1abfcf11144966ea3cab41e9376706595');
     finishDeckMotions();
   });
-  it.each(['top', 'side'] as const)('K840: the %s cut stacks final indices in their supplied halves', view => {
+  it.each([
+    ['top', [0, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0]], ['side', [0, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0]],
+    ['top', [0, 0, 0, 1, 0, 0, 0]], ['side', [1, 0, 0, 0, 0, 0, 0]],
+  ] as const)('K840: the %s cut stacks final indices in their supplied halves (%j, uneven too)', (view, drops) => {
     setup();
     const transforms: number[][] = [];
     fakeCanvas(transforms);
-    const drops = [0, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0] as const;
     void riffle(document.querySelector<HTMLElement>('[data-pile=deck]')!, 1, {
       view, drops, cards: drops.length, durations: [100, 1000, 100, 100],
     });
@@ -377,7 +379,7 @@ describe('deck-motions DOM', () => {
         });
     expect(cards.map(card => card.hand)).toEqual(drops);
     const stacks = [0, 1].map(hand => cards.filter(card => card.hand === hand).sort((a, b) => a.height - b.height));
-    expect(stacks.map(stack => stack.map(card => card.index))).toEqual([[0, 1, 3, 6, 8, 11], [2, 4, 5, 7, 9, 10]]);
+    expect(stacks.map(stack => stack.map(card => card.index))).toEqual([0, 1].map(hand => drops.flatMap((h, i) => (h === hand ? [i] : []))));
     for (const [hand, stack] of stacks.entries()) {
       // At the split the first strip rises by one pitch per level, plus the right half's bent inner edge.
       const pitch = view === 'side' ? rect.height / 132 * 1.2
@@ -426,6 +428,16 @@ describe('deck-motions DOM', () => {
     const options = { drops: [0] as const };
     expect(() => riffle(deck, 0, options)).toThrow(/drops.*both halves/i);
     expect(() => shuffleDecks([], 1, options)).toThrow(/drops.*both halves/i);
+  });
+  it('K840: shuffleDecks takes a cut per pile, of any sizes', async () => {
+    setup();
+    fakeCanvas();
+    document.body.insertAdjacentHTML('beforeend', '<div data-pile="spare"><i></i></div>');
+    const done = shuffleDecks(['deck', 'spare'], 1, { pileDrops: { deck: [0, 1, 1], spare: [0, 0, 0, 1, 0, 0, 0] } });
+    expect(drawn).toHaveLength(10);
+    expect(() => shuffleDecks(['deck'], 1, { pileDrops: { deck: [1, 1] } })).toThrow(/drops.*both halves/i);
+    finishDeckMotions();
+    await done;
   });
   it('K840: dealFrom passes drops to shuffleDecks and keeps custom riffle timing', async () => {
     vi.useFakeTimers();

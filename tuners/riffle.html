@@ -1100,6 +1100,7 @@ var DM = (() => {
       o = { ...o, drops: [...o.drops] };
       riffleCardCount(o);
     }
+    for (const drops of Object.values(o.pileDrops ?? {})) riffleCardCount({ drops });
     const speed = reduced() ? 0 : o.speed ?? 1;
     const moves = given.map((m) => ({ ...m, faceDown: turnsOver(m) }));
     const plan = planDeal(moves, { speed, shuffled: o.shuffled, departs: o.departs, riffleMs: o.durations ? sum(o.durations) : void 0, dealMs: o.dealMs, staggerMs: o.staggerMs });
@@ -1298,9 +1299,14 @@ var DM = (() => {
   }
   var shuffleDecks = (piles, speed = 1, o = {}) => {
     if (o.drops) riffleCardCount(o);
+    const own = (p) => {
+      const drops = o.pileDrops?.[p];
+      return drops ? { ...o, drops, cards: void 0 } : o;
+    };
+    for (const drops of Object.values(o.pileDrops ?? {})) riffleCardCount({ drops });
     return Promise.all([...new Set(piles)].flatMap((p) => {
       const at = pileElement(p);
-      return at === null ? [] : [riffle(at, speed, o)];
+      return at === null ? [] : [riffle(at, speed, own(p))];
     })).then(() => void 0);
   };
   return __toCommonJS(ui_exports);
