@@ -395,6 +395,7 @@ const keepPoint = (p , sc , off , at ) => off + p * sc - at;
 // </lib>
 const KEY = 'layout-editor-doc', $ = (id) => document.getElementById(id)
 const PIC_LIMIT = 2 * 1024 * 1024, PIC_LIMIT_MSG = 'Zone pictures exceed 2 MiB in layout JSON. Use smaller pictures.', encoder = new TextEncoder()
+const pictureBytes = (p) => p ? encoder.encode(p.src).length : 0
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v) } catch { return null } }
 let doc, cur, sel = new Set(), hist = [], fut = [], drag = null, guides = [], sc = 1, base = 100, mouse = [0, 0], cardSnap = null, pileSnap = null, view = null
 const listeners = [], fitCache = new Map(), ui = { grid: 16, snapGrid: true, snapZones: true, zoom: 1, keep: false, multi: false, bg: Object.assign({}, window.LAYOUT_EDITOR_BG_INIT || {}, JSON.parse(store(KEY + '-bg') || '{}')) }
@@ -409,8 +410,7 @@ function changed() {
 function picturesFit(d) {
   let size = 0
   for (const s of Object.values(d.screens)) for (const z of Object.values(s.zones)) {
-    const src = z.picture?.src
-    if (src) size += encoder.encode(src).length
+    size += pictureBytes(z.picture)
     if (size > PIC_LIMIT) { flash(PIC_LIMIT_MSG); return false }
   }
   return true
@@ -726,7 +726,7 @@ document.addEventListener('dragover', (e) => e.preventDefault())
 document.addEventListener('drop', async (e) => {
   e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return
   const image = f.type.startsWith('image/')
-  if (image && sel.size === 1 && sel.has(e.target.closest('.z')?.dataset.id)) return pickPicture(f)
+  if (image && sel.size === 1 && (e.target.closest('#selbox') || sel.has(e.target.closest('.z')?.dataset.id))) return pickPicture(f)
   const t = await readFile(f); if (image) setBg(t); else importText(t)
 })
 const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox'
@@ -738,7 +738,7 @@ document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase(), ctl = e.ctrlKey || e.metaKey, step = e.shiftKey ? 10 : 1
   if (ctl && k === 'z') undo(!e.shiftKey); else if (ctl && k === 'y') undo(false); else if (ctl && k === 'd') duplicate()
   else if (k === 'delete' || k === 'backspace') remove(); else if (k === 'escape') { sel = new Set(); render() }
-  else if (k.startsWith('arrow') && sel.size) nudge(k === 'arrowleft' ? -step : k === 'arrowright' ? step : 0, k === 'arrowup' ? -step : k === 'arrowdown' ? step : 0)
+  else if (k.startsWith('arrow') && sel.size && e.target.type !== 'range') nudge(k === 'arrowleft' ? -step : k === 'arrowright' ? step : 0, k === 'arrowup' ? -step : k === 'arrowdown' ? step : 0)
   else return
   e.preventDefault()
 })
@@ -756,12 +756,15 @@ const api = {
   zoom(z, x, y) { if (z !== undefined) zoomAt(z, x, y); return ui.zoom },
 }
 window.layoutEditor = api
-let start = normalizeDoc(window.LAYOUT_EDITOR_INIT ?? null)
+const start = normalizeDoc(window.LAYOUT_EDITOR_INIT ?? null)
+let startPictureBytes = 0
 for (const [name, s] of Object.entries(start.screens)) for (const [id, z] of Object.entries(s.zones)) {
-  const p = normalizePicture(window.LAYOUT_EDITOR_ZONE_BG_INIT?.[name]?.[id])
-  if (p && !z.picture) z.picture = p
+  const p = z.picture ?? normalizePicture(window.LAYOUT_EDITOR_ZONE_BG_INIT?.[name]?.[id])
+  if (!p) continue
+  const bytes = pictureBytes(p)
+  if (startPictureBytes + bytes > PIC_LIMIT) { delete z.picture; flash(PIC_LIMIT_MSG); continue }
+  z.picture = p; startPictureBytes += bytes
 }
-if (!picturesFit(start)) start = normalizeDoc(null)
 DOC0 = JSON.stringify(start)
 doc = start
 if (window.LAYOUT_EDITOR_INIT == null) {

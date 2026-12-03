@@ -67,7 +67,7 @@ Screens named `mode/variant` (`solo/table`, `2p/rulebook`, `2p/columns`) show as
 ## Host page
 - `window.LAYOUT_EDITOR_INIT = doc` before the editor's script runs: start from that doc instead of localStorage.
 - `window.LAYOUT_EDITOR_BG_INIT = { "<screen>": { src, op } }` before the script runs: the starting backdrops (used when localStorage has none; Reset restores them; none when unset).
-- `window.LAYOUT_EDITOR_ZONE_BG_INIT = { "<screen>": { "<zone>": { src, op, fit } } }` before the script runs. This fills missing pictures on zones in `LAYOUT_EDITOR_INIT`; Reset restores those starting pictures. You can also set `picture` in the starting doc itself.
+- `window.LAYOUT_EDITOR_ZONE_BG_INIT = { "<screen>": { "<zone>": { src, op, fit } } }` before the script runs. This fills missing pictures on zones in `LAYOUT_EDITOR_INIT`. You can also set `picture` in the starting doc itself. The editor reports and skips each starting picture that would exceed the shared cap. Reset restores the starting layout and the pictures that fit.
 - `window.layoutEditor.reset()` (no confirmation): the doc (including zone pictures), backdrops, selection, zoom (Fit) and screen go back to the start, undo history and the localStorage keys are cleared, onChange fires once. Also `.load(doc)`, `.get()`, `.onChange(fn)` (called with the doc after every change), `.zoom(z?, clientX?, clientY?)` (sets the zoom around a point, 1 = fit; returns it).
 - Without a host it autosaves to localStorage (`layout-editor-doc` includes zone pictures; screen backdrops are in `layout-editor-doc-bg`).
 
@@ -92,10 +92,10 @@ console.log(style, fit.fits, layoutWarnings(L))
 0. Hover any button or field: a short note says what it does and its shortcut.
 1. Open `editor.html` (double-click it, or the link the architect gives you). It starts with the last layout you had, or the one the game sent.
 2. Mouse or finger: drag a box to move it; drag the white squares to resize; click to select; Shift+click (or the **Multi** button on a phone) adds to the selection; drag on empty space to select every box inside the frame.
-3. **Snap to grid** (on: faint grid lines, the size beside it) and **Snap to zones** (edges and centres of other boxes, pink lines) are separate toggles. Hold **Alt** to move freely. Arrow keys move the selection 1 px, Shift+arrow 10 px.
+3. **Snap to grid** (on: faint grid lines, the size beside it) and **Snap to zones** (edges and centres of other boxes, pink lines) are separate toggles. Hold **Alt** to move freely. Arrow keys move the selection 1 px, Shift+arrow 10 px. A focused slider, dropdown or text field handles its own arrow keys.
 4. A box inside another (`you.hand` in `you`) moves with it; resizing the outer box scales the inner ones (tick **keep size** to keep them as they are).
 5. Right panel: **Screen** (name, size, card size and a card scale slider, backdrop picture with its opacity), **Zone** (id, label, position, how many cards and how they lie, picture, mirror), **Warnings** (click one to select the box), **Zones** (the list; click to select, **shown/hidden**, **lock**).
-   - **Picture** in the Zone panel. Select a box and choose an image file, or drop an image onto that selected box. Set the fit and opacity there, or click **Remove picture**. Undo and Redo cover both adding and removing a picture.
+   - **Picture** in the Zone panel. Select a box and choose an image file, or drop an image onto that selected box or one of its resize handles. Set the fit and opacity there, or click **Remove picture**. Undo and Redo cover both adding and removing a picture.
 6. Zoom: **+** / **−**, the % and **Fit** in the top bar; Ctrl+wheel or pinch zooms around the pointer. Pan with the scrollbars, the wheel, Space+drag, the middle button or two fingers. Names stay the same size on screen.
 7. Kind (Zone panel): **component** for a part that is not a card (dashed), **pile** for a draw or discard pile (a small tile; tick **full size** for a card-size one), **group** for a player band. The pile size is under **Screen** (numbers or the % slider).
 8. **Consolidate**: select two or more piles (Shift+click), pick column or row, click it: they become small tiles in one box `…piles` (rename it in **Id**). **Split** on that box puts them back at card size. Undo takes either back.
