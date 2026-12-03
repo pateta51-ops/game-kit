@@ -53,8 +53,24 @@ const steps = (a) =>
     .join('');
 const knownKeys = ['name', 'timeoutMinutes', 'node', 'install', 'steps', 'checkout', 'id', 'if', 'runsOn', 'nodeVersion', 'before', 'after', 'replace', 'python', 'rust', 'failureArtifact', 'e2ePort', 'flat', 'dispatch', 'inputs', 'branchesIgnore', 'draftConcurrency'];
 const bad = [];
+function availableId(base, used) {
+  let id = base;
+  for (let n = 2; used.has(id.toLowerCase()); n++) id = `${base}_${n}`;
+  used.add(id.toLowerCase());
+  return id;
+}
 for (const f of c.workflows ?? ['ci.yml', 'full-gate.yml']) {
-  const t = fs.readFileSync(path.join(here, f), 'utf8').replaceAll('\r\n', '\n');
+  let t = fs.readFileSync(path.join(here, f), 'utf8').replaceAll('\r\n', '\n');
+  const templateIds = {};
+  if (f === 'full-gate.yml') {
+    const g = c.gate ?? {};
+    const configured = [g.steps, g.install, ...Object.values(g.before ?? {}), ...Object.values(g.after ?? {}), ...Object.values(g.replace ?? {})].flat();
+    const used = new Set(configured.map(s => s?.id?.toLowerCase()));
+    t = t.replace(/^( {8}id: )(\w+)$/gm, (_, prefix, id) => {
+      templateIds[id] = availableId(id, used);
+      return prefix + templateIds[id];
+    }).replace(/\bsteps\.(\w+)\./g, (_, id) => `steps.${templateIds[id]}.`);
+  }
   if (f === 'ci.yml' && c.push === false && !/ {2}push:\n {4}/.test(t)) die('ci.yml: "push": false of ci.config.json has no place in the template, so it would be dropped');
   if (f === 'ci.yml' && c.prTypes && !/ {2}pull_request:\n {4}types: /.test(t)) die('ci.yml: "prTypes" of ci.config.json has no place in the template, so it would be dropped');
   let out =
@@ -108,13 +124,13 @@ for (const f of c.workflows ?? ['ci.yml', 'full-gate.yml']) {
     if (receipt && 'prepare' in rpl) {
       const prOnly = (step) => {
         const s = typeof step === 'string' ? { run: step } : step;
-        const condition = s.if && String(s.if).replace(/^\s*\$\{\{(.*)\}\}\s*$/, '$1').trim();
+        const condition = s.if === undefined ? '' : String(s.if).replace(/^\s*\$\{\{(.*)\}\}\s*$/s, '$1').trim();
         return { ...s, if: "inputs.pr != '' && inputs.ref == ''" + (condition ? ` && (${condition})` : '') };
       };
       const custom = [].concat(rpl.prepare || []).map(prOnly);
       bef.prepare = [...[].concat(bef.prepare ?? []), ...custom];
       delete rpl.prepare;
-      out = out.replace('        id: prepare\n', "        id: prepare\n        if: inputs.ref != '' || inputs.pr == ''\n");
+      out = out.replace(`        id: ${templateIds.prepare}\n`, (id) => id + "        if: inputs.ref != '' || inputs.pr == ''\n");
     }
     const p = o.python;
     if (p) {
@@ -138,24 +154,21 @@ for (const f of c.workflows ?? ['ci.yml', 'full-gate.yml']) {
   rep('checkout', / {6}- uses: actions\/checkout@v7\n(?! {8}with:)/, (m) => `${m}        with:${val(o.checkout, '          ')}\n`);
   rep('node', / {10}node-version-file: .*\n/, (m) => `${m}${val(o.node, '          ').slice(1)}\n`);
   rep('nodeVersion', /^ {10}node-version-file: .*\n/m, () => `          node-version:${val(o.nodeVersion)}\n`);
-  rep('install', / {6}- run: npm ci --no-audit --no-fund\n(?: {8}id: install\n)?/, () => steps([o.install]));
-  rep('steps', / {6}- run: npm run check\n(?: {8}id: check\n)?/, () => steps(o.steps));
+  rep('install', / {6}- run: npm ci --no-audit --no-fund\n(?: {8}id: [\w-]+\n)?/, () => steps([o.install]));
+  rep('steps', / {6}- run: npm run check\n(?: {8}id: [\w-]+\n)?/, () => steps(o.steps));
   if (receipt) {
     const blocks = out.split(/(?=^ {6}- )/m);
     const stepId = /^(?: {6}- | {8})id: ["']?([\w-]+)["']?$/m;
     const used = new Set(blocks.map(b => b.match(stepId)?.[1]?.toLowerCase()));
-    const lanes = {};
-    const prepare = blocks.findIndex(b => b.includes('        id: prepare\n'));
+    const lanes = Object.create(null);
+    const prepare = blocks.findIndex(b => b.match(stepId)?.[1] === templateIds.prepare);
     for (let i = prepare + 1; i < blocks.length; i++) {
       const b = blocks[i];
       let id = b.match(stepId)?.[1];
       if (!id) {
         const label = b.match(/^(?: {6}- | {8})(?:name|run|uses): (.+)$/m)?.[1] ?? '';
         const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 48);
-        const base = `lane_${slug || i}`;
-        id = base;
-        for (let n = 2; used.has(id); n++) id = `${base}_${n}`;
-        used.add(id);
+        id = availableId(`lane_${slug || i}`, used);
         blocks[i] += `        id: ${id}\n`;
       }
       lanes[id] = `\${{ steps.${id}.outcome }}`;

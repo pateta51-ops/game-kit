@@ -55,6 +55,7 @@ describe('K832 full gate prepare', () => {
     const stub = join(root, 'fetch.mjs');
     const summary = join(root, 'summary');
     const output = join(root, 'output');
+    writeFileSync(output, '');
     writeFileSync(script, render('full-gate.mjs'));
     writeFileSync(stub, `globalThis.fetch = url => {
       if (url !== 'https://api.github.com/repos/acme/widget/pulls/7' || process.env.REF) throw Error('unexpected fetch');
@@ -96,8 +97,9 @@ describe('K832 full gate prepare', () => {
     ['leading dash', { REF: '--help' }, 'invalid release ref'],
     ['branch', { REF: 'main' }, 'invalid release ref'],
     ['revision expression', { REF: 'v1~0' }, 'invalid release ref'],
-  ] as const)('refuses %s', (_why, env, message) => {
-    const r = fixture().prepare(env);
+  ] as const)('refuses %s', (why, env, message) => {
+    const f = fixture();
+    const r = f.prepare(why === 'both' ? { ...env, SHA: f.head } : env);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain(message);
   });
@@ -108,6 +110,8 @@ describe('K832 full gate prepare', () => {
     const main = f.git('rev-parse', 'origin/main');
     const r = f.prepare({ PR: '7', SHA: f.head });
     expect(r.status, r.stderr).toBe(0);
+    expect(r.stderr).toBe('');
+    expect(readFileSync(f.output, 'utf8')).toBe('');
     expect(f.git('show', '-s', '--format=%P')).toBe(`${main} ${f.head}`);
     const line = `Tested ${f.git('rev-parse', '--short', 'HEAD')} = main ${f.git('rev-parse', '--short', main)} + PR #7 head ${f.head.slice(0, 7)}\n`;
     expect(r.stdout).toBe(line);
