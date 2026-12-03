@@ -430,7 +430,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K830 | An architect can waive one ordered export in a game PR by naming `<part>:<export>`. The order check reports the remaining missing exports and flags a waiver naming an export absent from both the PR and the plan. | S |  | done |
 | K831 | Traceability accepts a `scenarioSuffix` regex fragment. With `[a-z]?`, catalogue rows and test titles distinguish `SC-10b` from `SC-10`. The empty default preserves existing reports. | S |  | done |
 | K832 | The full gate checks out a release tag or full commit SHA reachable from main, runs the configured lanes and uploads their outcomes as a JSON receipt even when a lane fails. | M |  | done |
-| K838 | `cardPack<G, E, S>` checks the game's own steps throughout nested pack branches. `PackStepOf<S>` types those branches, and `PackStep` keeps the open `Step` default. | S |  | done |
+| K833 | Card harness AR-map rows can list `fixed` keys to compare recipe-fixed values on records and step nodes with any pattern shape. An encoded pattern reports each listed key absent from all its records. | S |  | done |
 
 ## Asked for by the owner
 
@@ -604,7 +604,6 @@ A candidate is a part some game wants and nobody builds yet. A second game that 
 | K794 | `scan-ingest`: printed_edge thick pieces lose their cast shadow and keep their size; a mark on the backing touching a piece is not cut with it. | S | Unstoppable (28 Nov 2026) | done |
 | K806 | `sound-player` music table: a minimum hold per state (a state sounds at least its own time before the next state may fade in), with states that leave at once (results, a storm, a stinger), instead of the one global `holdMs`. | S | Dieson Crusoe | done |
 | K827 | `cheat-options`: a `CheatDef` may name a game action (built by the game from the choice) that the store plays as a recorded debug step, instead of path `edits`, so a cheat that moves pieces between finite stocks keeps every piece in one place; `cheatFields`, `cheatsFrom`, `cheatProblem` and the cheated mark unchanged. | S | Civolution | candidate |
-| K833 | card-harness pattern shapes: an opt-in list of keys whose values a pattern's recipe fixes (per pattern, or for named keys), so two records of one pattern with the same verbs but a different fixed value (one resource for another) report two shapes. | S | SETI | candidate |
 | K834 | card-harness `restrictionProblems`: an opt-in map of which restriction keys a clause's ruling may excuse (`excuses: { <clause>: [<key>] }`), so a record's `why` no longer excuses every restriction key on it. | S | SETI | candidate |
 | K835 | deck-motions top riffle: a back or face per physical card (`topBack(index)` or a list), shared by that card's bend strips, in WebGL and the 2D fallback; today one bitmap is baked once and every card of the packet shows it. | S | Unstoppable | candidate |
 | K836 | deck-motions side riffle: depth per card, not per strip, so one card's strip never paints over a card above it while that card still covers it (seen in an 18-card portrait pile mid-riffle). | S | Unstoppable | candidate |
