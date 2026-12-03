@@ -166,12 +166,15 @@ export function dealFrom(given: readonly Move[], o: DeckMotionOpts & { shuffled?
     const start = `translate(${String(dx)}px, ${String(dy)}px) scale(${String(sx)}, ${String(sy)})${f0?.tilt ? ` rotate(${String(f0.tilt)}deg)` : ''}`;
     const end = rest ? `${REST} ${rest}` : REST;
     const sides: Side[] = [];
-    const stand = (make: () => HTMLElement) => {
-      const el = make();
-      el.removeAttribute('data-card-id');
-      el.dataset['motionStandin'] = '';
-      if (!under) lay(el, to);
-      return { el, make };
+    const stand = (render: () => HTMLElement) => {
+      const make = () => {
+        const el = render();
+        el.removeAttribute('data-card-id');
+        el.dataset['motionStandin'] = '';
+        if (!under) lay(el, to);
+        return el;
+      };
+      return { el: make(), make };
     };
     const fly = ({ el, make }: Pick<Side, 'el' | 'make'>, frames: Keyframe[]) => {
       if (under) { sides.push({ el, make, frames }); return; }

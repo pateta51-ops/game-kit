@@ -486,25 +486,34 @@ var DECK = (() => {
 
   // components/deck-motions/under.ts
   var px = (n) => `${String(n)}px`;
+  function outline(rect, origin) {
+    const left = px(rect.left - origin.left), right = px(rect.right - origin.left);
+    const top = px(rect.top - origin.top), bottom = px(rect.bottom - origin.top);
+    return `${left} ${top}, ${right} ${top}, ${right} ${bottom}, ${left} ${bottom}, ${left} ${top}`;
+  }
+  function besidePile(carrier, pile, to) {
+    Object.assign(carrier.style, { left: "0", top: "0" });
+    pile.before(carrier);
+    const space = carrier.getBoundingClientRect();
+    const sx = space.width / to.width || 1;
+    const sy = space.height / to.height || 1;
+    Object.assign(carrier.style, { left: px((to.left - space.left) / sx), top: px((to.top - space.top) / sy), scale: `${String(1 / sx)} ${String(1 / sy)}` });
+  }
   function underFlight(t, pile, to, sides, speed, startedAt, lift, previous) {
     const carrier = document.createElement("div");
     carrier.setAttribute("aria-hidden", "true");
     carrier.dataset["motionUnder"] = "";
     Object.assign(carrier.style, {
       position: "fixed",
-      left: "0",
-      top: "0",
+      left: px(to.left),
+      top: px(to.top),
       width: px(to.width),
       height: px(to.height),
       pointerEvents: "none",
       visibility: "hidden",
       transformOrigin: "0 0"
     });
-    pile.before(carrier);
-    const space = carrier.getBoundingClientRect();
-    const sx = space.width / to.width || 1;
-    const sy = space.height / to.height || 1;
-    Object.assign(carrier.style, { left: px((to.left - space.left) / sx), top: px((to.top - space.top) / sy), scale: `${String(1 / sx)} ${String(1 / sy)}` });
+    document.body.append(carrier);
     for (const { el, frames } of sides) {
       Object.assign(el.style, {
         position: "absolute",
@@ -523,6 +532,7 @@ var DECK = (() => {
     const left = Math.min(deck.left, to.left);
     const right = Math.max(deck.right, to.right);
     const overlaps = card.left < right && card.right > left && card.top < Math.max(deck.bottom, to.bottom) && card.bottom > Math.min(deck.top, to.top);
+    if (overlaps) besidePile(carrier, pile, to);
     const clearance = card.left - left <= right - card.right ? left - card.right : right - card.left;
     const clear = `translateX(${px(clearance)})`;
     const flightMs = t.ms - (UNDER_LIFT_MS + UNDER_SETTLE_MS) * speed;
@@ -535,6 +545,8 @@ var DECK = (() => {
     let settled = false;
     let stopped = false;
     let settling;
+    let outside;
+    let phaseStart = startedAt + t.delay;
     const animations = [];
     const timers2 = [];
     let resolve;
@@ -556,12 +568,14 @@ var DECK = (() => {
           fail(error);
         }
       };
-      const wait = startedAt + t.delay + offset - performance.now();
+      const wait = phaseStart + offset - performance.now();
       if (wait > 0) timers2.push(window.setTimeout(run, wait));
       else run();
     };
-    const travel = (el, frames, duration) => {
-      animations.push(el.animate(frames, { duration, easing: "ease-in-out", fill: "both" }));
+    const travel = (el, frames, duration, startTime) => {
+      const a = el.animate(frames, { duration, easing: "ease-in-out", fill: "both" });
+      if (startTime != null) a.startTime = startTime;
+      animations.push(a);
     };
     const settle = () => {
       settled = true;
@@ -585,26 +599,48 @@ var DECK = (() => {
       }
       animations.forEach((a) => a.cancel());
       carrier.remove();
+      outside?.remove();
       resolve();
     }
     const start = () => {
       if (stopped) return;
+      if (previous) phaseStart = Math.max(phaseStart, performance.now());
       carrier.style.visibility = "visible";
-      carrier.style.zIndex = String(depth + 1);
+      carrier.style.zIndex = overlaps ? String(depth + 1) : "1000";
       const layer = { position: style.position === "static" || !style.position ? "relative" : style.position, zIndex: depth };
       animations.push(pile.animate([layer, layer], { duration: t.ms, fill: "both" }));
       if (withdraw) travel(carrier, [{ transform: "none" }, { transform: clear }], withdraw);
       at(withdraw, () => {
         if (withdraw) animations.at(-1).finish();
-        carrier.style.zIndex = String(depth - 1);
+        if (overlaps) carrier.style.zIndex = String(depth - 1);
         raised = lift?.(pile, speed);
       });
       at(insert, () => {
+        const startTime = overlaps ? void 0 : document.timeline?.currentTime;
+        if (!overlaps) {
+          const hole = outline(pile.getBoundingClientRect(), to);
+          const viewport = outline(new DOMRect(0, 0, window.innerWidth, window.innerHeight), to);
+          outside = carrier.cloneNode(false);
+          outside.style.clipPath = `polygon(evenodd, ${viewport}, ${hole})`;
+          document.body.append(outside);
+          besidePile(carrier, pile, to);
+          carrier.style.zIndex = String(depth - 1);
+          carrier.style.clipPath = `polygon(${hole})`;
+          for (const { el, make, frames } of sides) {
+            const copy = make();
+            copy.style.cssText = el.style.cssText;
+            el.replaceWith(copy);
+            outside.append(el);
+            travel(copy, frames, land - insert, startTime);
+          }
+        }
         if (withdraw) travel(carrier, [{ transform: clear }, { transform: "none" }], land - insert);
-        for (const { el, frames } of sides) travel(el, frames, land - insert);
+        for (const { el, frames } of sides) travel(el, frames, land - insert, startTime);
       });
       at(land, () => {
         for (const a of animations.slice(1)) a.finish();
+        outside?.remove();
+        carrier.style.clipPath = "";
         settle();
       });
       at(t.ms, () => {
@@ -660,14 +696,22 @@ var DECK = (() => {
       resolve();
     };
     let positioned = false;
+    let needsLastFrame = false;
     function invalidatePosition() {
       positioned = false;
     }
     function tick(now) {
       const elapsed = (now - start) * speed / 1e3;
       const current = trackPosition || !positioned ? top.getBoundingClientRect() : rect;
-      if (elapsed >= total || !deck.isConnected || current.width !== rect.width || current.height !== rect.height) {
+      if (!deck.isConnected || current.width !== rect.width || current.height !== rect.height) {
         finish();
+        return;
+      }
+      if (elapsed >= total) {
+        if (needsLastFrame) {
+          draw(total);
+          frame = view.requestAnimationFrame(finish);
+        } else finish();
         return;
       }
       if (trackPosition || !positioned) {
@@ -675,7 +719,7 @@ var DECK = (() => {
         layer.style.top = `${String(current.top + current.height / 2)}px`;
         positioned = true;
       }
-      draw(elapsed);
+      needsLastFrame = draw(elapsed) === false;
       frame = view.requestAnimationFrame(tick);
     }
     const start = view.performance.now();
@@ -770,7 +814,8 @@ var DECK = (() => {
         return { card, slices: strips, index, jitter: seed / 4294967296 - 0.5 };
       });
       return (time) => {
-        const tilt = ease(phase(time, enter)) * (1 - ease(phase(time - enter - riffleTime - bridgeTime, exit)));
+        const out = phase(time - (enter + riffleTime + bridgeTime), exit);
+        const tilt = ease(phase(time, enter)) * (1 - ease(out)) * (1 - ease((out - 0.75) / 0.2));
         const riffle2 = phase(time - enter, riffleTime);
         const bridge = phase(time - enter - riffleTime, bridgeTime);
         const camera = `${perspective} rotateX(${String(tilt * 79)}deg)`;
@@ -778,7 +823,7 @@ var DECK = (() => {
         const rotation = `${camera} rotateZ(${String(landscape ? 0 : (1 - tilt) * 90)}deg)`;
         const split = ease(riffle2 / 0.24);
         const square = ease((bridge - 0.7) / 0.22);
-        const tap = Math.sin(Math.PI * ease((bridge - 0.91) / 0.09));
+        const tap = bridge === 1 ? 0 : Math.sin(Math.PI * ease((bridge - 0.91) / 0.09));
         for (const { card, slices, index, jitter } of packetCards) {
           const rank = Math.floor(index / 2);
           const direction = index % 2 === 0 ? -1 : 1;
@@ -786,7 +831,7 @@ var DECK = (() => {
           const release = ease((riffle2 - releaseStart) / 0.17);
           const arch = ease(bridge / 0.29) * (1 - ease((bridge - 0.32 - 0.19 * index / count) / 0.23));
           const x = direction * split * mix(78, 22, release) * (1 - square) + 2 * tap;
-          const z = (mix(index, rank, split * (1 - release)) - (count - 1) * (1 - tilt)) * pitch;
+          const z = mix(index, rank, split * (1 - release)) * pitch * tilt;
           const curl = split * (1 - release) * (24 + rank * 0.65);
           const flutter = Math.sin(release * Math.PI * 2) * Math.sin(release * Math.PI) * (3 + 2 * jitter);
           card.style.transform = `${rotation} translate3d(${String(x * unit)}px, ${String((count - index - 1) * 0.17 * (1 - tilt) * unit)}px, ${String(z * unit)}px)`;
@@ -804,6 +849,7 @@ var DECK = (() => {
             left += sliceWidth * Math.cos(angle);
           }
         }
+        return bridge === 1 && tilt === 0;
       };
     });
   }
@@ -1317,15 +1363,19 @@ var DECK = (() => {
       const start = `translate(${String(dx)}px, ${String(dy)}px) scale(${String(sx)}, ${String(sy)})${f0?.tilt ? ` rotate(${String(f0.tilt)}deg)` : ""}`;
       const end = rest ? `${REST} ${rest}` : REST;
       const sides = [];
-      const stand = (el) => {
-        el.removeAttribute("data-card-id");
-        el.dataset["motionStandin"] = "";
-        if (!under) lay(el, to);
-        return el;
+      const stand = (render) => {
+        const make = () => {
+          const el = render();
+          el.removeAttribute("data-card-id");
+          el.dataset["motionStandin"] = "";
+          if (!under) lay(el, to);
+          return el;
+        };
+        return { el: make(), make };
       };
-      const fly = (el, frames) => {
+      const fly = ({ el, make }, frames) => {
         if (under) {
-          sides.push({ el, frames });
+          sides.push({ el, make, frames });
           return;
         }
         const a = el.animate(frames, { duration: t.ms, delay: t.delay, fill: "both", easing: "ease-in-out" });
@@ -1333,8 +1383,8 @@ var DECK = (() => {
         ends.push(track(a, el));
       };
       if (move.faceDown) {
-        const back = stand((o.back ?? cardBack)(move.pile, from));
-        const card = stand(face(move.id, atEl));
+        const back = stand(() => (o.back ?? cardBack)(move.pile, from));
+        const card = stand(() => face(move.id, atEl));
         const [first, second] = move.dir === "out" ? [back, card] : [card, back];
         const fr = flipFrames({ x: dx, y: dy, sx, sy, rot: f0?.tilt, rest: move.turn }, {
           lift: o.flipLift ?? (t.lift !== 1 ? t.lift : FLIP_LIFT),
@@ -1349,9 +1399,9 @@ var DECK = (() => {
         fly(first, fr.first);
         fly(second, fr.second);
       } else {
-        const el = stand(face(move.id, atEl));
+        const card = stand(() => face(move.id, atEl));
         const mid = t.lift !== 1 ? [{ transform: `${end} scale(${String(t.lift)})`, offset: 0.5 }] : [];
-        fly(el, [{ transform: start, offset: 0 }, ...mid, { transform: end, offset: 1, ...t.vanish ? { opacity: 0 } : {} }]);
+        fly(card, [{ transform: start, offset: 0 }, ...mid, { transform: end, offset: 1, ...t.vanish ? { opacity: 0 } : {} }]);
       }
       if (under) {
         const u = underFlight(t, under, to, sides, speed, startedAt, o.lift, previous);

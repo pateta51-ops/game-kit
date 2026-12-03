@@ -53,9 +53,9 @@ export function riffleSide(deck: HTMLElement, {
       return { card, slices: strips, index, jitter: seed / 4294967296 - 0.5 };
     });
     return (time) => {
-      const out = phase(time - enter - riffleTime - bridgeTime, exit);
-      // Ease into a short flat hold at the end of the tilt-out.
-      const tilt = ease(phase(time, enter)) * (1 - ease(out + ease(2 * out - 1) / 16));
+      const out = phase(time - (enter + riffleTime + bridgeTime), exit);
+      // Ease the last few degrees to rest and hold the flat pose for the final 5% of tilt-out.
+      const tilt = ease(phase(time, enter)) * (1 - ease(out)) * (1 - ease((out - 0.75) / 0.2));
       const riffle = phase(time - enter, riffleTime);
       const bridge = phase(time - enter - riffleTime, bridgeTime);
       const camera = `${perspective} rotateX(${String(tilt * 79)}deg)`;

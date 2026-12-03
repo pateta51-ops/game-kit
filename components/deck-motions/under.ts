@@ -9,6 +9,12 @@ export interface Side { el: HTMLElement; make: () => HTMLElement; frames: Keyfra
 
 const px = (n: number) => `${String(n)}px`;
 
+function outline(rect: DOMRect, origin: DOMRect) {
+  const left = px(rect.left - origin.left), right = px(rect.right - origin.left);
+  const top = px(rect.top - origin.top), bottom = px(rect.bottom - origin.top);
+  return `${left} ${top}, ${right} ${top}, ${right} ${bottom}, ${left} ${bottom}, ${left} ${top}`;
+}
+
 /** Place a viewport-sized card beneath the pile, including on a scaled table. */
 function besidePile(carrier: HTMLElement, pile: HTMLElement, to: DOMRect) {
   Object.assign(carrier.style, { left: '0', top: '0' });
@@ -66,8 +72,10 @@ export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Sid
     if (wait > 0) timers.push(window.setTimeout(run, wait));
     else run();
   };
-  const travel = (el: HTMLElement, frames: Keyframe[], duration: number) => {
-    animations.push(el.animate(frames, { duration, easing: 'ease-in-out', fill: 'both' }));
+  const travel = (el: HTMLElement, frames: Keyframe[], duration: number, startTime?: CSSNumberish | null) => {
+    const a = el.animate(frames, { duration, easing: 'ease-in-out', fill: 'both' });
+    if (startTime != null) a.startTime = startTime;
+    animations.push(a);
   };
   const settle = () => {
     settled = true;
@@ -105,28 +113,27 @@ export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Sid
       raised = lift?.(pile, speed);
     });
     at(insert, () => {
+      const startTime = overlaps ? undefined : document.timeline?.currentTime;
       if (!overlaps) {
         // Complementary clips let the exposed edge cross a clipping ancestor while the pile paints over the overlap.
-        const r = pile.getBoundingClientRect();
-        const x = px(r.left - to.left), y = px(r.top - to.top), endX = px(r.right - to.left), endY = px(r.bottom - to.top);
-        const hole = `${x} ${y}, ${endX} ${y}, ${endX} ${endY}, ${x} ${endY}, ${x} ${y}`;
+        const hole = outline(pile.getBoundingClientRect(), to);
+        const viewport = outline(new DOMRect(0, 0, window.innerWidth, window.innerHeight), to);
         outside = carrier.cloneNode(false) as HTMLElement;
-        outside.style.clipPath = `polygon(evenodd, -200vmax -200vmax, 200vmax -200vmax, 200vmax 200vmax, -200vmax 200vmax, -200vmax -200vmax, ${hole})`;
+        outside.style.clipPath = `polygon(evenodd, ${viewport}, ${hole})`;
         document.body.append(outside);
         besidePile(carrier, pile, to);
         carrier.style.zIndex = String(depth - 1);
         carrier.style.clipPath = `polygon(${hole})`;
         for (const { el, make, frames } of sides) {
           const copy = make();
-          copy.removeAttribute('data-card-id');
-          copy.dataset['motionStandin'] = '';
           copy.style.cssText = el.style.cssText;
-          outside.append(copy);
-          travel(copy, frames, land - insert);
+          el.replaceWith(copy);
+          outside.append(el);
+          travel(copy, frames, land - insert, startTime);
         }
       }
       if (withdraw) travel(carrier, [{ transform: clear }, { transform: 'none' }], land - insert);
-      for (const { el, frames } of sides) travel(el, frames, land - insert);
+      for (const { el, frames } of sides) travel(el, frames, land - insert, startTime);
     });
     at(land, () => {
       for (const a of animations.slice(1)) a.finish();
