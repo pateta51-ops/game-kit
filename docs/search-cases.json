@@ -1,4 +1,7 @@
 [
+  { "q": "discard row", "first": "discard-row" },
+  { "q": "pay by discarding row cards", "first": "discard-row" },
+  { "q": "row grows until icons trigger", "first": "discard-row" },
   { "q": "arrowhead shape", "first": "target-arrow" },
   { "q": "target arrow head size", "first": "target-arrow" },
   { "q": "stylized arrow head", "first": "target-arrow" },

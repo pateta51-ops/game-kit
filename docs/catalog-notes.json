@@ -146,6 +146,22 @@
     "use": "Enumerate legal weighted destinations and plan atomic forced movement for an occupied board.",
     "guide": "movement.md"
   },
+  "discard-row": {
+    "use": "A face-up row grows one card at a time, checks a trigger after each addition, or supplies icons by discarding cards for a cost.",
+    "not": "Buying and replenishing offer slots, or resolving a game's trigger effects.",
+    "title": "Face-up rows with icon triggers and payments",
+    "tags": [
+      "discard row",
+      "pay by discarding cards",
+      "pay by discarding row cards",
+      "face-up row until icons",
+      "row trigger on draw",
+      "row grows until icons trigger"
+    ],
+    "visible": false,
+    "release": 1,
+    "gameSupplies": "Zones, card tags and icons, trigger rules, response choices, extra payers and their effects."
+  },
   "growing-map": {
     "use": "A player reveals a tile or room from a seeded deck and adds it at an open board edge.",
     "not": "Tile geometry, rotation, drawing or a game's rules for where tiles fit.",
