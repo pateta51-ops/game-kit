@@ -223,6 +223,50 @@ describe('the scenario check (§10.3)', () => {
   });
 });
 
+describe('scenarioSuffix', () => {
+  const ids = ['SC-10', 'SC-10b', 'SC-100'];
+  const plan = ['## 3. Rules', '## 10. Tests', ...ids.map(id => `| ${id} | example |`)].join('\n');
+  const mixedWidth = { ...DEFAULT_CONFIG, scenarioDigits: '2,3' };
+  const cfg: Config = { ...mixedWidth, scenarioSuffix: '[a-z]?', scenarios: 'required' };
+  const titles = (names: string[]) => test('tests/scenarios.test.ts', names.map(name => `it('${name}', () => {});`).join('\n'));
+  const gate = (config: Config, names: string[], catalogue = plan) => {
+    const r = io({}, [titles(names)]);
+    r.fake.readText = path => path === config.plan ? catalogue : '{}';
+    return { code: run(['--strict'], r.fake, config), out: r.out, err: r.err };
+  };
+
+  it('extracts mixed-width rows and counts only complete ids in titles', () => {
+    expect(extractScenarioIds(plan + '\n| SC-10beta | example |', cfg)).toEqual(ids);
+    const sc = scenarioCoverage(plan, [titles(['SC-10b/SC-100', 'SC-10beta SC-10B SC-10b2 SC-1000'])], cfg);
+    expect([...sc.counts]).toEqual([['SC-10b', 1], ['SC-100', 1]]);
+    expect(sc.missing).toEqual(['SC-10']);
+  });
+
+  it('reports only the missing variant when its test is removed, unless its row is pending', () => {
+    expect(gate(cfg, ids).code).toBe(0);
+    const remaining = ['SC-10', 'SC-100'];
+    const missing = gate(cfg, remaining);
+    expect(missing.code).toBe(1);
+    expect(missing.err).toEqual(['scenario ids in no test title, and not pending: SC-10b']);
+    expect(gate(cfg, remaining, plan.replace('| SC-10b | example |', '| SC-10b | pending: 2 |')).code).toBe(0);
+  });
+
+  it('preserves the exact legacy report when the suffix is omitted or empty', () => {
+    const { scenarioSuffix, ...legacy } = mixedWidth;
+    const result = gate(legacy, ids);
+    expect(result).toEqual({
+      code: 1,
+      out: [
+        'traceability (error mode): 0 rule ids in the rules section (deferred ones excluded), 0 titled and cited, 0 pending (traceability-pending.json), 0 not in a test title, 0 not in a code comment',
+        'scenarios: 2 of the catalogue in test titles, 0 not yet (a later batch), 1 in more than one title',
+      ],
+      err: ['scenario ids in more than one test title: SC-10'],
+    });
+    expect(gate({ ...legacy, scenarioSuffix: '' }, ids)).toEqual(result);
+    expect(scenarioSuffix).toBe('');
+  });
+});
+
 describe('K67 options', () => {
   const src = [
     "describe('R-010 group', () => {",

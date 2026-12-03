@@ -1,7 +1,7 @@
 // the Full gate's steps that need logic, in Node so they run the same on the owner's Windows runner
 // and on ubuntu-latest (full-gate.yml). Run from the gate's checkout (working directory full-gate/).
 //   node .github/scripts/full-gate.mjs prepare   check PR and SHA, check the PR head is in this repository, merge it
-//                                                 into main (what the pull_request event tests)
+//                                                 into main, or check out a release REF reachable from main
 //   node .github/scripts/full-gate.mjs browsers  install Playwright's Chromium and WebKit (with system libraries where
 //                                                 sudo works)
 //   node .github/scripts/full-gate.mjs e2e       run each npm script of E2E_SCRIPTS (default test:e2e) on a free port, in order, within an overall
@@ -29,9 +29,8 @@ const run = (cmd, args, env = process.env) => {
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
 
-async function prepare() {
-  const { PR, SHA, GH_TOKEN, GITHUB_REPOSITORY, GITHUB_STEP_SUMMARY } = process.env;
-  if (GITHUB_REPOSITORY !== REPO_SLUG) fail(`this gate is for ${REPO_SLUG}, not ${GITHUB_REPOSITORY}`);
+async function preparePR() {
+  const { PR, SHA, GH_TOKEN, GITHUB_REPOSITORY } = process.env;
   if (!/^[0-9]+$/.test(PR ?? '') || !/^[0-9a-f]{40}$/.test(SHA ?? '')) fail('bad inputs: pr must be a number, sha 40 hex');
   const res = await fetch(`https://api.github.com/repos/${GITHUB_REPOSITORY}/pulls/${PR}`, {
     headers: { Authorization: `Bearer ${GH_TOKEN}`, Accept: 'application/vnd.github+json' },
@@ -44,7 +43,34 @@ async function prepare() {
   const head = git('rev-parse', 'pr-head');
   if (head !== SHA) fail(`PR #${PR} head is ${head}, expected ${SHA}`);
   git('-c', 'user.name=full-gate', '-c', 'user.email=full-gate@invalid', 'merge', '-q', '--no-edit', 'pr-head');
-  const line = `Tested ${git('rev-parse', '--short', 'HEAD')} = main ${git('rev-parse', '--short', 'origin/main')} + PR #${PR} head ${SHA.slice(0, 7)}`;
+  return `Tested ${git('rev-parse', '--short', 'HEAD')} = main ${git('rev-parse', '--short', 'origin/main')} + PR #${PR} head ${SHA.slice(0, 7)}`;
+}
+
+function prepareRelease(ref) {
+  const startedAt = new Date().toISOString();
+  if (process.env.SHA) fail('sha is only for a PR');
+  if (ref.startsWith('-')) fail('invalid release ref: expected a tag or 40-hex commit');
+  const tag = /^[0-9a-f]{40}$/i.test(ref) ? '' : `refs/tags/${ref.replace(/^refs\/tags\//, '')}`;
+  if (tag && spawnSync('git', ['check-ref-format', tag]).status !== 0) fail('invalid release ref: expected a tag or 40-hex commit');
+  const depth = git('rev-parse', '--is-shallow-repository') === 'true' ? ['--unshallow'] : [];
+  let sha;
+  try {
+    git('fetch', '-q', '--tags', '--force', ...depth, 'origin', '+refs/heads/main:refs/remotes/origin/main', ...(tag ? [tag] : []));
+    sha = git('rev-parse', '--verify', `${tag || ref}^{commit}`);
+  } catch {
+    fail(`invalid release ref or fetch failed: ${ref}`);
+  }
+  if (spawnSync('git', ['merge-base', '--is-ancestor', sha, 'origin/main']).status !== 0) fail(`release ref ${ref} is not reachable from origin/main`);
+  git('checkout', '-q', '--detach', sha);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `sha=${sha}\nsha7=${sha.slice(0, 7)}\nstartedAt=${startedAt}\n`);
+  return `Tested ${sha} = release ref ${ref}`;
+}
+
+async function prepare() {
+  const { PR, REF, GITHUB_REPOSITORY, GITHUB_STEP_SUMMARY } = process.env;
+  if (GITHUB_REPOSITORY !== REPO_SLUG) fail(`this gate is for ${REPO_SLUG}, not ${GITHUB_REPOSITORY}`);
+  if (Boolean(PR) === Boolean(REF)) fail('supply exactly one of pr or ref');
+  const line = REF ? prepareRelease(REF) : await preparePR();
   console.log(line);
   if (GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY, `${line}\n`);
 }

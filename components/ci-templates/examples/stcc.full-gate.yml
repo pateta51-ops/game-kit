@@ -11,10 +11,13 @@ on:
     inputs:
       pr:
         description: Pull request number
-        required: true
+        required: false
       sha:
         description: The pull request's head commit (40 hex characters) that the gate must test
-        required: true
+        required: false
+      ref:
+        description: Release tag or 40-hex commit on main (leave pr and sha empty)
+        required: false
       runner:
         description: Where to run (self-hosted = the owner's runner, label stcc)
         type: choice
@@ -22,7 +25,7 @@ on:
         default: self-hosted
 
 concurrency:
-  group: full-gate-${{ inputs.pr }}
+  group: full-gate-${{ inputs.pr || format('release-{0}', inputs.ref) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -37,6 +40,7 @@ jobs:
     env:
       PR: ${{ inputs.pr }}
       SHA: ${{ inputs.sha }}
+      REF: ${{ inputs.ref }}
     # The checkout lives in its own directory, not the workspace root: ci.yml shares this runner's workspace and leaves
     # a sparse, blob-less partial clone there (no media/), which a checkout of the same path would reuse.
     defaults:
@@ -44,6 +48,7 @@ jobs:
         working-directory: full-gate
     steps:
       - name: Check the inputs and that the pull request's head is in this repository
+        if: inputs.pr != '' && inputs.ref == ''
         working-directory: ${{ github.workspace }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -74,6 +79,13 @@ jobs:
           [ "$head" = "$SHA" ] || { echo "::error::PR #$PR head is $head, expected $SHA"; exit 1; }
           git -c user.name=full-gate -c user.email=full-gate@invalid merge -q --no-edit pr-head
           echo "Tested $(git rev-parse --short HEAD) = main $(git rev-parse --short origin/main) + PR #$PR head ${SHA:0:7}" | tee -a "$GITHUB_STEP_SUMMARY"
+        if: inputs.pr != '' && inputs.ref == ''
+      - name: ${{ inputs.ref && 'Check out the release ref on main' || 'Check the inputs and that the PR head is in this repository; merge it into main' }}
+        id: prepare
+        if: inputs.ref != '' || inputs.pr == ''
+        run: node .github/scripts/full-gate.mjs prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Guard - media/photos is checked out in full (the pictures e2e needs)
         run: |
           want=$(git ls-files media/photos | wc -l)
@@ -83,16 +95,20 @@ jobs:
             exit 1
           fi
           echo "media/photos: $have of $want files present"
+        id: lane_guard_media_photos_is_checked_out_in_full_the_pi
       - uses: actions/setup-node@v7
+        id: node
         with:
           node-version-file: full-gate/.nvmrc
           cache: npm
           cache-dependency-path: full-gate/package-lock.json
       - run: npm ci --no-audit --no-fund
+        id: install
       - run: npm run content:build
       # The hybrid-face tests run measure.py and diffcheck.py on the real photos (numpy and Pillow): here they must run,
       # not skip (FACES_REQUIRE_PYTHON below). The packages go into a virtual environment in the runner's temp folder,
       # made with the runner's python3 when it has venv and is 3.12 or newer, else with actions/setup-python. No sudo.
+        id: lane_npm_run_content_build
       - name: Python for the face tests - can the runner's python3 make the virtual environment?
         id: faces-python
         run: |
@@ -110,6 +126,7 @@ jobs:
         if: steps.faces-python.outputs.setup == 'true'
         with:
           python-version: '3.13'
+        id: lane_actions_setup_python_v7
       - name: Python for the face tests - numpy and Pillow (scripts/faces/requirements.txt)
         run: |
           venv="$RUNNER_TEMP/faces-venv"
@@ -117,6 +134,7 @@ jobs:
           "$venv/bin/python" -m pip install -q --disable-pip-version-check -r scripts/faces/requirements.txt
           "$venv/bin/python" -c 'import sys, numpy, PIL; print(sys.version.split()[0], "numpy", numpy.__version__, "Pillow", PIL.__version__)'
           echo "PYTHON=$venv/bin/python" >> "$GITHUB_ENV"
+        id: lane_python_for_the_face_tests_numpy_and_pillow_scrip
       - name: npm run check
         run: npm run check
         env:
@@ -124,11 +142,13 @@ jobs:
       # The browser is kept in the runner's cache after the first run. Its system libraries need root once: this never
       # waits for a sudo password (on the owner's runner, `sudo npx playwright install-deps chromium` once if e2e reports
       # missing libraries).
+        id: lane_npm_run_check
       - name: Playwright's Chromium
         run: |
           if sudo -n true 2>/dev/null; then npx playwright install --with-deps chromium
           else npx playwright install chromium
           fi
+        id: lane_playwright_s_chromium
       - name: End-to-end tests
         # A free port picked at run time: the owner's PC also runs another project's runner, whose Full gate used a fixed
         # 4473, and Playwright must never reach that project's preview server.
@@ -137,3 +157,27 @@ jobs:
           export E2E_PORT
           echo "e2e port: $E2E_PORT"
           npm run test:e2e
+        id: lane_end_to_end_tests
+      - name: Write release receipt
+        id: receipt
+        if: always() && steps.prepare.outputs.sha != ''
+        shell: node {0}
+        env:
+          REF: ${{ inputs.ref }}
+          RELEASE_SHA: ${{ steps.prepare.outputs.sha }}
+          STARTED_AT: ${{ steps.prepare.outputs.startedAt }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          LANES: '{"lane_guard_media_photos_is_checked_out_in_full_the_pi":"${{ steps.lane_guard_media_photos_is_checked_out_in_full_the_pi.outcome }}","node":"${{ steps.node.outcome }}","install":"${{ steps.install.outcome }}","lane_npm_run_content_build":"${{ steps.lane_npm_run_content_build.outcome }}","faces-python":"${{ steps.faces-python.outcome }}","lane_actions_setup_python_v7":"${{ steps.lane_actions_setup_python_v7.outcome }}","lane_python_for_the_face_tests_numpy_and_pillow_scrip":"${{ steps.lane_python_for_the_face_tests_numpy_and_pillow_scrip.outcome }}","lane_npm_run_check":"${{ steps.lane_npm_run_check.outcome }}","lane_playwright_s_chromium":"${{ steps.lane_playwright_s_chromium.outcome }}","lane_end_to_end_tests":"${{ steps.lane_end_to_end_tests.outcome }}"}'
+        run: |
+          const { REF, RELEASE_SHA, LANES, STARTED_AT, RUN_URL, RUNNER_TEMP } = process.env;
+          const lanes = Object.entries(JSON.parse(LANES)).map(([name, result]) => ({ name, result }));
+          const receipt = { ref: REF, sha: RELEASE_SHA, lanes, startedAt: STARTED_AT, finishedAt: new Date().toISOString(), runUrl: RUN_URL };
+          require('node:fs').writeFileSync(require('node:path').join(RUNNER_TEMP, 'full-gate-receipt.json'), JSON.stringify(receipt) + '\n');
+      - name: Upload release receipt
+        if: always() && steps.receipt.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-gate-receipt-${{ steps.prepare.outputs.sha7 }}
+          path: ${{ runner.temp }}/full-gate-receipt.json
+          if-no-files-found: error
+          overwrite: true

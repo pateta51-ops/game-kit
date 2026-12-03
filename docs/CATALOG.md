@@ -651,7 +651,7 @@ Dev cheats a game declares as data at set-up (more starting units, more actions 
 Pull this component and use it where it is: a game never edits or copies its `kit/` files. Nothing here names a repository, runner or login.
 
 - **Also called:** Build server workflows for a game
-- **Words:** ci, workflow, github, build, server, runner, gate
+- **Words:** ci, workflow, github, build, server, runner, gate, release ref check, full gate on tag, check merged commit
 - **Release:** 1.0; not seen
 - **The game supplies:** ci.config.json with the game, runner and checks.
 - **Use it when:** Rendering a game's CI workflows, full gate and local CI script from one `ci.config.json`. The full gate installs browser drivers using the game's Playwright package and runs its browser acceptance scripts on a free port.
@@ -1952,7 +1952,7 @@ Small repo scripts a game runs with `node kit/tooling-scripts/<script>.ts`. Each
 Rule-citation gate. The game passes a `trace.config.json` (any subset of the options; `trace.config.example.json` shows the base ones) and runs `node kit/traceability/check-traceability.ts [--config path] [--strict] [--release] [--quiet] [--warn]`. Defaults are Jarl's check. Test titles are read with a TypeScript parse (the game's `typescript` package): the first argument of an `it`, `test` or `describe` call, so a call inside a string or a comment, or on another object (`helper.it(`), holds no title.
 
 - **Also called:** Tests must cite rule ids
-- **Words:** rule, ids, tests, cite, trace, gate, citations
+- **Words:** rule, ids, tests, cite, trace, gate, citations, scenario id suffix, scenario id letter suffix, sub scenario id traceability
 - **Release:** 1.0; not seen
 - **The game supplies:** trace.config.json.
 - **Use it when:** Test titles must cite the game's rule ids; gate configured in `trace.config.json`.

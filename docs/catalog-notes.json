@@ -869,7 +869,10 @@
       "build",
       "server",
       "runner",
-      "gate"
+      "gate",
+      "release ref check",
+      "full gate on tag",
+      "check merged commit"
     ],
     "visible": false,
     "release": 1,
@@ -2571,7 +2574,10 @@
       "cite",
       "trace",
       "gate",
-      "citations"
+      "citations",
+      "scenario id suffix",
+      "scenario id letter suffix",
+      "sub scenario id traceability"
     ],
     "visible": false,
     "release": 1,

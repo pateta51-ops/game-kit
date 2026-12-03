@@ -10,13 +10,16 @@ on:
     inputs:
       pr:
         description: Pull request number
-        required: true
+        required: false
       sha:
         description: The pull request's head commit (40 hex characters) that the gate must test
-        required: true
+        required: false
+      ref:
+        description: Release tag or 40-hex commit on main (leave pr and sha empty)
+        required: false
 
 concurrency:
-  group: full-gate-${{ inputs.pr }}
+  group: full-gate-${{ inputs.pr || format('release-{0}', inputs.ref) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -30,6 +33,7 @@ jobs:
     env:
       PR: ${{ inputs.pr }}
       SHA: ${{ inputs.sha }}
+      REF: ${{ inputs.ref }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,20 +47,32 @@ jobs:
           [ "$head" = "$SHA" ] || { echo "::error::PR #$PR head is $head, expected $SHA"; exit 1; }
           git -c user.name=full-gate -c user.email=full-gate@invalid merge -q --no-edit pr-head
           echo "Tested $(git rev-parse --short HEAD) = main $(git rev-parse --short origin/main) + PR #$PR head ${SHA:0:7}" | tee -a "$GITHUB_STEP_SUMMARY"
+        if: inputs.pr != '' && inputs.ref == ''
+      - name: ${{ inputs.ref && 'Check out the release ref on main' || 'Check the inputs and that the PR head is in this repository; merge it into main' }}
+        id: prepare
+        if: inputs.ref != '' || inputs.pr == ''
+        run: node .github/scripts/full-gate.mjs prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
           cache: pip
           cache-dependency-path: tools/ingest/requirements.txt
+        id: lane_actions_setup_python_v7
       - run: pip install -r tools/ingest/requirements.txt
+        id: lane_pip_install_r_tools_ingest_requirements_txt
       - uses: actions/setup-node@v7
+        id: node
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+        id: lane_npm_ci
       - name: Ingest tests
         run: python -m pytest tests -q
         working-directory: tools/ingest
+        id: lane_ingest_tests
       - name: npm run check
         run: npm run check
         env:
@@ -64,12 +80,38 @@ jobs:
       # The browser is kept in the runner's cache after the first run. Its system libraries need root once: like the
       # Tesseract step of ingest.yml, this never waits for a sudo password (the owner runs
       # `sudo npx playwright install-deps chromium` once if the e2e step reports missing libraries).
+        id: lane_npm_run_check
       - name: Playwright's Chromium
         run: |
           if sudo -n true 2>/dev/null; then npx playwright install --with-deps chromium
           else npx playwright install chromium
           fi
+        id: lane_playwright_s_chromium
       - name: End-to-end tests
         run: npm run test:e2e
         env:
           E2E_PORT: '4473'
+        id: lane_end_to_end_tests
+      - name: Write release receipt
+        id: receipt
+        if: always() && steps.prepare.outputs.sha != ''
+        shell: node {0}
+        env:
+          REF: ${{ inputs.ref }}
+          RELEASE_SHA: ${{ steps.prepare.outputs.sha }}
+          STARTED_AT: ${{ steps.prepare.outputs.startedAt }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          LANES: '{"lane_actions_setup_python_v7":"${{ steps.lane_actions_setup_python_v7.outcome }}","lane_pip_install_r_tools_ingest_requirements_txt":"${{ steps.lane_pip_install_r_tools_ingest_requirements_txt.outcome }}","node":"${{ steps.node.outcome }}","lane_npm_ci":"${{ steps.lane_npm_ci.outcome }}","lane_ingest_tests":"${{ steps.lane_ingest_tests.outcome }}","lane_npm_run_check":"${{ steps.lane_npm_run_check.outcome }}","lane_playwright_s_chromium":"${{ steps.lane_playwright_s_chromium.outcome }}","lane_end_to_end_tests":"${{ steps.lane_end_to_end_tests.outcome }}"}'
+        run: |
+          const { REF, RELEASE_SHA, LANES, STARTED_AT, RUN_URL, RUNNER_TEMP } = process.env;
+          const lanes = Object.entries(JSON.parse(LANES)).map(([name, result]) => ({ name, result }));
+          const receipt = { ref: REF, sha: RELEASE_SHA, lanes, startedAt: STARTED_AT, finishedAt: new Date().toISOString(), runUrl: RUN_URL };
+          require('node:fs').writeFileSync(require('node:path').join(RUNNER_TEMP, 'full-gate-receipt.json'), JSON.stringify(receipt) + '\n');
+      - name: Upload release receipt
+        if: always() && steps.receipt.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-gate-receipt-${{ steps.prepare.outputs.sha7 }}
+          path: ${{ runner.temp }}/full-gate-receipt.json
+          if-no-files-found: error
+          overwrite: true
