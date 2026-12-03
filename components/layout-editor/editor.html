@@ -25,6 +25,8 @@ input[type=number]{width:66px;box-sizing:border-box;padding:3px 4px}input[type=t
 .cnt{position:absolute;right:2px;bottom:1px;font-size:10px;color:#9aa3b8}
 #bg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .z{position:absolute;box-sizing:border-box;border:1.5px solid hsl(var(--h) 60% 60%);background:hsl(var(--h) 60% 50% / .13);cursor:move}
+.z>img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.z>img~.pl{background:transparent}
 .z.locked{cursor:default;border-style:dotted}.z.warn{border:2px dashed #f59f00}.z.bad{border:2.5px solid #fa5252}
 .z.sel{outline:2px solid #fff;outline-offset:1px}
 .t{position:absolute;left:1px;top:1px;max-width:calc(100% - 2px);max-height:calc(100% - 2px);overflow:hidden;background:#0d0e12d0;padding:0 3px;border-radius:3px;line-height:1.2;pointer-events:none;box-sizing:border-box}
@@ -52,7 +54,7 @@ input[type=number]{width:66px;box-sizing:border-box;padding:3px 4px}input[type=t
 #dlg{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:200000}
 #dlg>div{background:#1b1e27;border:1px solid #3a4052;border-radius:6px;padding:10px;width:min(720px,94vw);display:flex;flex-direction:column;gap:6px}
 #dlg textarea{height:50vh;background:#0d0e12;color:#dde1ea;font:12px monospace;border:1px solid #3a4052}
-#msg{color:#ffd43b}
+#msg,#jsonMsg{color:#ffd43b}
 @media (max-width:760px){
 #app{grid-template-columns:1fr;grid-template-rows:auto 42vh auto 1fr}
 #bar{grid-column:1}#panel{grid-row:4;grid-column:1;border-left:0;border-top:1px solid #2c3040}
@@ -74,7 +76,7 @@ input[type=number]{width:66px;box-sizing:border-box;padding:3px 4px}input[type=t
   <button id="snapGrid" class="on" title="When on, boxes jump to the grid lines as you move or resize them. Hold Alt to move freely.">Snap to grid</button><select id="grid" title="How far apart the grid lines are, in pixels."><option>8</option><option selected>16</option><option>32</option><option>64</option></select><button id="snapZones" class="on" title="When on, boxes stick to the edges and centres of other boxes (pink lines). Hold Alt to move freely.">Snap to zones</button><span class="sep"></span>
   <button id="zOut" title="Zoom out. Also Ctrl+wheel or pinch.">−</button><span id="zPct" title="The current zoom.">100%</span><button id="zIn" title="Zoom in. Also Ctrl+wheel or pinch.">+</button><button id="zFit" title="Zoom so the whole screen fits in the window.">Fit</button><span class="sep"></span>
   <button id="json" title="Show the layout as text to copy or download, or paste a layout in to load it.">Import / Export</button><button id="reset" title="Go back to the layout you started with, on every screen. It asks first; Undo cannot bring your work back.">Reset</button>
-  <span id="msg"></span>
+  <span id="msg" role="status"></span>
 </div>
 <div id="wrap"><div id="pad"><div id="stage"><img id="bg" alt=""><div id="zones"></div><div id="ptags"></div><div id="guides"></div><div id="selbox"></div><div id="marq"></div></div></div></div>
 <div id="status"></div>
@@ -99,6 +101,7 @@ input[type=number]{width:66px;box-sizing:border-box;padding:3px 4px}input[type=t
     <span>Cards</span><span class="xywh"><input id="zCards" type="number" min="0" title="How many cards this box holds. The red edge shows if they do not fit."><select id="zFan" title="How the cards lie: side by side in a row, in a column, as one pile, or in a grid."><option>row</option><option>column</option><option>stack</option><option>grid</option></select></span>
     <span>Card size here</span><span class="xywh"><input id="zS" type="range" min="20" max="100" value="100" title="Shrink the cards in this box only, to fit them in less space. The game must draw them smaller here. 100% is the normal card size."><input id="zSn" type="number" min="20" max="100" title="Card size in this box, 20 to 100 percent of the normal card size."><span>%</span></span>
     <span>Card px here</span><span class="xywh"><input id="zCw" type="number" min="1" placeholder="w" title="Card width in this box only, in stage pixels. Empty: the screen card size."><input id="zCh" type="number" min="1" placeholder="h" title="Card height in this box only, in stage pixels. Empty: the screen card size."><button id="zCc" title="Clear: this box uses the screen card size again.">Clear</button></span>
+    <span>Picture</span><span class="xywh"><input id="zPicFile" type="file" accept="image/*" style="width:180px" title="Choose a picture for this zone, or drop one on the selected box."><select id="zPicFit" title="How the picture fits in this box."><option>cover</option><option>contain</option><option>stretch</option></select><input id="zPicOp" type="range" min="0" max="100" value="100" title="Picture opacity in this zone."><button id="zPicOff" title="Remove this zone's picture.">Remove picture</button></span>
     <span>Mirror</span><span class="xywh"><button id="flipV" title="Turn the selected boxes upside down inside the screen (a mirror image, top to bottom).">Flip ↕</button><button id="flipH" title="Turn the selected boxes left to right inside the screen (a mirror image).">Flip ↔</button><input id="mirTo" type="text" placeholder="copy as id" style="width:110px" title="Type a new name first, then Flip, to make a mirrored copy under that name instead of flipping the original."></span>
   </div>
   <h3>Warnings</h3><div id="warns"></div>
@@ -109,6 +112,7 @@ input[type=number]{width:66px;box-sizing:border-box;padding:3px 4px}input[type=t
 <div id="dlg"><div>
   <b>Layout JSON</b>
   <textarea id="txt" spellcheck="false"></textarea>
+  <span id="jsonMsg" role="status" hidden></span>
   <div class="xywh"><button id="copy" title="Copy the layout text, to paste it in the chat.">Copy</button><button id="dl" title="Save the layout as a layout.json file.">Download</button><button id="loadTxt" title="Replace the layout with the text above.">Load this text</button><input id="file" type="file" accept=".json,application/json" title="Pick a layout.json file to load."><button id="close" title="Close this window.">Close</button></div>
 </div></div>
 <script>
@@ -121,11 +125,15 @@ const isObj = (v ) => !!v && typeof v === 'object' && !Array.isArray(v);
 const validCard = (c ) => Array.isArray(c) && c.length === 2 && c.every((n) => typeof n === 'number' && isFinite(n) && n > 0);
 // K670: the card size a zone draws at: its own `card` when valid, else the screen's.
 const zoneCard = (z , s ) => (validCard(z.card) ? z.card : s.card);
+function normalizePicture(v ) {
+if (!isObj(v) || typeof v.src !== 'string' || !v.src.trim()) return undefined;
+return { src: v.src, op: Math.min(1, Math.max(0, num(v.op, 1))), fit: v.fit === 'contain' || v.fit === 'stretch' ? v.fit : 'cover' };
+}
 function normalizeZone(v ) {
 const o = Array.isArray(v) ? { r: v } : isObj(v) ? v : null;
 if (!o || !Array.isArray(o.r)) return null;
 const r = o.r ;
-const { r: _r, label: _l, cards: _c, fan: _f, kind: _d, full: _u, scale: _sc, locked: _k, hidden: _h, ...rest } = o;
+const { r: _r, label: _l, cards: _c, fan: _f, kind: _d, full: _u, scale: _sc, locked: _k, hidden: _h, picture: _pic, ...rest } = o;
 const z = { r: [num(r[0], 0), num(r[1], 0), num(r[2], 0), num(r[3], 0)], ...rest };
 if (typeof o.label === 'string' && o.label) z.label = o.label;
 if (o.cards !== undefined && num(o.cards, 0) > 0) z.cards = Math.round(num(o.cards, 0));
@@ -136,6 +144,8 @@ if (o.scale !== undefined && num(o.scale, 1) < 1 && num(o.scale, 1) > 0) z.scale
 if (o.card !== undefined && validCard(o.card)) z.card = [o.card[0], o.card[1]];
 if (o.locked === true) z.locked = true;
 if (o.hidden === true) z.hidden = true;
+const picture = normalizePicture(o.picture);
+if (picture) z.picture = picture;
 return z;
 }
 function normalizeScreen(v ) {
@@ -384,6 +394,7 @@ const clampZoom = (z ) => Math.min(20, Math.max(0.1, z));
 const keepPoint = (p , sc , off , at ) => off + p * sc - at;
 // </lib>
 const KEY = 'layout-editor-doc', $ = (id) => document.getElementById(id)
+const PIC_LIMIT = 2 * 1024 * 1024, PIC_LIMIT_MSG = 'Zone pictures exceed 2 MiB in layout JSON. Use smaller pictures.', encoder = new TextEncoder()
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v) } catch { return null } }
 let doc, cur, sel = new Set(), hist = [], fut = [], drag = null, guides = [], sc = 1, base = 100, mouse = [0, 0], cardSnap = null, pileSnap = null, view = null
 const listeners = [], fitCache = new Map(), ui = { grid: 16, snapGrid: true, snapZones: true, zoom: 1, keep: false, multi: false, bg: Object.assign({}, window.LAYOUT_EDITOR_BG_INIT || {}, JSON.parse(store(KEY + '-bg') || '{}')) }
@@ -391,13 +402,27 @@ const BG0 = JSON.stringify(window.LAYOUT_EDITOR_BG_INIT || {}); let DOC0
 const S = () => doc.screens[cur]
 const round = (s, old) => ({ ...s, zones: Object.fromEntries(Object.entries(s.zones).map(([k, z]) => [k, z === old.zones[k] ? z : { ...z, r: z.r.map(Math.round) }])) })
 const snapDoc = () => JSON.stringify(doc)
-function changed() { if (window.LAYOUT_EDITOR_INIT === undefined) store(KEY, JSON.stringify(doc)); for (const f of listeners) f(api.get()) }
-function setDoc(d, keepHist) {
+function changed() {
+  if (window.LAYOUT_EDITOR_INIT === undefined && store(KEY, snapDoc()) === null && Object.values(doc.screens).some((s) => Object.values(s.zones).some((z) => z.picture))) flash('Could not autosave. Download layout.json to keep your changes.')
+  for (const f of listeners) f(api.get())
+}
+function picturesFit(d) {
+  let size = 0
+  for (const s of Object.values(d.screens)) for (const z of Object.values(s.zones)) {
+    const src = z.picture?.src
+    if (src) size += encoder.encode(src).length
+    if (size > PIC_LIMIT) { flash(PIC_LIMIT_MSG); return false }
+  }
+  return true
+}
+function setDoc(d, keepHist, selection = sel) {
+  if (!picturesFit(d)) return false
   if (!keepHist) { hist.push(snapDoc()); fut = [] }
   doc = d; if (!doc.screens[cur]) cur = Object.keys(doc.screens)[0]
-  sel = new Set([...sel].filter((k) => S().zones[k])); changed(); render()
+  sel = new Set([...selection].filter((k) => S().zones[k])); changed(); render()
+  return true
 }
-function commit(s) { const d = { screens: { ...doc.screens, [cur]: round(s, S()) } }; setDoc(d) }
+function commit(s, selection) { const d = { screens: { ...doc.screens, [cur]: round(s, S()) } }; setDoc(d, false, selection) }
 function flash(t) { $('msg').textContent = t; clearTimeout(flash.t); flash.t = setTimeout(() => ($('msg').textContent = ''), 3000) }
 const tops = () => [...sel].filter((k) => S().zones[k] && ![...sel].some((p) => k.startsWith(p + '.')))
 const depth = (s, k) => { let d = 0; for (let p = parentOf(s, k); p; p = parentOf(s, p)) d++; return d }
@@ -441,10 +466,12 @@ function render() {
       }
     }
     const info = (kd === 'cards' && z.cards ? ` <br><i>${z.cards} card${z.cards > 1 ? 's' : ''}, ${z.fan || 'row'}</i>` : '') + (z.scale ? ` <br><i>cards at ${Math.round(z.scale * 100)}%</i>` : '') + (validCard(z.card) ? ` <br><i>card ${z.card[0]}x${z.card[1]}</i>` : '')
-    html.push(`<div class="${cls}" data-id="${esc(k)}" style="--h:${hue(k)};left:${px(x)};top:${px(y)};width:${px(w)};height:${px(h)};z-index:${depth(s, k) * 1000 + i}" title="${esc(k + (z.label ? ': ' + z.label : ''))}">${cards}${kids(k) ? '' : `<div class="t">${chip}${info}</div>`}</div>`)
+    const picture = z.picture ? `<img alt="" draggable="false" style="object-fit:${z.picture.fit === 'stretch' ? 'fill' : z.picture.fit};opacity:${z.picture.op}">` : ''
+    html.push(`<div class="${cls}" data-id="${esc(k)}" style="--h:${hue(k)};left:${px(x)};top:${px(y)};width:${px(w)};height:${px(h)};z-index:${depth(s, k) * 1000 + i}" title="${esc(k + (z.label ? ': ' + z.label : ''))}">${picture}${cards}${kids(k) ? '' : `<div class="t">${chip}${info}</div>`}</div>`)
     if (kids(k)) tags.push(kd === 'group' ? `<div class="t one tab" style="left:${px(x)};top:${px(y)};max-width:${px(w)}">${chip}</div>` : `<div class="t one" style="left:${px(x + w)};top:${px(y)}">${chip}${info}</div>`)
   })
   $('zones').innerHTML = html.join(''); $('ptags').innerHTML = tags.join('')
+  for (const img of $('zones').querySelectorAll('.z>img')) img.src = s.zones[img.parentElement.dataset.id].picture.src
   for (const t of $('zones').querySelectorAll('.t')) fitLabel(t)
   $('guides').innerHTML = guides.map((g) => g.axis === 'x' ? `<div class="g" style="left:${px(g.at)};top:0;width:1px;height:100%"></div>` : `<div class="g" style="top:${px(g.at)};left:0;height:1px;width:100%"></div>`).join('')
   const one = sel.size === 1 && s.zones[[...sel][0]], sb = $('selbox')
@@ -476,6 +503,8 @@ function panel() {
   opts($('cpScreen'), Object.keys(doc.screens).filter((n) => n !== cur)); const cs = doc.screens[$('cpScreen').value]; opts($('cpZone'), cs ? Object.keys(cs.zones) : [])
   const k = sel.size === 1 ? [...sel][0] : null, z = k && s.zones[k]
   for (const e of $('zf').querySelectorAll('input,select,button')) e.disabled = !z && !(sel.size > 1 && e.tagName === 'BUTTON')
+  for (const id of ['zPicFit', 'zPicOp', 'zPicOff']) $(id).disabled = !z?.picture
+  setVal('zPicFit', z?.picture?.fit ?? 'cover'); setVal('zPicOp', Math.round((z?.picture?.op ?? 1) * 100))
   if (!z) { for (const id of ['zId', 'zLabel', 'zX', 'zY', 'zW', 'zH', 'zCards', 'zKind', 'zSn']) setVal(id, ''); $('zFull').checked = false; return }
   setVal('zId', k); setVal('zLabel', z.label || ''); ['zX', 'zY', 'zW', 'zH'].forEach((id, i) => setVal(id, Math.round(z.r[i]))); setVal('zCards', z.cards || ''); setVal('zFan', z.fan || 'row'); setVal('zKind', z.kind || ''); setVal('zCw', validCard(z.card) ? z.card[0] : ''); setVal('zCh', validCard(z.card) ? z.card[1] : ''); setVal('zS', Math.round((z.scale ?? 1) * 100)); setVal('zSn', Math.round((z.scale ?? 1) * 100)); $('zFull').checked = !!z.full; $('zFull').disabled = kindOf(z) !== 'pile'
 }
@@ -579,7 +608,7 @@ function duplicate() {
     for (const c of [k, ...descendants(s, k)]) { const z = s.zones[c]; zones[n + c.slice(k.length)] = { ...z, r: [z.r[0] + d, z.r[1] + d, z.r[2], z.r[3]] } }
   }
   if (!ns.size) return flash('Select a zone first')
-  commit({ ...s, zones }); sel = ns; render()
+  commit({ ...s, zones }, ns)
 }
 function remove() {
   const s = S(), gone = new Set(tops().flatMap((k) => [k, ...descendants(s, k)]))
@@ -593,9 +622,32 @@ function reorder(d) {
 }
 function nudge(dx, dy) { let s = S(); for (const k of tops()) if (!s.zones[k].locked) s = moveZone(s, k, dx, dy); commit(s) }
 function editZone(f) { const k = [...sel][0], s = S(); if (sel.size !== 1 || !s.zones[k]) return; const z = { ...s.zones[k] }; f(z); commit({ ...s, zones: { ...s.zones, [k]: z } }) }
+function editPicture(f) {
+  const k = [...sel][0], s = S()
+  if (sel.size !== 1 || !s.zones[k]) return
+  const z = { ...s.zones[k] }, picture = f(z.picture)
+  if (picture) z.picture = picture; else delete z.picture
+  setDoc({ screens: { ...doc.screens, [cur]: { ...s, zones: { ...s.zones, [k]: z } } } })
+}
+function pickPicture(file) {
+  if (!file.type.startsWith('image/')) return flash('Choose an image file')
+  if (file.size > PIC_LIMIT * 3 / 4) return flash(PIC_LIMIT_MSG)
+  const screen = cur, k = [...sel][0], zone = S().zones[k], r = new FileReader()
+  r.onload = () => {
+    if (screen === cur && sel.has(k) && S().zones[k] === zone) editPicture((p) => ({ op: 1, fit: 'cover', ...p, src: r.result }))
+  }
+  r.onerror = () => flash('Could not read the picture')
+  r.readAsDataURL(file)
+}
 function setBg(src) { ui.bg[cur] = src ? { src, op: ui.bg[cur]?.op ?? 0.5 } : undefined; if (!src) delete ui.bg[cur]; store(KEY + '-bg', JSON.stringify(ui.bg)); render() }
 function importText(t) {
-  try { const d = normalizeDoc(JSON.parse(t)); sel = new Set(); if (!d.screens[cur]) cur = Object.keys(d.screens)[0]; setDoc(d); flash('Loaded'); return true } catch (err) { flash('Not a layout: ' + err.message); return false }
+  try {
+    const d = normalizeDoc(JSON.parse(t))
+    flash('Loaded')
+    if (setDoc(d, false, new Set())) return true
+  } catch (err) { flash('Not a layout: ' + err.message) }
+  $('jsonMsg').textContent = $('msg').textContent; $('jsonMsg').hidden = false
+  return false
 }
 const readFile = (f) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); if (f.type.startsWith('image/')) r.readAsDataURL(f); else r.readAsText(f) })
 
@@ -620,7 +672,7 @@ $('pS').oninput = () => { pileSnap ??= snapDoc(); const s = S(), f = $('pS').val
 $('pS').onchange = () => { const sn = pileSnap ?? snapDoc(); pileSnap = null; if (sn !== snapDoc()) { hist.push(sn); fut = []; changed() } render() }
 for (const [id, i] of [['pW', 0], ['pH', 1]]) $(id).onchange = () => { const v = Number($(id).value), s = S(); if (v > 0) { const p = [...pileSize(s)]; p[i] = v; commit({ ...s, pile: p }) } }
 $('cpScreen').onchange = () => render()
-$('cpGo').onclick = () => { const f = doc.screens[$('cpScreen').value], r = f && copyZones(f, S(), $('cpZone').value); if (!r?.id) return flash('Pick a screen and a zone'); sel = new Set([r.id]); commit(r.screen) }
+$('cpGo').onclick = () => { const f = doc.screens[$('cpScreen').value], r = f && copyZones(f, S(), $('cpZone').value); if (!r?.id) return flash('Pick a screen and a zone'); commit(r.screen, new Set([r.id])) }
 $('zKind').onchange = () => editZone((z) => { const v = $('zKind').value; if (v) z.kind = v; else delete z.kind; if (kindOf(z) !== 'pile') delete z.full })
 $('zFull').onchange = () => editZone((z) => { if ($('zFull').checked) z.full = true; else delete z.full })
 $('keep').onchange = () => (ui.keep = $('keep').checked)
@@ -641,8 +693,13 @@ $('zCc').onclick = () => zCard(null)
 $('takeOut').onclick = () => { const r = takeOut(S(), tops()); if (!r.ids.length) return flash('Select a pile inside a consolidated box'); sel = new Set(r.ids); commit(r.screen) }
 $('zFan').onchange = () => editZone((z) => (z.fan = $('zFan').value))
 for (const [id, i] of [['zX', 0], ['zY', 1], ['zW', 2], ['zH', 3]]) $(id).onchange = () => { const k = [...sel][0], s = S(), z = s.zones[k], v = Number($(id).value); if (!z || !isFinite(v)) return; const r = [...z.r]; r[i] = i > 1 ? Math.max(1, v) : v; commit(resizeZone(s, k, r, ui.keep)) }
-const mirror = (axis) => { const ids = tops(), to = $('mirTo').value.trim(); if (!ids.length) return; if (to && ids.length === 1) { if (idTaken(S(), to)) return flash(to + ' exists: pick a new id'); sel = new Set([to]); commit(mirrorZones(S(), ids, axis, [ids[0], to])) } else commit(mirrorZones(S(), ids, axis)) }
+const mirror = (axis) => { const ids = tops(), to = $('mirTo').value.trim(); if (!ids.length) return; if (to && ids.length === 1) { if (idTaken(S(), to)) return flash(to + ' exists: pick a new id'); commit(mirrorZones(S(), ids, axis, [ids[0], to]), new Set([to])) } else commit(mirrorZones(S(), ids, axis)) }
 $('flipV').onclick = () => mirror('v'); $('flipH').onclick = () => mirror('h')
+$('zPicFile').onchange = () => { const input = $('zPicFile'), f = input.files[0]; if (f) pickPicture(f); input.value = '' }
+$('zPicFit').onchange = () => editPicture((p) => p && { ...p, fit: $('zPicFit').value })
+$('zPicOp').oninput = () => { const img = $('zones').querySelector('.z.sel>img'); if (img) img.style.opacity = $('zPicOp').value / 100 }
+$('zPicOp').onchange = () => editPicture((p) => p && { ...p, op: $('zPicOp').value / 100 })
+$('zPicOff').onclick = () => editPicture(() => undefined)
 $('bgFile').onchange = async () => { const f = $('bgFile').files[0]; if (f) setBg(await readFile(f)) }
 $('bgUrl').onkeydown = (e) => { if (e.key === 'Enter' && $('bgUrl').value.trim()) setBg($('bgUrl').value.trim()) }
 $('bgOp').oninput = () => { if (ui.bg[cur]) { ui.bg[cur].op = $('bgOp').value / 100; store(KEY + '-bg', JSON.stringify(ui.bg)); render() } }
@@ -656,7 +713,7 @@ $('tree').addEventListener('click', (e) => {
 })
 function editZoneById(k, f) { const s = S(), z = { ...s.zones[k] }; if (z[f]) delete z[f]; else z[f] = true; commit({ ...s, zones: { ...s.zones, [k]: z } }) }
 $('warns').addEventListener('click', (e) => { const k = e.target.closest('[data-id]')?.dataset.id; if (k) { sel = new Set([k]); render() } })
-$('json').onclick = () => { $('txt').value = JSON.stringify(doc, null, 1); $('dlg').style.display = 'flex' }
+$('json').onclick = () => { $('txt').value = JSON.stringify(doc, null, 1); $('jsonMsg').hidden = true; $('dlg').style.display = 'flex' }
 const rAsk = (v) => { $('rdlg').style.display = v ? 'flex' : 'none'; if (v) $('rNo').focus() }
 $('reset').onclick = () => rAsk(true); $('rNo').onclick = () => rAsk(false); $('rGo').onclick = () => { rAsk(false); api.reset() }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('rdlg').style.display === 'flex') { e.stopImmediatePropagation(); e.preventDefault(); rAsk(false) } }, true)
@@ -666,7 +723,12 @@ $('dl').onclick = () => { const a = document.createElement('a'); a.href = URL.cr
 $('loadTxt').onclick = () => { if (importText($('txt').value)) $('dlg').style.display = 'none' }
 $('file').onchange = async () => { const f = $('file').files[0]; if (f && importText(await readFile(f))) $('dlg').style.display = 'none' }
 document.addEventListener('dragover', (e) => e.preventDefault())
-document.addEventListener('drop', async (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return; const t = await readFile(f); if (f.type.startsWith('image/')) setBg(t); else importText(t) })
+document.addEventListener('drop', async (e) => {
+  e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return
+  const image = f.type.startsWith('image/')
+  if (image && sel.size === 1 && sel.has(e.target.closest('.z')?.dataset.id)) return pickPicture(f)
+  const t = await readFile(f); if (image) setBg(t); else importText(t)
+})
 const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox'
 document.addEventListener('paste', (e) => { if (typing(e)) return; const t = e.clipboardData.getData('text'); if (/"(zones|screens)"/.test(t)) importText(t) })
 document.addEventListener('keydown', (e) => {
@@ -683,7 +745,7 @@ document.addEventListener('keydown', (e) => {
 window.addEventListener('resize', () => { fitCache.clear(); render() })
 
 const api = {
-  load(d) { const n = normalizeDoc(d); sel = new Set(); if (!n.screens[cur]) cur = Object.keys(n.screens)[0]; setDoc(n) },
+  load(d) { if (!setDoc(normalizeDoc(d), false, new Set())) throw new Error(PIC_LIMIT_MSG) },
   reset() {
     doc = normalizeDoc(JSON.parse(DOC0)); hist = []; fut = []; sel = new Set(); cur = Object.keys(doc.screens)[0]; ui.zoom = 1; ui.bg = JSON.parse(BG0); fitCache.clear()
     changed(); try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + '-bg') } catch {}
@@ -694,8 +756,17 @@ const api = {
   zoom(z, x, y) { if (z !== undefined) zoomAt(z, x, y); return ui.zoom },
 }
 window.layoutEditor = api
-try { doc = normalizeDoc(window.LAYOUT_EDITOR_INIT ?? JSON.parse(store(KEY) || 'null')) } catch { doc = normalizeDoc(null) }
-DOC0 = JSON.stringify(normalizeDoc(window.LAYOUT_EDITOR_INIT ?? null))
+let start = normalizeDoc(window.LAYOUT_EDITOR_INIT ?? null)
+for (const [name, s] of Object.entries(start.screens)) for (const [id, z] of Object.entries(s.zones)) {
+  const p = normalizePicture(window.LAYOUT_EDITOR_ZONE_BG_INIT?.[name]?.[id])
+  if (p && !z.picture) z.picture = p
+}
+if (!picturesFit(start)) start = normalizeDoc(null)
+DOC0 = JSON.stringify(start)
+doc = start
+if (window.LAYOUT_EDITOR_INIT == null) {
+  try { const saved = normalizeDoc(JSON.parse(store(KEY) || 'null')); if (picturesFit(saved)) doc = saved } catch {}
+}
 cur = Object.keys(doc.screens)[0]
 render()
 </script>
