@@ -16,7 +16,7 @@ Pull this component and use it where it is: a game never edits or copies its `ki
 7. Install the runner from WSL with `RUNNER_REPO`, `RUNNER_LABEL` (the config's `runnerLabel`) and a fresh `RUNNER_TOKEN` (valid one hour) through `install-wsl.sh`; it exits 2 on a missing or malformed token.
 8. Never add `pull_request_target` or repository secrets; the full gate refuses a PR whose head is outside the repository.
 9. Watch a long run with one background `watch-run` command, not a foreground wait.
-10. For a release gate, dispatch `full-gate.yml` on main with only `ref`. Download `full-gate-receipt-<sha7>` from the run’s **Artifacts** after the lanes finish.
+10. For a release gate, dispatch `full-gate.yml` on main with only `ref`. Download `full-gate-receipt-<sha7>` from the run’s **Artifacts** after the lanes finish. A `gate.before` step that reads `PR` or `SHA` needs `"if": "inputs.pr != '' && inputs.ref == ''"` (as `examples/stcc.json`), or a release run fails on it; a replaced `prepare` runs only for a PR, and a release run uses the kit's `full-gate.mjs prepare`, so the game keeps `.github/scripts/full-gate.mjs`. Re-render the workflows after pulling: every step gets an `id` for the receipt.
 
 **Common mistakes:**
 - Editing a workflow by hand: the next render overwrites it and `--check` fails.
