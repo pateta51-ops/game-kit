@@ -293,3 +293,10 @@ it("executes the README support recipe", () => {
   run(() => grid, {}, { log: (...args: unknown[]) => results.push(args) });
   expect(results).toEqual([["sample", 4]]);
 });
+
+it("refuses bounds that are not whole cells", () => {
+  expect(() => grid.createGrid({ x: 0, y: 0, width: 2.5, height: 1 })).toThrow(RangeError);
+  expect(() => grid.createGrid({ x: 0.5, y: 0, width: 2, height: 1 })).toThrow(RangeError);
+  expect(() => grid.createGrid({ x: 0, y: 0, width: 0, height: 1 })).toThrow(RangeError);
+  expect(grid.createGrid({ x: -2, y: 0, width: 2, height: 1 }).bounds).toEqual({ x: -2, y: 0, width: 2, height: 1 });
+});

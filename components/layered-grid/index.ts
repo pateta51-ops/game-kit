@@ -21,6 +21,8 @@ const rotations = [0, 90, 180, 270];
 const key = ({ x, y }: Cell) => `${x},${y}`;
 
 export function createGrid<P = never>(bounds?: Rect): Grid<P> {
+  if (bounds && (![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isSafeInteger) || bounds.width < 1 || bounds.height < 1))
+    throw new RangeError("Expected bounds of whole cells");
   return bounds ? { pieces: [], bounds } : { pieces: [] };
 }
 
