@@ -178,7 +178,7 @@ export function GlossaryText({ text, once, cards, onCard, ...options }: TextOpti
     } else if (openCard === undefined) {
       rendered.push(<Fragment key={i}>{part.name}</Fragment>);
     } else {
-      rendered.push(<span key={i} className="kit-glo-link" {...linkProps((el) => openCard(part.id, anchorOf(el)))} data-card-link={part.id}>{part.name}</span>);
+      rendered.push(<span key={i} className="kit-glo-link" {...linkProps((el) => openCard(part.id, anchorOf(el), el))} data-card-link={part.id}>{part.name}</span>);
     }
   }
   return <>{rendered}</>;

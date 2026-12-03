@@ -4,7 +4,7 @@ import type { LookupAnchor } from './lookupStore.ts';
 
 /** Draws an icon code; `entry` is the one that explains it, if any. Without it the entry's term (or the code) stands in. */
 export type RenderIcon = (code: string, entry: GlossaryEntry | undefined) => ReactNode;
-export type OnCard = (id: string, anchor: LookupAnchor) => void;
+export type OnCard = (id: string, anchor: LookupAnchor, el: Element) => void;
 export interface Ctx {
   index: GlossaryIndex;
   renderIcon?: RenderIcon;
