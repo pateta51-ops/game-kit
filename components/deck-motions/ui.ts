@@ -240,6 +240,7 @@ export const riffle = (deck: HTMLElement, speed = 1, o: DeckMotionOpts = {}): Pr
   startRiffle(deck, sum(o.durations ?? RIFFLE_PHASES_MS) * speed, o)?.done ?? Promise.resolve();
 
 function startRiffle(deck: HTMLElement, duration: number, o: DeckMotionOpts, shake?: RiffleVerbOpts['shake']) {
+  const cards = riffleCardCount(o);
   const running = riffling.get(deck);
   if (running !== undefined) return running;
   if (!(duration > 0) || reduced()) return undefined;
@@ -261,7 +262,7 @@ function startRiffle(deck: HTMLElement, duration: number, o: DeckMotionOpts, sha
     const d = o.durations ?? RIFFLE_PHASES_MS;
     const pile = deck.getAttribute('data-pile') ?? '';
     const back = o.back;
-    const opts = { speed: sum(d) / duration, cards: o.cards, drops: o.drops, orientation: o.orientation, durations: d.map((ms) => ms / 1000) };
+    const opts = { speed: sum(d) / duration, cards, drops: o.drops, orientation: o.orientation, durations: d.map((ms) => ms / 1000) };
     const m = o.view === 'side'
       ? riffleSide(deck, { ...opts, ...(back ? { back: (top: HTMLElement) => back(pile, top.getBoundingClientRect()) } : {}) })
       : riffleTop(deck, { ...opts, ...(o.topBack ? { back: o.topBack } : {}) });
@@ -294,5 +295,7 @@ export function registerRiffle<C>(verbs: Pick<VerbRegistry<C>, 'register'>, opts
 }
 
 /** Shuffle the named piles the screen draws, resolving when they have settled. */
-export const shuffleDecks = (piles: readonly string[], speed = 1, o: DeckMotionOpts = {}): Promise<void> =>
-  Promise.all([...new Set(piles)].flatMap((p) => { const at = pileElement(p); return at === null ? [] : [riffle(at, speed, o)]; })).then(() => undefined);
+export const shuffleDecks = (piles: readonly string[], speed = 1, o: DeckMotionOpts = {}): Promise<void> => {
+  if (o.drops) riffleCardCount(o);
+  return Promise.all([...new Set(piles)].flatMap((p) => { const at = pileElement(p); return at === null ? [] : [riffle(at, speed, o)]; })).then(() => undefined);
+};

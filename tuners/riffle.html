@@ -1246,6 +1246,7 @@ var DM = (() => {
   }
   var riffle = (deck, speed = 1, o = {}) => startRiffle(deck, sum(o.durations ?? RIFFLE_PHASES_MS) * speed, o)?.done ?? Promise.resolve();
   function startRiffle(deck, duration, o, shake) {
+    const cards = riffleCardCount(o);
     const running = riffling.get(deck);
     if (running !== void 0) return running;
     if (!(duration > 0) || reduced()) return void 0;
@@ -1269,7 +1270,7 @@ var DM = (() => {
       const d = o.durations ?? RIFFLE_PHASES_MS;
       const pile = deck.getAttribute("data-pile") ?? "";
       const back = o.back;
-      const opts = { speed: sum(d) / duration, cards: o.cards, drops: o.drops, orientation: o.orientation, durations: d.map((ms) => ms / 1e3) };
+      const opts = { speed: sum(d) / duration, cards, drops: o.drops, orientation: o.orientation, durations: d.map((ms) => ms / 1e3) };
       const m = o.view === "side" ? riffleSide(deck, { ...opts, ...back ? { back: (top) => back(pile, top.getBoundingClientRect()) } : {} }) : riffleTop(deck, { ...opts, ...o.topBack ? { back: o.topBack } : {} });
       if (!m.finish) return void 0;
       ended = m.done;
@@ -1295,10 +1296,13 @@ var DM = (() => {
       return startRiffle(deck, call.step["natural"] === true ? sum(opts.durations ?? RIFFLE_PHASES_MS) : call.dur, opts, call.step["shake"] ?? opts.shake)?.finish;
     });
   }
-  var shuffleDecks = (piles, speed = 1, o = {}) => Promise.all([...new Set(piles)].flatMap((p) => {
-    const at = pileElement(p);
-    return at === null ? [] : [riffle(at, speed, o)];
-  })).then(() => void 0);
+  var shuffleDecks = (piles, speed = 1, o = {}) => {
+    if (o.drops) riffleCardCount(o);
+    return Promise.all([...new Set(piles)].flatMap((p) => {
+      const at = pileElement(p);
+      return at === null ? [] : [riffle(at, speed, o)];
+    })).then(() => void 0);
+  };
   return __toCommonJS(ui_exports);
 })();
 

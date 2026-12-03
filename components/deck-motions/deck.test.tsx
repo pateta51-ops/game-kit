@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMotionPlayer, createVerbs } from '../motion-frame/player.ts';
-import { dealFrom, finishDeckMotions, registerRiffle, riffle, riffleSide, riffleTop, type RiffleVerbOpts } from './ui.ts';
+import { dealFrom, finishDeckMotions, registerRiffle, riffle, riffleSide, riffleTop, shuffleDecks, type RiffleVerbOpts } from './ui.ts';
 
 const rect = { left: 0, top: 0, width: 10, height: 14 } as DOMRect;
 const made: { frames: Keyframe[]; opts: KeyframeAnimationOptions }[] = [];
@@ -378,8 +378,31 @@ describe('deck-motions DOM', () => {
     expect(cards.map(card => card.hand)).toEqual(drops);
     const stacks = [0, 1].map(hand => cards.filter(card => card.hand === hand).sort((a, b) => a.height - b.height));
     expect(stacks.map(stack => stack.map(card => card.index))).toEqual([[0, 1, 3, 6, 8, 11], [2, 4, 5, 7, 9, 10]]);
-    for (const stack of stacks) expect(new Set(stack.map(card => card.height)).size).toBe(stack.length);
+    for (const [hand, stack] of stacks.entries()) {
+      // At the split the first strip rises by one pitch per level, plus the right half's bent inner edge.
+      const pitch = view === 'side' ? rect.height / 132 * 1.2
+        : rect.width * (0.092 / (drops.length - 1) + hand * 0.49 * 0.1 / drops.length * Math.cos(14 * Math.PI / 180));
+      stack.forEach((card, level) => expect(card.height - stack[0]!.height).toBeCloseTo(level * pitch, 8));
+    }
     finishDeckMotions();
+  });
+  it('K840: changing the cut keeps each top-view card on its seeded release beat', () => {
+    setup();
+    fakeCanvas();
+    const deck = document.querySelector<HTMLElement>('[data-pile=deck]')!;
+    const releases = (drops?: readonly (0 | 1)[]) => {
+      const faces: HTMLCanvasElement[] = [];
+      void riffle(deck, 1, { cards: 6, drops, topBack: (ctx, _w, _h, i) => { faces[i] = ctx.canvas; } });
+      const flat = Array.from({ length: 24 }, (_, i) => {
+        drawn.length = 0;
+        frame(400 + i * 35);
+        // A released card lies flat and draws as one quad.
+        return faces.map(face => drawn.filter(([source]) => source === face).length === 1);
+      });
+      finishDeckMotions();
+      return flat;
+    };
+    expect(releases([1, 1, 1, 1, 0, 1])).toEqual(releases());
   });
   it.each([{ render: riffleTop }, { render: riffleSide }])('K840: $render.name refuses invalid drops before hiding the pile', ({ render }) => {
     setup();
@@ -396,6 +419,13 @@ describe('deck-motions DOM', () => {
     expect(() => dealFrom([{ id: 'a', dir: 'in', pile: 'deck', at: slot }], options)).toThrow(/drops.*both halves/i);
     expect(() => registerRiffle(createVerbs(), options)).toThrow(/drops.*both halves/i);
     expect(made).toHaveLength(0);
+  });
+  it('K840: refuses an invalid cut even when the riffle is skipped', () => {
+    setup();
+    const deck = document.querySelector<HTMLElement>('[data-pile=deck]')!;
+    const options = { drops: [0] as const };
+    expect(() => riffle(deck, 0, options)).toThrow(/drops.*both halves/i);
+    expect(() => shuffleDecks([], 1, options)).toThrow(/drops.*both halves/i);
   });
   it('K840: dealFrom passes drops to shuffleDecks and keeps custom riffle timing', async () => {
     vi.useFakeTimers();
