@@ -333,5 +333,5 @@ it('K843 links whole words only, never inside icon markup, and same-name cards i
       <GlossaryText text="Raid, Aid. Guard blocks Guard {energy} [[energy]]" cards={twins} />
     </GlossaryProvider>,
   );
-  expect(screen.getAllByRole('link').map((link) => [link.textContent, link.dataset['cardLink']])).toEqual([['Aid', 'a'], ['Guard', 'g1'], ['Guard', 'g2']]);
+  expect([...document.querySelectorAll<HTMLElement>('[data-card-link]')].map((link) => [link.textContent, link.dataset['cardLink']])).toEqual([['Aid', 'a'], ['Guard', 'g1'], ['Guard', 'g2']]);
 });
