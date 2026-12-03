@@ -8,7 +8,8 @@ export const phase = (time: number, length: number): number => length > 0 ? Math
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 const active = new WeakMap<HTMLElement, () => void>();
 export interface PileMotion { done: Promise<void>; finish?: () => void }
-export type PileSetup = (layer: HTMLElement, rect: DOMRect, top: HTMLElement) => (time: number) => void;
+/** A draw may return false while it still needs to paint its final pose. */
+export type PileSetup = (layer: HTMLElement, rect: DOMRect, top: HTMLElement) => (time: number) => void | boolean;
 export function animatePile(deck: HTMLElement, { speed, durations, tag = 'div', trackPosition = true }: { speed: number; durations: readonly number[]; tag?: string; trackPosition?: boolean }, setup: PileSetup): PileMotion {
   active.get(deck)?.();
   const top = (deck.lastElementChild as HTMLElement | null) ?? deck;
@@ -42,14 +43,22 @@ export function animatePile(deck: HTMLElement, { speed, durations, tag = 'div', 
     resolve();
   };
   let positioned = false;
+  let needsLastFrame = false;
   function invalidatePosition() {
     positioned = false;
   }
   function tick(now: number) {
     const elapsed = (now - start) * speed / 1e3;
     const current = trackPosition || !positioned ? top.getBoundingClientRect() : rect;
-    if (elapsed >= total || !deck.isConnected || current.width !== rect.width || current.height !== rect.height) {
+    if (!deck.isConnected || current.width !== rect.width || current.height !== rect.height) {
       finish();
+      return;
+    }
+    if (elapsed >= total) {
+      if (needsLastFrame) {
+        draw(total);
+        frame = view.requestAnimationFrame(finish);
+      } else finish();
       return;
     }
     if (trackPosition || !positioned) {
@@ -57,7 +66,7 @@ export function animatePile(deck: HTMLElement, { speed, durations, tag = 'div', 
       layer.style.top = `${String(current.top + current.height / 2)}px`;
       positioned = true;
     }
-    draw(elapsed);
+    needsLastFrame = draw(elapsed) === false;
     frame = view.requestAnimationFrame(tick);
   }
   const start = view.performance.now();

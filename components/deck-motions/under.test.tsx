@@ -74,6 +74,7 @@ it('plays every phase from the second withdrawal when the first settle runs late
     return { settle() {
       lands.push(Date.now());
       if (lands.length === 1) return new Promise<void>(r => window.setTimeout(r, 600));
+      return undefined;
     } };
   } });
   await vi.runAllTimersAsync();

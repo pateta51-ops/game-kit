@@ -5,22 +5,27 @@ interface Lift {
   end?(): void;
 }
 export type LiftPile = (pile: HTMLElement, speed: number) => Lift | undefined;
-export interface Side { el: HTMLElement; frames: Keyframe[] }
+export interface Side { el: HTMLElement; make: () => HTMLElement; frames: Keyframe[] }
 
 const px = (n: number) => `${String(n)}px`;
 
-/** Keep both faces in the pile's stacking context, in viewport pixels even on a scaled table. */
-export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Side[], speed: number, startedAt: number, lift?: LiftPile, previous?: Promise<void>) {
-  const carrier = document.createElement('div');
-  carrier.setAttribute('aria-hidden', 'true');
-  carrier.dataset['motionUnder'] = '';
-  Object.assign(carrier.style, { position: 'fixed', left: '0', top: '0', width: px(to.width), height: px(to.height),
-    pointerEvents: 'none', visibility: 'hidden', transformOrigin: '0 0' });
+/** Place a viewport-sized card beneath the pile, including on a scaled table. */
+function besidePile(carrier: HTMLElement, pile: HTMLElement, to: DOMRect) {
+  Object.assign(carrier.style, { left: '0', top: '0' });
   pile.before(carrier);
   const space = carrier.getBoundingClientRect();
   const sx = space.width / to.width || 1;
   const sy = space.height / to.height || 1;
   Object.assign(carrier.style, { left: px((to.left - space.left) / sx), top: px((to.top - space.top) / sy), scale: `${String(1 / sx)} ${String(1 / sy)}` });
+}
+
+export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Side[], speed: number, startedAt: number, lift?: LiftPile, previous?: Promise<void>) {
+  const carrier = document.createElement('div');
+  carrier.setAttribute('aria-hidden', 'true');
+  carrier.dataset['motionUnder'] = '';
+  Object.assign(carrier.style, { position: 'fixed', left: px(to.left), top: px(to.top), width: px(to.width), height: px(to.height),
+    pointerEvents: 'none', visibility: 'hidden', transformOrigin: '0 0' });
+  document.body.append(carrier);
   for (const { el, frames } of sides) {
     Object.assign(el.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', margin: '0', zIndex: 'auto',
       transform: frames[0]!.transform, opacity: frames[0]!.opacity ?? '1' });
@@ -31,6 +36,7 @@ export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Sid
   const left = Math.min(deck.left, to.left);
   const right = Math.max(deck.right, to.right);
   const overlaps = card.left < right && card.right > left && card.top < Math.max(deck.bottom, to.bottom) && card.bottom > Math.min(deck.top, to.top);
+  if (overlaps) besidePile(carrier, pile, to);
   const clearance = card.left - left <= right - card.right ? left - card.right : right - card.left;
   const clear = `translateX(${px(clearance)})`;
   const flightMs = t.ms - (UNDER_LIFT_MS + UNDER_SETTLE_MS) * speed;
@@ -43,6 +49,8 @@ export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Sid
   let settled = false;
   let stopped = false;
   let settling: Promise<void> | undefined;
+  let outside: HTMLElement | undefined;
+  let phaseStart = startedAt + t.delay;
   const animations: Animation[] = [];
   const timers: number[] = [];
   let resolve!: () => void;
@@ -54,7 +62,7 @@ export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Sid
       if (stopped) return;
       try { f(); } catch (error) { fail(error); }
     };
-    const wait = startedAt + t.delay + offset - performance.now();
+    const wait = phaseStart + offset - performance.now();
     if (wait > 0) timers.push(window.setTimeout(run, wait));
     else run();
   };
@@ -79,27 +87,51 @@ export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Sid
     } catch (error) { reject(error); }
     animations.forEach((a) => a.cancel());
     carrier.remove();
+    outside?.remove();
     resolve();
   }
   const start = () => {
     if (stopped) return;
+    if (previous) phaseStart = Math.max(phaseStart, performance.now());
     carrier.style.visibility = 'visible';
-    carrier.style.zIndex = String(depth + 1);
+    carrier.style.zIndex = overlaps ? String(depth + 1) : '1000';
     // A static pile needs a positioned layer too. Cancelling restores the game's CSS on exit.
     const layer = { position: style.position === 'static' || !style.position ? 'relative' : style.position, zIndex: depth };
     animations.push(pile.animate([layer, layer], { duration: t.ms, fill: 'both' }));
     if (withdraw) travel(carrier, [{ transform: 'none' }, { transform: clear }], withdraw);
     at(withdraw, () => {
       if (withdraw) animations.at(-1)!.finish();
-      carrier.style.zIndex = String(depth - 1);
+      if (overlaps) carrier.style.zIndex = String(depth - 1);
       raised = lift?.(pile, speed);
     });
     at(insert, () => {
+      if (!overlaps) {
+        // Complementary clips let the exposed edge cross a clipping ancestor while the pile paints over the overlap.
+        const r = pile.getBoundingClientRect();
+        const x = px(r.left - to.left), y = px(r.top - to.top), endX = px(r.right - to.left), endY = px(r.bottom - to.top);
+        const hole = `${x} ${y}, ${endX} ${y}, ${endX} ${endY}, ${x} ${endY}, ${x} ${y}`;
+        outside = carrier.cloneNode(false) as HTMLElement;
+        outside.style.clipPath = `polygon(evenodd, -200vmax -200vmax, 200vmax -200vmax, 200vmax 200vmax, -200vmax 200vmax, -200vmax -200vmax, ${hole})`;
+        document.body.append(outside);
+        besidePile(carrier, pile, to);
+        carrier.style.zIndex = String(depth - 1);
+        carrier.style.clipPath = `polygon(${hole})`;
+        for (const { el, make, frames } of sides) {
+          const copy = make();
+          copy.removeAttribute('data-card-id');
+          copy.dataset['motionStandin'] = '';
+          copy.style.cssText = el.style.cssText;
+          outside.append(copy);
+          travel(copy, frames, land - insert);
+        }
+      }
       if (withdraw) travel(carrier, [{ transform: clear }, { transform: 'none' }], land - insert);
       for (const { el, frames } of sides) travel(el, frames, land - insert);
     });
     at(land, () => {
       for (const a of animations.slice(1)) a.finish();
+      outside?.remove();
+      carrier.style.clipPath = '';
       settle();
     });
     at(t.ms, () => { if (settling) void settling.then(finish, fail); else finish(); });

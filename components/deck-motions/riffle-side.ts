@@ -53,7 +53,9 @@ export function riffleSide(deck: HTMLElement, {
       return { card, slices: strips, index, jitter: seed / 4294967296 - 0.5 };
     });
     return (time) => {
-      const tilt = ease(phase(time, enter)) * (1 - ease(phase(time - enter - riffleTime - bridgeTime, exit)));
+      const out = phase(time - enter - riffleTime - bridgeTime, exit);
+      // Ease into a short flat hold at the end of the tilt-out.
+      const tilt = ease(phase(time, enter)) * (1 - ease(out + ease(2 * out - 1) / 16));
       const riffle = phase(time - enter, riffleTime);
       const bridge = phase(time - enter - riffleTime, bridgeTime);
       const camera = `${perspective} rotateX(${String(tilt * 79)}deg)`;
@@ -61,7 +63,7 @@ export function riffleSide(deck: HTMLElement, {
       const rotation = `${camera} rotateZ(${String(landscape ? 0 : (1 - tilt) * 90)}deg)`;
       const split = ease(riffle / 0.24);
       const square = ease((bridge - 0.7) / 0.22);
-      const tap = Math.sin(Math.PI * ease((bridge - 0.91) / 0.09));
+      const tap = bridge === 1 ? 0 : Math.sin(Math.PI * ease((bridge - 0.91) / 0.09));
       for (const { card, slices, index, jitter } of packetCards) {
         const rank = Math.floor(index / 2);
         const direction = index % 2 === 0 ? -1 : 1;
@@ -69,7 +71,7 @@ export function riffleSide(deck: HTMLElement, {
         const release = ease((riffle - releaseStart) / 0.17);
         const arch = ease(bridge / 0.29) * (1 - ease((bridge - 0.32 - 0.19 * index / count) / 0.23));
         const x = direction * split * mix(78, 22, release) * (1 - square) + 2 * tap;
-        const z = (mix(index, rank, split * (1 - release)) - (count - 1) * (1 - tilt)) * pitch;
+        const z = mix(index, rank, split * (1 - release)) * pitch * tilt;
         const curl = split * (1 - release) * (24 + rank * 0.65);
         const flutter = Math.sin(release * Math.PI * 2) * Math.sin(release * Math.PI) * (3 + 2 * jitter);
         card.style.transform = `${rotation} translate3d(${String(x * unit)}px, ${String((count - index - 1) * 0.17 * (1 - tilt) * unit)}px, ${String(z * unit)}px)`;
@@ -87,6 +89,7 @@ export function riffleSide(deck: HTMLElement, {
           left += sliceWidth * Math.cos(angle);
         }
       }
+      return bridge === 1 && tilt === 0;
     };
   });
 }

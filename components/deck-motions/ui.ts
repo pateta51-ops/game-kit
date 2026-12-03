@@ -166,21 +166,22 @@ export function dealFrom(given: readonly Move[], o: DeckMotionOpts & { shuffled?
     const start = `translate(${String(dx)}px, ${String(dy)}px) scale(${String(sx)}, ${String(sy)})${f0?.tilt ? ` rotate(${String(f0.tilt)}deg)` : ''}`;
     const end = rest ? `${REST} ${rest}` : REST;
     const sides: Side[] = [];
-    const stand = (el: HTMLElement) => {
+    const stand = (make: () => HTMLElement) => {
+      const el = make();
       el.removeAttribute('data-card-id');
       el.dataset['motionStandin'] = '';
       if (!under) lay(el, to);
-      return el;
+      return { el, make };
     };
-    const fly = (el: HTMLElement, frames: Keyframe[]) => {
-      if (under) { sides.push({ el, frames }); return; }
+    const fly = ({ el, make }: Pick<Side, 'el' | 'make'>, frames: Keyframe[]) => {
+      if (under) { sides.push({ el, make, frames }); return; }
       const a = el.animate(frames, { duration: t.ms, delay: t.delay, fill: 'both', easing: 'ease-in-out' });
       mine.push(a);
       ends.push(track(a, el));
     };
     if (move.faceDown) {
-      const back = stand((o.back ?? cardBack)(move.pile, from));
-      const card = stand(face(move.id, atEl));
+      const back = stand(() => (o.back ?? cardBack)(move.pile, from));
+      const card = stand(() => face(move.id, atEl));
       const [first, second] = move.dir === 'out' ? [back, card] : [card, back];
       const fr = flipFrames({ x: dx, y: dy, sx, sy, rot: f0?.tilt, rest: move.turn }, {
         lift: o.flipLift ?? (t.lift !== 1 ? t.lift : FLIP_LIFT), perspective: o.perspective, start: o.flipStart, end: o.flipEnd, axis: o.axis, direction: o.direction, vanish: t.vanish, liftCurve: o.liftCurve,
@@ -188,9 +189,9 @@ export function dealFrom(given: readonly Move[], o: DeckMotionOpts & { shuffled?
       fly(first, fr.first);
       fly(second, fr.second);
     } else {
-      const el = stand(face(move.id, atEl));
+      const card = stand(() => face(move.id, atEl));
       const mid = t.lift !== 1 ? [{ transform: `${end} scale(${String(t.lift)})`, offset: 0.5 }] : [];
-      fly(el, [{ transform: start, offset: 0 }, ...mid, { transform: end, offset: 1, ...(t.vanish ? { opacity: 0 } : {}) }]);
+      fly(card, [{ transform: start, offset: 0 }, ...mid, { transform: end, offset: 1, ...(t.vanish ? { opacity: 0 } : {}) }]);
     }
     if (under) {
       const u = underFlight(t, under, to, sides, speed, startedAt, o.lift, previous);
