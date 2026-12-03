@@ -323,7 +323,7 @@ describe('deck-motions DOM', () => {
       view: 'side', drops, durations: [450, 1350, 750, 450],
     });
     const translateZ = (el: HTMLElement) => Number(/translate3d\([^,]+, [^,]+, ([^)]+)px\)/.exec(el.style.transform)![1]);
-    for (const time of [774, 1200, 1590, 2025, 2999]) {
+    for (const time of [774, 1200, 1590, 2025, 2140, 2999]) {
       frame(time);
       const cards = [...layer()!.children].slice(1).map((group, index) => {
         const card = group.firstElementChild as HTMLElement;
@@ -335,7 +335,7 @@ describe('deck-motions DOM', () => {
         return { index, depth, paint: Number((group as HTMLElement).style.zIndex) };
       });
       const byEdge = [...cards].sort((a, b) => Math.abs(a.depth - b.depth) < 1e-10 ? a.index - b.index : a.depth - b.depth);
-      if (time === 774) expect(byEdge).not.toEqual(cards);
+      if (time === 1200) expect(byEdge).not.toEqual(cards);
       expect([...cards].sort((a, b) => a.paint - b.paint).map(c => c.index), `at ${String(time)} ms`).toEqual(byEdge.map(c => c.index));
     }
     finishDeckMotions();
