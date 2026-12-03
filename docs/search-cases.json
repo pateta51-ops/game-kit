@@ -908,5 +908,8 @@
   { "q": "row grows until icons trigger", "first": "discard-row" },
   { "q": "release ref check", "first": "ci-templates" },
   { "q": "full gate on tag", "first": "ci-templates" },
-  { "q": "check merged commit", "first": "ci-templates" }
+  { "q": "check merged commit", "first": "ci-templates" },
+  { "q": "riffle face per card", "first": "deck-motions" },
+  { "q": "riffle top different card each strip", "first": "deck-motions" },
+  { "q": "side riffle card pierces another", "first": "deck-motions" }
 ]

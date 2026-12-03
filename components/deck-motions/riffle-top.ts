@@ -282,10 +282,11 @@ function stripRenderer(canvas: HTMLCanvasElement, originX: number, originY: numb
     vertices[length++] = Math.abs(light);
   }
   return {
-    ...(textures.length > 1 && { selectCard(index: number) {
+    selectCard(index) {
+      if (textures.length === 1) return;
       if (length) this.flush();
       gl.bindTexture(gl.TEXTURE_2D, textures[index]!);
-    } }),
+    },
     clear() { gl.clear(gl.COLOR_BUFFER_BIT); },
     quad(x, y, dx, dy, vx, vy, u0, u1, left, right) {
       {

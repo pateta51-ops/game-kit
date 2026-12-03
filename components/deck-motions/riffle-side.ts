@@ -29,10 +29,9 @@ export function riffleSide(deck: HTMLElement, {
     const sliceWidth = 132 / segments;
     const count = Math.max(2, Math.round(cards));
     const plane = layer.ownerDocument.createElement('div');
-    const packet = layer.ownerDocument.createElement('div');
     const shadow = layer.ownerDocument.createElement('div');
-    layer.style.perspective = `${String(850 * unit)}px`;
-    plane.style.transformStyle = packet.style.transformStyle = 'preserve-3d';
+    const perspective = `perspective(${String(850 * unit)}px)`;
+    plane.style.transformStyle = 'preserve-3d';
     Object.assign(shadow.style, {
       position: 'absolute',
       width: `${String(290 * unit)}px`,
@@ -40,20 +39,26 @@ export function riffleSide(deck: HTMLElement, {
       translate: '-50% -50%',
       background: 'radial-gradient(ellipse, #070809be, transparent 69%)',
     });
-    plane.append(shadow, packet);
+    plane.append(shadow);
     layer.append(plane);
     let seed = 82;
     const packetCards = Array.from({ length: count }, (_, index) => {
       seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
-      const { card, strips } = makeSurface(packet, top, back, length, depth, segments);
+      // Each card projects its bend inside its own stacking context.
+      const group = layer.ownerDocument.createElement('div');
+      Object.assign(group.style, { position: 'absolute', zIndex: String(index) });
+      layer.append(group);
+      const { card, strips } = makeSurface(group, top, back, length, depth, segments);
+      card.style.transformStyle = 'preserve-3d';
       return { card, slices: strips, index, jitter: seed / 4294967296 - 0.5 };
     });
     return (time) => {
       const tilt = ease(phase(time, enter)) * (1 - ease(phase(time - enter - riffleTime - bridgeTime, exit)));
       const riffle = phase(time - enter, riffleTime);
       const bridge = phase(time - enter - riffleTime, bridgeTime);
-      plane.style.transform = `rotateX(${String(tilt * 79)}deg)`;
-      packet.style.transform = `rotateZ(${String(landscape ? 0 : (1 - tilt) * 90)}deg)`;
+      const camera = `${perspective} rotateX(${String(tilt * 79)}deg)`;
+      plane.style.transform = camera;
+      const rotation = `${camera} rotateZ(${String(landscape ? 0 : (1 - tilt) * 90)}deg)`;
       const split = ease(riffle / 0.24);
       const square = ease((bridge - 0.7) / 0.22);
       const tap = Math.sin(Math.PI * ease((bridge - 0.91) / 0.09));
@@ -67,8 +72,7 @@ export function riffleSide(deck: HTMLElement, {
         const z = mix(index, rank, split * (1 - release)) * pitch;
         const curl = split * (1 - release) * (24 + rank * 0.65);
         const flutter = Math.sin(release * Math.PI * 2) * Math.sin(release * Math.PI) * (3 + 2 * jitter);
-        card.style.transformStyle = 'preserve-3d';
-        card.style.transform = `translate3d(${String(x * unit)}px, ${String((count - index - 1) * 0.17 * (1 - tilt) * unit)}px, ${String(z * unit)}px)`;
+        card.style.transform = `${rotation} translate3d(${String(x * unit)}px, ${String((count - index - 1) * 0.17 * (1 - tilt) * unit)}px, ${String(z * unit)}px)`;
         const bend = (localX: number) => {
           const inner = 0.5 - direction * localX / 132;
           const crown = Math.max(0, 1 - ((x + localX) / (132 / 2 + 22)) ** 2);

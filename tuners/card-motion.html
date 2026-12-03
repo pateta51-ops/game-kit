@@ -598,10 +598,9 @@ var DECK = (() => {
       const sliceWidth = 132 / segments2;
       const count = Math.max(2, Math.round(cards));
       const plane = layer.ownerDocument.createElement("div");
-      const packet = layer.ownerDocument.createElement("div");
       const shadow = layer.ownerDocument.createElement("div");
-      layer.style.perspective = `${String(850 * unit)}px`;
-      plane.style.transformStyle = packet.style.transformStyle = "preserve-3d";
+      const perspective = `perspective(${String(850 * unit)}px)`;
+      plane.style.transformStyle = "preserve-3d";
       Object.assign(shadow.style, {
         position: "absolute",
         width: `${String(290 * unit)}px`,
@@ -609,20 +608,25 @@ var DECK = (() => {
         translate: "-50% -50%",
         background: "radial-gradient(ellipse, #070809be, transparent 69%)"
       });
-      plane.append(shadow, packet);
+      plane.append(shadow);
       layer.append(plane);
       let seed = 82;
       const packetCards = Array.from({ length: count }, (_, index) => {
         seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
-        const { card, strips } = makeSurface(packet, top, back, length, depth, segments2);
+        const group = layer.ownerDocument.createElement("div");
+        Object.assign(group.style, { position: "absolute", zIndex: String(index) });
+        layer.append(group);
+        const { card, strips } = makeSurface(group, top, back, length, depth, segments2);
+        card.style.transformStyle = "preserve-3d";
         return { card, slices: strips, index, jitter: seed / 4294967296 - 0.5 };
       });
       return (time) => {
         const tilt = ease(phase(time, enter)) * (1 - ease(phase(time - enter - riffleTime - bridgeTime, exit)));
         const riffle2 = phase(time - enter, riffleTime);
         const bridge = phase(time - enter - riffleTime, bridgeTime);
-        plane.style.transform = `rotateX(${String(tilt * 79)}deg)`;
-        packet.style.transform = `rotateZ(${String(landscape ? 0 : (1 - tilt) * 90)}deg)`;
+        const camera = `${perspective} rotateX(${String(tilt * 79)}deg)`;
+        plane.style.transform = camera;
+        const rotation = `${camera} rotateZ(${String(landscape ? 0 : (1 - tilt) * 90)}deg)`;
         const split = ease(riffle2 / 0.24);
         const square = ease((bridge - 0.7) / 0.22);
         const tap = Math.sin(Math.PI * ease((bridge - 0.91) / 0.09));
@@ -636,8 +640,7 @@ var DECK = (() => {
           const z = mix(index, rank, split * (1 - release)) * pitch;
           const curl = split * (1 - release) * (24 + rank * 0.65);
           const flutter = Math.sin(release * Math.PI * 2) * Math.sin(release * Math.PI) * (3 + 2 * jitter);
-          card.style.transformStyle = "preserve-3d";
-          card.style.transform = `translate3d(${String(x * unit)}px, ${String((count - index - 1) * 0.17 * (1 - tilt) * unit)}px, ${String(z * unit)}px)`;
+          card.style.transform = `${rotation} translate3d(${String(x * unit)}px, ${String((count - index - 1) * 0.17 * (1 - tilt) * unit)}px, ${String(z * unit)}px)`;
           const bend2 = (localX) => {
             const inner = 0.5 - direction * localX / 132;
             const crown = Math.max(0, 1 - ((x + localX) / (132 / 2 + 22)) ** 2);
@@ -657,6 +660,7 @@ var DECK = (() => {
   }
 
   // components/deck-motions/riffle-top.ts
+  var isBackList = (back) => Array.isArray(back);
   var segments = 10;
   function dealOrder(count) {
     let seed = 82;
@@ -703,10 +707,15 @@ var DECK = (() => {
       const pitch = unit * 0.092 / (count - 1);
       const document2 = layer.ownerDocument;
       const pad = 2;
-      const face = bitmap(document2, width + 2 * pad, height + 2 * pad, dpr, (paint) => {
-        paint.translate(pad, pad);
-        if (typeof back === "function") back(paint, width, height);
-        else paint.drawImage(back, 0, 0, width, height);
+      const perCard = isBackList(back) ? back.length > 0 : typeof back === "function" && back.length >= 4;
+      const faces = Array.from({ length: perCard ? count : 1 }, (_, index) => {
+        const source = isBackList(back) ? back[index % back.length] ?? drawNeutralBack : back;
+        return bitmap(document2, width + 2 * pad, height + 2 * pad, dpr, (paint) => {
+          paint.translate(pad, pad);
+          if (typeof source !== "function") paint.drawImage(source, 0, 0, width, height);
+          else if (perCard) source(paint, width, height, index);
+          else source(paint, width, height);
+        });
       });
       const shadows = [0, 1].map(() => {
         const el = document2.createElement("div");
@@ -754,7 +763,7 @@ var DECK = (() => {
       canvas.height = Math.round(overlayHeight * dpr);
       Object.assign(canvas.style, { position: "absolute", left: `${String(left)}px`, top: `${String(top)}px`, width: `${String(overlayWidth)}px`, height: `${String(overlayHeight)}px` });
       layer.append(canvas);
-      draw = stripRenderer(canvas, left - shiftX, top - shiftY, overlayWidth, overlayHeight, face, count * segments, width, height, pad);
+      draw = stripRenderer(canvas, left - shiftX, top - shiftY, overlayWidth, overlayHeight, faces, count * segments, width, height, pad);
       return frame;
       function frame(time) {
         draw.clear?.();
@@ -772,6 +781,7 @@ var DECK = (() => {
           shadows[hand].style.opacity = String(mix(0.93, 0.66, press * (1 - square)));
         }
         for (let index = 0; index < count; index++) {
+          draw.selectCard?.(index);
           const { hand, level, beat } = packet[index];
           const side = hand * 2 - 1;
           const fall = ease((drop - 0.04 - beat * 0.72) / 0.22);
@@ -850,9 +860,9 @@ var DECK = (() => {
   function shade(slope, lift) {
     return Math.max(-0.55, Math.min(0.39, slope * -0.58 + lift * 0.14));
   }
-  function stripRenderer(canvas, originX, originY, width, height, face, capacity, cardWidth, cardHeight, pad) {
+  function stripRenderer(canvas, originX, originY, width, height, faces, capacity, cardWidth, cardHeight, pad) {
     const gl = canvas.getContext("webgl2", { depth: false, antialias: true });
-    if (!gl) return canvasStrips(canvas, originX, originY, width, height, face, cardWidth, cardHeight, pad);
+    if (!gl) return canvasStrips(canvas, originX, originY, width, height, faces, cardWidth, cardHeight, pad);
     const program = gl.createProgram();
     function attach(type, source) {
       const shader = gl.createShader(type);
@@ -889,12 +899,16 @@ var DECK = (() => {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, face);
+    const textures = faces.map((face) => {
+      const texture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, face);
+      return texture;
+    });
     const stride = 8;
     const vertices = new Float32Array(capacity * 4 * stride);
     const indices = new Uint16Array(capacity * 6);
@@ -923,6 +937,14 @@ var DECK = (() => {
       vertices[length++] = Math.abs(light);
     }
     return {
+      selectCard(index) {
+        if (textures.length === 1) return;
+        if (length) this.flush();
+        gl.bindTexture(gl.TEXTURE_2D, textures[index]);
+      },
+      clear() {
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      },
       quad(x, y, dx, dy, vx, vy, u0, u1, left, right) {
         {
           const along = pad / ((u1 - u0) * cardWidth);
@@ -944,21 +966,23 @@ var DECK = (() => {
         vertex(x + dx + vx, y + dy + vy, u1, 1, right);
       },
       flush() {
-        gl.clear(gl.COLOR_BUFFER_BIT);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices, 0, length);
         gl.drawElements(gl.TRIANGLES, length / (4 * stride) * 6, gl.UNSIGNED_SHORT, 0);
         length = 0;
       }
     };
   }
-  function canvasStrips(canvas, originX, originY, width, height, face, cardWidth, cardHeight, pad) {
+  function canvasStrips(canvas, originX, originY, width, height, faces, cardWidth, cardHeight, pad) {
     const ctx = canvas.getContext("2d");
     const scaleX = canvas.width / width;
     const scaleY = canvas.height / height;
     const color = (light) => light < 0 ? `rgba(19,11,10,${String(-light)})` : `rgba(255,223,173,${String(light)})`;
+    let image = faces[0];
     return {
+      selectCard(index) {
+        image = faces[index] ?? faces[0];
+      },
       quad(x, y, dx, dy, vx, vy, u0, u1, left, right) {
-        const image = face;
         ctx.setTransform(
           dx * scaleX,
           dy * scaleY,

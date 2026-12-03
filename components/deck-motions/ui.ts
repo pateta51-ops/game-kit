@@ -3,7 +3,7 @@
 import type { VerbRegistry } from '../motion-frame/player.ts';
 import { FLIP_LIFT, RIFFLE_DECK_CARDS, RIFFLE_PHASES_MS, flipFrames, planDeal, type At, type DealPlan, type Move } from './plan.ts';
 import { riffleSide } from './riffle-side.ts';
-import { riffleTop, type TopBack } from './riffle-top.ts';
+import { riffleTop, type RiffleTopOpts } from './riffle-top.ts';
 
 export * from './plan.ts';
 export { drawNeutralBack, riffleTop, type RiffleTopOpts, type TopBack } from './riffle-top.ts';
@@ -26,8 +26,8 @@ export interface DeckMotionOpts {
   cards?: number;
   /** The four phases in ms at speed 1: split (tilt in), riffle, bridge, square (tilt out). Default RIFFLE_PHASES_MS (RIFFLE_MS in all). */
   durations?: readonly number[];
-  /** The top view's card back: a draw function or an image (default drawNeutralBack). The side view uses `back`, else a clone of the top card. */
-  topBack?: TopBack;
+  /** The top view accepts a shared back, an indexed painter or a cycling list. The side view uses `back`, else a clone of the top card. */
+  topBack?: RiffleTopOpts['back'];
   /** Turn-over axis: 'x' turns side to side (rotateY, default), 'y' top to bottom (rotateX). */
   axis?: 'x' | 'y';
   /** Turn-over direction: 1 front flip (default), -1 back flip (the opposite sign). */

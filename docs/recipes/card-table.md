@@ -15,7 +15,7 @@ Proof: a test that moves every card through every zone with `zoneProblems` clean
 - All of them read card-zones `ZoneView`s and show a hidden card as a back with no id in the DOM, so one part draws your hand and an opponent's.
 - Marks and taps come from prompt-host `useBoardPick`: pass the same `pick` to `CardHand` and `Pile`; a legal card is `data-mark="legal"`, a click calls `pick.tap(id)`. A prompt with `max > 1` toggles several.
 - Drag: one `useDragDrop` per table; the hand's cards and any element with `drag.sourceProps(id)` are sources, elements with `data-drop="<optionId>"` are targets. A drop answers as tap source then tap target, so one undo step. Draw `DragGhost` once.
-- Deck motions: `card-pile` draws `data-pile="<id>"`; `deck-motions` finds piles by it. The game diffs its old and new views and lists the `Move`s (deal, refill, cycle); the part flies the cards and riffles a shuffled deck.
+- Deck motions: `card-pile` draws `data-pile="<id>"`; `deck-motions` finds piles by it. The game diffs its old and new views and lists the `Move`s (deal, refill, cycle); the part flies the cards and riffles a shuffled deck. For a different face on each top-view card, supply an indexed painter or a list in `topBack`. The side view draws each bent card at one depth.
 - Every motion takes `speed`; 0 or prefers-reduced-motion is still. The game owns the layout of the zones and the look (`data-part` hooks, size tokens).
 
 ## Other table parts
