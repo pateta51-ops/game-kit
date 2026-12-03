@@ -902,5 +902,8 @@
   { "q": "card hover text panel", "first": "card-zoom" },
   { "q": "pin hover panel right click", "first": "none" },
   { "q": "pay by discarding row cards", "first": "discard-row" },
-  { "q": "row grows until icons trigger", "first": "discard-row" }
+  { "q": "row grows until icons trigger", "first": "discard-row" },
+  { "q": "release ref check", "first": "ci-templates" },
+  { "q": "full gate on tag", "first": "ci-templates" },
+  { "q": "check merged commit", "first": "ci-templates" }
 ]

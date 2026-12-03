@@ -1,8 +1,9 @@
 // CI templates: every placeholder is where the README says, nothing is hard-coded, and the rendered scripts parse.
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import YAML from 'yaml';
 
@@ -26,6 +27,95 @@ describe('placeholders', () => {
 
   it('names no repository, runner, login or machine path of a game', () => {
     for (const f of files) expect(read(f), f).not.toMatch(/jarl|stcc|earthborne|\/tmp\/[a-z]+-ci\b|C:\\|\/home\/[a-z]/i);
+  });
+});
+
+describe('K832 full gate prepare', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ci-release-'));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  function fixture() {
+    const root = mkdtempSync(join(dir, 'run-'));
+    const origin = join(root, 'origin');
+    const checkout = join(root, 'checkout');
+    const git = (cwd: string, ...args: string[]): string =>
+      execFileSync('git', ['-c', 'user.name=gate', '-c', 'user.email=gate@invalid', ...args], { cwd, encoding: 'utf8' }).trim();
+    git(root, 'init', '-q', '-b', 'main', origin);
+    git(origin, 'commit', '-q', '--allow-empty', '-m', 'release');
+    const sha = git(origin, 'rev-parse', 'HEAD');
+    git(origin, 'tag', '-a', 'v1', '-m', 'release');
+    git(origin, 'switch', '-qc', 'topic');
+    git(origin, 'commit', '-q', '--allow-empty', '-m', 'topic');
+    const head = git(origin, 'rev-parse', 'HEAD');
+    git(origin, 'update-ref', 'refs/pull/7/head', head);
+    git(origin, 'tag', 'off-main');
+    git(origin, 'switch', '-q', 'main');
+    git(origin, 'commit', '-q', '--allow-empty', '-m', 'main');
+    git(root, 'clone', '-q', '--depth=1', '--no-tags', pathToFileURL(origin).href, checkout);
+    const script = join(root, 'full-gate.mjs');
+    const stub = join(root, 'fetch.mjs');
+    const summary = join(root, 'summary');
+    const output = join(root, 'output');
+    writeFileSync(output, '');
+    writeFileSync(script, render('full-gate.mjs'));
+    writeFileSync(stub, `globalThis.fetch = url => {
+      if (url !== 'https://api.github.com/repos/acme/widget/pulls/7' || process.env.REF) throw Error('unexpected fetch');
+      return Response.json({head: {repo: {full_name: 'acme/widget'}, sha: process.env.SHA}});
+    };`);
+    const prepare = (env: Record<string, string>) => spawnSync(process.execPath, ['--import', pathToFileURL(stub).href, script, 'prepare'], {
+      cwd: checkout, encoding: 'utf8', env: { ...process.env, GITHUB_REPOSITORY: 'acme/widget', GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: output, PR: '', SHA: '', REF: '', ...env },
+    });
+    return { sha, head, summary, output, prepare, git: (...args: string[]) => git(checkout, ...args) };
+  }
+
+  it.each(['annotated tag', '40-hex commit'])('checks out the %s detached at the exact main ancestor', (kind) => {
+    const f = fixture();
+    const ref = kind === 'annotated tag' ? 'v1' : f.sha;
+    const r = f.prepare({ REF: ref });
+    expect(r.status, r.stderr).toBe(0);
+    const line = `Tested ${f.sha} = release ref ${ref}\n`;
+    expect(r.stdout).toBe(line);
+    expect(readFileSync(f.summary, 'utf8')).toBe(line);
+    expect(f.git('rev-parse', 'HEAD')).toBe(f.sha);
+    expect(f.git('branch', '--show-current')).toBe('');
+    expect(f.git('rev-parse', '--is-shallow-repository')).toBe('false');
+    expect(readFileSync(f.output, 'utf8')).toContain(`sha=${f.sha}\n`);
+  });
+
+  it('refuses a commit outside origin/main', () => {
+    const f = fixture();
+    const before = f.git('rev-parse', 'HEAD');
+    const r = f.prepare({ REF: f.head });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('not reachable from origin/main');
+    expect(f.git('rev-parse', 'HEAD')).toBe(before);
+  });
+
+  it.each([
+    ['both', { PR: '7', REF: 'v1' }, 'exactly one of pr or ref'],
+    ['neither', {}, 'exactly one of pr or ref'],
+    ['sha with ref', { SHA: 'a'.repeat(40), REF: 'v1' }, 'sha is only for a PR'],
+    ['leading dash', { REF: '--help' }, 'invalid release ref'],
+    ['branch', { REF: 'main' }, 'invalid release ref'],
+    ['revision expression', { REF: 'v1~0' }, 'invalid release ref'],
+  ] as const)('refuses %s', (why, env, message) => {
+    const f = fixture();
+    const r = f.prepare(why === 'both' ? { ...env, SHA: f.head } : env);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(message);
+  });
+
+  it('keeps the PR merge, stdout and summary byte-for-byte', () => {
+    const f = fixture();
+    f.git('fetch', '-q', '--unshallow', 'origin');
+    const main = f.git('rev-parse', 'origin/main');
+    const r = f.prepare({ PR: '7', SHA: f.head });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stderr).toBe('');
+    expect(readFileSync(f.output, 'utf8')).toBe('');
+    expect(f.git('show', '-s', '--format=%P')).toBe(`${main} ${f.head}`);
+    const line = `Tested ${f.git('rev-parse', '--short', 'HEAD')} = main ${f.git('rev-parse', '--short', main)} + PR #7 head ${f.head.slice(0, 7)}\n`;
+    expect(r.stdout).toBe(line);
+    expect(readFileSync(f.summary, 'utf8')).toBe(line);
   });
 });
 
@@ -96,7 +186,7 @@ describe('rendered files', () => {
       expect(wf(f).split('\n').slice(1).join('\n'), f).toBe(render(f).replaceAll('.github/scripts/', 'kit/ci-templates/').replaceAll('tools/architect/', 'kit/ci-templates/'));
     }
     expect(wf('full-gate.yml')).toContain('run: node kit/ci-templates/full-gate.mjs prepare');
-    expect((YAML.parse(wf('full-gate.yml')) as Record<string, unknown>)['run-name']).toBe('Full gate PR #${{ inputs.pr }} ${{ inputs.sha }}');
+    expect((YAML.parse(wf('full-gate.yml')) as Record<string, unknown>)['run-name']).toBe("Full gate ${{ inputs.ref && format('release ref {0}', inputs.ref) || format('PR #{0} {1}', inputs.pr, inputs.sha) }}");
     expect(go('--check').status).toBe(0);
     writeFileSync(join(root, '.github/workflows/ci.yml'), wf('ci.yml').replace('timeout-minutes: 15', 'timeout-minutes: 99'));
     const edited = go('--check');
@@ -156,10 +246,11 @@ describe('rendered files', () => {
     expect(ci.slice(0, ci.indexOf('jobs:'))).toBe(plainCi.slice(0, plainCi.indexOf('jobs:')));
     expect(gate()).toBe(
       plainGate
-        .replace('Full gate (check, e2e) on PR head merged with main', 'Full gate (check, sim, e2e)')
+        .replace("Full gate (check, e2e) on ${{ inputs.ref && 'release ref' || 'PR head merged with main' }}", 'Full gate (check, sim, e2e)')
         .replace('timeout-minutes: 30', 'timeout-minutes: 90')
         .replace('full-gate/.nvmrc\n', 'full-gate/.nvmrc\n          cache: npm\n')
-        .replace('      - run: npm run check\n', `${pyYaml}      - name: npm run check\n        run: npm run check\n        env:\n          P: python\n      - run: npm run sim\n`),
+        .replace('      - run: npm run check\n        id: check\n', `${pyYaml}        id: lane_actions_setup_python_v7\n      - name: npm run check\n        run: npm run check\n        env:\n          P: python\n        id: lane_npm_run_check\n      - run: npm run sim\n        id: lane_npm_run_sim\n`)
+        .replace('"check":"${{ steps.check.outcome }}"', ['lane_actions_setup_python_v7', 'lane_npm_run_check', 'lane_npm_run_sim'].map(id => `"${id}":"\${{ steps.${id}.outcome }}"`).join(',')),
     );
     const on = go({ push: false, prTypes: ['opened', 'edited'], pathsIgnore: ['bugs/**'] });
     expect(on).toContain('on:\n  pull_request:\n    types: [opened, edited]\n\nconcurrency:');
@@ -348,6 +439,16 @@ esac
     expect(run(ok, { GH_TOKEN: 'tok', REPO_SLUG: 'acme/widget' }, dir, read('watch-run.sh')).status).toBe(0);
   });
 
+  it('K832 keeps the full release summary in local and timestamped runner logs', () => {
+    if (!py()) return;
+    const line = `Tested ${'d'.repeat(40)} = release ref releases/${'a'.repeat(180)}`;
+    const log = join(dir, 'release.log');
+    writeFileSync(log, ['', '2026-01-02T03:04:05.123Z ', '2026-01-02T03:04:05.1234567Z '].map(stamp => stamp + line + '\n').join(''));
+    const r = spawnSync('python3', [join(here, 'gate-numbers.py'), log], { encoding: 'utf8' });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe((line + '\n').repeat(3));
+  });
+
   it('gate-numbers.py prints the count lines of a runner log and of a local log, plus any extra pattern (skipped without python3)', () => {
     if (!py()) return;
     const log = join(dir, 'gate.log');
@@ -389,6 +490,51 @@ describe('K190: what the four games need (examples/<game>.json renders their wor
     expect(spawnSync(process.execPath, ['kit/ci-templates/render.mjs', '--check'], { cwd: root }).status).toBe(0);
     return (f) => YAML.parse(readFileSync(join(root, '.github/workflows', f), 'utf8')) as Doc;
   };
+  it('K832 writes and uploads the configured lane outcomes after a release lane fails', () => {
+    const wf = mk('receipt', { repo: 'acme/widget', runnerLabel: 'widget', gate: { steps: [{ id: 'lint', run: 'npm run lint' }, 'npm test'] } })('full-gate.yml');
+    const inputs = (wf.on as { workflow_dispatch: { inputs: Record<string, { required: boolean }> } }).workflow_dispatch.inputs;
+    expect(inputs).toHaveProperty('ref');
+    for (const key of ['pr', 'sha', 'ref']) expect(inputs[key]?.required).toBe(false);
+    type Step = { id?: string; if?: string; run?: string; uses?: string; env?: Record<string, string>; with?: Record<string, string> };
+    const steps = wf.jobs.gate!.steps as Step[];
+    const [writer, upload] = steps.slice(-2) as [Step, Step];
+    expect(writer.if).toContain('always()');
+    expect(upload.if).toContain('always()');
+    expect(upload.uses).toMatch(/^actions\/upload-artifact@/);
+    expect(upload.with?.name).toBe('full-gate-receipt-${{ steps.prepare.outputs.sha7 }}');
+    const lanes = steps.slice(steps.findIndex(s => s.id === 'prepare') + 1, -2);
+    const failed = lanes.findIndex(s => s.id === 'lint');
+    expect(failed).toBeGreaterThanOrEqual(0);
+    const results = lanes.map((s, i) => ({ name: s.id, result: i < failed ? 'success' : i === failed ? 'failure' : 'skipped' }));
+    let laneEnv = writer.env!.LANES!;
+    for (const lane of results) laneEnv = laneEnv.replace(`\${{ steps.${String(lane.name)}.outcome }}`, lane.result);
+    const runDir = mkdtempSync(join(dir, 'artifact-'));
+    const sha = 'a'.repeat(40);
+    const startedAt = '2026-01-01T00:00:00.000Z';
+    const runUrl = 'https://github.com/acme/widget/actions/runs/7';
+    const r = spawnSync(process.execPath, ['-e', writer.run!], { cwd: runDir, encoding: 'utf8', env: {
+      ...process.env, RUNNER_TEMP: runDir, REF: 'v1', RELEASE_SHA: sha, STARTED_AT: startedAt, RUN_URL: runUrl, LANES: laneEnv,
+    } });
+    expect(r.status, r.stderr).toBe(0);
+    const receipt = JSON.parse(readFileSync(join(runDir, 'full-gate-receipt.json'), 'utf8')) as { finishedAt: string };
+    expect(receipt).toEqual({ ref: 'v1', sha, lanes: results, startedAt, finishedAt: receipt.finishedAt, runUrl });
+    expect(Date.parse(receipt.finishedAt)).toBeGreaterThanOrEqual(Date.parse(startedAt));
+    expect(upload.with?.path).toBe('${{ runner.temp }}/full-gate-receipt.json');
+  });
+
+  it('K832 preserves custom step IDs that also name receipt or preparation steps', () => {
+    const custom = ['prepare', 'node', 'receipt'].map(id => ({ id, run: 'npm test' }));
+    const wf = mk('receipt-ids', { repo: 'acme/widget', runnerLabel: 'widget', gate: { steps: custom } })('full-gate.yml');
+    const steps = wf.jobs.gate!.steps as { id?: string; run?: string; if?: string; with?: { name?: string } }[];
+    const ids = steps.flatMap(s => s.id ? [s.id] : []);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(steps.filter(s => s.run === 'npm test').map(s => s.id)).toEqual(custom.map(s => s.id));
+    const prepare = steps.find(s => s.run?.endsWith('full-gate.mjs prepare'))!.id!;
+    const writer = steps.at(-2)!;
+    expect(writer.if).toContain(`steps.${prepare}.outputs.sha`);
+    expect(steps.at(-1)?.if).toContain(`steps.${String(writer.id)}.outcome`);
+  });
+
   // the differences that stay: the kit's action versions, and a permission the kit's gate asks for and the game's does not
   const left: Record<string, string[]> = { ebr: ['ci.yml step 0', 'ci.yml step 1'], imp: ['full-gate.yml permissions'], warps: [], stcc: [] };
   const files: Record<string, string[]> = { ebr: ['ci.yml'], imp: ['ci.yml', 'full-gate.yml'], warps: ['full-gate.yml'], stcc: ['full-gate.yml'] };
@@ -510,7 +656,7 @@ describe('K190: what the four games need (examples/<game>.json renders their wor
   });
   it('K453: the gate keeps its run title and a 30 minute job cap; a capped e2e prints the running test', () => {
     const gate = mk('cap-gate', { repo: 'acme/widget', runnerLabel: 'widget', queueWaitMinutes: false })('full-gate.yml');
-    expect(gate['run-name']).toBe('Full gate PR #${{ inputs.pr }} ${{ inputs.sha }}');
+    expect(gate['run-name']).toBe("Full gate ${{ inputs.ref && format('release ref {0}', inputs.ref) || format('PR #{0} {1}', inputs.pr, inputs.sha) }}");
     expect(gate.jobs.gate!['timeout-minutes']).toBe(30);
     const root = join(dir, 'cap-run');
     mkdirSync(root);

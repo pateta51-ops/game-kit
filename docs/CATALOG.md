@@ -650,7 +650,7 @@ Dev cheats a game declares as data at set-up (more starting units, more actions 
 Pull this component and use it where it is: a game never edits or copies its `kit/` files. Nothing here names a repository, runner or login.
 
 - **Also called:** Build server workflows for a game
-- **Words:** ci, workflow, github, build, server, runner, gate
+- **Words:** ci, workflow, github, build, server, runner, gate, release ref check, full gate on tag, check merged commit
 - **Release:** 1.0; not seen
 - **The game supplies:** ci.config.json with the game, runner and checks.
 - **Use it when:** Rendering a game's CI workflows, full gate and local CI script from one `ci.config.json`. The full gate installs browser drivers using the game's Playwright package and runs its browser acceptance scripts on a free port.
