@@ -425,6 +425,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K824 | With once, a glossary lookup never links the entry's own term; GlossaryOnce takes skip, entry ids never linked. | S | Unstoppable | done |
 | K825 | Include the last section of each Read first range in the batch output. | S | Civolution | done |
 | K826 | Card harness compares ordered effect verbs and nested keys within a pattern with opt-in `shape: deepShape` or `shape: 'deep'` in `cardsCheckMain`. The default is unchanged and compares top-level keys. | S |  | done |
+| K828 | Card harness compares record shapes within each named subgroup when a split AR-map row supplies `groups`. It reports missing and stray clause IDs. Split rows without `groups` keep their existing behavior. | M |  | done |
 
 ## Asked for by the owner
 
@@ -598,7 +599,6 @@ A candidate is a part some game wants and nobody builds yet. A second game that 
 | K794 | `scan-ingest`: printed_edge thick pieces lose their cast shadow and keep their size; a mark on the backing touching a piece is not cut with it. | S | Unstoppable (28 Nov 2026) | done |
 | K806 | `sound-player` music table: a minimum hold per state (a state sounds at least its own time before the next state may fade in), with states that leave at once (results, a storm, a stinger), instead of the one global `holdMs`. | S | Dieson Crusoe | done |
 | K827 | `cheat-options`: a `CheatDef` may name a game action (built by the game from the choice) that the store plays as a recorded debug step, instead of path `edits`, so a cheat that moves pieces between finite stocks keeps every piece in one place; `cheatFields`, `cheatsFrom`, `cheatProblem` and the cheated mark unchanged. | S | Civolution | candidate |
-| K828 | card-harness `patternProblems`: a pattern marked split compares shapes within each subgroup the map names (clause to subgroup), instead of skipping the shape check for the whole pattern. | M | SETI | candidate |
 | K829 | card-harness readings: the judge's comment carries the records hash it judged, and `--record` refuses when the records have changed since, so an old review cannot certify a changed record. | S | SETI | candidate |
 | K830 | `agent.mjs` orders: a waiver may name one export (`Waived: <part>:<export> | architect | <why>`) and clears only that export; the other ordered exports of the part are still checked. | S | SETI | candidate |
 | K831 | traceability: scenario ids may carry an optional letter suffix (SC-10b), extracted from tables and matched in test titles as their own id, never counted as the id without it. | S | SETI | candidate |
