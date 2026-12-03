@@ -532,7 +532,6 @@ var DECK = (() => {
     const left = Math.min(deck.left, to.left);
     const right = Math.max(deck.right, to.right);
     const overlaps = card.left < right && card.right > left && card.top < Math.max(deck.bottom, to.bottom) && card.bottom > Math.min(deck.top, to.top);
-    if (overlaps) besidePile(carrier, pile, to);
     const clearance = card.left - left <= right - card.right ? left - card.right : right - card.left;
     const clear = `translateX(${px(clearance)})`;
     const flightMs = t.ms - (UNDER_LIFT_MS + UNDER_SETTLE_MS) * speed;
@@ -606,36 +605,37 @@ var DECK = (() => {
       if (stopped) return;
       if (previous) phaseStart = Math.max(phaseStart, performance.now());
       carrier.style.visibility = "visible";
-      carrier.style.zIndex = overlaps ? String(depth + 1) : "1000";
+      carrier.style.zIndex = String(Math.max(1e3, depth + 1));
       const layer = { position: style.position === "static" || !style.position ? "relative" : style.position, zIndex: depth };
       animations.push(pile.animate([layer, layer], { duration: t.ms, fill: "both" }));
       if (withdraw) travel(carrier, [{ transform: "none" }, { transform: clear }], withdraw);
       at(withdraw, () => {
         if (withdraw) animations.at(-1).finish();
-        if (overlaps) carrier.style.zIndex = String(depth - 1);
         raised = lift?.(pile, speed);
       });
       at(insert, () => {
-        const startTime = overlaps ? void 0 : document.timeline?.currentTime;
-        if (!overlaps) {
-          const hole = outline(pile.getBoundingClientRect(), to);
-          const viewport = outline(new DOMRect(0, 0, window.innerWidth, window.innerHeight), to);
-          outside = carrier.cloneNode(false);
-          outside.style.clipPath = `polygon(evenodd, ${viewport}, ${hole})`;
-          document.body.append(outside);
-          besidePile(carrier, pile, to);
-          carrier.style.zIndex = String(depth - 1);
-          carrier.style.clipPath = `polygon(${hole})`;
-          for (const { el, make, frames } of sides) {
-            const copy = make();
-            copy.style.cssText = el.style.cssText;
-            el.replaceWith(copy);
-            outside.append(el);
-            travel(copy, frames, land - insert, startTime);
+        if (withdraw) animations.pop().cancel();
+        const startTime = document.timeline?.currentTime;
+        const hole = outline(pile.getBoundingClientRect(), to);
+        const viewport = outline(new DOMRect(0, 0, window.innerWidth, window.innerHeight), to);
+        outside = carrier.cloneNode(false);
+        outside.style.clipPath = `polygon(evenodd, ${viewport}, ${hole})`;
+        document.body.append(outside);
+        besidePile(carrier, pile, to);
+        carrier.style.zIndex = String(depth - 1);
+        carrier.style.clipPath = `polygon(${hole})`;
+        for (const { el, make, frames } of sides) {
+          if (withdraw) {
+            frames[0].translate = px(clearance);
+            frames.at(-1).translate = "0px";
           }
+          const copy = make();
+          copy.style.cssText = el.style.cssText;
+          el.replaceWith(copy);
+          outside.append(el);
+          travel(copy, frames, land - insert, startTime);
+          travel(el, frames, land - insert, startTime);
         }
-        if (withdraw) travel(carrier, [{ transform: clear }, { transform: "none" }], land - insert);
-        for (const { el, frames } of sides) travel(el, frames, land - insert, startTime);
       });
       at(land, () => {
         for (const a of animations.slice(1)) a.finish();

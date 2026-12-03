@@ -37,7 +37,9 @@ afterEach(() => {
   calls.length = 0;
 });
 
-it('withdraws above the pile, then lowers both sides at full clearance', async () => {
+it('withdraws over the document and clips both sides against the pile on return', async () => {
+  const zone = pile().parentElement!;
+  Object.assign(zone.style, { overflow: 'hidden', transform: 'translateZ(0)' });
   source().getBoundingClientRect = () => box(0);
   const lift = vi.fn();
   const d = dealFrom([{ ...move(), faceDown: true }], { lift });
@@ -45,12 +47,24 @@ it('withdraws above the pile, then lowers both sides at full clearance', async (
   for (const card of stands()) expect(layer(card)).toBeGreaterThan(7);
   await vi.advanceTimersByTimeAsync(259);
   expect(lift).not.toHaveBeenCalled();
-  for (const card of stands()) expect(layer(card)).toBeGreaterThan(7);
+  for (const card of stands()) expect(card.parentElement?.parentElement === document.body).toBe(true);
   await vi.advanceTimersByTimeAsync(1);
-  for (const card of stands()) expect(layer(card)).toBeLessThan(7);
   expect(lift).toHaveBeenCalledExactlyOnceWith(pile(), 1);
+  await vi.advanceTimersByTimeAsync(250);
+  expect(stands()).toHaveLength(4);
+  for (const card of stands()) {
+    const carrier = card.parentElement!;
+    if (zone.contains(card)) {
+      expect(layer(card)).toBeLessThan(7);
+      expect(carrier.style.clipPath).toMatch(/^polygon\(/);
+    } else {
+      expect(carrier.parentElement).toBe(document.body);
+      expect(carrier.style.clipPath).toContain('evenodd');
+    }
+  }
   await vi.runAllTimersAsync();
   await d.done;
+  expect(document.querySelector('[data-motion-standin], [data-motion-under]')).toBeNull();
 });
 
 it('flies over the document from the table, then lands below the pile even without a lift', async () => {
