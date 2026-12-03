@@ -138,16 +138,47 @@ const val = (v: unknown): string => (typeof v === 'object' && v !== null ? JSON.
 const has = (text: string, p: Phrase, slash = false): boolean => new RegExp(String.raw`${typeof p !== 'string' && p.start ? String.raw`^\s*` : ''}(?<![\p{L}\p{N}_${slash ? '/' : ''}])${ph(p).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\p{L}\p{N}_${slash ? '/' : ''}])`, typeof p !== 'string' && p.case ? 'u' : 'iu').test(text);
 const cites = (why: unknown, rulings: ReadonlySet<string>): boolean => [why].flat().some((w) => typeof w === 'string' && [...rulings].some((r) => new RegExp(`(^|[^\\w-])${r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(w)));
 const STEP_KEYS = new Set(['effects', 'then', 'else', 'steps', 'options', 'upgraded', 'each', 'branch', 'effect']);
-/** The record and its step nodes (K665): objects with an `op`, and what sits in the step lists and branches (`STEP_KEYS`); never filters, targets or other metadata. Iterative, each object once. */
-const nodes = (r: Record<string, unknown>, skip: ReadonlySet<string>): Record<string, unknown>[] => {
-  const out: Record<string, unknown>[] = [], seen = new Set<object>([r]), todo = [r];
-  const add = (v: unknown, named: boolean) => { if (typeof v === 'object' && v !== null && !Array.isArray(v) && !seen.has(v) && (named || typeof (v as Record<string, unknown>).op === 'string')) { seen.add(v); todo.push(v as Record<string, unknown>); } };
-  for (let n = todo.pop(); n; n = todo.pop()) {
-    out.push(n);
-    for (const [k, v] of Object.entries(n)) {
-      if (skip.has(k)) continue;
-      const named = STEP_KEYS.has(k);
-      if (Array.isArray(v)) { const l = [...(v as unknown[])]; for (let x = l.pop(); x !== undefined; x = l.pop()) { if (Array.isArray(x)) l.push(...(x as unknown[])); else add(x, named); } } else add(v, named);
+type EffectNode = { value: Record<string, unknown>; parent: number; key: string; indices: string };
+/** The record and its step nodes (K665): objects with an `op`, and what sits in the step lists and branches (`STEP_KEYS`). Shape mode visits each acyclic occurrence. */
+const nodes = (r: Record<string, unknown>, skip: ReadonlySet<string>, shape = false): EffectNode[] => {
+  const out: EffectNode[] = [], seen = new Set<object>([r]);
+  const todo: EffectNode[] = [{ value: r, parent: -1, key: '', indices: '' }];
+  walk: for (let node = todo.pop(); node; node = todo.pop()) {
+    if (shape) {
+      for (let ancestor = node.parent; ancestor >= 0; ancestor = out[ancestor]!.parent) {
+        if (out[ancestor]!.value === node.value) continue walk;
+      }
+    } else seen.add(node.value);
+    const parent = out.length;
+    out.push(node);
+    const entries = Object.entries(node.value);
+    if (shape) entries.sort(([a], [b]) => a < b ? 1 : a > b ? -1 : 0);
+    for (const [key, value] of entries) {
+      if (skip.has(key)) continue;
+      const named = STEP_KEYS.has(key);
+      const add = (v: unknown, indices: string) => {
+        if (typeof v !== 'object' || v === null || (!shape && seen.has(v))) return;
+        const value = v as Record<string, unknown>;
+        if (!named && typeof value.op !== 'string') return;
+        if (!shape) seen.add(v);
+        todo.push({ value, parent, key, indices });
+      };
+      if (!Array.isArray(value)) { add(value, ''); continue; }
+      const arrays = new Set<object>([value]);
+      const lists: { values: readonly unknown[]; next: number; indices: string }[] = [{ values: value, next: value.length - 1, indices: '' }];
+      while (lists.length) {
+        const list = lists[lists.length - 1]!;
+        if (list.next < 0) { if (shape) arrays.delete(list.values); lists.pop(); continue; }
+        const index = list.next--;
+        const item = list.values[index];
+        if (item === undefined && !shape) break;
+        const indices = shape ? list.indices + '/' + String(index) : '';
+        if (!Array.isArray(item)) add(item, indices);
+        else if (!arrays.has(item)) {
+          arrays.add(item);
+          lists.push({ values: item, next: item.length - 1, indices });
+        }
+      }
     }
   }
   return out;
@@ -158,7 +189,7 @@ export function restrictionProblems(i: RestrictionInput): string[] {
   const whyKey = i.whyKey ?? 'why', dk = i.durationKey ?? 'duration';
   const found: { id: string; key: string; message: string }[] = [];
   const skip = new Set([...i.keys, dk, whyKey]);
-  const all = (r: CardRecord) => nodes(r, skip);
+  const all = (r: CardRecord) => nodes(r, skip).map((n) => n.value);
   const not = (t: string, kv: string) => (i.notPhrases?.[kv] ?? []).some((p) => has(t, p, i.slashJoins));
   for (const r of i.records) {
     const t = text.get(r.clause) ?? '';
@@ -214,6 +245,19 @@ export interface PatternInput {
   readonly allowShape?: (clauseId: string, records: CardRecord[]) => string | null;
 }
 const SKIP = new Set(['id', 'clause', 'why']);
+/** Compare ordered effect nodes by verb and own keys, skipping traversal into restriction keys. */
+export function deepShapeOf(keys: readonly string[]): (record: CardRecord) => string {
+  const skip = new Set([...SKIP, ...keys]);
+  return (record) => JSON.stringify(nodes(record, skip, true).map(({ value, parent, key, indices }) => [
+    parent, key, indices,
+    typeof value.op === 'string' ? value.op : typeof value.verb === 'string' ? value.verb : null,
+    Object.keys(value).filter((k) => !SKIP.has(k)).sort(),
+  ]));
+}
+
+/** The deep shape callback with no restriction keys supplied. */
+export const deepShape = deepShapeOf([]);
+
 /** K509: `<clause> excused: <reason>` for each encoded pattern clause `allowShape` excuses (notes, not problems). */
 export function patternNotes(i: PatternInput): string[] {
   return i.catalogue.patterns.flatMap((p) => p.clauses.flatMap((c) => {
@@ -365,8 +409,11 @@ export function cardsCheck(i: CardsCheckInput): { clauses: string[]; restriction
 export const RESTRICTION_WORDS_PATH = 'content/restriction-words.json';
 export const wordsPathOf = (argv: readonly string[], dflt = RESTRICTION_WORDS_PATH): string => { const k = argv.indexOf('--words'); return k < 0 ? dflt : argv[k + 1] ?? dflt; };
 /** The game script's entry: `[]`, `--list-restrictions <batch> [n]` or `--record <batch> --pr <n>`. Returns the exit code. */
-export function cardsCheckMain(argv: readonly string[], input: CardsCheckInput, log: (l: string) => void = console.log, io?: RecordIo): number {
-  let i: CardsCheckInput & { words: RestrictionInput['words'] } = { ...input, words: input.words ?? {} };
+export function cardsCheckMain(argv: readonly string[], input: CardsCheckInput | (Omit<CardsCheckInput, 'shape'> & { readonly shape: 'deep' }), log: (l: string) => void = console.log, io?: RecordIo): number {
+  let i: CardsCheckInput & { words: RestrictionInput['words'] } = {
+    ...(input.shape === 'deep' ? { ...input, shape: deepShapeOf(input.keys) } : input),
+    words: input.words ?? {},
+  };
   if (argv.includes('--words')) {
     if (!io?.read) { log('FAIL --words needs a RecordIo with read'); return 1; }
     try { i = { ...i, words: JSON.parse(io.read(wordsPathOf(argv))) as Record<string, readonly Phrase[]> }; } catch (e) { log(`FAIL --words ${wordsPathOf(argv)}: ${(e as Error).message}`); return 1; }
