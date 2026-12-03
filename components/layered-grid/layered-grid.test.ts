@@ -46,10 +46,10 @@ it("finds all edge-adjacent nonoverlapping poses of a 2×3 rectangle", () => {
     (cells, pose) =>
       cells.every((cell) => !cell.stack.length) &&
       touches(add(board, { id: "b", footprint: tall, at: pose }), "a", "b"),
-    3,
   );
+  expect(poses).toContainEqual(at(0, -3));
   // Each tall pose has 2×3 horizontal and 2×5 vertical offsets; each wide pose has 2×4 of each.
-  expect(poses).toHaveLength(2 * (2 * 3 + 2 * 5) + 2 * (2 * 4 + 2 * 4));
+  expect(poses).toHaveLength(64);
 });
 
 it("turns clockwise and returns to the original offsets and payloads after four turns", () => {
@@ -111,6 +111,41 @@ it("moves between the ends of the stack and removes without mutating JSON state"
   expect(topAt(remove(lifted, "c"), at(1, 0))?.id).toBe("b");
   expect(board).toEqual(before);
   expect(() => add(board, base)).toThrow();
+});
+
+it.each([at(0, 0, 45), at(Infinity, 0), at(0, 0.5)])(
+  "rejects invalid poses on unbounded grids (%j)",
+  (pose) => {
+    const board = add(createGrid(), base);
+    expect
+      .soft(() => add(board, { ...base, id: "b", at: pose }))
+      .toThrow(RangeError);
+    expect(() => move(board, "a", pose, "top")).toThrow(RangeError);
+  },
+);
+
+it("returns the original grid when moving an unknown id", () => {
+  const board = add(createGrid(), base);
+  expect(move(board, "unknown", at(1, 1), "top")).toBe(board);
+});
+
+it.each([[], ["a", "unknown"]].map((ids) => ({ ids })))(
+  "rejects connectivity for $ids",
+  ({ ids }) => {
+    expect(connected(add(createGrid(), base), ids)).toBe(false);
+  },
+);
+
+it("rejects a placement window beyond safe integer coordinates", () => {
+  const board = add(
+    createGrid(),
+    piece("a", tall, Number.MAX_SAFE_INTEGER - 1),
+  );
+  expect(() =>
+    placements(board, tall, () => {
+      throw new Error("Predicate called for an unsafe window");
+    }),
+  ).toThrow(RangeError);
 });
 
 function model({ footprint, at: pose }: Piece<number>) {
@@ -210,18 +245,26 @@ it("matches seeded exhaustive placement and predicate coverage in each window", 
     const right = Math.max(...occupied.map(({ x }) => x)) + 2;
     const bottom = Math.max(...occupied.map(({ y }) => y)) + 2;
     const expected = [];
+    const supported = [];
     for (const rot of rotations)
-      for (let y = top; y <= bottom; y++)
-        for (let x = left; x <= right; x++) {
+      for (let y = top - 1; y <= bottom; y++)
+        for (let x = left - 1; x <= right; x++) {
           const cells = model(piece("candidate", elbow, x, y, rot));
           if (
-            cells.every((cell) => cell.x <= right && cell.y <= bottom) &&
-            cells.some((cell) =>
-              occupied.some((other) => key(cell) === key(other)),
+            cells.some(
+              ({ x, y }) => x >= left && x <= right && y >= top && y <= bottom,
             )
-          )
+          ) {
             expected.push(at(x, y, rot));
+            if (
+              cells.some((cell) =>
+                occupied.some((other) => key(cell) === key(other)),
+              )
+            )
+              supported.push(at(x, y, rot));
+          }
         }
+    expect(placements(board, elbow, () => true, 2)).toEqual(expected);
     expect(
       placements(
         board,
@@ -229,7 +272,7 @@ it("matches seeded exhaustive placement and predicate coverage in each window", 
         (cells) => cells.some(({ stack }) => stack.length > 0),
         2,
       ),
-    ).toEqual(expected);
+    ).toEqual(supported);
   }
 });
 

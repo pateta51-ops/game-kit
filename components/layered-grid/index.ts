@@ -24,7 +24,7 @@ export function createGrid<P = never>(bounds?: Rect): Grid<P> {
   return bounds ? { pieces: [], bounds } : { pieces: [] };
 }
 
-function extent(cells: readonly Cell[]): Rect {
+function extent(cells: readonly Cell[]) {
   let left = Infinity;
   let top = Infinity;
   let right = -Infinity;
@@ -35,13 +35,13 @@ function extent(cells: readonly Cell[]): Rect {
     right = Math.max(right, x);
     bottom = Math.max(bottom, y);
   }
-  return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+  return { left, top, right, bottom };
 }
 
 export function cellsOf<P>({ footprint, at }: Piece<P>): PlacedCell<P>[] {
-  const turns = (((at.rot / 90) % 4) + 4) % 4;
-  if (!Number.isInteger(turns))
+  if (at.rot % 90 !== 0)
     throw new RangeError("Expected a multiple of 90 degrees");
+  const turns = ((at.rot % 360) / 90 + 4) % 4;
   let offsets = footprint.map(({ dx, dy, payload }) => ({
     x: dx,
     y: dy,
@@ -50,10 +50,10 @@ export function cellsOf<P>({ footprint, at }: Piece<P>): PlacedCell<P>[] {
   for (let turn = 0; turn < turns; turn++) {
     offsets = offsets.map(({ x, y, payload }) => ({ x: -y, y: x, payload }));
   }
-  const origin = extent(offsets);
+  const { left, top } = extent(offsets);
   return offsets.map(({ x, y, payload }) => ({
-    x: at.x + (x - origin.x),
-    y: at.y + (y - origin.y),
+    x: at.x + (x - left),
+    y: at.y + (y - top),
     payload,
   }));
 }
@@ -67,7 +67,12 @@ function contains(bounds: Rect, { x, y }: Cell): boolean {
   );
 }
 
-function checkBounds<P>(grid: Grid<P>, piece: Piece<P>): void {
+function checkPlacement<P>(grid: Grid<P>, piece: Piece<P>): void {
+  const { x, y, rot } = piece.at;
+  if (!Number.isInteger(x) || !Number.isInteger(y) || rot % 90 !== 0)
+    throw new RangeError(
+      "Expected integer coordinates and a multiple of 90 degrees",
+    );
   const bounds = grid.bounds;
   if (bounds && !cellsOf(piece).every((cell) => contains(bounds, cell))) {
     throw new RangeError("Piece is outside the grid bounds");
@@ -77,7 +82,7 @@ function checkBounds<P>(grid: Grid<P>, piece: Piece<P>): void {
 export function add<P>(grid: Grid<P>, piece: Piece<P>): Grid<P> {
   if (grid.pieces.some(({ id }) => id === piece.id))
     throw new Error("Duplicate piece id");
-  checkBounds(grid, piece);
+  checkPlacement(grid, piece);
   return { ...grid, pieces: [...grid.pieces, piece] };
 }
 
@@ -95,7 +100,7 @@ export function move<P>(
   const old = grid.pieces.find((piece) => piece.id === id);
   if (!old) return grid;
   const piece = { ...old, at };
-  checkBounds(grid, piece);
+  checkPlacement(grid, piece);
   const { pieces } = remove(grid, id);
   return {
     ...grid,
@@ -211,28 +216,53 @@ export function placements<P>(
     }
     return cells;
   });
-  let window = grid.bounds;
-  if (!window && occupied.length) {
-    const { x, y, width, height } = extent(occupied);
+  const bounds = grid.bounds;
+  const overlapsWindow = !bounds && occupied.length > 0;
+  let window = { left: 0, top: 0, right: 0, bottom: 0 };
+  if (bounds) {
     window = {
-      x: x - near,
-      y: y - near,
-      width: width + 2 * near,
-      height: height + 2 * near,
+      left: bounds.x,
+      top: bounds.y,
+      right: bounds.x + (bounds.width - 1),
+      bottom: bounds.y + (bounds.height - 1),
+    };
+  } else if (overlapsWindow) {
+    const { left, top, right, bottom } = extent(occupied);
+    window = {
+      left: left - near,
+      top: top - near,
+      right: right + near,
+      bottom: bottom + near,
     };
   }
+  if (!Object.values(window).every(Number.isSafeInteger))
+    throw new RangeError("Placement window exceeds safe integer coordinates");
 
   const result: Pose[] = [];
   for (const rot of rotations) {
     const offsets = cellsOf({ id: "", footprint, at: { x: 0, y: 0, rot } });
-    const { width, height } = extent(offsets);
-    const left = window?.x ?? 0;
-    const top = window?.y ?? 0;
-    const right = window ? left + window.width - width : 0;
-    const bottom = window ? top + window.height - height : 0;
+    const { right: dx, bottom: dy } = extent(offsets);
+    const left = window.left - (overlapsWindow ? dx : 0);
+    const top = window.top - (overlapsWindow ? dy : 0);
+    const right = window.right - (bounds ? dx : 0);
+    const bottom = window.bottom - (bounds ? dy : 0);
+    if (left > right || top > bottom) continue;
+    if (![left, top, right + dx, bottom + dy].every(Number.isSafeInteger))
+      throw new RangeError("Placement window exceeds safe integer coordinates");
     for (let y = top; y <= bottom; y++) {
       for (let x = left; x <= right; x++) {
         const pose = { x, y, rot };
+        if (
+          overlapsWindow &&
+          !offsets.some(
+            (offset) =>
+              x + offset.x >= window.left &&
+              x + offset.x <= window.right &&
+              y + offset.y >= window.top &&
+              y + offset.y <= window.bottom,
+          )
+        )
+          continue;
         const cells = offsets.map((offset) => {
           const cell = {
             x: x + offset.x,
