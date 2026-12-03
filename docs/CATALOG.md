@@ -1134,12 +1134,12 @@ Arrange the zones of a game screen by hand (card zones, piles, hand, market, tra
 
 - **Also called:** Drag-to-place screen layout editor
 - **Looks like:** A page where you drag boxes for each part of the table and export the arrangement.
-- **Words:** layout, editor, wireframe, zones, place, drag, screen, zone card size, landscape card zone, card orientation per zone
+- **Words:** layout, editor, wireframe, zones, place, drag, screen, zone card size, landscape card zone, card orientation per zone, layout editor picture per zone, zone backdrop image, wireframe component art in a zone
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The zone names and the board picture.
 - **Use it when:** Arranging a screen's zones by hand (owner, or the director's wireframe gate): a one-file editor whose JSON is a board-layout zones layout per screen; capture.mjs takes a running page's [data-zone] rects as the start.
 - **Not for:** Map click areas and adjacency (board-layout's Inkscape flow), or placing anything at run time (board-layout zone()).
-- **Key exports:** `KINDS`, `zoneCard`, `normalizeDoc`, `screenLayout`, `descendants`, `childrenOf`, `parentOf`, `moveZone`, `resizeZone`, `idTaken`, `mirrorZones`, `renameZone`, `snap`, `cardFit`, and 23 more
+- **Key exports:** `KINDS`, `zoneCard`, `normalizeDoc`, `screenLayout`, `descendants`, `childrenOf`, `parentOf`, `moveZone`, `resizeZone`, `idTaken`, `mirrorZones`, `renameZone`, `snap`, `cardFit`, and 24 more
 - **Hook:** normalizeDoc + screenLayout: read the exported layout of one screen
 - **Hook:** zoneCard: the card size a zone asks for
 - **Hook:** mirrorZones: mirror zones for the other seat

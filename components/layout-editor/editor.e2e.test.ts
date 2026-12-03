@@ -290,7 +290,9 @@ describe.skipIf(!HAVE)('K269 layout editor in Chromium', () => {
       await expect.poll(() => p.locator('#msg').textContent()).toContain('2 MiB');
       expect(await saved()).toEqual(PIC);
       await p.click('#json');
-      await p.locator('#txt').fill(JSON.stringify({ ...ZONE_DOC, zones: { part: { ...ZONE_DOC.zones.part, picture: { ...PIC, src: PIC.src.repeat(22000) } } } }));
+      await p.locator('#txt').evaluate((e: HTMLTextAreaElement, { d, pic }) => {
+        e.value = JSON.stringify({ ...d, zones: { part: { ...d.zones.part, picture: { ...pic, src: pic.src.repeat(22000) } } } });
+      }, { d: ZONE_DOC, pic: PIC });
       await p.click('#loadTxt');
       expect(await p.locator('#jsonMsg').innerText()).toContain('2 MiB');
       expect(await saved()).toEqual(PIC);

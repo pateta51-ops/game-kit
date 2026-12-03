@@ -1394,7 +1394,10 @@
       "screen",
       "zone card size",
       "landscape card zone",
-      "card orientation per zone"
+      "card orientation per zone",
+      "layout editor picture per zone",
+      "zone backdrop image",
+      "wireframe component art in a zone"
     ],
     "looks": "A page where you drag boxes for each part of the table and export the arrangement.",
     "visible": true,
