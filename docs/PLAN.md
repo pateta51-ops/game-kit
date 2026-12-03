@@ -605,6 +605,9 @@ A candidate is a part some game wants and nobody builds yet. A second game that 
 | K832 | ci-templates `full-gate.mjs`: a release-ref mode that checks out a given tag or main commit, runs the same lanes and publishes its receipt as a run artifact, without changing that commit. | M | SETI | candidate |
 | K833 | card-harness pattern shapes: an opt-in list of keys whose values a pattern's recipe fixes (per pattern, or for named keys), so two records of one pattern with the same verbs but a different fixed value (one resource for another) report two shapes. | S | SETI | candidate |
 | K834 | card-harness `restrictionProblems`: an opt-in map of which restriction keys a clause's ruling may excuse (`excuses: { <clause>: [<key>] }`), so a record's `why` no longer excuses every restriction key on it. | S | SETI | candidate |
+| K835 | deck-motions top riffle: a back or face per physical card (`topBack(index)` or a list), shared by that card's bend strips, in WebGL and the 2D fallback; today one bitmap is baked once and every card of the packet shows it. | S | Unstoppable | candidate |
+| K836 | deck-motions side riffle: depth per card, not per strip, so one card's strip never paints over a card above it while that card still covers it (seen in an 18-card portrait pile mid-riffle). | S | Unstoppable | candidate |
+| K837 | deck-motions `dealFrom`: an opt-in under layer for an incoming card, so it passes beneath the destination pile and lands at the bottom (lifting the pile as it goes), instead of flying over the document. | M | Unstoppable | candidate |
 
 ## Harvest from the existing games (owner, 15 Nov 2026)
 
