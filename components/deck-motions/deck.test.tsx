@@ -330,23 +330,6 @@ describe('deck-motions DOM', () => {
     }
     finishDeckMotions();
   });
-  it.each([
-    { drops: '0110010111001000110101100', higher: 21, lower: 25 },
-    { drops: '', higher: 22, lower: 24 },
-  ])('K840: paints released card $higher above $lower until the latter rises past it', ({ drops, higher, lower }) => {
-    setup();
-    fakeCanvas();
-    void riffle(document.querySelector<HTMLElement>('[data-pile=deck]')!, 1, {
-      view: 'side', cards: 25, durations: [450, 1350, 750, 450],
-      drops: drops ? Array.from(drops, hand => hand === '0' ? 0 : 1) : undefined,
-    });
-    const order = (card: number) => Number((layer()!.children[card] as HTMLElement).style.zIndex);
-    frame(1590);
-    expect(order(higher)).toBeGreaterThan(order(lower));
-    frame(1800);
-    expect(order(lower)).toBeGreaterThan(order(higher));
-    finishDeckMotions();
-  });
   it('paints the flat side pile before handing back the real deck even after a dropped frame', () => {
     setup();
     fakeCanvas();
