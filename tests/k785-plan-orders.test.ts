@@ -39,6 +39,17 @@ const USES = "import { transcribe } from '../../kit/card-zoom/index'\nimport { C
 const HAND = "import { CardHand } from '../../kit/card-hand/ui'\nCardHand;";
 
 describe('K785 finish reads the Must use orders of the batch from the committed build plan', () => {
+  it.each([1, 2])('K830 validates the waiver against plan and PR orders with kit.rules %i', (rules) => {
+    const main = game('batch/b2-tool', '## Batch B2\nMust use: tool:cli, tool:read', "import { read, write } from '../../kit/tool/index'", rules);
+    const body = 'Must use: tool:write\nWaived: tool:cli | architect | handled elsewhere';
+    const met = run(main, body);
+    expect(met.rc).toBe(0);
+    expect(met.text).toContain('ORDERS 1/1');
+    expect(met.text).not.toContain('warning:');
+    const typo = run(main, body + '\nWaived: tool:cll | architect | handled elsewhere');
+    expect(typo.rc).toBe(1);
+    expect(typo.text).toContain('waiver names tool:cll, which no Must use line orders');
+  });
   it('K785 kit.rules 2: a part the plan orders and the branch does not import fails with an empty PR body, exit 1, naming the plan file and the batch; nothing runs', () => {
     const r = run(game('batch/b2-hand', PLAN, HAND, 2));
     expect(r.rc).toBe(1);

@@ -39,6 +39,43 @@ function run(main: string, body: string | null, extra: string[] = []) {
 const E2E = { 'package.json': JSON.stringify({ scripts: { e2e: 'playwright test' } }) };
 const proof = '| readme: "Fits, zooms and pans a large SVG or DOM board." | tried: e2e table.spec.ts -> the wheel zooms';
 
+describe('K830 per-export waivers', () => {
+  const order = 'Must use: tool:cli, tool:read, tool:write';
+  const waive = (target: string) => `Waived: ${target} | architect | handled elsewhere\n`;
+  const body = waive('tool:cli') + order;
+
+  it('reports both unimported exports after one waiver', () => {
+    const r = orders(body, imps({}));
+    expect(r.line).toBe('ORDERS 0/1 missing: tool (read, write)');
+    expect(r.probs).toHaveLength(1);
+    expect(r.probs[0]).toContain('must use: tool (read, write)');
+    expect(r.probs[0]).toContain('Waived: tool:read | architect | <why>');
+  });
+  it('counts the part when its remaining exports are imported or individually waived', () => {
+    const met = { line: 'ORDERS 1/1', probs: [] };
+    expect(orders(body, imps({ tool: ['read', 'write'] }))).toEqual(met);
+    expect(orders(waive('tool:read') + waive('tool:write') + body, imps({}))).toEqual(met);
+  });
+  it('pins the default diagnostic and both whole-part waiver forms', () => {
+    expect(orders(order, imps({}))).toEqual({
+      line: 'ORDERS 0/1 missing: tool (cli, read, write)',
+      probs: ['must use: tool (cli, read, write) is not imported under src/ from kit/tool/; use it, or the architect writes Waived: tool | architect | <why>'],
+    });
+    for (const target of ['tool', 'tool:*']) {
+      expect(orders(waive(target) + order, imps({}))).toEqual({ line: 'ORDERS 1/1', probs: [] });
+    }
+  });
+  it('rejects an unordered export even when the whole part is waived', () => {
+    const r = orders(waive('tool:cll') + waive('tool') + order, imps({}));
+    expect(r.probs).toEqual(['waiver names tool:cll, which no Must use line orders']);
+  });
+  it('keeps a whole-part order when the named export is waived', () => {
+    const r = orders(body + ', tool:*', imps({ tool: ['read', 'write'] }));
+    expect(r).toEqual({ line: 'ORDERS 1/1', probs: [] });
+    expect(orders(waive('tool:cli') + 'Must use: tool:cli, tool:*', imps({})).line).toBe('ORDERS 0/1 missing: tool');
+  });
+});
+
 describe('K712 orders: Must use, Waived, Kit gap proof, ORDERS n/m', () => {
   it('K712 a Must use part that is not imported fails, naming the part and its exports; ORDERS 0/1', () => {
     const r = orders('Must use: card-zoom:transcribe, card-zoom:CardZoom\n', imps({ 'card-hand': ['CardHand'] }));
