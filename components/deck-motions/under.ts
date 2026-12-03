@@ -33,7 +33,7 @@ export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Sid
     pointerEvents: 'none', visibility: 'hidden', transformOrigin: '0 0' });
   document.body.append(carrier);
   for (const { el, frames } of sides) {
-    Object.assign(el.style, { position: 'absolute', inset: '0 auto 0 0', width: '100%', height: '100%', margin: '0', zIndex: 'auto',
+    Object.assign(el.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', margin: '0', zIndex: 'auto',
       transform: frames[0]!.transform, opacity: frames[0]!.opacity ?? '1' });
     carrier.append(el);
   }
@@ -101,7 +101,7 @@ export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Sid
     if (stopped) return;
     if (previous) phaseStart = Math.max(phaseStart, performance.now());
     carrier.style.visibility = 'visible';
-    carrier.style.zIndex = String(Math.max(1000, depth + 1));
+    carrier.style.zIndex = overlaps ? String(Math.max(1000, depth + 1)) : '1000';
     // A static pile needs a positioned layer too. Cancelling restores the game's CSS on exit.
     const layer = { position: style.position === 'static' || !style.position ? 'relative' : style.position, zIndex: depth };
     animations.push(pile.animate([layer, layer], { duration: t.ms, fill: 'both' }));
@@ -124,6 +124,7 @@ export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Sid
       carrier.style.clipPath = `polygon(${hole})`;
       for (const { el, make, frames } of sides) {
         if (withdraw) {
+          el.style.right = 'auto';
           frames[0]!.left = px(clearance);
           frames.at(-1)!.left = '0px';
         }
@@ -132,8 +133,8 @@ export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Sid
         el.replaceWith(copy);
         outside.append(el);
         travel(copy, frames, land - insert, startTime);
-        travel(el, frames, land - insert, startTime);
       }
+      for (const { el, frames } of sides) travel(el, frames, land - insert, startTime);
     });
     at(land, () => {
       for (const a of animations.slice(1)) a.finish();
