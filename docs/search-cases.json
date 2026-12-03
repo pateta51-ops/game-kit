@@ -1,4 +1,7 @@
 [
+  { "q": "reading hash", "first": "card-harness" },
+  { "q": "recorded reading stale record", "first": "card-harness" },
+  { "q": "review certifies changed record", "first": "card-harness" },
   { "q": "pattern subgroups shape", "first": "card-harness" },
   { "q": "split pattern shape check", "first": "card-harness" },
   { "q": "compare shapes within subgroup", "first": "card-harness" },
