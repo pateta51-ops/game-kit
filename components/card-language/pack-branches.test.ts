@@ -54,4 +54,6 @@ it('checks the steps in each option, payment way and ordered effect', () => {
   expectTypeOf<Extract<Pack, { op: 'chooseOption' }>['options']>().toEqualTypeOf<readonly Effects[]>();
   expectTypeOf<Extract<Pack, { op: 'choosePayment' }>['ways']>().toEqualTypeOf<readonly Effects[]>();
   expectTypeOf<Extract<Pack, { op: 'orderEffects' }>['effects']>().toEqualTypeOf<readonly Effects[]>();
+  expectTypeOf<NonNullable<Extract<Pack, { op: 'draw' }>['then']>>().toEqualTypeOf<Effects>();
+  expectTypeOf<NonNullable<Extract<Pack, { op: 'reveal' }>['then']>>().toEqualTypeOf<Effects>();
 });
