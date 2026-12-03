@@ -430,6 +430,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K830 | An architect can waive one ordered export in a game PR by naming `<part>:<export>`. The order check reports the remaining missing exports and flags a waiver naming an export absent from both the PR and the plan. | S |  | done |
 | K831 | Traceability accepts a `scenarioSuffix` regex fragment. With `[a-z]?`, catalogue rows and test titles distinguish `SC-10b` from `SC-10`. The empty default preserves existing reports. | S |  | done |
 | K832 | The full gate checks out a release tag or full commit SHA reachable from main, runs the configured lanes and uploads their outcomes as a JSON receipt even when a lane fails. | M |  | done |
+| K838 | `cardPack<G, E, S>` checks the game's own steps throughout nested pack branches. `PackStepOf<S>` types those branches, and `PackStep` keeps the open `Step` default. | S |  | done |
 
 ## Asked for by the owner
 

@@ -576,6 +576,9 @@
     "not": "The game's own rules and words: verbs the pack lacks, card text as printed (override the pack's words), when later effects fire.",
     "title": "Card effects written as data",
     "tags": [
+      "nested game steps typed",
+      "pack branch game step type",
+      "typed step union in may then",
       "card",
       "effects",
       "data",

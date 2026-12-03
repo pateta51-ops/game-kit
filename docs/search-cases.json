@@ -908,5 +908,8 @@
   { "q": "row grows until icons trigger", "first": "discard-row" },
   { "q": "release ref check", "first": "ci-templates" },
   { "q": "full gate on tag", "first": "ci-templates" },
-  { "q": "check merged commit", "first": "ci-templates" }
+  { "q": "check merged commit", "first": "ci-templates" },
+  { "q": "nested game steps typed", "first": "card-language" },
+  { "q": "pack branch game step type", "first": "card-language" },
+  { "q": "typed step union in may then", "first": "card-language" }
 ]
