@@ -1,4 +1,7 @@
 [
+  { "q": "reading hash", "first": "card-harness" },
+  { "q": "recorded reading stale record", "first": "card-harness" },
+  { "q": "review certifies changed record", "first": "card-harness" },
   { "q": "pattern subgroups shape", "first": "card-harness" },
   { "q": "split pattern shape check", "first": "card-harness" },
   { "q": "compare shapes within subgroup", "first": "card-harness" },
@@ -842,6 +845,9 @@
   { "q": "cast shadow fit for scanned cards", "first": "scan-ingest" },
   { "q": "card names in rules code gate", "first": "repo-gate" },
   { "q": "tests cite rule ids", "first": "traceability" },
+  { "q": "scenario id suffix", "first": "traceability" },
+  { "q": "scenario id letter suffix", "first": "traceability" },
+  { "q": "sub scenario id traceability", "first": "traceability" },
   { "q": "trace zone rects from a scan", "first": "scan-ingest" },
   { "q": "scan zone rects layout json", "first": "scan-ingest" },
   { "q": "board scan zone rectangles", "first": "scan-ingest" },
@@ -899,5 +905,8 @@
   { "q": "card hover text panel", "first": "card-zoom" },
   { "q": "pin hover panel right click", "first": "none" },
   { "q": "pay by discarding row cards", "first": "discard-row" },
-  { "q": "row grows until icons trigger", "first": "discard-row" }
+  { "q": "row grows until icons trigger", "first": "discard-row" },
+  { "q": "release ref check", "first": "ci-templates" },
+  { "q": "full gate on tag", "first": "ci-templates" },
+  { "q": "check merged commit", "first": "ci-templates" }
 ]

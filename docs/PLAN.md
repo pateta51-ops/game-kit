@@ -426,7 +426,10 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K825 | Include the last section of each Read first range in the batch output. | S | Civolution | done |
 | K826 | Card harness compares ordered effect verbs and nested keys within a pattern with opt-in `shape: deepShape` or `shape: 'deep'` in `cardsCheckMain`. The default is unchanged and compares top-level keys. | S |  | done |
 | K828 | Card harness compares record shapes within each named subgroup when a split AR-map row supplies `groups`. It reports missing and stray clause IDs. Split rows without `groups` keep their existing behavior. | M |  | done |
+| K829 | Card harness prints each clause's records hash with `--hashes <batch>`. The judge copies it into the verdict. `--record` refuses a stale hash before writing, and `requireHash: true` also refuses an unhashed verdict. | S |  | done |
 | K830 | An architect can waive one ordered export in a game PR by naming `<part>:<export>`. The order check reports the remaining missing exports and flags a waiver naming an export absent from both the PR and the plan. | S |  | done |
+| K831 | Traceability accepts a `scenarioSuffix` regex fragment. With `[a-z]?`, catalogue rows and test titles distinguish `SC-10b` from `SC-10`. The empty default preserves existing reports. | S |  | done |
+| K832 | The full gate checks out a release tag or full commit SHA reachable from main, runs the configured lanes and uploads their outcomes as a JSON receipt even when a lane fails. | M |  | done |
 
 ## Asked for by the owner
 
@@ -600,14 +603,6 @@ A candidate is a part some game wants and nobody builds yet. A second game that 
 | K794 | `scan-ingest`: printed_edge thick pieces lose their cast shadow and keep their size; a mark on the backing touching a piece is not cut with it. | S | Unstoppable (28 Nov 2026) | done |
 | K806 | `sound-player` music table: a minimum hold per state (a state sounds at least its own time before the next state may fade in), with states that leave at once (results, a storm, a stinger), instead of the one global `holdMs`. | S | Dieson Crusoe | done |
 | K827 | `cheat-options`: a `CheatDef` may name a game action (built by the game from the choice) that the store plays as a recorded debug step, instead of path `edits`, so a cheat that moves pieces between finite stocks keeps every piece in one place; `cheatFields`, `cheatsFrom`, `cheatProblem` and the cheated mark unchanged. | S | Civolution | candidate |
-| K829 | card-harness readings: the judge's comment carries the records hash it judged, and `--record` refuses when the records have changed since, so an old review cannot certify a changed record. | S | SETI | candidate |
-| K831 | traceability: scenario ids may carry an optional letter suffix (SC-10b), extracted from tables and matched in test titles as their own id, never counted as the id without it. | S | SETI | candidate |
-| K832 | ci-templates `full-gate.mjs`: a release-ref mode that checks out a given tag or main commit, runs the same lanes and publishes its receipt as a run artifact, without changing that commit. | M | SETI | candidate |
-| K833 | card-harness pattern shapes: an opt-in list of keys whose values a pattern's recipe fixes (per pattern, or for named keys), so two records of one pattern with the same verbs but a different fixed value (one resource for another) report two shapes. | S | SETI | candidate |
-| K834 | card-harness `restrictionProblems`: an opt-in map of which restriction keys a clause's ruling may excuse (`excuses: { <clause>: [<key>] }`), so a record's `why` no longer excuses every restriction key on it. | S | SETI | candidate |
-| K835 | deck-motions top riffle: a back or face per physical card (`topBack(index)` or a list), shared by that card's bend strips, in WebGL and the 2D fallback; today one bitmap is baked once and every card of the packet shows it. | S | Unstoppable | candidate |
-| K836 | deck-motions side riffle: depth per card, not per strip, so one card's strip never paints over a card above it while that card still covers it (seen in an 18-card portrait pile mid-riffle). | S | Unstoppable | candidate |
-| K837 | deck-motions `dealFrom`: an opt-in under layer for an incoming card, so it passes beneath the destination pile and lands at the bottom (lifting the pile as it goes), instead of flying over the document. | M | Unstoppable | candidate |
 
 ## Harvest from the existing games (owner, 15 Nov 2026)
 

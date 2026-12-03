@@ -323,7 +323,8 @@ const stable = (v: unknown): string => Array.isArray(v) ? `[${v.map(stable).join
 export function recordsHash(records: readonly CardRecord[]): string {
   return createHash('sha256').update(stable([...records].map(stable).sort())).digest('hex').slice(0, 12);
 }
-/** The verdict lines of a judge's comment (`<clause> | <verdict> | <note>`, bare, bulleted or as a table row) or of a readings file (a fourth cell, the hash). */
+const clauseHash = (records: readonly CardRecord[], clause: string): string => recordsHash(records.filter((r) => r.clause === clause));
+/** The verdict lines of a judge's comment or a readings file, with an optional fourth cell holding the judged hash. */
 export function parseReadings(text: string): ReadingLine[] {
   return text.split(/\r?\n/).flatMap((l) => {
     const cells = l.trim().replace(/^[-*]\s+/, '').replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim().replace(/^`|`$/g, ''));
@@ -345,7 +346,7 @@ export function readingProblems(i: ReadingInput): string[] {
   for (const c of [...new Set(i.records.map((r) => r.clause))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))) {
     const lines = i.readings.filter((l) => l.clause === c);
     const l = lines[lines.length - 1];
-    const h = recordsHash(i.records.filter((r) => r.clause === c));
+    const h = clauseHash(i.records, c);
     if (l === undefined) out.push(`no reading for ${c}`);
     else if (l.verdict === 'ambiguous') { if (!cites(l.note, rulings)) out.push(`${c}: ambiguous, no AR`); }
     else if (l.verdict !== 'ok') out.push(`${c}: judged ${l.verdict}: ${l.note}`);
@@ -371,7 +372,7 @@ export const realRecordIo = (fs: { readFileSync?: (p: string, e: 'utf8') => stri
   git: (args) => execFileSync('git', args as string[], { encoding: 'utf8' }),
   ...(fs.readFileSync ? { read: (p: string) => fs.readFileSync!(p, 'utf8') } : {}),
 });
-export interface RecordInput { readonly batch: string; readonly pr: number; readonly clauses: readonly string[]; readonly records: readonly CardRecord[]; readonly dir?: string }
+export interface RecordInput { readonly batch: string; readonly pr: number; readonly clauses: readonly string[]; readonly records: readonly CardRecord[]; readonly dir?: string; readonly requireHash?: boolean }
 /** Writes the latest judge comment of the PR (the last with verdict lines) to `<dir>/<batch>.md` with a hash per clause, commits, pushes. */
 /** Refuses on the default branch, with anything staged, or with other changes to the readings file; commits only that file. */
 export function recordReadings(i: RecordInput, io: RecordIo): { failed: boolean; problems: string[]; path: string; unchanged?: boolean } {
@@ -381,7 +382,14 @@ export function recordReadings(i: RecordInput, io: RecordIo): { failed: boolean;
   const problems: string[] = [];
   if (body === undefined) problems.push(`PR #${String(i.pr)} has no judge comment`);
   const batch = new Set(i.clauses);
-  for (const l of lines) if (!batch.has(l.clause)) problems.push(`judge line names no clause of ${i.batch}: ${l.clause}`);
+  const rows: string[] = [];
+  for (const l of lines) {
+    if (!batch.has(l.clause)) problems.push(`judge line names no clause of ${i.batch}: ${l.clause}`);
+    const hash = clauseHash(i.records, l.clause);
+    if (l.hash !== undefined && l.hash !== hash) problems.push(`${l.clause}: judged records ${l.hash}, records now ${hash}: judge again`);
+    if (i.requireHash && l.hash === undefined) problems.push(`${l.clause}: judge line has no hash`);
+    rows.push(`| ${l.clause} | ${l.verdict} | ${l.note.replace(/\|/g, '/')} | ${hash} |`);
+  }
   for (const c of i.clauses) if (!lines.some((l) => l.clause === c)) problems.push(`${c} has no judge line`);
   const branch = io.git(['rev-parse', '--abbrev-ref', 'HEAD']).trim();
   let def = 'main';
@@ -393,7 +401,7 @@ export function recordReadings(i: RecordInput, io: RecordIo): { failed: boolean;
   if (problems.length) return { failed: true, problems, path };
   const text = [`# Readings: ${i.batch}`, '', `The reading judge's lines from PR #${String(i.pr)}, recorded by \`--record\`; the last cell is the hash of the clause's records when judged. Never edit by hand.`, '',
     '| Clause | Verdict | Note | Hash |', '|---|---|---|---|',
-    ...lines.map((l) => `| ${l.clause} | ${l.verdict} | ${l.note.replace(/\|/g, '/')} | ${recordsHash(i.records.filter((r) => r.clause === l.clause))} |`), ''].join('\n');
+    ...rows, ''].join('\n');
   io.write(path, text);
   if (io.git(['status', '--porcelain', '--', path]).trim() === '') return { failed: false, problems, path, unchanged: true };
   io.git(['add', '--', path]);
@@ -408,8 +416,10 @@ export interface CardsCheckInput extends ClauseInput, Omit<RestrictionInput, 'ca
   /** Optional (K497): when missing, `cardsCheckMain` loads `RESTRICTION_WORDS_PATH` (or `--words <path>`) through `io.read` if the file exists. */
   readonly words?: RestrictionInput['words'];
   readonly readings: readonly ReadingLine[];
-  /** The clause ids of a batch (for `--list-restrictions` and `--record`). */
+  /** The clause ids of a batch (for `--list-restrictions`, `--hashes` and `--record`). */
   readonly batch?: (id: string) => readonly string[];
+  /** Require a hash on every judge line for `--record`. */
+  readonly requireHash?: boolean;
   /** K513: a file of allowed problem lines (`--baseline <path>` wins); needs a RecordIo with `read` and `write`. */
   readonly baseline?: string;
   /** K650: the known-findings file (`--known <path>` wins; an alias of `baseline`, lines `<part>: <problem> @ <owner>`). */
@@ -427,7 +437,7 @@ export function cardsCheck(i: CardsCheckInput): { clauses: string[]; restriction
 /** K497: the restriction words file: `--words <path>` in `argv`, else `dflt`. */
 export const RESTRICTION_WORDS_PATH = 'content/restriction-words.json';
 export const wordsPathOf = (argv: readonly string[], dflt = RESTRICTION_WORDS_PATH): string => { const k = argv.indexOf('--words'); return k < 0 ? dflt : argv[k + 1] ?? dflt; };
-/** The game script's entry: `[]`, `--list-restrictions <batch> [n]` or `--record <batch> --pr <n>`. Returns the exit code. */
+/** The game script's entry: `[]`, `--list-restrictions <batch> [n]`, `--hashes <batch>` or `--record <batch> --pr <n>`. Returns the exit code. */
 export function cardsCheckMain(argv: readonly string[], input: CardsCheckInput | (Omit<CardsCheckInput, 'shape'> & { readonly shape: 'deep' }), log: (l: string) => void = console.log, io?: RecordIo): number {
   let i: CardsCheckInput & { words: RestrictionInput['words'] } = {
     ...(input.shape === 'deep' ? { ...input, shape: deepShapeOf(input.keys) } : input),
@@ -450,12 +460,17 @@ export function cardsCheckMain(argv: readonly string[], input: CardsCheckInput |
     for (const r of restrictionCounts(catalogueClauses(i.catalogue).filter((c) => ids.has(c.id)), i.words).slice(0, n)) log(`${r.clause.id} ${String(r.count)} [${r.words.join('; ')}] ${r.clause.text}`);
     return 0;
   }
+  const hashes = arg('--hashes');
+  if (hashes !== undefined) {
+    for (const clause of new Set(batchOf(hashes))) log(`${clause} | ${clauseHash(i.records, clause)}`);
+    return 0;
+  }
   const rec = arg('--record');
   if (rec !== undefined) {
     const pr = Number(arg('--pr'));
     if (!Number.isInteger(pr) || pr <= 0) { log('FAIL --record needs --pr <n>'); return 1; }
     if (!io) throw new Error('cardsCheck: --record needs a RecordIo (realRecordIo(fs) in a script)');
-    const r = recordReadings({ batch: rec, pr, clauses: batchOf(rec), records: i.records }, io);
+    const r = recordReadings({ batch: rec, pr, clauses: batchOf(rec), records: i.records, requireHash: i.requireHash === true }, io);
     for (const p of r.problems) log(`FAIL ${p}`);
     if (!r.failed) log(r.unchanged ? `readings unchanged: ${r.path}` : `recorded ${r.path}`);
     return r.failed ? 1 : 0;
