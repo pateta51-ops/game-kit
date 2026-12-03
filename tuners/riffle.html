@@ -435,6 +435,13 @@ var DM = (() => {
   }
 
   // components/deck-motions/riffle-surface.ts
+  function riffleCardCount({ cards, drops }) {
+    if (drops === void 0) return Math.max(2, Math.round(cards ?? RIFFLE_DECK_CARDS));
+    if (cards !== void 0 && drops.length !== cards) throw new RangeError("riffle drops length must match cards");
+    for (const hand of drops) if (hand !== 0 && hand !== 1) throw new RangeError("riffle drops entries must be 0 or 1");
+    if (!drops.includes(0) || !drops.includes(1)) throw new RangeError("riffle drops must include cards from both halves");
+    return drops.length;
+  }
   var ease = (value) => {
     const t = Math.max(0, Math.min(1, value));
     return t * t * (3 - 2 * t);
@@ -554,11 +561,13 @@ var DM = (() => {
   // components/deck-motions/riffle-side.ts
   function riffleSide(deck, {
     speed = 1,
-    cards = 20,
+    cards,
+    drops,
     orientation,
     durations = [0.45, 1.35, 0.75, 0.45],
     back = cloneBack
   } = {}) {
+    const count = riffleCardCount({ cards, drops });
     const [enter = 0, riffleTime = 0, bridgeTime = 0, exit = 0] = durations;
     return animatePile(deck, { speed, durations }, (layer, { width, height }, top) => {
       const landscape = orientation ? orientation.toLowerCase() === "landscape" : width > height;
@@ -568,7 +577,6 @@ var DM = (() => {
       const pitch = 1.2;
       const segments2 = 7;
       const sliceWidth = 132 / segments2;
-      const count = Math.max(2, Math.round(cards));
       const plane = layer.ownerDocument.createElement("div");
       const shadow = layer.ownerDocument.createElement("div");
       const perspective = `perspective(${String(850 * unit)}px)`;
@@ -583,6 +591,7 @@ var DM = (() => {
       plane.append(shadow);
       layer.append(plane);
       let seed = 82;
+      const levels = [0, 0];
       const packetCards = Array.from({ length: count }, (_, index) => {
         seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
         const group = layer.ownerDocument.createElement("div");
@@ -590,7 +599,8 @@ var DM = (() => {
         layer.append(group);
         const { card, strips } = makeSurface(group, top, back, length, depth, segments2);
         card.style.transformStyle = "preserve-3d";
-        return { card, slices: strips, index, jitter: seed / 4294967296 - 0.5 };
+        const hand = drops?.[index] ?? index % 2;
+        return { card, slices: strips, index, rank: levels[hand]++, direction: hand * 2 - 1, jitter: seed / 4294967296 - 0.5 };
       });
       return (time) => {
         const out = phase(time - (enter + riffleTime + bridgeTime), exit);
@@ -603,9 +613,7 @@ var DM = (() => {
         const split = ease(riffle2 / 0.24);
         const square = ease((bridge - 0.7) / 0.22);
         const tap = bridge === 1 ? 0 : Math.sin(Math.PI * ease((bridge - 0.91) / 0.09));
-        for (const { card, slices, index, jitter } of packetCards) {
-          const rank = Math.floor(index / 2);
-          const direction = index % 2 === 0 ? -1 : 1;
+        for (const { card, slices, index, rank, direction, jitter } of packetCards) {
           const releaseStart = 0.28 + 0.52 * (index + jitter * 0.66) / count;
           const release = ease((riffle2 - releaseStart) / 0.17);
           const arch = ease(bridge / 0.29) * (1 - ease((bridge - 0.32 - 0.19 * index / count) / 0.23));
@@ -636,7 +644,7 @@ var DM = (() => {
   // components/deck-motions/riffle-top.ts
   var isBackList = (back) => Array.isArray(back);
   var segments = 10;
-  function dealOrder(count) {
+  function dealOrder(count, drops) {
     let seed = 82;
     const random = () => {
       seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
@@ -652,7 +660,8 @@ var DM = (() => {
       const run = Math.min(remaining[hand], random() < 0.36 ? 2 : 1);
       remaining[hand] -= run;
       for (let i = 0; i < run; i++) {
-        order.push({ hand, level: levels[hand]++, beat });
+        const from = drops?.[order.length] ?? hand;
+        order.push({ hand: from, level: levels[from]++, beat });
         beat += 0.55 + random() * 0.9;
       }
     }
@@ -660,11 +669,13 @@ var DM = (() => {
   }
   function riffleTop(deck, {
     speed = 1,
-    cards = 20,
+    cards,
+    drops,
     orientation,
     durations = [0.45, 1.35, 0.75, 0.45],
     back = drawNeutralBack
   } = {}) {
+    const count = riffleCardCount({ cards, drops });
     const [enter = 0, release = 0, bridge = 0, exit = 0] = durations;
     return animatePile(deck, { speed, durations, trackPosition: false }, (layer, rect) => {
       const dpr = layer.ownerDocument.defaultView.devicePixelRatio;
@@ -677,7 +688,6 @@ var DM = (() => {
       const landscape = orientation ? orientation.toLowerCase() === "landscape" : width > height;
       const unit = Math.min(width, height);
       const tilt = landscape ? 9 : 14;
-      const count = Math.max(2, Math.round(cards));
       const pitch = unit * 0.092 / (count - 1);
       const document2 = layer.ownerDocument;
       const pad = 2;
@@ -705,7 +715,7 @@ var DM = (() => {
         layer.append(el);
         return el;
       });
-      const packet = dealOrder(count);
+      const packet = dealOrder(count, drops);
       const step = width / segments;
       const radius = width * 0.62;
       const archHeight = height * 0.39;
@@ -1086,6 +1096,11 @@ var DM = (() => {
     return f === "down" || (move.faceDown ?? f !== "up");
   };
   function dealFrom(given, o = {}) {
+    if (o.drops) {
+      o = { ...o, drops: [...o.drops] };
+      riffleCardCount(o);
+    }
+    for (const drops of Object.values(o.pileDrops ?? {})) riffleCardCount({ drops });
     const speed = reduced() ? 0 : o.speed ?? 1;
     const moves = given.map((m) => ({ ...m, faceDown: turnsOver(m) }));
     const plan = planDeal(moves, { speed, shuffled: o.shuffled, departs: o.departs, riffleMs: o.durations ? sum(o.durations) : void 0, dealMs: o.dealMs, staggerMs: o.staggerMs });
@@ -1232,6 +1247,7 @@ var DM = (() => {
   }
   var riffle = (deck, speed = 1, o = {}) => startRiffle(deck, sum(o.durations ?? RIFFLE_PHASES_MS) * speed, o)?.done ?? Promise.resolve();
   function startRiffle(deck, duration, o, shake) {
+    const cards = riffleCardCount(o);
     const running = riffling.get(deck);
     if (running !== void 0) return running;
     if (!(duration > 0) || reduced()) return void 0;
@@ -1255,7 +1271,7 @@ var DM = (() => {
       const d = o.durations ?? RIFFLE_PHASES_MS;
       const pile = deck.getAttribute("data-pile") ?? "";
       const back = o.back;
-      const opts = { speed: sum(d) / duration, cards: o.cards ?? RIFFLE_DECK_CARDS, orientation: o.orientation, durations: d.map((ms) => ms / 1e3) };
+      const opts = { speed: sum(d) / duration, cards, drops: o.drops, orientation: o.orientation, durations: d.map((ms) => ms / 1e3) };
       const m = o.view === "side" ? riffleSide(deck, { ...opts, ...back ? { back: (top) => back(pile, top.getBoundingClientRect()) } : {} }) : riffleTop(deck, { ...opts, ...o.topBack ? { back: o.topBack } : {} });
       if (!m.finish) return void 0;
       ended = m.done;
@@ -1274,16 +1290,28 @@ var DM = (() => {
     return motion;
   }
   function registerRiffle(verbs, opts = {}) {
+    if (opts.drops) riffleCardCount(opts);
     verbs.register("riffle", (call) => {
       const deck = (opts.resolvePile ?? pileElement)(call.actor);
       if (!deck) return void 0;
-      return startRiffle(deck, call.step["natural"] === true ? sum(opts.durations ?? RIFFLE_PHASES_MS) : call.dur, opts, call.step["shake"] ?? opts.shake)?.finish;
+      const drops = call.step["drops"];
+      const o = drops ? { ...opts, drops, cards: void 0 } : opts;
+      if (drops) riffleCardCount(o);
+      return startRiffle(deck, call.step["natural"] === true ? sum(o.durations ?? RIFFLE_PHASES_MS) : call.dur, o, call.step["shake"] ?? o.shake)?.finish;
     });
   }
-  var shuffleDecks = (piles, speed = 1, o = {}) => Promise.all([...new Set(piles)].flatMap((p) => {
-    const at = pileElement(p);
-    return at === null ? [] : [riffle(at, speed, o)];
-  })).then(() => void 0);
+  var shuffleDecks = (piles, speed = 1, o = {}) => {
+    if (o.drops) riffleCardCount(o);
+    const own = (p) => {
+      const drops = o.pileDrops?.[p];
+      return drops ? { ...o, drops, cards: void 0 } : o;
+    };
+    for (const drops of Object.values(o.pileDrops ?? {})) riffleCardCount({ drops });
+    return Promise.all([...new Set(piles)].flatMap((p) => {
+      const at = pileElement(p);
+      return at === null ? [] : [riffle(at, speed, own(p))];
+    })).then(() => void 0);
+  };
   return __toCommonJS(ui_exports);
 })();
 

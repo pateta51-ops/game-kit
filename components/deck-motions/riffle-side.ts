@@ -1,10 +1,9 @@
 // K396: the side-view riffle (camera tilts edge-on, thumb-bent halves riffle, bridge, back to the pile). Ported from the
 // approved riffle study (game-kit branch riffle-preview 610c8d6, tuners/src/riffle-side.mjs).
-import { animatePile, cloneBack, ease, makeSurface, mix, phase, type PileMotion } from './riffle-surface.ts';
+import { animatePile, cloneBack, ease, makeSurface, mix, phase, riffleCardCount, type PileMotion, type RiffleCards } from './riffle-surface.ts';
 
-export interface RiffleSideOpts {
+export interface RiffleSideOpts extends RiffleCards {
   speed?: number;
-  cards?: number;
   orientation?: 'portrait' | 'landscape' | undefined;
   /** Seconds at speed 1: tilt in / split, riffle, bridge, tilt out / square. */
   durations?: readonly number[];
@@ -13,11 +12,13 @@ export interface RiffleSideOpts {
 
 export function riffleSide(deck: HTMLElement, {
   speed = 1,
-  cards = 20,
+  cards,
+  drops,
   orientation,
   durations = [0.45, 1.35, 0.75, 0.45],
   back = cloneBack,
 }: RiffleSideOpts = {}): PileMotion {
+  const count = riffleCardCount({ cards, drops });
   const [enter = 0, riffleTime = 0, bridgeTime = 0, exit = 0] = durations;
   return animatePile(deck, { speed, durations }, (layer, { width, height }, top) => {
     const landscape = orientation ? orientation.toLowerCase() === 'landscape' : width > height;
@@ -27,7 +28,6 @@ export function riffleSide(deck: HTMLElement, {
     const pitch = 1.2;
     const segments = 7;
     const sliceWidth = 132 / segments;
-    const count = Math.max(2, Math.round(cards));
     const plane = layer.ownerDocument.createElement('div');
     const shadow = layer.ownerDocument.createElement('div');
     const perspective = `perspective(${String(850 * unit)}px)`;
@@ -42,6 +42,7 @@ export function riffleSide(deck: HTMLElement, {
     plane.append(shadow);
     layer.append(plane);
     let seed = 82;
+    const levels = [0, 0];
     const packetCards = Array.from({ length: count }, (_, index) => {
       seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
       // Each card projects its bend inside its own stacking context.
@@ -50,7 +51,8 @@ export function riffleSide(deck: HTMLElement, {
       layer.append(group);
       const { card, strips } = makeSurface(group, top, back, length, depth, segments);
       card.style.transformStyle = 'preserve-3d';
-      return { card, slices: strips, index, jitter: seed / 4294967296 - 0.5 };
+      const hand = drops?.[index] ?? index % 2;
+      return { card, slices: strips, index, rank: levels[hand]!++, direction: hand * 2 - 1, jitter: seed / 4294967296 - 0.5 };
     });
     return (time) => {
       const out = phase(time - (enter + riffleTime + bridgeTime), exit);
@@ -64,9 +66,7 @@ export function riffleSide(deck: HTMLElement, {
       const split = ease(riffle / 0.24);
       const square = ease((bridge - 0.7) / 0.22);
       const tap = bridge === 1 ? 0 : Math.sin(Math.PI * ease((bridge - 0.91) / 0.09));
-      for (const { card, slices, index, jitter } of packetCards) {
-        const rank = Math.floor(index / 2);
-        const direction = index % 2 === 0 ? -1 : 1;
+      for (const { card, slices, index, rank, direction, jitter } of packetCards) {
         const releaseStart = 0.28 + 0.52 * (index + jitter * 0.66) / count;
         const release = ease((riffle - releaseStart) / 0.17);
         const arch = ease(bridge / 0.29) * (1 - ease((bridge - 0.32 - 0.19 * index / count) / 0.23));

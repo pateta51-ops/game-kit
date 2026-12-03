@@ -1,16 +1,19 @@
 // K250: the DOM side of deck-motions: flights of stand-in cards between piles and places, the riffle. Ported from STCC
 // src/ui/motion/dealing.ts (main 8e6f55b), from LordOfTheRings (a3f3c01, BSD-3: LICENSE-LordOfTheRings.txt).
 import type { VerbRegistry } from '../motion-frame/player.ts';
-import { FLIP_LIFT, RIFFLE_DECK_CARDS, RIFFLE_PHASES_MS, flipFrames, planDeal, type At, type DealPlan, type Move } from './plan.ts';
+import { FLIP_LIFT, RIFFLE_PHASES_MS, flipFrames, planDeal, type At, type DealPlan, type Move } from './plan.ts';
 import { underFlight, type LiftPile, type Side } from './under.ts';
 import { riffleSide } from './riffle-side.ts';
+import { riffleCardCount, type RiffleCards } from './riffle-surface.ts';
 import { riffleTop, type RiffleTopOpts } from './riffle-top.ts';
 
 export * from './plan.ts';
 export { drawNeutralBack, riffleTop, type RiffleTopOpts, type TopBack } from './riffle-top.ts';
 export { riffleSide, type RiffleSideOpts } from './riffle-side.ts';
 
-export interface DeckMotionOpts {
+export interface DeckMotionOpts extends RiffleCards {
+  /** K840: `drops` per pile id for `shuffleDecks` and a deal's shuffled piles (each pile's own cut and card count); a pile not listed uses `drops`. */
+  pileDrops?: Readonly<Record<string, readonly (0 | 1)[]>>;
   /** Time factor from the game's setting; 0 = none. Reduced motion is none too. */
   speed?: number;
   /** Raise the destination during a bottom insertion. The motion cues settle and releases an optional end handle. */
@@ -25,8 +28,6 @@ export interface DeckMotionOpts {
   view?: 'top' | 'side';
   /** Card shape (default: from the deck's shape). */
   orientation?: 'portrait' | 'landscape';
-  /** Cards drawn in the riffle (default RIFFLE_DECK_CARDS). */
-  cards?: number;
   /** The four phases in ms at speed 1: split (tilt in), riffle, bridge, square (tilt out). Default RIFFLE_PHASES_MS (RIFFLE_MS in all). */
   durations?: readonly number[];
   /** The top view accepts a shared back, an indexed painter or a cycling list. The side view uses `back`, else a clone of the top card. */
@@ -123,6 +124,11 @@ export const turnsOver = (move: Move): boolean => {
  * its view diff; `planDeal` and `cycleMove` give the timing and the deck cycle.
  */
 export function dealFrom(given: readonly Move[], o: DeckMotionOpts & { shuffled?: readonly string[]; departs?: boolean; onCardStart?: (index: number, id: string) => void; signal?: AbortSignal | undefined } = {}): Dealing {
+  if (o.drops) {
+    o = { ...o, drops: [...o.drops] };
+    riffleCardCount(o);
+  }
+  for (const drops of Object.values(o.pileDrops ?? {})) riffleCardCount({ drops });
   const speed = reduced() ? 0 : (o.speed ?? 1);
   const moves = given.map((m) => ({ ...m, faceDown: turnsOver(m) }));
   const plan = planDeal(moves, { speed, shuffled: o.shuffled, departs: o.departs, riffleMs: o.durations ? sum(o.durations) : undefined, dealMs: o.dealMs, staggerMs: o.staggerMs });
@@ -237,6 +243,7 @@ export const riffle = (deck: HTMLElement, speed = 1, o: DeckMotionOpts = {}): Pr
   startRiffle(deck, sum(o.durations ?? RIFFLE_PHASES_MS) * speed, o)?.done ?? Promise.resolve();
 
 function startRiffle(deck: HTMLElement, duration: number, o: DeckMotionOpts, shake?: RiffleVerbOpts['shake']) {
+  const cards = riffleCardCount(o);
   const running = riffling.get(deck);
   if (running !== undefined) return running;
   if (!(duration > 0) || reduced()) return undefined;
@@ -258,7 +265,7 @@ function startRiffle(deck: HTMLElement, duration: number, o: DeckMotionOpts, sha
     const d = o.durations ?? RIFFLE_PHASES_MS;
     const pile = deck.getAttribute('data-pile') ?? '';
     const back = o.back;
-    const opts = { speed: sum(d) / duration, cards: o.cards ?? RIFFLE_DECK_CARDS, orientation: o.orientation, durations: d.map((ms) => ms / 1000) };
+    const opts = { speed: sum(d) / duration, cards, drops: o.drops, orientation: o.orientation, durations: d.map((ms) => ms / 1000) };
     const m = o.view === 'side'
       ? riffleSide(deck, { ...opts, ...(back ? { back: (top: HTMLElement) => back(pile, top.getBoundingClientRect()) } : {}) })
       : riffleTop(deck, { ...opts, ...(o.topBack ? { back: o.topBack } : {}) });
@@ -276,19 +283,27 @@ function startRiffle(deck: HTMLElement, duration: number, o: DeckMotionOpts, sha
   return motion;
 }
 
-export interface RiffleVerbOpts extends Pick<DeckMotionOpts, 'back' | 'unit' | 'view' | 'orientation' | 'cards' | 'durations' | 'topBack'> {
+export interface RiffleVerbOpts extends Pick<DeckMotionOpts, 'back' | 'unit' | 'view' | 'orientation' | 'cards' | 'drops' | 'durations' | 'topBack'> {
   resolvePile?: (id: string) => HTMLElement | null | undefined;
   shake?: { degrees: number; pixels: number };
 }
 
 export function registerRiffle<C>(verbs: Pick<VerbRegistry<C>, 'register'>, opts: RiffleVerbOpts = {}): void {
+  if (opts.drops) riffleCardCount(opts);
   verbs.register('riffle', (call) => {
     const deck = (opts.resolvePile ?? pileElement)(call.actor);
     if (!deck) return undefined;
-    return startRiffle(deck, call.step['natural'] === true ? sum(opts.durations ?? RIFFLE_PHASES_MS) : call.dur, opts, (call.step['shake'] as RiffleVerbOpts['shake']) ?? opts.shake)?.finish;
+    const drops = call.step['drops'] as RiffleVerbOpts['drops'];
+    const o = drops ? { ...opts, drops, cards: undefined } : opts;
+    if (drops) riffleCardCount(o);
+    return startRiffle(deck, call.step['natural'] === true ? sum(o.durations ?? RIFFLE_PHASES_MS) : call.dur, o, (call.step['shake'] as RiffleVerbOpts['shake']) ?? o.shake)?.finish;
   });
 }
 
 /** Shuffle the named piles the screen draws, resolving when they have settled. */
-export const shuffleDecks = (piles: readonly string[], speed = 1, o: DeckMotionOpts = {}): Promise<void> =>
-  Promise.all([...new Set(piles)].flatMap((p) => { const at = pileElement(p); return at === null ? [] : [riffle(at, speed, o)]; })).then(() => undefined);
+export const shuffleDecks = (piles: readonly string[], speed = 1, o: DeckMotionOpts = {}): Promise<void> => {
+  if (o.drops) riffleCardCount(o);
+  const own = (p: string) => { const drops = o.pileDrops?.[p]; return drops ? { ...o, drops, cards: undefined } : o; };
+  for (const drops of Object.values(o.pileDrops ?? {})) riffleCardCount({ drops });
+  return Promise.all([...new Set(piles)].flatMap((p) => { const at = pileElement(p); return at === null ? [] : [riffle(at, speed, own(p))]; })).then(() => undefined);
+};

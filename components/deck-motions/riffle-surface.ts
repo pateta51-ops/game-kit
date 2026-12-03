@@ -1,5 +1,21 @@
 // K396: the frame loop and bent card surface the top-view and side-view riffles share. Ported from the approved riffle study
 // (game-kit branch riffle-preview 610c8d6, tuners/src/riffle-surface.mjs).
+import { RIFFLE_DECK_CARDS } from './plan.ts';
+
+export interface RiffleCards {
+  /** Cards drawn (default: drops.length, else RIFFLE_DECK_CARDS). */
+  cards?: number | undefined;
+  /** Half for each final index, bottom to top: 0 left, 1 right. */
+  drops?: readonly (0 | 1)[] | undefined;
+}
+export function riffleCardCount({ cards, drops }: RiffleCards): number {
+  if (drops === undefined) return Math.max(2, Math.round(cards ?? RIFFLE_DECK_CARDS));
+  if (cards !== undefined && drops.length !== cards) throw new RangeError('riffle drops length must match cards');
+  for (const hand of drops) if (hand !== 0 && hand !== 1) throw new RangeError('riffle drops entries must be 0 or 1');
+  if (!drops.includes(0) || !drops.includes(1)) throw new RangeError('riffle drops must include cards from both halves');
+  return drops.length;
+}
+
 export const ease = (value: number): number => {
   const t = Math.max(0, Math.min(1, value));
   return t * t * (3 - 2 * t);

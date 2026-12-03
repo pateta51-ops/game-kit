@@ -783,7 +783,7 @@ Cards fly from a pile to their places (deal, refill turn-over, deck cycle) and a
 
 - **Also called:** Dealing, refilling and shuffling motions
 - **Looks like:** Cards fly from a pile to their places; a pile riffles.
-- **Words:** deal, riffle, card slides under pile, deal to bottom of deck, incoming card under destination pile, riffle face per card, riffle top different card each strip, side riffle card pierces another, shuffle, refill, cards, fly, pile, deck
+- **Words:** deal, riffle, card slides under pile, deal to bottom of deck, incoming card under destination pile, riffle face per card, riffle top different card each strip, side riffle card pierces another, riffle halves from the game, shuffle cut which cards in each half, riffle drop order, shuffle, refill, cards, fly, pile, deck
 - **Release:** 1.1; seen on screen
 - **The game supplies:** The piles with their ids and the deal or refill events.
 - **Use it when:** Cards fly from a pile to their places (deal, refill turn-over, deck cycle) and a pile riffles; piles found by data-pile; timing pure.

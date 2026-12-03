@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMotionPlayer, createVerbs } from '../motion-frame/player.ts';
-import { dealFrom, finishDeckMotions, registerRiffle, riffle, type RiffleVerbOpts } from './ui.ts';
+import { dealFrom, finishDeckMotions, registerRiffle, riffle, riffleSide, riffleTop, shuffleDecks, type RiffleVerbOpts } from './ui.ts';
 
 const rect = { left: 0, top: 0, width: 10, height: 14 } as DOMRect;
 const made: { frames: Keyframe[]; opts: KeyframeAnimationOptions }[] = [];
@@ -345,6 +345,115 @@ describe('deck-motions DOM', () => {
     frame(2227);
     expect(layer()).toBeNull();
   });
+  it('K840: keeps the original side-view frames without drops', () => {
+    setup();
+    fakeCanvas();
+    void riffle(document.querySelector<HTMLElement>('[data-pile=deck]')!, 1, { view: 'side' });
+    const frames = [0, 200, 950, 1600, 2199].map(time => {
+      frame(time);
+      return [...layer()!.querySelectorAll<HTMLElement>('[style]')].map(el => el.style.transform);
+    });
+    expect(createHash('sha256').update(JSON.stringify(frames)).digest('hex')).toBe('2894bdc4badbe478497dfdbcf7a625c1abfcf11144966ea3cab41e9376706595');
+    finishDeckMotions();
+  });
+  it.each([
+    ['top', [0, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0]], ['side', [0, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0]],
+    ['top', [0, 0, 0, 1, 0, 0, 0]], ['side', [1, 0, 0, 0, 0, 0, 0]],
+  ] as const)('K840: the %s cut stacks final indices in their supplied halves (%j, uneven too)', (view, drops) => {
+    setup();
+    const transforms: number[][] = [];
+    fakeCanvas(transforms);
+    void riffle(document.querySelector<HTMLElement>('[data-pile=deck]')!, 1, {
+      view, drops, cards: drops.length, durations: [100, 1000, 100, 100],
+    });
+    transforms.length = 0;
+    frame(view === 'top' ? 100 : 340); // Side view tilts in, then splits over the first 24% of the riffle.
+    const cards = view === 'top'
+      ? transforms.filter((_, i) => i % 10 === 0).map((matrix, index) => ({
+          index, hand: Number(matrix[2]! > 0), height: -matrix[5]!,
+        }))
+      : [...layer()!.children].slice(1).map(group => {
+          const card = group.firstElementChild as HTMLElement;
+          const [, x, z] = /translate3d\(([^,]+)px, [^,]+, ([^)]+)px\)/.exec(card.style.transform)!;
+          return { index: Number((group as HTMLElement).style.zIndex), hand: Number(Number(x) > 0), height: Number(z) };
+        });
+    expect(cards.map(card => card.hand)).toEqual(drops);
+    const stacks = [0, 1].map(hand => cards.filter(card => card.hand === hand).sort((a, b) => a.height - b.height));
+    expect(stacks.map(stack => stack.map(card => card.index))).toEqual([0, 1].map(hand => drops.flatMap((h, i) => (h === hand ? [i] : []))));
+    for (const [hand, stack] of stacks.entries()) {
+      // At the split the first strip rises by one pitch per level, plus the right half's bent inner edge.
+      const pitch = view === 'side' ? rect.height / 132 * 1.2
+        : rect.width * (0.092 / (drops.length - 1) + hand * 0.49 * 0.1 / drops.length * Math.cos(14 * Math.PI / 180));
+      stack.forEach((card, level) => expect(card.height - stack[0]!.height).toBeCloseTo(level * pitch, 8));
+    }
+    finishDeckMotions();
+  });
+  it('K840: changing the cut keeps each top-view card on its seeded release beat', () => {
+    setup();
+    fakeCanvas();
+    const deck = document.querySelector<HTMLElement>('[data-pile=deck]')!;
+    const releases = (drops?: readonly (0 | 1)[]) => {
+      const faces: HTMLCanvasElement[] = [];
+      void riffle(deck, 1, { cards: 6, drops, topBack: (ctx, _w, _h, i) => { faces[i] = ctx.canvas; } });
+      const flat = Array.from({ length: 24 }, (_, i) => {
+        drawn.length = 0;
+        frame(400 + i * 35);
+        // A released card lies flat and draws as one quad.
+        return faces.map(face => drawn.filter(([source]) => source === face).length === 1);
+      });
+      finishDeckMotions();
+      return flat;
+    };
+    expect(releases([1, 1, 1, 1, 0, 1])).toEqual(releases());
+  });
+  it.each([{ render: riffleTop }, { render: riffleSide }])('K840: $render.name refuses invalid drops before hiding the pile', ({ render }) => {
+    setup();
+    fakeCanvas();
+    const deck = document.querySelector<HTMLElement>('[data-pile=deck]')!;
+    expect(() => render(deck, { drops: [0, 1], cards: 2.1 })).toThrow(/drops.*length.*cards/i);
+    expect(() => render(deck, { drops: [0, 2, 1] as never })).toThrow(/drops.*0 or 1/i);
+    for (const drops of [[], [0, 0], [1]] as const) expect(() => render(deck, { drops })).toThrow(/drops.*both halves/i);
+    expect(layer()).toBeNull();
+  });
+  it('K840: refuses invalid drops before scheduling deal or verb animations', () => {
+    setup();
+    const options = { drops: [1, 1] as const, shuffled: ['deck'] };
+    expect(() => dealFrom([{ id: 'a', dir: 'in', pile: 'deck', at: slot }], options)).toThrow(/drops.*both halves/i);
+    expect(() => registerRiffle(createVerbs(), options)).toThrow(/drops.*both halves/i);
+    expect(made).toHaveLength(0);
+  });
+  it('K840: refuses an invalid cut even when the riffle is skipped', () => {
+    setup();
+    const deck = document.querySelector<HTMLElement>('[data-pile=deck]')!;
+    const options = { drops: [0] as const };
+    expect(() => riffle(deck, 0, options)).toThrow(/drops.*both halves/i);
+    expect(() => shuffleDecks([], 1, options)).toThrow(/drops.*both halves/i);
+  });
+  it('K840: shuffleDecks takes a cut per pile, of any sizes', async () => {
+    setup();
+    fakeCanvas();
+    document.body.insertAdjacentHTML('beforeend', '<div data-pile="spare"><i></i></div>');
+    const done = shuffleDecks(['deck', 'spare'], 1, { pileDrops: { deck: [0, 1, 1], spare: [0, 0, 0, 1, 0, 0, 0] } });
+    expect(drawn).toHaveLength(10);
+    expect(() => shuffleDecks(['deck'], 1, { pileDrops: { deck: [1, 1] } })).toThrow(/drops.*both halves/i);
+    finishDeckMotions();
+    await done;
+  });
+  it('K840: dealFrom passes drops to shuffleDecks and keeps custom riffle timing', async () => {
+    vi.useFakeTimers();
+    try {
+      setup();
+      fakeCanvas();
+      const deal = dealFrom([{ id: 'a', dir: 'in', pile: 'deck', at: slot }], {
+        shuffled: ['deck'], drops: [1, 0, 1, 1], durations: [100, 200, 300, 400],
+      });
+      expect(deal.plan.dealAt - deal.plan.shuffleAt).toBe(1000);
+      vi.advanceTimersByTime(deal.plan.shuffleAt);
+      expect(drawn).toHaveLength(4);
+      finishDeckMotions();
+      await deal.done;
+    } finally { vi.useRealTimers(); }
+  });
 });
 
 describe('riffle verb', () => {
@@ -403,6 +512,25 @@ describe('riffle verb', () => {
     play({ resolvePile }, true, 'instant');
     expect(resolvePile).not.toHaveBeenCalled();
     expect(made).toHaveLength(0);
+    atRest();
+  });
+  it('K840: registerRiffle takes the card count from drops', () => {
+    vi.useFakeTimers();
+    setup();
+    fakeCanvas();
+    const player = play({ view: 'side', drops: [0, 1, 1] });
+    expect(layer()!.children).toHaveLength(4); // Shadow plane and three card groups.
+    player.skipAll();
+    atRest();
+  });
+
+  it('K840: a riffle step carries its own cut', () => {
+    vi.useFakeTimers();
+    setup();
+    fakeCanvas();
+    const player = play({ view: 'side', drops: [0, 1, 1] }, false, 0.5, 'deck', { drops: [0, 0, 0, 1, 0] });
+    expect(layer()!.children).toHaveLength(6); // Shadow plane and the step's five card groups.
+    player.skipAll();
     atRest();
   });
 
