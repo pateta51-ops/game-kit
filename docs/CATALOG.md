@@ -869,7 +869,7 @@ Pure logic of a dice tray and its roll window (K211), opt-in, unstyled; the game
 Grow face-up card rows, check their triggers after each addition, and pay icon costs by discarding cards.
 
 - **Also called:** Face-up rows with icon triggers and payments
-- **Words:** discard row, pay by discarding cards, pay by discarding row cards, face-up row until icons, row trigger on draw, row grows until icons trigger
+- **Words:** discard row, pay by discarding cards, pay by discarding row cards, face-up row until icons, row trigger on draw, row grows until icons trigger, add card to row, discard row payment, card row cleared by trigger, trigger when card added to row
 - **Release:** 1.0; not seen
 - **The game supplies:** Zones, card tags and icons, trigger rules, response choices, extra payers and their effects.
 - **Use it when:** A face-up row grows one card at a time, checks a trigger after each addition, or supplies icons by discarding cards for a cost.

@@ -156,7 +156,11 @@
       "pay by discarding row cards",
       "face-up row until icons",
       "row trigger on draw",
-      "row grows until icons trigger"
+      "row grows until icons trigger",
+      "add card to row",
+      "discard row payment",
+      "card row cleared by trigger",
+      "trigger when card added to row"
     ],
     "visible": false,
     "release": 1,

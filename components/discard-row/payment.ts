@@ -1,5 +1,5 @@
-import { cardsIn, locate, moveCard, type Zoned } from '../card-zones/index.ts';
-import { EngineBugError, type KernelOption } from '../engine-core/kernel.ts';
+import { cardsIn, locate, moveCard, type Zoned } from "../card-zones/index.ts";
+import { EngineBugError, type KernelOption } from "../engine-core/kernel.ts";
 
 export interface ExtraPayer {
   readonly id: string;
@@ -36,38 +36,73 @@ interface Payer extends ExtraPayer {
 
 function sources(state: Zoned, spec: PaymentSpec): Payer[] {
   const rows = [...new Set(spec.rows)];
-  if (spec.second && (!Number.isSafeInteger(spec.second.max) || spec.second.max < 0 || rows.includes(spec.second.zone))) {
-    throw new EngineBugError('discard-row: invalid second zone or icon limit');
+  if (
+    spec.second &&
+    (!Number.isSafeInteger(spec.second.max) ||
+      spec.second.max < 0 ||
+      rows.includes(spec.second.zone))
+  ) {
+    throw new EngineBugError("discard-row: invalid second zone or icon limit");
   }
   if (spec.second) rows.push(spec.second.zone);
+  if (rows.includes(spec.discard))
+    throw new EngineBugError(
+      "discard-row: discard destination is a payer zone",
+    );
   const cards = rows.flatMap((zone) =>
     cardsIn(state, zone).map((id): Payer => ({
-      id, icons: spec.icons(id, zone), max: zone === spec.second?.zone ? spec.second.max : 1,
+      id,
+      icons: spec.icons(id, zone),
+      max: zone === spec.second?.zone ? spec.second.max : 1,
     })),
   );
-  const extras = (spec.extras ?? []).map((extra): Payer => ({ ...extra, max: 1, extra: true }));
+  const extras = (spec.extras ?? []).map((extra): Payer => ({
+    ...extra,
+    max: 1,
+    extra: true,
+  }));
   const payers = [...cards, ...extras];
-  if (new Set(payers.map(({ id }) => id)).size !== payers.length || extras.some(({ id }) => locate(state, id))) {
-    throw new EngineBugError('discard-row: payer ids must be distinct');
+  if (
+    new Set(payers.map(({ id }) => id)).size !== payers.length ||
+    extras.some(({ id }) => locate(state, id))
+  ) {
+    throw new EngineBugError("discard-row: payer ids must be distinct");
   }
-  return payers.filter(({ id, max }) => id !== spec.target && max > 0).sort((a, b) => (a.id < b.id ? -1 : Number(a.id > b.id)));
+  return payers
+    .filter(({ id, max }) => id !== spec.target && max > 0)
+    .sort((a, b) => (a.id < b.id ? -1 : Number(a.id > b.id)));
 }
 
-export function payments(state: Zoned, cost: readonly string[], spec: PaymentSpec): PaymentOption[] {
+export function payments(
+  state: Zoned,
+  cost: readonly string[],
+  spec: PaymentSpec,
+): PaymentOption[] {
   const blocked = new Set(spec.neverPays);
   if (cost.some((icon) => blocked.has(icon))) return [];
   const due = [...cost].sort();
   const left = new Map<string, number>();
   for (const icon of due) left.set(icon, (left.get(icon) ?? 0) + 1);
-  const payers = sources(state, spec).map((payer) => ({ ...payer, icons: payer.icons.filter((icon) => left.has(icon)).sort() }));
+  const payers = sources(state, spec).map((payer) => ({
+    ...payer,
+    icons: payer.icons.filter((icon) => left.has(icon)).sort(),
+  }));
   const result = new Map<string, PaymentOption>();
   const uses: PayerUse[] = [];
   const extras: PayerUse[] = [];
 
   function record(): void {
     const key = JSON.stringify(uses.map(({ id }) => id));
-    if (result.has(key) || (extras.length > 0 && spec.canSpend?.(extras) === false)) return;
-    result.set(key, { id: JSON.stringify(uses), enabled: true, payers: [...uses] });
+    if (
+      result.has(key) ||
+      (extras.length > 0 && spec.canSpend?.(extras) === false)
+    )
+      return;
+    result.set(key, {
+      id: JSON.stringify(uses),
+      enabled: true,
+      payers: [...uses],
+    });
   }
 
   function cover(start: number, remaining: number): void {
@@ -77,7 +112,7 @@ export function payments(state: Zoned, cost: readonly string[], spec: PaymentSpe
     }
     for (let index = start; index < payers.length; index++) {
       const payer = payers[index]!;
-      const use = (icons: readonly string[]): void => {
+      const assign = (icons: readonly string[]): void => {
         const entry = { id: payer.id, icons };
         uses.push(entry);
         if (payer.extra) extras.push(entry);
@@ -86,7 +121,8 @@ export function payments(state: Zoned, cost: readonly string[], spec: PaymentSpe
         uses.pop();
       };
       if (payer.whole) {
-        if (uses.length === 0 && left.size === 1 && payer.icons.length > 0) use(due);
+        if (uses.length === 0 && left.size === 1 && payer.icons.length > 0)
+          assign(due);
         continue;
       }
       const chosen: string[] = [];
@@ -97,7 +133,7 @@ export function payments(state: Zoned, cost: readonly string[], spec: PaymentSpe
           if (need === 0 || (i > from && icon === payer.icons[i - 1])) continue;
           chosen.push(icon);
           left.set(icon, need - 1);
-          use([...chosen]);
+          assign([...chosen]);
           if (chosen.length < Math.min(payer.max, remaining)) choose(i + 1);
           left.set(icon, need);
           chosen.pop();
@@ -111,7 +147,12 @@ export function payments(state: Zoned, cost: readonly string[], spec: PaymentSpe
   return [...result.values()];
 }
 
-export function pay(state: Zoned, cost: readonly string[], spec: PaymentSpec, id: string): boolean {
+export function pay(
+  state: Zoned,
+  cost: readonly string[],
+  spec: PaymentSpec,
+  id: string,
+): boolean {
   const option = payments(state, cost, spec).find((choice) => choice.id === id);
   if (!option) return false;
   const extras = new Set(spec.extras?.map((extra) => extra.id));
@@ -120,7 +161,6 @@ export function pay(state: Zoned, cost: readonly string[], spec: PaymentSpec, id
   const spend = spec.spend;
   if (spends.length > 0 && spend === undefined) return false;
   if (cards.length > 0) {
-    if ([...spec.rows, spec.second?.zone].includes(spec.discard)) return false;
     cardsIn(state, spec.discard);
     for (const card of cards) moveCard(state, card.id, spec.discard);
   }
