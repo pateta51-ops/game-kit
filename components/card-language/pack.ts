@@ -10,47 +10,48 @@ import { askVerb, bool, describeEffect, effectOf, effectTasks, int, oneOf, optio
 export type Amount = number | 'X';
 /** Which cards: `chosen` (env.cards), `source` (env.source), `top` (top `count` of `from`, read when it happens), `pick` (the seat picks `count` in `from`), `all` of `from`. */
 export type Sel = 'chosen' | 'source' | 'top' | 'pick' | 'all';
-type Eff = readonly (PackStep | Step)[];
+type Eff<S extends Step = Step> = readonly (PackStepOf<S> | S)[];
 interface Cards {
   readonly cards?: Sel;
   readonly count?: Amount;
   readonly from?: string;
   readonly filter?: string;
 }
-type Mover<K extends string> = K extends string ? Cards & { readonly op: K; readonly to?: string; readonly at?: At; readonly then?: Eff } : never;
-type Looker<K extends string> = K extends string ? Cards & { readonly op: K; readonly then?: Eff } : never;
+type Mover<K extends string, S extends Step = Step> = K extends string ? Cards & { readonly op: K; readonly to?: string; readonly at?: At; readonly then?: Eff<S> } : never;
+type Looker<K extends string, S extends Step = Step> = K extends string ? Cards & { readonly op: K; readonly then?: Eff<S> } : never;
 type Marker<K extends string> = K extends string ? Cards & { readonly op: K } : never;
 export type MoveOp = 'draw' | 'discard' | 'mill' | 'move' | 'putIntoPlay' | 'setAside' | 'recall' | 'gain' | 'destroy' | 'detach';
-export type PackStep =
-  | Mover<MoveOp>
+export type PackStepOf<S extends Step = Step> =
+  | Mover<MoveOp, S>
   | (Cards & { readonly op: 'attach'; readonly host?: 'chosen' | 'source' })
   | { readonly op: 'refill'; readonly zone: string; readonly from: string; readonly size: number }
   | { readonly op: 'shuffle'; readonly zone: string }
   | { readonly op: 'search'; readonly zone: string; readonly filter?: string; readonly count?: Amount; readonly to?: string; readonly shuffle?: boolean }
-  | Looker<'reveal' | 'lookAt'>
+  | Looker<'reveal' | 'lookAt', S>
   | { readonly op: 'scout'; readonly from?: string; readonly count: Amount }
   | Marker<'flip' | 'exhaust' | 'ready'>
-  | { readonly op: 'chooseCards'; readonly zone: string; readonly min?: number; readonly max: Amount; readonly filter?: string; readonly then: Eff }
-  | { readonly op: 'chooseOption'; readonly options: readonly Eff[] }
-  | { readonly op: 'may'; readonly then: Eff }
-  | { readonly op: 'chooseNumber'; readonly min?: number; readonly max: Amount; readonly then: Eff }
+  | { readonly op: 'chooseCards'; readonly zone: string; readonly min?: number; readonly max: Amount; readonly filter?: string; readonly then: Eff<S> }
+  | { readonly op: 'chooseOption'; readonly options: readonly Eff<S>[] }
+  | { readonly op: 'may'; readonly then: Eff<S> }
+  | { readonly op: 'chooseNumber'; readonly min?: number; readonly max: Amount; readonly then: Eff<S> }
   | (Cards & { readonly op: 'chooseDestination'; readonly to: readonly string[]; readonly at?: At })
-  | { readonly op: 'choosePlayer'; readonly others?: boolean; readonly then: Eff }
-  | { readonly op: 'choosePayment'; readonly ways: readonly Eff[]; readonly then: Eff }
-  | { readonly op: 'orderEffects'; readonly effects: readonly Eff[] }
+  | { readonly op: 'choosePlayer'; readonly others?: boolean; readonly then: Eff<S> }
+  | { readonly op: 'choosePayment'; readonly ways: readonly Eff<S>[]; readonly then: Eff<S> }
+  | { readonly op: 'orderEffects'; readonly effects: readonly Eff<S>[] }
   | { readonly op: 'gainResource'; readonly res: string; readonly amount: Amount }
   | { readonly op: 'pay'; readonly res: string; readonly amount: Amount }
   | { readonly op: 'convert'; readonly res: string; readonly amount: Amount; readonly into: string; readonly get: Amount }
   | { readonly op: 'adjust'; readonly key: string; readonly by: number; readonly min?: number; readonly max?: number }
-  | { readonly op: 'seq'; readonly steps: Eff }
-  | { readonly op: 'if'; readonly test: string; readonly then: Eff; readonly else?: Eff }
-  | { readonly op: 'forEach'; readonly then: Eff }
-  | { readonly op: 'eachPlayer'; readonly then: Eff }
-  | { readonly op: 'repeat'; readonly times: Amount; readonly then: Eff }
-  | { readonly op: 'count'; readonly what: string; readonly then: Eff }
-  | { readonly op: 'later'; readonly at: string; readonly then: Eff }
-  | { readonly op: 'payThen'; readonly cost: Eff; readonly then: Eff }
+  | { readonly op: 'seq'; readonly steps: Eff<S> }
+  | { readonly op: 'if'; readonly test: string; readonly then: Eff<S>; readonly else?: Eff<S> }
+  | { readonly op: 'forEach'; readonly then: Eff<S> }
+  | { readonly op: 'eachPlayer'; readonly then: Eff<S> }
+  | { readonly op: 'repeat'; readonly times: Amount; readonly then: Eff<S> }
+  | { readonly op: 'count'; readonly what: string; readonly then: Eff<S> }
+  | { readonly op: 'later'; readonly at: string; readonly then: Eff<S> }
+  | { readonly op: 'payThen'; readonly cost: Eff<S>; readonly then: Eff<S> }
   | { readonly op: 'custom'; readonly name: string; readonly n?: Amount };
+export type PackStep = PackStepOf<Step>;
 export type PackOp = PackStep['op'];
 
 /** The env the pack reads: the acting seat, the source card, the chosen cards, the computed number. A game's env extends it. */
@@ -270,7 +271,7 @@ export function runLater<G extends GameTypes>(ctx: Ctx<G>, at: string): void {
 }
 
 /** The pack: `verbs` (spread into the game's table), `happen` (call it first in timing's `cfg.happen`; true when the occurrence was a pack move). */
-export function cardPack<G extends GameTypes, E extends PackEnv = PackEnv>(cfg: PackConfig<G, E> = {}): { verbs: VerbTable<G, PackStep, E>; happen: (ctx: Ctx<G>, occ: Occurrence) => boolean; wouldChange: (s: G['state'], content: G['content'], steps: readonly (PackStep | Step)[], env: E) => Offered; judge: (s: G['state'], content: G['content'], steps: readonly (PackStep | Step)[], env: E, opts?: { readonly why?: boolean }) => OfferCheck; resolves: (s: G['state'], content: G['content'], steps: readonly (PackStep | Step)[], env: E) => ResolveCheck; grade: (s: G['state'], content: G['content'], steps: readonly (PackStep | Step)[], env: E) => ResolveCheck; costed: <T extends readonly (PackStep | Step)[]>(s: G['state'], steps: T, env: E) => T } {
+export function cardPack<G extends GameTypes, E extends PackEnv = PackEnv, S extends Step = Step>(cfg: PackConfig<G, E> = {}): { verbs: VerbTable<G, PackStepOf<S>, E>; happen: (ctx: Ctx<G>, occ: Occurrence) => boolean; wouldChange: (s: G['state'], content: G['content'], steps: Eff<S>, env: E) => Offered; judge: (s: G['state'], content: G['content'], steps: Eff<S>, env: E, opts?: { readonly why?: boolean }) => OfferCheck; resolves: (s: G['state'], content: G['content'], steps: Eff<S>, env: E) => ResolveCheck; grade: (s: G['state'], content: G['content'], steps: Eff<S>, env: E) => ResolveCheck; costed: <T extends Eff<S>>(s: G['state'], steps: T, env: E) => T } {
   const P: OfferPolicy<G['state']> = cfg.offer ?? {};
   const checks = (P.noChange ?? 'ask') !== 'ask' || (P.deadChoice ?? 'today') !== 'today' || P.prefer === 'full';
   if (checks && !cfg.handlers) throw new EngineBugError('card-language pack: offer.noChange, offer.deadChoice and offer.prefer full need cfg.handlers (() => RULES.handlers)');
@@ -1275,5 +1276,5 @@ export function cardPack<G extends GameTypes, E extends PackEnv = PackEnv>(cfg: 
     cfg.moved?.(ctx, { op: m.op, card: id, from, to: m.to, seat: m.seat });
     return true;
   };
-  return { verbs: verbs as unknown as VerbTable<G, PackStep, E>, happen, wouldChange, judge, resolves: (s, c, st, e) => resolves(s, c, st, e), grade: (s, c, st, e) => resolves(s, c, st, e, P.fullIgnores ?? []), costed };
+  return { verbs: verbs as unknown as VerbTable<G, PackStepOf<S>, E>, happen, wouldChange, judge, resolves: (s, c, st, e) => resolves(s, c, st, e), grade: (s, c, st, e) => resolves(s, c, st, e, P.fullIgnores ?? []), costed };
 }
