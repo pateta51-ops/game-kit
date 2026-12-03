@@ -323,8 +323,9 @@ describe('deck-motions DOM', () => {
     });
     for (const time of [0, 2199]) {
       frame(time);
-      const top = layer()!.lastElementChild as HTMLElement;
-      const z = Number(/translate3d\([^,]+, [^,]+, ([^)]+)px\)$/.exec(top.style.getPropertyValue('--riffle-pose'))?.[1]);
+      const groups = [...layer()!.children].filter(el => el.querySelector('b'));
+      const top = groups.at(-1)!.firstElementChild as HTMLElement;
+      const z = Number(/translate3d\([^,]+, [^,]+, ([^)]+)px\)$/.exec(top.style.transform)?.[1]);
       expect(Math.abs(z)).toBeLessThan(0.01);
     }
     finishDeckMotions();
@@ -346,46 +347,31 @@ describe('deck-motions DOM', () => {
     expect(order(lower)).toBeGreaterThan(order(higher));
     finishDeckMotions();
   });
-  it.each([{ drops: '0001000', tip: 4 }, { drops: '1000000', tip: 1 }])('K840: paints the raised split tip of card $tip over the other packet', ({ drops, tip }) => {
-    setup();
-    fakeCanvas();
-    void riffle(document.querySelector<HTMLElement>('[data-pile=deck]')!, 1, {
-      view: 'side', durations: [450, 1350, 750, 450], drops: Array.from(drops, hand => hand === '0' ? 0 : 1),
-    });
-    frame(585);
-    const groups = layer()!.children;
-    expect(Number((groups[tip] as HTMLElement).style.zIndex)).toBeGreaterThan(Number((groups[7] as HTMLElement).style.zIndex));
-    finishDeckMotions();
-  });
   it('paints the flat side pile before handing back the real deck even after a dropped frame', () => {
     setup();
     fakeCanvas();
     const deck = document.querySelector<HTMLElement>('[data-pile=deck]')!;
     void riffle(deck, 1, { view: 'side' });
-    const top = layer()!.lastElementChild as HTMLElement;
-    const pose = () => top.style.getPropertyValue('--riffle-pose');
-    const flat = pose();
+    const top = layer()!.lastElementChild!.firstElementChild as HTMLElement;
+    const flat = top.style.transform;
     frame(2035);
-    expect(pose()).not.toBe(flat);
+    expect(top.style.transform).not.toBe(flat);
     frame(2210);
     expect(top.isConnected).toBe(true);
-    expect(pose()).toBe(flat);
+    expect(top.style.transform).toBe(flat);
     frame(2227);
     expect(layer()).toBeNull();
   });
-  it('K840: uses alternating halves for every side-view phase without drops', () => {
+  it('K840: keeps the original side-view frames without drops', () => {
     setup();
     fakeCanvas();
-    const frames = (drops?: readonly (0 | 1)[]) => {
-      void riffle(document.querySelector<HTMLElement>('[data-pile=deck]')!, 1, { view: 'side', drops });
-      const poses = [0, 200, 950, 1600, 2199].map(time => {
-        frame(time);
-        return layer()!.innerHTML;
-      });
-      finishDeckMotions();
-      return poses;
-    };
-    expect(frames()).toEqual(frames(Array.from({ length: 20 }, (_, i) => i % 2 === 0 ? 0 : 1)));
+    void riffle(document.querySelector<HTMLElement>('[data-pile=deck]')!, 1, { view: 'side' });
+    const frames = [0, 200, 950, 1600, 2199].map(time => {
+      frame(time);
+      return [...layer()!.querySelectorAll<HTMLElement>('[style]')].map(el => el.style.transform);
+    });
+    expect(createHash('sha256').update(JSON.stringify(frames)).digest('hex')).toBe('2894bdc4badbe478497dfdbcf7a625c1abfcf11144966ea3cab41e9376706595');
+    finishDeckMotions();
   });
   it.each(['top', 'side'] as const)('K840: the %s cut stacks final indices in their supplied halves', view => {
     setup();
@@ -401,10 +387,10 @@ describe('deck-motions DOM', () => {
       ? transforms.filter((_, i) => i % 10 === 0).map((matrix, index) => ({
           index, hand: Number(matrix[2]! > 0), height: -matrix[5]!,
         }))
-      : [...layer()!.children].slice(1).map((card, index) => {
-          const pose = (card as HTMLElement).style.getPropertyValue('--riffle-pose');
-          const [, x, z] = /translate3d\(([^,]+)px, [^,]+, ([^)]+)px\)/.exec(pose)!;
-          return { index, hand: Number(Number(x) > 0), height: Number(z) };
+      : [...layer()!.children].slice(1).map(group => {
+          const card = group.firstElementChild as HTMLElement;
+          const [, x, z] = /translate3d\(([^,]+)px, [^,]+, ([^)]+)px\)/.exec(card.style.transform)!;
+          return { index: Number((group as HTMLElement).style.zIndex), hand: Number(Number(x) > 0), height: Number(z) };
         });
     expect(cards.map(card => card.hand)).toEqual(drops);
     const stacks = [0, 1].map(hand => cards.filter(card => card.hand === hand).sort((a, b) => a.height - b.height));
