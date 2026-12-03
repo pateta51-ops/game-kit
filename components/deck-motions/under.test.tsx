@@ -52,6 +52,7 @@ it('withdraws over the document and clips both sides against the pile on return'
   expect(lift).toHaveBeenCalledExactlyOnceWith(pile(), 1);
   await vi.advanceTimersByTimeAsync(250);
   expect(stands()).toHaveLength(4);
+  expect(zone.querySelectorAll('[data-motion-standin]')).toHaveLength(2);
   for (const card of stands()) {
     const carrier = card.parentElement!;
     if (zone.contains(card)) {

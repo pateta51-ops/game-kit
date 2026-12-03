@@ -295,7 +295,7 @@ var DM = (() => {
     for (const { el, frames } of sides) {
       Object.assign(el.style, {
         position: "absolute",
-        inset: "0",
+        inset: "0 auto 0 0",
         width: "100%",
         height: "100%",
         margin: "0",
@@ -404,8 +404,8 @@ var DM = (() => {
         carrier.style.clipPath = `polygon(${hole})`;
         for (const { el, make, frames } of sides) {
           if (withdraw) {
-            frames[0].translate = px(clearance);
-            frames.at(-1).translate = "0px";
+            frames[0].left = px(clearance);
+            frames.at(-1).left = "0px";
           }
           const copy = make();
           copy.style.cssText = el.style.cssText;

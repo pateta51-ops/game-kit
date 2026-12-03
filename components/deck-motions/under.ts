@@ -33,7 +33,7 @@ export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Sid
     pointerEvents: 'none', visibility: 'hidden', transformOrigin: '0 0' });
   document.body.append(carrier);
   for (const { el, frames } of sides) {
-    Object.assign(el.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', margin: '0', zIndex: 'auto',
+    Object.assign(el.style, { position: 'absolute', inset: '0 auto 0 0', width: '100%', height: '100%', margin: '0', zIndex: 'auto',
       transform: frames[0]!.transform, opacity: frames[0]!.opacity ?? '1' });
     carrier.append(el);
   }
@@ -124,8 +124,8 @@ export function underFlight(t: Timed, pile: HTMLElement, to: DOMRect, sides: Sid
       carrier.style.clipPath = `polygon(${hole})`;
       for (const { el, make, frames } of sides) {
         if (withdraw) {
-          frames[0]!.translate = px(clearance);
-          frames.at(-1)!.translate = '0px';
+          frames[0]!.left = px(clearance);
+          frames.at(-1)!.left = '0px';
         }
         const copy = make();
         copy.style.cssText = el.style.cssText;
