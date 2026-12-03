@@ -1,15 +1,14 @@
 // K396: the top-view riffle (the halves split, riffle in, bridge, square up and are tapped), drawn on one canvas: WebGL2
 // strips, or 2D canvas strips without WebGL2. Ported from the approved riffle study (game-kit branch riffle-preview 610c8d6,
 // tuners/src/riffle-top.mjs).
-import { animatePile, ease, mix, phase, type PileMotion } from './riffle-surface.ts';
+import { animatePile, ease, mix, phase, riffleCardCount, type PileMotion, type RiffleCards } from './riffle-surface.ts';
 
 /** A card back for the top view: a draw function on a 2D context sized to the card, or an image. */
 export type TopBack = ((ctx: CanvasRenderingContext2D, width: number, height: number) => void) | CanvasImageSource;
 type CardBack = ((ctx: CanvasRenderingContext2D, width: number, height: number, index: number) => void) | CanvasImageSource;
 const isBackList = (back: CardBack | readonly CardBack[]): back is readonly CardBack[] => Array.isArray(back);
-export interface RiffleTopOpts {
+export interface RiffleTopOpts extends RiffleCards {
   speed?: number;
-  cards?: number;
   orientation?: 'portrait' | 'landscape' | undefined;
   /** Seconds at speed 1: split, riffle, bridge, square. */
   durations?: readonly number[];
@@ -23,7 +22,7 @@ interface Strips {
 }
 
 const segments = 10;
-function dealOrder(count: number) {
+function dealOrder(count: number, drops: RiffleCards['drops']) {
   let seed = 82;
   const random = () => {
     seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
@@ -39,7 +38,8 @@ function dealOrder(count: number) {
     const run = Math.min(remaining[hand]!, random() < 0.36 ? 2 : 1);
     remaining[hand]! -= run;
     for (let i = 0; i < run; i++) {
-      order.push({ hand, level: levels[hand]!++, beat });
+      const from = drops?.[order.length] ?? hand;
+      order.push({ hand: from, level: levels[from]!++, beat });
       beat += 0.55 + random() * 0.9;
     }
   }
@@ -47,11 +47,13 @@ function dealOrder(count: number) {
 }
 export function riffleTop(deck: HTMLElement, {
   speed = 1,
-  cards = 20,
+  cards,
+  drops,
   orientation,
   durations = [0.45, 1.35, 0.75, 0.45],
   back = drawNeutralBack,
 }: RiffleTopOpts = {}): PileMotion {
+  const count = riffleCardCount({ cards, drops });
   const [enter = 0, release = 0, bridge = 0, exit = 0] = durations;
   return animatePile(deck, { speed, durations, trackPosition: false }, (layer, rect) => {
     const dpr = layer.ownerDocument.defaultView!.devicePixelRatio;
@@ -64,7 +66,6 @@ export function riffleTop(deck: HTMLElement, {
     const landscape = orientation ? orientation.toLowerCase() === 'landscape' : width > height;
     const unit = Math.min(width, height);
     const tilt = landscape ? 9 : 14;
-    const count = Math.max(2, Math.round(cards));
     const pitch = unit * 0.092 / (count - 1);
     const document = layer.ownerDocument;
     const pad = 2;
@@ -92,7 +93,7 @@ export function riffleTop(deck: HTMLElement, {
       layer.append(el);
       return el;
     });
-    const packet = dealOrder(count);
+    const packet = dealOrder(count, drops);
     const step = width / segments;
     const radius = width * 0.62;
     const archHeight = height * 0.39;

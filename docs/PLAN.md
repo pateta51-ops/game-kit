@@ -437,6 +437,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K837 | Incoming `deck-motions` cards with `under: true` withdraw if needed and slide beneath their destination in order. The optional pile lift and settle fit each planned move. | M |  | done |
 | K838 | `cardPack<G, E, S>` checks the game's own steps throughout nested pack branches. `PackStepOf<S>` types those branches, and `PackStep` keeps the open `Step` default. | S |  | done |
 | K839 | The side riffle scales each card's depth with the tilt and paints a final flat frame, so the pile matches the real deck's size at the start and the end (no 2.5% snap) and stays on its shadow; at full tilt the riffle is as before, and the pile is thinner while it tilts in and out. | S |  | done |
+| K840 | A game can pass `drops` to choose the half of each final card in either riffle view. Each half keeps its card order, the kit keeps its seeded timing, and invalid cuts raise a `RangeError`. | S |  | done |
 
 ## Asked for by the owner
 
