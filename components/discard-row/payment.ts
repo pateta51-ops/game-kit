@@ -69,7 +69,10 @@ function sources(state: Zoned, spec: PaymentSpec): Payer[] {
     throw new EngineBugError("discard-row: payer ids must be distinct");
   }
   return payers
-    .filter(({ id, max }) => id !== spec.target && max > 0)
+    .filter(
+      ({ id, max, extra }) =>
+        id !== spec.target && max > 0 && (!extra || spec.spend !== undefined),
+    )
     .sort((a, b) => (a.id < b.id ? -1 : Number(a.id > b.id)));
 }
 
@@ -87,6 +90,25 @@ export function payments(
     ...payer,
     icons: payer.icons.filter((icon) => left.has(icon)).sort(),
   }));
+  const capacity = new Map<string, number[]>();
+  for (const icon of left.keys()) {
+    const suffix: number[] = [];
+    suffix[payers.length] = 0;
+    for (let i = payers.length - 1; i >= 0; i--) {
+      const payer = payers[i]!;
+      const count = payer.whole
+        ? 0
+        : Math.min(
+            payer.max,
+            payer.icons.filter((offer) => offer === icon).length,
+          );
+      suffix[i] = suffix[i + 1]! + count;
+    }
+    capacity.set(icon, suffix);
+  }
+  const whole =
+    left.size === 1 &&
+    payers.some((payer) => payer.whole && payer.icons.length > 0);
   const result = new Map<string, PaymentOption>();
   const uses: PayerUse[] = [];
   const extras: PayerUse[] = [];
@@ -109,6 +131,11 @@ export function payments(
     if (remaining === 0) {
       record();
       return;
+    }
+    if (start > 0 || !whole) {
+      for (const [icon, need] of left) {
+        if (need > capacity.get(icon)![start]!) return;
+      }
     }
     for (let index = start; index < payers.length; index++) {
       const payer = payers[index]!;

@@ -48,6 +48,41 @@ const payment: PaymentSpec = {
 };
 
 describe("payments", () => {
+  it("rejects an impossible cost in under 500 ms", () => {
+    const s = {
+      zones: newZones({
+        [row]: {
+          seen: "all",
+          cards: Array.from({ length: 42 }, (_, i) => String(i)),
+        },
+        discard: { seen: "all" },
+      }),
+    };
+    const cost = [...Array<string>(9).fill("x"), "y"];
+    const start = performance.now();
+    expect(
+      payments(s, cost, {
+        rows: [row],
+        discard: "discard",
+        icons: () => ["x"],
+      }),
+    ).toEqual([]);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
+  it("omits extra payments and rejects their ids without a spend callback", () => {
+    const s = state();
+    const spec: PaymentSpec = {
+      ...payment,
+      extras: [{ id: "e", icons: ["x"] }],
+    };
+    const option = payments(s, ["x"], { ...spec, spend: () => undefined }).find(
+      ({ payers }) => payers[0]?.id === "e",
+    )!;
+    expect(pay(s, ["x"], spec, option.id)).toBe(false);
+    expect(payments(s, ["x"], spec)).toEqual(payments(s, ["x"], payment));
+  });
+
   it("matches an exhaustive subset and icon-choice oracle on seeded small inputs", () => {
     const rng = seedRng("discard-row");
     const roll = (max: number) => randomInt(rng, max);
@@ -69,6 +104,7 @@ describe("payments", () => {
         target,
         neverPays: blocked,
         extras: [{ id: "e", icons: extra!, whole }],
+        spend: () => undefined,
       };
       const expected = new Set<string>();
       for (let subset = 0; subset < 1 << ids.length; subset++) {
@@ -174,7 +210,8 @@ describe("payments", () => {
 interface Fake extends GameTypes {
   state: GameTypes["state"] & Zoned & { readonly checks: readonly string[][] };
   task: GameTypes["task"] & { readonly card?: string };
-  content: "add" | "window" | "refill" | "cap" | "reset" | "queued";
+  content:
+    "add" | "window" | "refill" | "cap" | "reset" | "queued" | "duplicate";
 }
 
 const config: RowConfig<Fake> = {
@@ -266,6 +303,12 @@ const game: GameRules<Fake> = {
         addRowCard(row, { from: "deck" }),
         addRowCard(row, { from: "deck" }),
       );
+    } else if (ctx.content === "duplicate") {
+      ctx.then(
+        addRowCard(row, { from: "deck" }),
+        addRowCard(row, { from: "deck" }),
+        addRowCard(row, { card: "a" }),
+      );
     } else {
       ctx.then(
         addRowCard(row, { from: "deck" }),
@@ -290,6 +333,12 @@ it("checks each draw and effect placement against the personal and shared rows",
   expect(reset.checks).toEqual([[], ["both"], ["last"]]);
   expect(cardsIn(reset, row)).toEqual(["r"]);
   expect(cardsIn(reset, "discard")).toEqual(["seed", "b", "a"]);
+});
+
+it("leaves an existing row card in place without checking again", () => {
+  const s = start("duplicate");
+  expect(s.checks).toEqual([[], ["both"]]);
+  expect(cardsIn(s, row)).toEqual(["a", "b"]);
 });
 
 it("runs the timing response after addition and before checking current cards", () => {
