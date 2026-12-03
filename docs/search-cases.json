@@ -1,4 +1,7 @@
 [
+  { "q": "pattern shape nested verbs", "first": "card-harness" },
+  { "q": "deep record shape", "first": "card-harness" },
+  { "q": "same pattern different nested verbs", "first": "card-harness" },
   { "q": "layered cell grid", "first": "layered-grid" },
   { "q": "overlapping cards on a grid", "first": "layered-grid" },
   { "q": "piece covers cells under it", "first": "layered-grid" },

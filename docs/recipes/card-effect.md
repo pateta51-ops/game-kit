@@ -19,6 +19,7 @@ Pattern: [docs/patterns/card-language.md](../patterns/card-language.md). The car
    ```
    Title the test with the rule id (`traceability` fails otherwise). `sc.options()` / `sc.answer(...)` for prompts; `sc.cast('kind')` narrows the open prompt.
 6. **Coverage.** `runInventory` lists each piece of the language and fails when a piece or printed clause has no test citing it. `describeCheck` proves the generated reading equals the printed text word for word. `roundTripCards` proves every card state survives JSON.
+   Set `shape: deepShape` in `cardsCheckMain` to make the cards check compare nested verbs, keys and step order within patterns.
 7. **Zoomed card text** is the full transcription (words, icons, tokens, glossary links), so add the clause to `glossary` coverage when it introduces a term.
 
 Proof: the card's test, `runInventory` clean, `traceability` clean.

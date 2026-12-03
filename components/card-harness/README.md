@@ -88,6 +88,7 @@ restrictionProblems({ ...input, words, notPhrases }) // "Zorb the flim." asks fo
 41. (K561) Follow the [executable clause mutation guide](mutations-guide.md). Supply the full clause-bearing record set and the independent printed inventory as `requiredLines`. Keep the original expectations for each mutant, fail validation on every report problem or thrown error, and give each exempt clause a specific reason in `exempt`.
 
 42. (K760) Run [runtime card cases from the loaded pack](runtime-guide.md) when a family can share setups and assertions. Give the suite independent printed expectations, real dispatch evidence and a baseline case plus refusal for guarded clauses. Use the separate runtime exit code in CI.
+43. (K826) Set `shape: deepShape` in `cardsCheckMain` or `patternProblems` when patterns should share the same effect structure. It compares each node’s `op` or `verb`, sorted own keys excluding `id`, `clause` and `why`, and its branch and list position using the rule 34 walk. Restriction values are ignored. The default compares sorted top-level keys.
 
 **Common mistakes:**
 - (K649, breaking) A game whose prompts showed an amount only inside an icon code, or a counted prompt with two numbers the clause does not print, now fails `cards:screen`: show the amount in words, or list the icon in `iconAmounts`; drop the stray number or pass `value`.
@@ -132,7 +133,7 @@ restrictionProblems({ ...input, words, notPhrases }) // "Zorb the flim." asks fo
 Known bugs are pinned as `it.fails('EXPECTED FAILURE: …')`.
 - **Content gate** (K169, `contentGate(input, log)`): the game script passes `packs` (`validate()` issues; warnings fail unless `allowWarnings`), `broken` packs each with the `code` and `severity` it must report, `generated` files compared with `readGenerated` ("stale: run `regenerate`"), and `features` `{ required, used }` (`requireAll` fails on an unused one). Returns `{ failed }`.
 
-- **cards:check** (K488, `cardsCheck.ts`): the four parts, `--list-restrictions`, `--record` and the clause tools above (rules 13-17); `cardsCheck(input)` returns the four problem lists without logging.
+- **cards:check** (K488, `cardsCheck.ts`): the four parts, `--list-restrictions`, `--record` and the clause tools above (rules 13-17); `cardsCheck(input)` returns the four problem lists without logging. `deepShape(record)` is an opt-in shape callback exported from `./cardsCheck` and the index.
 
 ## Use it in 10 lines
 
