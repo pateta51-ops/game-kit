@@ -596,6 +596,7 @@ A candidate is a part some game wants and nobody builds yet. A second game that 
 | K793 | `scan-ingest`: the die-cut side trim also catches the shadow band beside a notch or tab and under a printed rim. | S | Unstoppable (28 Nov 2026) | done |
 | K794 | `scan-ingest`: printed_edge thick pieces lose their cast shadow and keep their size; a mark on the backing touching a piece is not cut with it. | S | Unstoppable (28 Nov 2026) | done |
 | K806 | `sound-player` music table: a minimum hold per state (a state sounds at least its own time before the next state may fade in), with states that leave at once (results, a storm, a stinger), instead of the one global `holdMs`. | S | Dieson Crusoe | done |
+| K826 | card-harness `patternProblems` default record shape walks the effect tree (ordered verbs and nested restriction keys, the K665 walk), so two records of one pattern with different verbs inside the same step list differ; a game's own `shape` still wins. | S | SETI | candidate |
 
 ## Harvest from the existing games (owner, 15 Nov 2026)
 
