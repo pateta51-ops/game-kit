@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { cardsCheckMain, deepShape, patternProblems, recordsHash, type CardRecord, type CardsCheckInput } from './index.ts';
+import { cardsCheckMain, deepShape, deepShapeOf, patternProblems, recordsHash, type CardRecord, type CardsCheckInput } from './index.ts';
 
 const record = (steps: unknown): CardRecord => ({ id: 'a record', clause: 'a#1', steps });
 const gain = { op: 'gain', n: 1 };
@@ -22,6 +22,24 @@ it('reports two shapes with deepShape and none by default', () => {
 it('keeps step order and nested list boundaries', () => {
   expect(deepShape(record([gain, draw]))).not.toBe(deepShape(record([draw, gain])));
   expect(deepShape(record([[gain], draw]))).not.toBe(deepShape(record([gain, draw])));
+});
+
+it('counts repeated step objects and lists at each position', () => {
+  expect(deepShape(record([gain, gain]))).toBe(deepShape(record([{ ...gain }, { ...gain }])));
+  expect(deepShape(record([gain, gain]))).not.toBe(deepShape(record([gain])));
+  const list = [gain];
+  expect(deepShape(record([list, list]))).toBe(deepShape(record([[gain], [gain]])));
+});
+
+it('walks steps under non-restriction keys, including condition by default', () => {
+  expect(deepShape({ ...record([]), condition: gain })).not.toBe(deepShape({ ...record([]), condition: draw }));
+});
+
+it('deepShapeOf skips restriction contents and keeps the restriction keys', () => {
+  const shape = deepShapeOf(['gate']);
+  expect(shape({ ...record([]), gate: gain })).toBe(shape({ ...record([]), gate: draw }));
+  expect(shape({ ...record([]), gate: gain })).not.toBe(shape(record([])));
+  expect(shape({ ...record([]), condition: gain })).not.toBe(shape({ ...record([]), condition: draw }));
 });
 
 it('includes nested restriction keys and branch names, and ignores restriction values', () => {
@@ -50,4 +68,14 @@ it('passes deepShape through cardsCheckMain and returns a failing exit code', ()
   const log: string[] = [];
   expect(cardsCheckMain([], { ...game, shape: deepShape }, (line) => log.push(line))).toBe(1);
   expect(log).toContain('FAIL patterns (1)');
+});
+
+it("resolves shape 'deep' using the game's restriction keys", () => {
+  const restricted = records.map((r) => ({ ...r, why: 'AR-1' }));
+  const input = { ...game, records: restricted, readings: restricted.map((r) => ({ clause: r.clause, verdict: 'ok' as const, note: '', hash: recordsHash([r]) })) };
+  const log = (line: string) => lines.push(line);
+  const lines: string[] = [];
+  expect(cardsCheckMain([], { ...input, shape: 'deep', keys: ['steps'] }, log)).toBe(0);
+  expect(cardsCheckMain([], { ...input, shape: 'deep' }, log)).toBe(1);
+  expect(lines).toContain('FAIL patterns (1)');
 });

@@ -424,7 +424,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K823 | board-viewport: `hold({ keepOnInput: true })` keeps a queued camera move through wheel, pinch and drag input. | S | Unstoppable | done |
 | K824 | With once, a glossary lookup never links the entry's own term; GlossaryOnce takes skip, entry ids never linked. | S | Unstoppable | done |
 | K825 | Include the last section of each Read first range in the batch output. | S | Civolution | done |
-| K826 | Card harness offers `shape: deepShape` to compare ordered effect verbs and nested restriction keys within a pattern. The default compares top-level keys. | S |  | done |
+| K826 | Card harness compares ordered effect verbs and nested keys within a pattern with opt-in `shape: deepShape` or `shape: 'deep'` in `cardsCheckMain`. The default is unchanged and compares top-level keys. | S |  | done |
 
 ## Asked for by the owner
 
