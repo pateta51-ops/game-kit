@@ -524,6 +524,16 @@ describe('riffle verb', () => {
     atRest();
   });
 
+  it('K840: a riffle step carries its own cut', () => {
+    vi.useFakeTimers();
+    setup();
+    fakeCanvas();
+    const player = play({ view: 'side', drops: [0, 1, 1] }, false, 0.5, 'deck', { drops: [0, 0, 0, 1, 0] });
+    expect(layer()!.children).toHaveLength(6); // Shadow plane and the step's five card groups.
+    player.skipAll();
+    atRest();
+  });
+
   it('K458: a step shake overrides the registration shake', () => {
     vi.useFakeTimers();
     setup();

@@ -1516,7 +1516,10 @@ var DECK = (() => {
     verbs.register("riffle", (call) => {
       const deck = (opts.resolvePile ?? pileElement)(call.actor);
       if (!deck) return void 0;
-      return startRiffle(deck, call.step["natural"] === true ? sum(opts.durations ?? RIFFLE_PHASES_MS) : call.dur, opts, call.step["shake"] ?? opts.shake)?.finish;
+      const drops = call.step["drops"];
+      const o = drops ? { ...opts, drops, cards: void 0 } : opts;
+      if (drops) riffleCardCount(o);
+      return startRiffle(deck, call.step["natural"] === true ? sum(o.durations ?? RIFFLE_PHASES_MS) : call.dur, o, call.step["shake"] ?? o.shake)?.finish;
     });
   }
   var shuffleDecks = (piles, speed = 1, o = {}) => {

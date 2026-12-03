@@ -293,7 +293,10 @@ export function registerRiffle<C>(verbs: Pick<VerbRegistry<C>, 'register'>, opts
   verbs.register('riffle', (call) => {
     const deck = (opts.resolvePile ?? pileElement)(call.actor);
     if (!deck) return undefined;
-    return startRiffle(deck, call.step['natural'] === true ? sum(opts.durations ?? RIFFLE_PHASES_MS) : call.dur, opts, (call.step['shake'] as RiffleVerbOpts['shake']) ?? opts.shake)?.finish;
+    const drops = call.step['drops'] as RiffleVerbOpts['drops'];
+    const o = drops ? { ...opts, drops, cards: undefined } : opts;
+    if (drops) riffleCardCount(o);
+    return startRiffle(deck, call.step['natural'] === true ? sum(o.durations ?? RIFFLE_PHASES_MS) : call.dur, o, (call.step['shake'] as RiffleVerbOpts['shake']) ?? o.shake)?.finish;
   });
 }
 
