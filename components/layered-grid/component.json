@@ -1,0 +1,10 @@
+{
+  "name": "layered-grid",
+  "source": {
+    "game": "plans",
+    "commit": "written new for the kit (K544)",
+    "paths": []
+  },
+  "needs": [],
+  "packages": []
+}

@@ -175,6 +175,15 @@
     "release": 1,
     "gameSupplies": "The starting board, open edges, tile deck and the rules for joining a tile."
   },
+  "layered-grid": {
+    "use": "Layer overlapping pieces on integer cells; query coverage and contact, and enumerate poses using a placement predicate.",
+    "not": "Movement paths, walls, sight, or board rendering.",
+    "title": "Layered cell grid",
+    "tags": ["layered grid", "overlapping tiles", "stacked cells", "domino tableau", "cards overlap on a grid"],
+    "visible": false,
+    "release": 1.0,
+    "gameSupplies": "Piece ids, cell footprints and payloads, optional bounds, and placement rules."
+  },
   "grid-map": {
     "use": "A square grid board with walls: adjacent spaces, grid distance and range, shortest paths, line of sight, tiles that turn, and targeting shapes (within range, adjacent, row, column, line, area).",
     "not": "Drawing the map; hex or graph boards (board-model); movement rules or costs per step.",

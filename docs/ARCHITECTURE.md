@@ -97,6 +97,7 @@ graph LR
   growing_map["growing-map"] --> board_model["board-model"]
   growing_map["growing-map"] --> engine_core["engine-core"]
   guarded_button["guarded-button"]
+  layered_grid["layered-grid"]
   layout_editor["layout-editor"] --> board_layout["board-layout"]
   learned_opponent["learned-opponent"] --> engine_core["engine-core"]
   learned_opponent["learned-opponent"] --> sim_pool["sim-pool"]
@@ -216,6 +217,7 @@ graph LR
 - `grid-map`
 - `growing-map`
 - `guarded-button`
+- `layered-grid`
 - `layout-editor`
 - `learned-opponent`
 - `lint-preset`
