@@ -439,6 +439,16 @@ esac
     expect(run(ok, { GH_TOKEN: 'tok', REPO_SLUG: 'acme/widget' }, dir, read('watch-run.sh')).status).toBe(0);
   });
 
+  it('K832 keeps the full release summary in local and timestamped runner logs', () => {
+    if (!py()) return;
+    const line = `Tested ${'d'.repeat(40)} = release ref releases/${'a'.repeat(180)}`;
+    const log = join(dir, 'release.log');
+    writeFileSync(log, ['', '2026-01-02T03:04:05.123Z ', '2026-01-02T03:04:05.1234567Z '].map(stamp => stamp + line + '\n').join(''));
+    const r = spawnSync('python3', [join(here, 'gate-numbers.py'), log], { encoding: 'utf8' });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe((line + '\n').repeat(3));
+  });
+
   it('gate-numbers.py prints the count lines of a runner log and of a local log, plus any extra pattern (skipped without python3)', () => {
     if (!py()) return;
     const log = join(dir, 'gate.log');
