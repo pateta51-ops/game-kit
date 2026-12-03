@@ -2644,7 +2644,10 @@
       "printed",
       "transcriptions",
       "two",
-      "agree"
+      "agree",
+      "transcription shared picture hash",
+      "verify crop of a board face",
+      "transcript source picture changed"
     ],
     "visible": false,
     "release": 1,
