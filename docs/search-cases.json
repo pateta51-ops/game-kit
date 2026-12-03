@@ -1,4 +1,7 @@
 [
+  { "q": "pattern subgroups shape", "first": "card-harness" },
+  { "q": "split pattern shape check", "first": "card-harness" },
+  { "q": "compare shapes within subgroup", "first": "card-harness" },
   { "q": "pattern shape nested verbs", "first": "card-harness" },
   { "q": "deep record shape", "first": "card-harness" },
   { "q": "same pattern different nested verbs", "first": "card-harness" },

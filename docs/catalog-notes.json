@@ -453,6 +453,9 @@
     "not": "Card rules themselves; those stay in the game.",
     "title": "Test card effects on real cards",
     "tags": [
+      "pattern subgroups shape",
+      "split pattern shape check",
+      "compare shapes within subgroup",
       "pattern shape nested verbs",
       "deep record shape",
       "same pattern different nested verbs",
