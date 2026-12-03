@@ -1,8 +1,9 @@
 // CI templates: every placeholder is where the README says, nothing is hard-coded, and the rendered scripts parse.
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import YAML from 'yaml';
 
@@ -26,6 +27,91 @@ describe('placeholders', () => {
 
   it('names no repository, runner, login or machine path of a game', () => {
     for (const f of files) expect(read(f), f).not.toMatch(/jarl|stcc|earthborne|\/tmp\/[a-z]+-ci\b|C:\\|\/home\/[a-z]/i);
+  });
+});
+
+describe('K832 full gate prepare', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ci-release-'));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  function fixture() {
+    const root = mkdtempSync(join(dir, 'run-'));
+    const origin = join(root, 'origin');
+    const checkout = join(root, 'checkout');
+    const git = (cwd: string, ...args: string[]): string =>
+      execFileSync('git', ['-c', 'user.name=gate', '-c', 'user.email=gate@invalid', ...args], { cwd, encoding: 'utf8' }).trim();
+    git(root, 'init', '-q', '-b', 'main', origin);
+    git(origin, 'commit', '-q', '--allow-empty', '-m', 'release');
+    const sha = git(origin, 'rev-parse', 'HEAD');
+    git(origin, 'tag', '-a', 'v1', '-m', 'release');
+    git(origin, 'switch', '-qc', 'topic');
+    git(origin, 'commit', '-q', '--allow-empty', '-m', 'topic');
+    const head = git(origin, 'rev-parse', 'HEAD');
+    git(origin, 'update-ref', 'refs/pull/7/head', head);
+    git(origin, 'tag', 'off-main');
+    git(origin, 'switch', '-q', 'main');
+    git(origin, 'commit', '-q', '--allow-empty', '-m', 'main');
+    git(root, 'clone', '-q', '--depth=1', '--no-tags', pathToFileURL(origin).href, checkout);
+    const script = join(root, 'full-gate.mjs');
+    const stub = join(root, 'fetch.mjs');
+    const summary = join(root, 'summary');
+    const output = join(root, 'output');
+    writeFileSync(script, render('full-gate.mjs'));
+    writeFileSync(stub, `globalThis.fetch = url => {
+      if (url !== 'https://api.github.com/repos/acme/widget/pulls/7' || process.env.REF) throw Error('unexpected fetch');
+      return Response.json({head: {repo: {full_name: 'acme/widget'}, sha: process.env.SHA}});
+    };`);
+    const prepare = (env: Record<string, string>) => spawnSync(process.execPath, ['--import', pathToFileURL(stub).href, script, 'prepare'], {
+      cwd: checkout, encoding: 'utf8', env: { ...process.env, GITHUB_REPOSITORY: 'acme/widget', GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: output, PR: '', SHA: '', REF: '', ...env },
+    });
+    return { sha, head, summary, output, prepare, git: (...args: string[]) => git(checkout, ...args) };
+  }
+
+  it.each(['annotated tag', '40-hex commit'])('checks out the %s detached at the exact main ancestor', (kind) => {
+    const f = fixture();
+    const ref = kind === 'annotated tag' ? 'v1' : f.sha;
+    const r = f.prepare({ REF: ref });
+    expect(r.status, r.stderr).toBe(0);
+    const line = `Tested ${f.sha} = release ref ${ref}\n`;
+    expect(r.stdout).toBe(line);
+    expect(readFileSync(f.summary, 'utf8')).toBe(line);
+    expect(f.git('rev-parse', 'HEAD')).toBe(f.sha);
+    expect(f.git('branch', '--show-current')).toBe('');
+    expect(f.git('rev-parse', '--is-shallow-repository')).toBe('false');
+    expect(readFileSync(f.output, 'utf8')).toContain(`sha=${f.sha}\n`);
+  });
+
+  it('refuses a commit outside origin/main', () => {
+    const f = fixture();
+    const before = f.git('rev-parse', 'HEAD');
+    const r = f.prepare({ REF: f.head });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('not reachable from origin/main');
+    expect(f.git('rev-parse', 'HEAD')).toBe(before);
+  });
+
+  it.each([
+    ['both', { PR: '7', REF: 'v1' }, 'exactly one of pr or ref'],
+    ['neither', {}, 'exactly one of pr or ref'],
+    ['sha with ref', { SHA: 'a'.repeat(40), REF: 'v1' }, 'sha is only for a PR'],
+    ['leading dash', { REF: '--help' }, 'invalid release ref'],
+    ['branch', { REF: 'main' }, 'invalid release ref'],
+    ['revision expression', { REF: 'v1~0' }, 'invalid release ref'],
+  ] as const)('refuses %s', (_why, env, message) => {
+    const r = fixture().prepare(env);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(message);
+  });
+
+  it('keeps the PR merge, stdout and summary byte-for-byte', () => {
+    const f = fixture();
+    f.git('fetch', '-q', '--unshallow', 'origin');
+    const main = f.git('rev-parse', 'origin/main');
+    const r = f.prepare({ PR: '7', SHA: f.head });
+    expect(r.status, r.stderr).toBe(0);
+    expect(f.git('show', '-s', '--format=%P')).toBe(`${main} ${f.head}`);
+    const line = `Tested ${f.git('rev-parse', '--short', 'HEAD')} = main ${f.git('rev-parse', '--short', main)} + PR #7 head ${f.head.slice(0, 7)}\n`;
+    expect(r.stdout).toBe(line);
+    expect(readFileSync(f.summary, 'utf8')).toBe(line);
   });
 });
 
