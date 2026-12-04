@@ -32,7 +32,7 @@ Dev cheats a game declares as data at set-up (more starting units, more actions 
 
 - `CheatChoice` holds the enable flag and values chosen for the debug options.
 - `CheatConfig` supplies the cheat definitions and optional readers for the choices and round.
-- `roundOf` reads the cheat round from the configured reader or `state.flow.round.`
+- `roundOf` reads the cheat round from the configured reader or `state.flow.round`.
 
 ## Use it in 10 lines
 

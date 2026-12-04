@@ -22,13 +22,13 @@ Use when you are a worker given one batch. The order below is the order of use. 
 - `node kit.mjs worker-rules --adopt <game>` prints local worker rules outside the managed block for review.
 - `node kit.mjs state` reports open work, pull requests and kit pins.
 - `node kit.mjs next-id [n] [--from <path>...] [--reserve]` finds free row IDs. Use `--reserve` to claim them on origin.
-- `node kit.mjs worktree` makes a worker checkout. Use `--here` to set up a worktree that already exists.
-- `node kit.mjs finish` checks a game branch and records its result for the branch's commit.
+- `node kit.mjs worktree --branch <name>` makes a worker checkout. Use `--here` for an existing worktree, `--base` for a different base, or `--no-fetch` to use the existing local refs.
+- `node kit.mjs finish` checks a game branch and records its result. Use `--body <file>` to supply the PR text, `--install <command>` to override dependency installation, or `--tail <n>` to set the number of log lines printed at the end.
 - `node kit.mjs teardown --worktree <dir>` removes a worker checkout after unlinking its shared dependencies.
 - `node kit.mjs claims <file> [--repo <repo>] [--before <file>]` checks one document's claims about missing kit capabilities.
-- `node kit.mjs spec resolve <spec.json>` resolves a starter specification and its pins. Run `spec generate <spec.json> --dir <dir>` to generate the scaffold.
-- `node kit.mjs new <dir> <id> "<Name>"` creates a game checkout, allocates its port block and installs the initial kit.
-- `node scripts/agent.mjs <worktree|finish|teardown|claims> ...` runs the worker commands directly. Use the `kit.mjs` wrapper to give `claims` the checkout's fallback kit search.
+- `node kit.mjs spec resolve <spec.json>` resolves a starter specification and its pins. Run `spec generate <spec.json> --dir <dir>` to generate the scaffold. Use `--ref` for the kit revision, `--ports` for the port registry, `--no-install` to skip installation, or `--link` for shared dependencies.
+- `node kit.mjs new <dir> <id> "<Name>"` creates a game checkout, allocates its port block and installs the initial kit. Use `--repo` to name the remote, `--runner` to set the game runner label, or `--no-remote` to omit remote creation.
+- `node scripts/agent.mjs <worktree|finish|teardown|claims> ...` runs the same worker commands directly.
 - `node scripts/coverage-table.mjs` reports V8 coverage. Use `--capture` before a check and `--started` with `--check-outcome` when reporting its result.
 - `node scripts/coverage-baseline.mjs <new-directory>` retrieves the latest eligible retained coverage baseline for the current commit.
 - `scripts/coverage-compare.mjs` exports `compareCoverage`, which verifies and compares coverage from the two commit trees for the reporter.

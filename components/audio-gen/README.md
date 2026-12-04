@@ -106,12 +106,12 @@ Tests: `tests/test_pure.py` (cue sheet, tail rule on a synthetic clip, loop leng
 ## Additional API
 
 - `--env-file` loads additional KEY=value files for `audiogen.py` and can be repeated.
-- `--only` restricts `audiogen.py` to comma-separated cue names or `tools.py` voice to the listed voice lines.
+- `--only` restricts `audiogen.py` to comma-separated cue names or `tools.py voice gen` to the listed voice lines.
 - `--variations` overrides the number of generated variations per cue.
 - `--keep-tmp` retains intermediate WAV files in the work directory.
 - `--strict` makes a skipped backend return exit code 4.
 - `--output-dir` writes the generated files and manifest to a separate directory.
-- `--category` selects the category `tools.py` music uses for MIDI output. The default is music.
+- `--category` selects the MIDI output category for `tools.py music`. The default is music.
 - `--work` sets the intermediate work directory for the MIDI music or voice finishing step.
 - `--voice-table` adds voice line metadata from a table to the listening data.
 

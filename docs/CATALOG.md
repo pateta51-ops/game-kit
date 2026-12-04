@@ -667,7 +667,7 @@ Pull this component and use it where it is: a game never edits or copies its `ki
 A clock as rules data: a marker on a row of spaces (countdown, round tracker, danger track) that steps forward or back, with thresholds that fire as it lands on or passes a space, and per-space values read from where it stands. Pure functions, no packages, nothing drawn (K530).
 
 - **Also called:** Clock or countdown with thresholds
-- **Words:** return reached spaces after advance, move clock while ignoring spaces, clock, countdown, round tracker, round, tracker, threshold, timer, doom track, marker, limit, lose space, track, lose, overrun, track overrun, distance to space, distance, space, dry run, steps back, looping track, cannot advance, check a track definition, calendar, day track, game end, reset at max, resets, meter, gives reward, one space at a time, resource track
+- **Words:** return reached spaces after advance, move marker without firing thresholds, clock, countdown, round tracker, round, tracker, threshold, timer, doom track, marker, limit, lose space, track, lose, overrun, track overrun, distance to space, distance, space, dry run, steps back, looping track, cannot advance, check a track definition, calendar, day track, game end, reset at max, resets, meter, gives reward, one space at a time, resource track
 - **Release:** 1.0; not seen
 - **The game supplies:** The spaces, start, direction, thresholds with their kinds and data, and per-space values.
 - **Use it when:** A marker on a row of spaces as rules data (countdown, round tracker, danger or doom track): steps forward or back by the game's number, thresholds that fire on landing or passing (lose, trigger, reward, limit) in order, once-only thresholds, per-space values such as a limit read from the marker's row; a lose space anywhere on the row, on landing or on passing; crossings become engine-core occurrences that can carry the threshold's data and space.
@@ -872,7 +872,7 @@ Pure logic of a dice tray and its roll window (K211), opt-in, unstyled; the game
 Grow face-up card rows, check their triggers after each addition, and pay icon costs by discarding cards.
 
 - **Also called:** Face-up rows with icon triggers and payments
-- **Words:** discard row, pay by discarding cards, pay by discarding row cards, face-up row until icons, row trigger on draw, row grows until icons trigger, add card to row, discard row payment, card row cleared by trigger, trigger when card added to row
+- **Words:** check predicate after row addition, discard row, pay by discarding cards, pay by discarding row cards, face-up row until icons, row trigger on draw, row grows until icons trigger, add card to row, discard row payment, card row cleared by trigger, trigger when card added to row
 - **Release:** 1.0; not seen
 - **The game supplies:** Zones, card tags and icons, trigger rules, response choices, extra payers and their effects.
 - **Use it when:** A face-up row grows one card at a time, checks a trigger after each addition, or supplies icons by discarding cards for a cost.
@@ -920,7 +920,7 @@ Director-spec DOM and canvas effects for the motion frame.
 
 - **Also called:** Visual effects for cards and pieces
 - **Looks like:** A set of motions and effects: moving, flipping, fading, sparks, glows and screen layers.
-- **Words:** fade departing card ghost, stagger notification banner lines, hold banner until clicked, dim older particle cohorts, animate stacks across board spaces, looping light sweep until stopped, effect library glitch burst callback, effects, animation, particles, flip, move, fade, glow, screen, release-1.1, hideSourceUntil, looping light sweep, flicker loop until stopped, repeating shine effect, keep the real piece visible until takeoff, hide source when its actor starts, skipped animation leaves source visible
+- **Words:** fade departing card ghost, stagger notification banner lines, hold banner until dismissal, dim older particle cohorts, animate stacks across board spaces, looping light sweep until stopped, effect library glitch burst callback, effects, animation, particles, flip, move, fade, glow, screen, release-1.1, hideSourceUntil, looping light sweep, flicker loop until stopped, repeating shine effect, keep the real piece visible until takeoff, hide source when its actor starts, skipped animation leaves source visible
 - **Release:** 1.1; seen on screen
 - **The game supplies:** The motion specs and the elements to move.
 - **Use it when:** Release 1.1 visual effects: registered effects listed in the component README, plus particles, ambience, canvas layers and an opt-in logo glitch. Per-actor source visibility follows actual playback.
@@ -936,7 +936,7 @@ Director-spec DOM and canvas effects for the motion frame.
 The kernel of a game engine: seeded random numbers, canonical JSON and hashes, the task runner with prompts, copy on write, replay, undo and the save format. A game passes one `GameTypes` bundle and a `GameRules<G>` (handlers, `blank`, `setup`, `contentHash`, optional `stamp`, `invariants`, `revealWords`); see `fake/counter.ts`. Import from one of the entry files below, never from an implementation module. Options legal but doing nothing (`idle`, K91): `idle.md`.
 
 - **Also called:** Game rules engine core
-- **Words:** format trigger budget message, defer trigger until effect ends, end batch after triggered abilities, allow undo after game over, stop preview at nested decision, find object after zone change, queue tasks in resolution order, preserve unaffected number modifiers, bound checkpoint recalculations, select priority for triggered abilities, trigger window choose next ability, prevention consumes offered amount, engine, rules, random, undo, replay, save, prompts, state, modifier, stat, cost, reduction, breakdown, floor, minimum, deterministic, until end of combat, duration named end point, lasts until event, named end point, task queue, seeded, cap, gain lost, derived value, additive, random override, override rolls, modifier per count, status, condition, stunned, status token, give a status, wound, objective, scenario objective progress, mission goal done or failed, objective with steps, mission progress, goal deadline, lose condition prompt, lose condition, engine invariant policy, duplicate card identities, card zone invariants
+- **Words:** format trigger budget message, defer trigger until effect ends, end batch after triggered abilities, allow undo after game over, stop preview at nested decision, locate object after zone change, queue tasks in resolution order, preserve unaffected number modifiers, bound checkpoint recalculations, select priority for triggered abilities, trigger window choose next ability, engine, rules, random, undo, replay, save, prompts, state, modifier, stat, cost, reduction, breakdown, floor, minimum, deterministic, until end of combat, duration named end point, lasts until event, named end point, task queue, seeded, cap, gain lost, derived value, additive, random override, override rolls, modifier per count, status, condition, stunned, status token, give a status, wound, objective, scenario objective progress, mission goal done or failed, objective with steps, mission progress, goal deadline, lose condition prompt, lose condition, engine invariant policy, duplicate card identities, card zone invariants
 - **Release:** 1.0; not seen
 - **The game supplies:** The rules: state, actions, prompts and set-up.
 - **Use it when:** Every game's engine: seeded random, tasks and prompts, copy on write, state invariants, replay, undo, saves, timing windows and triggers.
@@ -958,7 +958,7 @@ The kernel of a game engine: seeded random numbers, canonical JSON and hashes, t
 ### engine-core/timing
 
 - **Also called:** Prevention, replacement and triggers
-- **Words:** prevent, replace, instead of, trigger, reaction, window, at once
+- **Words:** prevention consumes offered amount, prevent, replace, instead of, trigger, reaction, window, at once
 - **Use it when:** An effect can be prevented, replaced or answered by others: batches of occurrences, the prevention window, the replacement loop, triggers.
 - **Guide:** [timing.md](../components/engine-core/timing.md)
 
@@ -1033,7 +1033,7 @@ The game's log, derived from engine events by one table. Cards and rules write n
 One game store and one game object (K234): `defineGame` is what the game writes once; `createGameStore` joins engine-core step undo, prompt-host forced answers, paced-view steps, autosave and the opponent seat. Needs engine-core, prompt-host, paced-view (and sim-pool, replay-cli for `sim.ts`). Recipe: [game-store](recipes/game-store.md).
 
 - **Also called:** One store tying the game together
-- **Words:** validate game setup options, reject stale prompt answers, mount game store with prompt host, undo used flag carried in view, store, state, game, undo, prompt, view, screen, GameDef opponent bot views
+- **Words:** validate seat snapshots simulation, reject stale prompt answers, mount game store with prompt host, undo used flag carried in view, store, state, game, undo, prompt, view, screen, GameDef opponent bot views
 - **Release:** 1.0; not seen
 - **The game supplies:** One defineGame object: rules, content, seats, start.
 - **Use it when:** Every game with a screen: one store over the game's one `defineGame` object (rules, content, seats, start, view, forced, opponent, words): an answer, the forced answers and the opponent's turn after it are one undo step and one paced step; step undo and redo, autosave, load with the undo steps rebuilt; `sim.ts` makes the same object sim-pool's game module, the opponent driver and replay-cli's engine. It validates the spec's named registrations and adapts GameDef into per-seat observations with game-owned secrecy assertions. Recipe: docs/recipes/game-store.md.
@@ -2080,7 +2080,7 @@ Replay recorded actions on a game's own table using its engine and view.
 
 - **Also called:** Watch a recorded game
 - **Looks like:** The game table shows recorded actions with playback controls.
-- **Words:** validate saved actions for visual replay, visual replay player, watch recorded game, playback controls, replay table, turn navigation
+- **Words:** project recorded actions onto table, validate saved actions for visual replay, visual replay player, watch recorded game, playback controls, replay table, turn navigation
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The recording adapter, engine, player view, boundaries and table.
 - **Use it when:** Watch a recorded game on its own table with action and turn navigation.

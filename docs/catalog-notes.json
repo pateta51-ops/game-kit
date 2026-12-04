@@ -159,6 +159,7 @@
     "not": "Buying and replenishing offer slots, or resolving a game's trigger effects.",
     "title": "Face-up rows with icon triggers and payments",
     "tags": [
+      "check predicate after row addition",
       "discard row",
       "pay by discarding cards",
       "pay by discarding row cards",
@@ -1285,7 +1286,7 @@
     "tags": [
       "fade departing card ghost",
       "stagger notification banner lines",
-      "hold banner until clicked",
+      "hold banner until dismissal",
       "dim older particle cohorts",
       "animate stacks across board spaces",
       "looping light sweep until stopped",
@@ -1325,13 +1326,12 @@
       "end batch after triggered abilities",
       "allow undo after game over",
       "stop preview at nested decision",
-      "find object after zone change",
+      "locate object after zone change",
       "queue tasks in resolution order",
       "preserve unaffected number modifiers",
       "bound checkpoint recalculations",
       "select priority for triggered abilities",
       "trigger window choose next ability",
-      "prevention consumes offered amount",
       "engine",
       "rules",
       "random",
@@ -1422,7 +1422,7 @@
     "not": "A per-action undo (engine-core undo.ts); hot-seat play with no opponent (prompt-host answerWithForced with seat 'all' in the game's own store).",
     "title": "One store tying the game together",
     "tags": [
-      "validate game setup options",
+      "validate seat snapshots simulation",
       "reject stale prompt answers",
       "mount game store with prompt host",
       "undo used flag carried in view",
@@ -3044,6 +3044,7 @@
   "engine-core/timing": {
     "title": "Prevention, replacement and triggers",
     "tags": [
+      "prevention consumes offered amount",
       "prevent",
       "replace",
       "instead of",
@@ -3183,7 +3184,7 @@
     "title": "Clock or countdown with thresholds",
     "tags": [
       "return reached spaces after advance",
-      "move clock while ignoring spaces",
+      "move marker without firing thresholds",
       "clock",
       "countdown",
       "round tracker",
@@ -3329,6 +3330,7 @@
     "not": "Headless determinism checks (replay-cli) or saving games (saves).",
     "title": "Watch a recorded game",
     "tags": [
+      "project recorded actions onto table",
       "validate saved actions for visual replay",
       "visual replay player",
       "watch recorded game",

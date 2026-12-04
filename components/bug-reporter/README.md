@@ -17,6 +17,8 @@ A bug report dialog: screenshot (scrolled areas, game fonts embedded), markup ed
 8. Theme it with the `--bug-*` variables on `:root`, not by editing the kit; use `buttonClass` / `renderButton` to restyle buttons.
 9. (K736) Pass a saves-part replay with `version` or a replay with `saveVersion`. The report derives `saveVersion` from `version` when it has no explicit `saveVersion`.
 
+10. When replacing a button with `renderButton`, forward `pressed` and `ariaLabel` as ARIA attributes. Set `data-no-capture` when `noCapture` is true.
+
 **Common mistakes:**
 - Filing into a repository other than the configured one: any request outside it is refused.
 - Sending an oversized report: the issue body is cut at 60,000 characters and the screenshot is compressed to about 900,000 base64 characters.

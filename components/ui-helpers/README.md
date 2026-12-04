@@ -68,6 +68,8 @@ const unbind = bindPlayKeys(document, { panel: () => document.querySelector('#pr
 unbind()
 ```
 
+- `ToastState` holds the current toast list and the operations for adding, dismissing and clearing entries.
+
 ## Use it in 10 lines
 
 ```ts

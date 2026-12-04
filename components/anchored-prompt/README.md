@@ -2,7 +2,7 @@ A choice box that appears beside the card or piece the player clicked, never on 
 
 ## Additional API
 
-- `Side` names one placement edge for `AnchorOptions.sides.`
+- `Side` names one placement edge for `AnchorOptions.sides`.
 
 ## Use it in 10 lines
 

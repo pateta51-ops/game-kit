@@ -42,7 +42,7 @@ Structural CSS only (absolute spots, a slide transition). `cls(part)` gives clas
 - `SleeveOpen` selects a top or left opening for the insert tabs.
 - `SleeveFace` adds the image source to the face geometry used by SleeveStack.
 - `layerStyle` converts an insert layer and host aspect ratio to placement CSS.
-- `hostTurned` rotates the host within the attachment stack.
+- `hostTurned` tells the stack that the host is turned when calculating attachment placement.
 - `tuck` supplies the tucked-card offsets.
 - `fanDir` sets the direction in which attached cards peek out.
 - `fanStep` sets the spacing between peeking cards.

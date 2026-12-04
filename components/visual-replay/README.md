@@ -17,6 +17,8 @@ Replay recorded actions on a game's own table using its engine and view.
 
 `createReplay(adapter, { actions, annotations? }, intervalMs?)` returns `get`, `subscribe`, `play`, `pause`, `setSpeed`, `next`, `previous`, `seek`, `previousBoundary`, `nextBoundary`, `advance`, `skip` and `dispose`. Speed is a positive multiplier; the default interval is 1000 ms. Boundaries include the start and end. `get()` supplies a stable snapshot until the next change, including `index`, `length`, `state`, `view`, `events`, `annotation`, `steps`, `playing`, `speed` and `ended`. The snapshot is privileged because it includes full engine state. `visibleEvent` filters events before they reach either `events` or `steps` (the default includes every event). `isStep` only selects which visible events are paced. Pass only the redacted view and approved events to the existing table. Include annotations only when appropriate for that audience. Controls and screen layout remain game-owned. No live store or persistence is called.
 
+- `ReplayAdapter` supplies the fresh state, action application, view projection and optional navigation or event filters.
+
 ## Use it in 10 lines
 
 ```ts
