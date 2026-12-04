@@ -137,12 +137,13 @@ The catalogue as data, achievements as pure functions over finished-game summari
 A choice box that appears beside the card or piece the player clicked, never on top of it (a popover menu), placed with tutorial `placePanel`, in a fitted stage's own units when given one.
 
 - **Also called:** Choice box beside the clicked card or piece
-- **Words:** place menu on preferred edge, keep menu near panned target, clamp choice popup to board, card action menu, options beside card, popover choice menu, choice next to clicked card, decision panel beside its target, choice box beside several targets, popover beside two zones, prompt preferred side, popup keep clear of targets, prompt follows panned board, prompt covers keep clear, choice box overlaps card, menu covers selectable, popover, anchor, menu, clicked
+- **Words:** place menu on preferred edge, clamp choice popup to board, card action menu, options beside card, popover choice menu, choice next to clicked card, decision panel beside its target, choice box beside several targets, popover beside two zones, prompt preferred side, popup keep clear of targets, prompt follows panned board, prompt covers keep clear, choice box overlaps card, menu covers selectable, popover, anchor, menu, clicked
 - **Release:** 1.0; not seen
 - **The game supplies:** The target element, the stage, the options (prompt-host) and the look.
 - **Use it when:** A choice box beside the card or piece the player clicked, never on it, in stage units on a fitted stage; on a phone the dock.
 - **Not for:** The prompt's options logic, a look, arrows or leaders, or the tutorial panel itself.
 - **Key exports:** `toStageRect`, `anchorAt`, `coveredBy`, `AnchoredPrompt`, `Side`, `AnchorOptions`, `Rect`, `AnchoredPromptProps`
+- **Hook:** AnchoredPrompt + track: keep the menu near a moving target during a board pan
 - **Needs:** [`tutorial`](#tutorial), [`prompt-host`](#prompt-host)
 - **Came from:** kit
 - **Docs:** [README](../components/anchored-prompt/README.md) ([rules for agents](../components/anchored-prompt/README.md#rules-for-agents))
@@ -313,12 +314,13 @@ A bug report dialog: screenshot (scrolled areas, game fonts embedded), markup ed
 
 - **Also called:** In-game bug report with screenshot
 - **Looks like:** A dialog with a screenshot you can draw on, a text box and a send button.
-- **Words:** exclude control from bug capture, download portable report json, capture error with game state, bug, report, screenshot, markup, issue, feedback, offline
+- **Words:** download portable report json, capture error with game state, bug, report, screenshot, markup, issue, feedback, offline
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The filing target, game fonts and its own words.
 - **Use it when:** An in-game bug report with screenshot, markup, offline queue and a filed GitHub issue.
 - **Not for:** Crash screens (app-frame) or analytics.
 - **Key exports:** `configureBugReporter`, `bugConfig`, `bugRepo`, `GITHUB_API`, `MAX_ISSUE_BODY`, `MAX_ATTACHMENT_BASE64`, `DeviceSchema`, `ReportSchema`, `LOG_LINES`, `newReportId`, `parseReport`, `reportFileName`, `reportHeadline`, `deviceFacts`, and 57 more
+- **Hook:** noCapture: exclude a custom button from the bug report capture
 - **Needs:** [`state-machines`](#state-machines), [`small-helpers`](#small-helpers)
 - **Came from:** rome
 - **Docs:** [README](../components/bug-reporter/README.md) ([rules for agents](../components/bug-reporter/README.md#rules-for-agents))
@@ -344,12 +346,13 @@ The size gate for a vite build: gzips `index.html` and what it loads at once, an
 Campaign steps, logs, calendars, rosters and shared card boxes as plain data and pure functions. The log goes into a JSON save beside the scenario history. The logic entry works in Node and on the web. `readLog` fills missing fields and keeps fields the game owns.
 
 - **Also called:** Linked scenarios kept as a log
-- **Words:** record sitting out campaign player, schedule entries on campaign calendar, store cross outs and counters, campaign, scenarios, log, progress, story, chain, carried between games, carry state, deck carried, record, campaign setup, phone campaign, campaign calendar, player roster, shared card box, deck copy limits
+- **Words:** record sitting out campaign player, schedule entries on campaign calendar, campaign, scenarios, log, progress, story, chain, carried between games, carry state, deck carried, record, campaign setup, phone campaign, campaign calendar, player roster, shared card box, deck copy limits
 - **Release:** 1.0; not seen
 - **The game supplies:** The scenarios, date instructions, roster rules and card limits.
 - **Use it when:** Linked campaign scenarios with a plain log, calendar instructions, a changing roster and a shared card box.
 - **Not for:** A single game's rules or story text (story).
 - **Key exports:** `emptyLog`, `fieldKey`, `has`, `isCrossed`, `record`, `crossOut`, `forget`, `count`, `setCount`, `addCount`, `countHistory`, `setOf`, `setInsert`, `setCrossOut`, and 78 more
+- **Hook:** CampaignLog: store recorded steps, cross outs and counters
 - **Needs:** nothing
 - **Came from:** outside: halogenandtoast/ArkhamHorror, halogenandtoast/LordOfTheRings, Marvel Champions repos (docs/evaluation/outside/story-campaign-*.md)
 - **Docs:** [README](../components/campaign/README.md) ([rules for agents](../components/campaign/README.md#rules-for-agents))
@@ -511,12 +514,13 @@ A pile on the table: a stack at rest (top card, edges of the cards beneath, empt
 
 - **Also called:** Draw pile, discard pile and fan view
 - **Looks like:** A stack showing its top card and edges, which fans out to look through.
-- **Words:** mount pile fan elsewhere, browse landscape card pile, keep decision panel clickable, overlay above card pile hitbox, pile, deck, discard, stack, fan, look-through, grid, stack of cards per pile
+- **Words:** mount pile fan elsewhere, browse landscape card pile, keep decision panel clickable, pile, deck, discard, stack, fan, look-through, grid, stack of cards per pile
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The pile contents, card views and the look.
 - **Use it when:** A pile on the table: stack at rest, an animated fan to look through it, picks from it, a grid in the phone sheet.
 - **Not for:** A hand, dragging, card faces.
 - **Key exports:** `fanPlaces`, `arcsFor`, `edgesFor`, `flight`, `gatherFlight`, `holesPath`, `totalMs`, `stepFor`, `step`, `pileModel`, `named`, `pickEnded`, `backdropCloses`, `nextInRing`, and 5 more
+- **Hook:** Pile + children: render an overlay above the card pile hit area
 - **Needs:** [`card-zones`](#card-zones), [`prompt-host`](#prompt-host), [`picked-state`](#picked-state), [`phone-mode`](#phone-mode), [`motion-frame`](#motion-frame)
 - **Came from:** imperium-horizon-fan-prototype
 - **Docs:** [README](../components/card-pile/README.md) ([rules for agents](../components/card-pile/README.md#rules-for-agents))
@@ -612,12 +616,13 @@ A character select screen before a game: roster by set, hero, deck browser, trac
 Dev cheats a game declares as data at set-up (more starting units, more actions each round), applied only as recorded engine-core debug edits, gated by `allowCheats`, with a `cheated` mark.
 
 - **Also called:** Cheat options at set-up
-- **Words:** set bounded numeric cheat, cheat, cheats, allowCheats, cheated, dev, setup, mark, bonus
+- **Words:** cheat, cheats, allowCheats, cheated, dev, setup, mark, bonus
 - **Release:** 1.0; not seen
 - **The game supplies:** The cheat list (paths and amounts) and the options that hold the choice.
 - **Use it when:** Dev cheats a game declares as data at set-up (number or toggle; once at set-up or every round start), applied only as recorded debug set edits behind allowCheats, with set-up form fields and a cheated mark.
 - **Not for:** Debug edits typed by hand (debug-console) or rigging a sim deck or hand.
 - **Key exports:** `cheatActions`, `cheatedOf`, `cheatProblem`, `cheatFields`, `cheatsFrom`, `roundOf`, `CheatPath`, `CheatEdit`, `CheatDef`, `CheatValues`, `CheatChoice`, `CheatConfig`
+- **Hook:** CheatDef + cheatActions: set a bounded debug counter with a recorded edit
 - **Hook:** CheatDef + cheatActions: cheats as data, applied as debug edits
 - **Hook:** cheatFields + cheatsFrom: the set-up form fields
 - **Hook:** cheatedOf + cheatProblem: the cheated mark and the set-up check
@@ -1079,12 +1084,13 @@ Links glossary terms and icon codes to a lookup, shows a searchable glossary pag
 A square grid with walls as data: adjacent spaces, distance, every shortest path or only its distinct first steps, extra steps a game adds, line of sight, tiles that turn half a circle (180 degrees only: a game whose tiles turn a quarter cannot use `rotateTile`), and targeting shapes (within range, adjacent, row, column, line, area). Pure functions, no state, no packages, draws nothing. Written for the kit.
 
 - **Also called:** Square grid with walls and sight
-- **Words:** path through merged grid spaces, grid, distance, range, wall, walls, adjacent, line of sight, sight, path, squares, tiles, targeting, first step, shortest path, extra steps, extra adjacency, adjacency, extra neighbours, diagonal, move toward, ties, area, inset corners, corridor, end corner, sight end corner wall, touching edge, endpoints never block, ranged attack, tile records, build grid, assembled from map tiles, shoot, movement, reach, reachable spaces, steps, end spaces, one space at a time, move preview, distinct paths
+- **Words:** grid, distance, range, wall, walls, adjacent, line of sight, sight, path, squares, tiles, targeting, first step, shortest path, extra steps, extra adjacency, adjacency, extra neighbours, diagonal, move toward, ties, area, inset corners, corridor, end corner, sight end corner wall, touching edge, endpoints never block, ranged attack, tile records, build grid, assembled from map tiles, shoot, movement, reach, reachable spaces, steps, end spaces, one space at a time, move preview, distinct paths
 - **Release:** 1.0; not seen
 - **The game supplies:** Rows, columns, the walls, merged spaces and tiles of its map.
 - **Use it when:** A square grid board with walls: adjacent spaces, grid distance and range, shortest paths, line of sight, tiles that turn, and targeting shapes (within range, adjacent, row, column, line, area).
 - **Not for:** Drawing the map; hex or graph boards (board-model); movement rules or costs per step.
 - **Key exports:** `gridMap`, `cellsOf`, `spaceAt`, `neighbours`, `distance`, `shortestPaths`, `firstSteps`, `lineOfSight`, `tileOf`, `spacesOf`, `adjacentTiles`, `rotateTile`, `adjacent`, `within`, and 16 more
+- **Hook:** firstSteps: find the start of a path through merged grid spaces
 - **Hook:** gridMap: a square grid with walls, merged spaces and turnable tiles
 - **Hook:** neighbours: the spaces next to a space
 - **Hook:** distance: how far, or no way there
@@ -1920,12 +1926,13 @@ A bag of tokens with its count; the draw shown as a 2D flight from the bag or a 
 
 - **Also called:** Bag of tokens with a draw
 - **Looks like:** A bag with a count; a token flies out or the bag shakes in 3D.
-- **Words:** label remaining tokens in bag, skip token draw motion, two dimensional token bag without threejs, bag, draw, tokens, pull, shake, random, cubes, token pool, finite, token, supply, stock, runs out, short bag, draw from a bag, pieces run out, dice pool, pool of dice
+- **Words:** label remaining tokens in bag, two dimensional token bag without threejs, bag, draw, tokens, pull, shake, random, cubes, token pool, finite, token, supply, stock, runs out, short bag, draw from a bag, pieces run out, dice pool, pool of dice
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The tokens, their count and the draw result.
 - **Use it when:** A bag of tokens with its count; the engine's draw shown as a 2D flight from the bag or a 3D shake-and-draw (three.js by dynamic import) that never decides the draw and falls back to 2D; a finite supply of pieces counted from the engine's integers (supply.ts); finite stocks and a bag for the engine (stock.ts, pure): each piece in one named place, a gain from a stock that runs out says so, a seeded draw of N with the game's short-bag rule per kind of draw (draw what is left, refill when the bag runs out, or fail).
 - **Not for:** Which tokens are drawn (the engine), the token faces and the bag print (the game), a game's token tables.
 - **Key exports:** `EXTERIOR_ACROSS`, `EXTERIOR_UP`, `CLOTH`, `COIN_RADIUS`, `COIN_HEIGHT`, `SHAKE_START`, `SHAKE_END`, `DRAW_START`, `STAGGER`, `DRAW_DURATION`, `pileLayout`, `shakeAmount`, `bagPose`, `slotPose`, and 57 more
+- **Hook:** TokenBag + onDrawDone: finish the token draw animation or skip it on a tap or key
 - **Hook:** TokenBag + draw: show a token drawn from a bag, in 2D or 3D, after the engine drew it
 - **Hook:** onDrawDone: clear the draw when the flight ended
 - **Hook:** assignDraws: which token rises comes from the drawn kinds only

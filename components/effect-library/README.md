@@ -320,7 +320,7 @@ The game passes its flight and look settings with each step. The defaults are ga
 
 - `ArcMoveSettings` types the arc, sampled path, landing size and stagger options for `arc-move`.
 - `MultiStopSettings` types the stops, timing, orientation and ghosts passed to `multiStopPath` and used by `multi-stop-path`.
-- `TrailSettings` types the ribbon, sampling and appearance of the `trail` that follows a flight.
+- `TrailSettings` types the path, sampling and appearance of the `trail` step's `ribbon` option.
 
 - `arc-move` uses `to` like `move`. A separate `scale` step can run alongside the three-keyframe arc. Sampled cubic and quadratic flights accept `then: hide` to hide the clone at landing. The three-keyframe arc uses `arcHeight` (pixels above the midpoint), `bank` and `lean` (apex offsets as fractions of vertical travel), and `apex` (time fraction, default 0.5) for a three-keyframe arc. The offsets default to zero.
 - `clipPath` applies a CSS clip to the clone during the flight and restores its previous clip on finish or skip. `landingWidth` changes the destination width in pixels, keeping the source aspect ratio.
@@ -392,8 +392,8 @@ The [rotation lab](fake/retrofit/index.html?rotations) shows all three verbs. Th
 - `ProjectileSettings` types the projectile path and appearance, including the streak and ribbon modes.
 - `RingPulseSettings` types the size and appearance of a `ring-pulse` and its optional pulse styling.
 - `ShimmerSettings` types the colours and layers of a `shimmer` effect.
-- `BoltSettings` extends projectile settings with canvas bolt timing, arcs and sparks.
-- `DissolveSettings` types the mask, edge, particles and timing of the dissolve options.
+- `BoltSettings` extends projectile settings with streak or ribbon styling, timing and glow.
+- `DissolveSettings` types the heat, embers, optional lift and timing of `dissolve`.
 - `ShatterSettings` types the fragments and motion of `shatter`.
 - `ShieldBubbleSettings` types the geometry, colour and timing of `shield-bubble`.
 

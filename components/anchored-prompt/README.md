@@ -35,6 +35,11 @@ export const CardMenu = ({ card, stage, close }: { card: HTMLElement | null; sta
 
 ## Rules for agents
 
+<!-- hooks: written by scripts/catalog.mjs from docs/catalog-notes.json; do not edit -->
+**Hooks a game calls:**
+- `AnchoredPrompt` + `track`: keep the menu near a moving target during a board pan
+<!-- /hooks -->
+
 1. (K807) You must expect Esc to be ignored when something earlier (modal-dialog, a Sheet, `useBoardPick`) already called `preventDefault` on it.
 2. (K800) You must place the box with this component (or `anchorAt`); never with your own offset math, and never with CSS that puts it over the target.
 3. (K800) You must pass `stage` when the box sits inside a CSS-scaled fitted stage, and mount it inside that stage; without it the placement is in window units and is wrong when scaled.

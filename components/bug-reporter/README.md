@@ -4,6 +4,11 @@ A bug report dialog: screenshot (scrolled areas, game fonts embedded), markup ed
 
 ## Rules for agents
 
+<!-- hooks: written by scripts/catalog.mjs from docs/catalog-notes.json; do not edit -->
+**Hooks a game calls:**
+- `noCapture`: exclude a custom button from the bug report capture
+<!-- /hooks -->
+
 **What it does:** A bug report dialog with screenshot, markup editor, explanation, an offline queue, filing as a GitHub issue, a floating button and a fake GitHub for tests.
 
 **You must:**

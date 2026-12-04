@@ -5,7 +5,6 @@
     "title": "Choice box beside the clicked card or piece",
     "tags": [
       "place menu on preferred edge",
-      "keep menu near panned target",
       "clamp choice popup to board",
       "card action menu",
       "options beside card",
@@ -27,7 +26,10 @@
     ],
     "visible": false,
     "release": 1,
-    "gameSupplies": "The target element, the stage, the options (prompt-host) and the look."
+    "gameSupplies": "The target element, the stage, the options (prompt-host) and the look.",
+    "hooks": [
+      "AnchoredPrompt + track: keep the menu near a moving target during a board pan"
+    ]
   },
   "achievements": {
     "use": "The game has unlockable feats computed from finished-game summaries.",
@@ -199,7 +201,6 @@
     "not": "Drawing the map; hex or graph boards (board-model); movement rules or costs per step.",
     "title": "Square grid with walls and sight",
     "tags": [
-      "path through merged grid spaces",
       "grid",
       "distance",
       "range",
@@ -246,6 +247,7 @@
     "release": 1,
     "gameSupplies": "Rows, columns, the walls, merged spaces and tiles of its map.",
     "hooks": [
+      "firstSteps: find the start of a path through merged grid spaces",
       "gridMap: a square grid with walls, merged spaces and turnable tiles",
       "neighbours: the spaces next to a space",
       "distance: how far, or no way there",
@@ -355,7 +357,6 @@
     "not": "Crash screens (app-frame) or analytics.",
     "title": "In-game bug report with screenshot",
     "tags": [
-      "exclude control from bug capture",
       "download portable report json",
       "capture error with game state",
       "bug",
@@ -369,7 +370,10 @@
     "looks": "A dialog with a screenshot you can draw on, a text box and a send button.",
     "visible": true,
     "release": 1,
-    "gameSupplies": "The filing target, game fonts and its own words."
+    "gameSupplies": "The filing target, game fonts and its own words.",
+    "hooks": [
+      "noCapture: exclude a custom button from the bug report capture"
+    ]
   },
   "bundle-size": {
     "mechanics": "none: build, CI or repository tooling",
@@ -403,7 +407,6 @@
     "tags": [
       "record sitting out campaign player",
       "schedule entries on campaign calendar",
-      "store cross outs and counters",
       "campaign",
       "scenarios",
       "log",
@@ -423,7 +426,10 @@
     ],
     "visible": false,
     "release": 1,
-    "gameSupplies": "The scenarios, date instructions, roster rules and card limits."
+    "gameSupplies": "The scenarios, date instructions, roster rules and card limits.",
+    "hooks": [
+      "CampaignLog: store recorded steps, cross outs and counters"
+    ]
   },
   "card-attachments": {
     "use": "Cards tucked under or fanned past a host card with a pure footprint, and the tokens on a card: one per token, ×N past a cap, number boxes; or cards in one sleeve drawn as one composite per face: inserts under a die-cut host, each cut to its own die-cut, read through the host's notch, their tabs past the sleeve's open edge.",
@@ -785,7 +791,6 @@
       "mount pile fan elsewhere",
       "browse landscape card pile",
       "keep decision panel clickable",
-      "overlay above card pile hitbox",
       "pile",
       "deck",
       "discard",
@@ -798,7 +803,10 @@
     "looks": "A stack showing its top card and edges, which fans out to look through.",
     "visible": true,
     "release": 1,
-    "gameSupplies": "The pile contents, card views and the look."
+    "gameSupplies": "The pile contents, card views and the look.",
+    "hooks": [
+      "Pile + children: render an overlay above the card pile hit area"
+    ]
   },
   "card-query": {
     "mechanics": "none: content tooling (art, scans, card data)",
@@ -2672,7 +2680,6 @@
     "title": "Bag of tokens with a draw",
     "tags": [
       "label remaining tokens in bag",
-      "skip token draw motion",
       "two dimensional token bag without threejs",
       "bag",
       "draw",
@@ -2698,6 +2705,7 @@
     "release": 1,
     "gameSupplies": "The tokens, their count and the draw result.",
     "hooks": [
+      "TokenBag + onDrawDone: finish the token draw animation or skip it on a tap or key",
       "TokenBag + draw: show a token drawn from a bag, in 2D or 3D, after the engine drew it",
       "onDrawDone: clear the draw when the flight ended",
       "assignDraws: which token rises comes from the drawn kinds only",
@@ -3309,7 +3317,6 @@
     "not": "Debug edits typed by hand (debug-console) or rigging a sim deck or hand.",
     "title": "Cheat options at set-up",
     "tags": [
-      "set bounded numeric cheat",
       "cheat",
       "cheats",
       "allowCheats",
@@ -3324,6 +3331,7 @@
     "gameSupplies": "The cheat list (paths and amounts) and the options that hold the choice.",
     "mechanics": "none: developer tooling, no rule",
     "hooks": [
+      "CheatDef + cheatActions: set a bounded debug counter with a recorded edit",
       "CheatDef + cheatActions: cheats as data, applied as debug edits",
       "cheatFields + cheatsFrom: the set-up form fields",
       "cheatedOf + cheatProblem: the cheated mark and the set-up check"

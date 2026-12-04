@@ -4,6 +4,11 @@ Campaign steps, logs, calendars, rosters and shared card boxes as plain data and
 
 ## Rules for agents
 
+<!-- hooks: written by scripts/catalog.mjs from docs/catalog-notes.json; do not edit -->
+**Hooks a game calls:**
+- `CampaignLog`: store recorded steps, cross outs and counters
+<!-- /hooks -->
+
 **What it does:** The campaign log, steps, saves, graph runner and between-scenario screens as plain data and pure functions; nothing is stored by the kit.
 
 **You must:**

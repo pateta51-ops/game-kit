@@ -5,6 +5,7 @@ A bag of tokens with its count; the draw shown as a 2D flight from the bag or a 
 
 <!-- hooks: written by scripts/catalog.mjs from docs/catalog-notes.json; do not edit -->
 **Hooks a game calls:**
+- `TokenBag` + `onDrawDone`: finish the token draw animation or skip it on a tap or key
 - `TokenBag` + `draw`: show a token drawn from a bag, in 2D or 3D, after the engine drew it
 - `onDrawDone`: clear the draw when the flight ended
 - `assignDraws`: which token rises comes from the drawn kinds only

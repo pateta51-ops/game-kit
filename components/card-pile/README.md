@@ -4,6 +4,11 @@ A pile on the table: a stack at rest (top card, edges of the cards beneath, empt
 
 ## Rules for agents
 
+<!-- hooks: written by scripts/catalog.mjs from docs/catalog-notes.json; do not edit -->
+**Hooks a game calls:**
+- `Pile` + `children`: render an overlay above the card pile hit area
+<!-- /hooks -->
+
 **What it does:** A pile on the table: a stack at rest, an animated fan to look through it, picks from it, and a grid in the phone sheet.
 
 **You must:**

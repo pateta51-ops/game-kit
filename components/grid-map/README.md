@@ -25,6 +25,7 @@ console.log(firstSteps(g, 'r0c0', 'r3c5', { extra }).starts, firstSteps(g, 'r0c0
 
 <!-- hooks: written by scripts/catalog.mjs from docs/catalog-notes.json; do not edit -->
 **Hooks a game calls:**
+- `firstSteps`: find the start of a path through merged grid spaces
 - `gridMap`: a square grid with walls, merged spaces and turnable tiles
 - `neighbours`: the spaces next to a space
 - `distance`: how far, or no way there

@@ -3206,8 +3206,6 @@
   ],
   "use": "Power gathering or released at a spot.",
   "tags": [
-   "colour",
-   "color",
    "burst",
    "streaks",
    "rays",
@@ -5879,6 +5877,8 @@
   ],
   "use": "A success, a completion or a reward.",
   "tags": [
+   "colour",
+   "color",
    "sparks",
    "burst",
    "celebrate",

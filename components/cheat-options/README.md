@@ -6,6 +6,7 @@ Dev cheats a game declares as data at set-up (more starting units, more actions 
 
 <!-- hooks: written by scripts/catalog.mjs from docs/catalog-notes.json; do not edit -->
 **Hooks a game calls:**
+- `CheatDef` + `cheatActions`: set a bounded debug counter with a recorded edit
 - `CheatDef` + `cheatActions`: cheats as data, applied as debug edits
 - `cheatFields` + `cheatsFrom`: the set-up form fields
 - `cheatedOf` + `cheatProblem`: the cheated mark and the set-up check
