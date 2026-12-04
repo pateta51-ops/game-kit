@@ -271,6 +271,9 @@
     "not": "Phone app layout (phone-mode) or scrolling a target into view during a beat (motion-frame).",
     "title": "Zoom and drag a big board",
     "tags": [
+      "keep queued camera move on player input",
+      "hold the view still for a scripted shot",
+      "await focus finished",
       "zoom",
       "pan",
       "drag",
@@ -337,6 +340,7 @@
     "not": "Crash screens (app-frame) or analytics.",
     "title": "In-game bug report with screenshot",
     "tags": [
+      "bug report saves replay version",
       "bug",
       "report",
       "screenshot",
@@ -460,6 +464,10 @@
     "not": "Card rules themselves; those stay in the game.",
     "title": "Test card effects on real cards",
     "tags": [
+      "clause restriction ruling excuses",
+      "compare recipe fixed values on records",
+      "print clause record hashes for verdict",
+      "runtime card cases from loaded pack",
       "citation excuses one key",
       "why excuses every restriction",
       "ruling excuses key per clause",
@@ -589,6 +597,7 @@
     "not": "The game's own rules and words: verbs the pack lacks, card text as printed (override the pack's words), when later effects fire.",
     "title": "Card effects written as data",
     "tags": [
+      "typed nested pack steps",
       "nested game steps typed",
       "pack branch game step type",
       "typed step union in may then",
@@ -690,6 +699,7 @@
     "not": "A fixed face, the game's look, or the zoomed transcription (K203).",
     "title": "Pieces to build a card face",
     "tags": [
+      "fit a heavier state banner",
       "banner size cap",
       "letter size cap",
       "value",
@@ -733,6 +743,7 @@
     "not": "A hand, dragging, card faces.",
     "title": "Draw pile, discard pile and fan view",
     "tags": [
+      "overlay above card pile hit area",
       "pile",
       "deck",
       "discard",
@@ -855,6 +866,7 @@
     "not": "Writing the checks themselves.",
     "title": "Run all checks in parallel",
     "tags": [
+      "monotonic elapsed check receipt",
       "checks",
       "lint",
       "test",
@@ -989,6 +1001,7 @@
     "not": "Which cards move (the game diffs its views), the card look, a market row slide or a fan (card-pile).",
     "title": "Dealing, refilling and shuffling motions",
     "tags": [
+      "side riffle flat deck depth",
       "deal",
       "riffle",
       "card slides under pile",
@@ -1211,6 +1224,8 @@
     "not": "Deciding which effect plays (the game's motion specs and motion-frame).",
     "title": "Visual effects for cards and pieces",
     "tags": [
+      "looping light sweep until stopped",
+      "effect library glitch burst callback",
       "effects",
       "animation",
       "particles",
@@ -1309,6 +1324,7 @@
     "not": "Engine event design (engine-core).",
     "title": "Readable game log from events",
     "tags": [
+      "rebuild game log from saved actions",
       "log",
       "history",
       "events",
@@ -1329,6 +1345,8 @@
     "not": "A per-action undo (engine-core undo.ts); hot-seat play with no opponent (prompt-host answerWithForced with seat 'all' in the game's own store).",
     "title": "One store tying the game together",
     "tags": [
+      "mount game store with prompt host",
+      "undo used flag carried in view",
       "store",
       "state",
       "game",
@@ -1367,6 +1385,8 @@
     "not": "Writing glossary text; the game owns it.",
     "title": "Glossary links in game text",
     "tags": [
+      "glossary text links named cards",
+      "skip self link in glossary lookup",
       "card name link in log opens card zoom",
       "log card reference link",
       "click card name open card view",
@@ -1418,6 +1438,7 @@
     "not": "Map click areas and adjacency (board-layout's Inkscape flow), or placing anything at run time (board-layout zone()).",
     "title": "Drag-to-place screen layout editor",
     "tags": [
+      "layout editor zone picture opacity",
       "layout",
       "editor",
       "wireframe",
@@ -1725,6 +1746,8 @@
     "not": "Modelled or generated meshes; the owner does no 3D model work.",
     "title": "Dice, balls and chips in 3D",
     "tags": [
+      "round recess in an extruded token",
+      "extruded die cut token with back",
       "dice",
       "ball",
       "chip",
@@ -1794,6 +1817,8 @@
     "not": "Anything but the plan file format.",
     "title": "Check a build plan document",
     "tags": [
+      "batch includes parent subsection lead",
+      "opt in non card plan applicability",
       "plan",
       "check",
       "markdown",
@@ -2131,6 +2156,7 @@
     "not": "Anything inside a running game; it is a generator run from the kit checkout.",
     "title": "Start a new game project",
     "tags": [
+      "resolve game spec and exact kit pin",
       "new",
       "game",
       "start",
@@ -2170,6 +2196,10 @@
     "not": "Scanning crew boards. Offline scan tools prepare assets. ScanBoard and Piece are available in-game.",
     "title": "Turn scans into cropped pictures",
     "tags": [
+      "remove cast shadow on straight sides",
+      "rescan same name replaces earlier image",
+      "cast shadow fit for notched cards",
+      "match a crop against built card images",
       "scan",
       "scanner",
       "crop",
@@ -2202,6 +2232,7 @@
     "not": "Styled or game-specific screens, or settings (use settings).",
     "title": "Main menu and new-game form",
     "tags": [
+      "fixed setup value overrides conflicting narrowing",
       "menu",
       "main",
       "start",
@@ -2272,6 +2303,8 @@
     "not": "Strategy beyond one nested public choice (the game or opponent supplies it).",
     "title": "Bulk game simulator",
     "tags": [
+      "random debug edit during fuzz runs",
+      "browser safe simulation helpers",
       "simulate",
       "many",
       "games",
@@ -2435,6 +2468,7 @@
     "not": "Any look, layout or game text; the log data itself (game-log); the opponent's decisions (opponent).",
     "title": "Log, turn banner and game-over panels",
     "tags": [
+      "game over extra action after home",
       "log",
       "banner",
       "turn",
@@ -2514,6 +2548,7 @@
     "not": "Which tokens are drawn (the engine), the token faces and the bag print (the game), a game's token tables.",
     "title": "Bag of tokens with a draw",
     "tags": [
+      "two dimensional token bag without threejs",
       "bag",
       "draw",
       "tokens",
@@ -2571,6 +2606,7 @@
     "not": "Mapping card ids to files, the sources' URLs and parsing a dossier: those stay in the game and go in as config.",
     "title": "Get card art ready for the game",
     "tags": [
+      "recover interrupted art set publication",
       "art",
       "images",
       "cards",
@@ -2631,6 +2667,7 @@
     "not": "Showing ids on screen (plain-text forbids it).",
     "title": "Tests must cite rule ids",
     "tags": [
+      "scenario rule id suffix in test titles",
       "rule",
       "ids",
       "tests",
@@ -2661,6 +2698,7 @@
     "not": "Any rule, look, colour or word; turn banners (table-panels); the number itself (counter).",
     "title": "Track with a moving marker",
     "tags": [
+      "executable arbiter rule assertion with rejection",
       "track",
       "marker",
       "row",
@@ -2680,6 +2718,7 @@
     "not": "Card rules or card-language checks (card-harness); anything that reads no files.",
     "title": "Double-checked card transcription",
     "tags": [
+      "verify named shared picture region",
       "transcribe",
       "twice",
       "verify",
@@ -2769,6 +2808,7 @@
     "not": "What a step does, simultaneous or out-of-order turns (interrupts, reactions), step-long durations (engine-core has none), or the screen that shows the phase.",
     "title": "Rounds, turns and phases table",
     "tags": [
+      "skip event includes reason and seat",
       "turns",
       "rounds",
       "phases",
@@ -2834,6 +2874,7 @@
     "not": "The in-game Claude opponent (a game's own server code) or balance sims at volume; use sim-pool for many cheap games.",
     "title": "Whole-game playtests by Claude",
     "tags": [
+      "skip model call for single option",
       "playtest",
       "llm",
       "claude",
@@ -3065,6 +3106,7 @@
     "not": "Resizing in the browser, generating new art, or diffusion upscalers (SeedVR2, SUPIR).",
     "title": "Enlarge a picture with a model",
     "tags": [
+      "offline GPU image enlargement",
       "upscale",
       "image",
       "sharpen",
@@ -3154,6 +3196,7 @@
     "not": "Headless determinism checks (replay-cli) or saving games (saves).",
     "title": "Watch a recorded game",
     "tags": [
+      "validate saved actions for visual replay",
       "visual replay player",
       "watch recorded game",
       "playback controls",

@@ -14,6 +14,7 @@ Headless replays, golden games and a determinism check across two checkouts. Nee
 5. Name each golden with a seed and driver that the game's sim-pool also plays: a golden equals the simulated game of that seed.
 
 6. Read any `trigger-cap` warning even when `replay.ts` exits 0. That exit checks reproducibility. Use the golden-game or fuzz command to validate clean completion.
+7. (K735) Let a scripted golden driver return `undefined` to stop at a deliberate checkpoint before the game ends. Record and replay then use the actions already taken.
 
 **Common mistakes:**
 - A driver change shows as CHANGED (the stored moves still replay), an engine or content change as DIVERGED.

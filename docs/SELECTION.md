@@ -187,3 +187,16 @@ Components with no row above. Each starts from the game and commit in its `compo
 | `clock` (K530) | none: written new for the kit (each game's clock was bespoke) | S |
 
 - `anchored-prompt` (K800, 1 Dec 2026): new in the kit, from `tutorial` placePanel and TutorialHighlight stage units; no game version.
+
+## Additional port records
+
+| Component | Selection | Plan |
+|---|---|---|
+| [`cheat-options`](../components/cheat-options/component.json) | Game-declared setup and round edits generalized as recorded debug actions. | [K738](plan/K738.md) |
+| [`controls`](../components/controls/component.json) | Behavior of four form controls retained and the styling left to the consumer. | [K469](plan/K469.md) |
+| [`coverage-report`](../components/coverage-report/component.json) | Card-pack usage analysis retained as a pure report, CLI and view. | [K364](plan/K364.md) |
+| [`dev-autoplay`](../components/dev-autoplay/component.json) | Development-only autoplay generalized to stop at a named prompt kind. | [K372](plan/K372.md) |
+| [`guarded-button`](../components/guarded-button/component.json) | A hinged two-tap control generalized with game-owned wording and style. | [K726](plan/K726.md) |
+| [`llm-playtester`](../components/llm-playtester/component.json) | A numbered-choice playtest loop generalized behind a game-supplied adapter. | [K382](plan/K382.md) |
+| [`play-stats`](../components/play-stats/component.json) | Finished-game records, summaries and a playing-time clock extracted. | [K62](plan/K62.md) |
+| [`test-setup`](../components/test-setup/component.json) | DOM stubs and UI fixtures combined with real-data suite setup. | [K377](plan/K377.md) |

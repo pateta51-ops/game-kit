@@ -15,6 +15,7 @@ A bug report dialog: screenshot (scrolled areas, game fonts embedded), markup ed
 6. Let the player type the token in `BugSettings`; never put a token in the config, the repo or the build.
 7. List `state-machines` and `small-helpers` in the game's needs.
 8. Theme it with the `--bug-*` variables on `:root`, not by editing the kit; use `buttonClass` / `renderButton` to restyle buttons.
+9. (K736) Pass a saves-part replay with `version` or a replay with `saveVersion`. The report derives `saveVersion` from `version` when it has no explicit `saveVersion`.
 
 **Common mistakes:**
 - Filing into a repository other than the configured one: any request outside it is refused.

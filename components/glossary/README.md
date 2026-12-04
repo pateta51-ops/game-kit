@@ -21,6 +21,8 @@ Links glossary terms and icon codes to a lookup, shows a searchable glossary pag
 9. For a full-page glossary (K845), put `GlossaryScreen` inside the provider and the game's screen frame. Pass the kinds in display order and, for a rules or lookup link, pass the entry id from the route as `initial`.
 
 **Optional (off by default):** to link only a term's first occurrence, pass `once` to one `GlossaryText`, or draw a block's lines with `GlossaryOnce lines`; for lines you match yourself, pass each line's `matchText` segments through `firstTermOccurrences(segments, seen)` and carry `seen` to the next line. The lookup's own text: `LookupHost once` (or `EntryBody once`) links each entry only at its first occurrence across the summary and body, and never links the entry's own term (icon links stay). `card-zoom` and `rules-screen` link every occurrence.
+10. (K820) Use `GlossaryText once` for a single line or `GlossaryOnce` for an ordered block when only the first occurrence of each term should link.
+11. (K822, K824) Use `LookupHost once` to share the first-occurrence tracking across the entry summary and body. `EntryBody once` skips the current entry ID. Supply `skip` to `GlossaryOnce` to keep specified entry IDs as plain text.
 
 **Common mistakes:**
 - Showing rule ids on screen: use `hideRules`.

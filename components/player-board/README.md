@@ -11,7 +11,7 @@ A mat with named zones from a layout: each zone fits its cards (largest size, tw
 2. Use the same zone ids in `layout.zones` and `views`.
 3. Use `planBoard` for the pure plan; give `footprint(id, zone, index)` for cards with tucked cards.
 4. Style it yourself: the CSS is structural; hooks are `data-part` (`player-board mat zone slot`) and `data-zone`, `data-count`, `data-rows`, `data-fan`.
-5. `matRect={[fx, fy, fw, fh]}` (the image's own pixels) draws only that band of a printed board image as the mat, filling it; the mat is then a `div[data-part=mat]` clipping an `img[data-part=mat-band]` sized after the image loads. `matInset={{ x, y }}` (design pixels) offsets the mat inside the board's box; zones stay relative to the box, never to the mat. Without either prop the mat is the plain `img`.
+5. (K802) `matRect={[fx, fy, fw, fh]}` (the image's own pixels) draws only that band of a printed board image as the mat, filling it; the mat is then a `div[data-part=mat]` clipping an `img[data-part=mat-band]` sized after the image loads. `matInset={{ x, y }}` (design pixels) offsets the mat inside the board's box; zones stay relative to the box, never to the mat. Without either prop the mat is the plain `img`.
 6. Sizes are design pixels times `rem` (default 1/32 rem): a table scale grows everything.
 
 **Common mistakes:**

@@ -14,7 +14,7 @@ Dev cheats a game declares as data at set-up (more starting units, more actions 
 **What it does:** Turns the cheats chosen at set-up into engine-core kernel `set` debug edits, once at set-up or at every round start, so history, undo, saves and replay keep them; marks the game `cheated`.
 
 **You must:**
-1. Declare each cheat as a `CheatDef` (`id`, `label`, `kind` `number` or `toggle`, `when` `setup` or `round`, `edits`: `{ path, op?: 'add' | 'set', by?, min?, max? }`); never change state for a cheat in the game's own code.
+1. (K738) Declare each cheat as a `CheatDef` (`id`, `label`, `kind` `number` or `toggle`, `when` `setup` or `round`, `edits`: `{ path, op?: 'add' | 'set', by?, min?, max? }`); never change state for a cheat in the game's own code.
 2. Keep `allowCheats` and `cheats` (`{ [id]: number | boolean }`) in the game's options; opt in to debug edits (`GameRules.debug`, `{}` is enough).
 3. Pass `cheats: { defs, choice?, round? }` to game-store `defineGame`: the store applies the due edits after `fresh` and after each answer whose round changed, joined to that undo step. `round` defaults to `state.flow.round` (turn-flow); `choice` defaults to the options.
 4. Refuse a bad choice at set-up with `cheatProblem(defs, choice)` (throw engine-core `GameSetupError` with it).

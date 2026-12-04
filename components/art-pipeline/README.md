@@ -19,7 +19,7 @@ Game-free scripts that get a card game's art from its sources to `public/` with 
 6. Use `art-index --strict` when every card must have art; read `missing` otherwise.
 7. When faces are re-encoded to a lossy format, set `quality: { min }` and `maxFileBytes` in the publish config rather than relying on the codec's default; do not lower `min` to make a face fit, shrink the source or raise the cap.
 8. Use `art-ci-cache` to key and restore the costly folders on CI; its key comes from the inputs' content.
-9. Publish offline, with one writer per configured output set. Filename collisions, empty selections and inputs inside replaced outputs are refused, including filesystem symlink aliases. After an interrupted process, keep its `.publish-state.json` and sibling `.publish-backup`/`.publish-next` paths; once the writer has stopped, run `art-publish --config <same json> --recover` before retrying.
+9. (K763) Publish offline, with one writer per configured output set. Filename collisions, empty selections and inputs inside replaced outputs are refused, including filesystem symlink aliases. After an interrupted process, keep its `.publish-state.json` and sibling `.publish-backup`/`.publish-next` paths; once the writer has stopped, run `art-publish --config <same json> --recover` before retrying.
 
 **Common mistakes:**
 - A failed fetch item is reported and the run goes on: exit 1 still means something is missing.

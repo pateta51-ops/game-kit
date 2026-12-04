@@ -31,12 +31,12 @@ export const CardMenu = ({ card, stage, close }: { card: HTMLElement | null; sta
 
 ## Rules for agents
 
-- You must expect Esc to be ignored when something earlier (modal-dialog, a Sheet, `useBoardPick`) already called `preventDefault` on it.
-- You must place the box with this component (or `anchorAt`); never with your own offset math, and never with CSS that puts it over the target.
-- You must pass `stage` when the box sits inside a CSS-scaled fitted stage, and mount it inside that stage; without it the placement is in window units and is wrong when scaled.
-- You must use phone-mode's dock on a phone: pass `docked` (the game decides). Docked does no positioning, no outside-click dismiss (Esc still calls `onDismiss`) and renders the children in place; put it in the dock.
-- You must keep the prompt's options logic in the game (prompt-host's widgets); this part only places.
-- `target` and `area` are read on each render and resize: return the current element (null hides nothing, it just leaves the last place).
-- You must pass a prompt that belongs to several zones as a list (`target` returns `[a, b]`; `anchorAt([ra, rb], ...)`), never one hidden element covering their union: a union leaves no free place and the box goes outside the area. A press on any target is not an outside press.
-- You must pass `track` (or call `replaceRef.current()` after each move) when the board moves by a CSS transform; scroll and resize alone do not see it. Pass the other valid targets in `keepClear`; never hand-move the box.
-- You must use `onCovers` to learn that the box still covers a `keepClear` element (no side kept clear); never measure the overlap yourself or move the box.
+1. (K807) You must expect Esc to be ignored when something earlier (modal-dialog, a Sheet, `useBoardPick`) already called `preventDefault` on it.
+2. (K800) You must place the box with this component (or `anchorAt`); never with your own offset math, and never with CSS that puts it over the target.
+3. (K800) You must pass `stage` when the box sits inside a CSS-scaled fitted stage, and mount it inside that stage; without it the placement is in window units and is wrong when scaled.
+4. (K800) You must use phone-mode's dock on a phone: pass `docked` (the game decides). Docked does no positioning, no outside-click dismiss (Esc still calls `onDismiss`) and renders the children in place; put it in the dock.
+5. (K800) You must keep the prompt's options logic in the game (prompt-host's widgets); this part only places.
+6. (K807) `target` and `area` are read on each render and resize: return the current element (null hides nothing, it just leaves the last place).
+7. (K809) You must pass a prompt that belongs to several zones as a list (`target` returns `[a, b]` and can contain nulls; `anchorAt([ra, rb], ...)`), never one hidden element covering their union: a union leaves no free place and the box goes outside the area. A press on any target is not an outside press.
+8. (K811) You must pass `track` (or call `replaceRef.current()` after each move) when the board moves by a CSS transform; scroll and resize alone do not see it. Pass the other valid targets in `keepClear`; never hand-move the box. Pass `sides` for a preferred side order. Placement tries to clear the entire `keepClear` list when a side fits.
+9. (K818) You must use `onCovers` to learn that the box still covers a `keepClear` element (no side kept clear); never measure the overlap yourself or move the box. The callback reports a changed list, including an empty list after the obstruction clears.
