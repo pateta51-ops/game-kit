@@ -2,7 +2,8 @@
 export type Rect = [number, number, number, number];
 export type Fan = 'row' | 'column' | 'stack' | 'grid';
 export type Kind = 'cards' | 'component' | 'pile' | 'group';
-export type Zone = { r: Rect; label?: string; cards?: number; fan?: Fan; kind?: Kind; full?: boolean; scale?: number; card?: [number, number]; locked?: boolean; hidden?: boolean; [k: string]: unknown };
+export type ZonePicture = { src: string; op: number; fit: 'cover' | 'contain' | 'stretch' };
+export type Zone = { r: Rect; label?: string; cards?: number; fan?: Fan; kind?: Kind; full?: boolean; scale?: number; card?: [number, number]; locked?: boolean; hidden?: boolean; picture?: ZonePicture; [k: string]: unknown };
 export type Screen = { w: number; h: number; card: [number, number]; pile?: [number, number]; zones: Record<string, Zone>; [k: string]: unknown };
 export type Doc = { screens: Record<string, Screen> };
 export type Guide = { axis: 'x' | 'y'; at: number };
@@ -17,11 +18,16 @@ const validCard = (c: unknown): c is [number, number] => Array.isArray(c) && c.l
 // K670: the card size a zone draws at: its own `card` when valid, else the screen's.
 export const zoneCard = (z: Zone, s: Screen): [number, number] => (validCard(z.card) ? z.card : s.card);
 
+function normalizePicture(v: unknown): ZonePicture | undefined {
+  if (!isObj(v) || typeof v.src !== 'string' || !v.src.trim()) return undefined;
+  return { src: v.src, op: Math.min(1, Math.max(0, num(v.op, 1))), fit: v.fit === 'contain' || v.fit === 'stretch' ? v.fit : 'cover' };
+}
+
 function normalizeZone(v: unknown): Zone | null {
   const o: Record<string, unknown> | null = Array.isArray(v) ? { r: v } : isObj(v) ? v : null;
   if (!o || !Array.isArray(o.r)) return null;
   const r = o.r as unknown[];
-  const { r: _r, label: _l, cards: _c, fan: _f, kind: _d, full: _u, scale: _sc, locked: _k, hidden: _h, ...rest } = o;
+  const { r: _r, label: _l, cards: _c, fan: _f, kind: _d, full: _u, scale: _sc, locked: _k, hidden: _h, picture: _pic, ...rest } = o;
   const z: Zone = { r: [num(r[0], 0), num(r[1], 0), num(r[2], 0), num(r[3], 0)], ...rest };
   if (typeof o.label === 'string' && o.label) z.label = o.label;
   if (o.cards !== undefined && num(o.cards, 0) > 0) z.cards = Math.round(num(o.cards, 0));
@@ -32,6 +38,8 @@ function normalizeZone(v: unknown): Zone | null {
   if (o.card !== undefined && validCard(o.card)) z.card = [o.card[0], o.card[1]];
   if (o.locked === true) z.locked = true;
   if (o.hidden === true) z.hidden = true;
+  const picture = normalizePicture(o.picture);
+  if (picture) z.picture = picture;
   return z;
 }
 
