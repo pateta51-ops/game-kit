@@ -2,11 +2,11 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { availableParallelism, constants, loadavg } from 'node:os';
 import { basename } from 'node:path';
-import { defaultLock, defaultPort } from './server.mjs';
+import { DEFAULT_BEAT, defaultLock, defaultPort } from './server.mjs';
 
 const URL_ = process.env.HEAVY_URL || `http://127.0.0.1:${defaultPort()}`;
 const POLL = Number(process.env.HEAVY_POLL) || 1000;
-const BEAT = Number(process.env.HEAVY_BEAT) || 5000;
+const BEAT = Number(process.env.HEAVY_BEAT) || DEFAULT_BEAT;
 const GIVEUP = Number(process.env.HEAVY_GIVEUP) || 60000;
 const LOCK = defaultLock();
 const SIGS = ['SIGINT', 'SIGTERM', 'SIGHUP'];

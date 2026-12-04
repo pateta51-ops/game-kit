@@ -24,7 +24,7 @@ afterEach(async () => {
 });
 async function serve(o) {
   const lock = o.lock ?? newLock();
-  const s = startServer({ port: 0, tick: 50, sweepMs: 0, lock, ...o });
+  const s = startServer({ port: 0, tick: 50, sweepMs: 0, restartGraceMs: 0, lock, ...o });
   servers.push(s);
   await once(s, 'listening');
   const url = `http://127.0.0.1:${s.address().port}`;
@@ -50,7 +50,13 @@ function heavy(args, env) {
 describe('heavy-queue fallback lock (K847)', () => {
   const linux = process.platform === 'linux';
   const probe = (lock) => spawnSync('flock', ['-n', lock, 'true']).status;
-  const blocked = (pid) => readFileSync('/proc/locks', 'utf8').split('\n').some((line) => line.includes('->') && line.includes(` ${pid} `));
+  const locks = () => readFileSync('/proc/locks', 'utf8').split('\n');
+  const blocked = (pid) => locks().some((line) => line.includes('->') && line.includes(` ${pid} `));
+  const hasWaiter = (pid) => {
+    const lines = locks();
+    const owner = lines.find((line) => line.includes(` ${pid} `));
+    return owner && lines.some((line) => line.startsWith(`${owner.split(':')[0]}: ->`));
+  };
   const children = [];
   afterEach(async () => {
     for (const child of children.splice(0)) {
@@ -103,6 +109,64 @@ describe('heavy-queue fallback lock (K847)', () => {
     await until(async () => (await q.post('/beat', { id: lease.id })).granted, 3000);
     expect(probe(lock)).toBe(1);
   });
+  it.skipIf(!linux)('a resumed lease counts immediately while fallback holds the lock', async () => {
+    const lock = newLock();
+    const holder = fallback(lock);
+    await holder.held;
+    const q = await serve({ lock, slots: 2 });
+    const resumed = await q.post('/acquire', { label: 'already running', resume: true, slots: 'all' });
+    expect(resumed.granted).toBe(true);
+    expect(await q.status()).toMatchObject({
+      fallback: { pid: holder.c.pid },
+      running: [{ id: resumed.id, need: 2 }],
+      waiting: [],
+    });
+    await until(() => hasWaiter(holder.c.pid), 3000);
+    const later = fallback(lock);
+    await until(() => blocked(later.c.pid), 3000);
+    const fresh = await q.post('/acquire', {});
+    expect(fresh.granted).toBe(false);
+    await release(holder);
+    await until(async () => (await q.status()).fallback === null && probe(lock) === 1, 3000);
+    expect((await q.post('/beat', { id: fresh.id })).granted).toBe(false);
+    await q.post('/release', { id: resumed.id });
+    await later.held;
+    await release(later);
+    await until(async () => (await q.post('/beat', { id: fresh.id })).granted, 3000);
+  });
+  it('startup grace reserves capacity for resumed leases before granting new jobs', async () => {
+    const restartGraceMs = 500;
+    const q = await serve({ slots: 1, restartGraceMs });
+    const fresh = await q.post('/acquire', { priority: 'high' });
+    expect(fresh.granted).toBe(false);
+    const resumed = await q.post('/acquire', { resume: true });
+    expect(resumed.granted).toBe(true);
+    await sleep(restartGraceMs);
+    expect((await q.status()).running.map((l) => l.id)).toEqual([resumed.id]);
+    await q.post('/release', { id: resumed.id });
+    await until(async () => (await q.status()).running.some((l) => l.id === fresh.id), 3000);
+  });
+  it.skipIf(!linux)('a failed lock open disables the gate until server restart', async () => {
+    const dir = newLock();
+    const lock = join(dir, 'queue.lock');
+    const logs = [];
+    const q = await serve({ lock, say: (m) => logs.push(m) });
+    const first = await q.post('/acquire', {});
+    expect(first.granted).toBe(true);
+    const { lockError } = await q.status();
+    expect(lockError).toMatch(/flock exited/);
+    await q.post('/release', { id: first.id });
+    mkdirSync(dir);
+    const holder = fallback(lock);
+    await holder.held;
+    const second = await q.post('/acquire', {});
+    expect(second.granted).toBe(true);
+    await sleep(150);
+    expect(hasWaiter(holder.c.pid)).toBe(false);
+    expect(logs).toEqual([expect.stringContaining(lockError)]);
+    expect((await q.status()).lockError).toBe(lockError);
+    await release(holder);
+  });
   it.skipIf(!linux)('a waiting lease gets the lock before later fallback requests', async () => {
     const lock = newLock();
     const holder = fallback(lock);
@@ -110,12 +174,7 @@ describe('heavy-queue fallback lock (K847)', () => {
     const q = await serve({ lock });
     const lease = await q.post('/acquire', {});
     expect(lease.granted).toBe(false);
-    const lines = () => readFileSync('/proc/locks', 'utf8').split('\n');
-    await until(() => {
-      const tree = lines();
-      const owner = tree.find((line) => line.includes(` ${holder.c.pid} `));
-      return owner && tree.some((line) => line.startsWith(`${owner.split(':')[0]}: ->`));
-    }, 3000);
+    await until(() => hasWaiter(holder.c.pid), 3000);
     const later = [];
     for (let i = 0; i < 3; i++) {
       const run = fallback(lock);
@@ -153,6 +212,25 @@ describe('heavy-queue fallback lock (K847)', () => {
     expect((await q.post('/acquire', {})).granted).toBe(true);
     expect(probe(lock)).toBe(1);
     await new Promise((r) => q.s.close(r));
+    await until(() => probe(lock) === 0, 3000);
+  });
+  it.skipIf(!linux)('SIGKILL of the server frees the lock with a lease still running', async () => {
+    const lock = newLock();
+    const module = new URL('./server.mjs', import.meta.url).href;
+    const child = spawn(process.execPath, ['--input-type=module', '-e',
+      `import { startServer } from ${JSON.stringify(module)};
+      const s = startServer({ port: Number(process.env.HEAVY_PORT) || 0 });
+      s.on('listening', () => console.log(s.address().port));`,
+    ], { env: { ...process.env, HEAVY_LOCK: lock, HEAVY_RESTART_GRACE_MS: '0', HEAVY_SWEEP_MS: '0' } });
+    children.push(child);
+    const [port] = await once(child.stdout, 'data');
+    const response = await fetch(`http://127.0.0.1:${Number(port)}/acquire`, { method: 'POST' });
+    expect(response.status).toBe(200);
+    expect((await response.json()).granted).toBe(true);
+    expect(probe(lock)).toBe(1);
+    const exited = once(child, 'exit');
+    expect(child.kill('SIGKILL')).toBe(true);
+    expect(await exited).toEqual([null, 'SIGKILL']);
     await until(() => probe(lock) === 0, 3000);
   });
   it.skipIf(!linux)('status, load and the page show an external holder using every slot', async () => {

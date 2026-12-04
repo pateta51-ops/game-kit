@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 const PORTS = [new URL('./ports.json', import.meta.url), new URL('../../ports.json', import.meta.url)];
 export const defaultPort = () => Number(process.env.HEAVY_PORT) || JSON.parse(readFileSync(PORTS.find((u) => existsSync(u)), 'utf8')).tools['heavy-queue'];
 export const defaultLock = () => process.env.HEAVY_LOCK || '/tmp/heavy-queue.lock';
+export const DEFAULT_BEAT = 5000;
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const dur = (ms) => ms == null ? '' : `${Math.round(ms / 1000)} s`;
@@ -70,8 +71,7 @@ function flockUsers(path) {
 }
 
 function queueLock(path, step, say) {
-  let held, pending, releasing, fresh = false, warned = false, closed = false;
-  const warn = (message) => { if (!warned) say(`heavy-queue: cannot lock ${path}: ${message}`); warned = true; };
+  let held, pending, releasing, fresh = false, lockError = null, closed = false;
   const unlock = () => {
     if (!held) return;
     releasing = held;
@@ -99,12 +99,17 @@ function queueLock(path, step, say) {
       step();
       settle();
     });
-    child.on('error', (e) => warn(e.message));
+    child.on('error', (e) => { request.error = e; });
     child.on('close', (code) => {
       if (pending === request) {
         pending = undefined;
         if (probe && code === 75) take(false);
-        else if (code !== null) warn(`flock exited ${code}`);
+        else if (request.error || code !== null) {
+          lockError = request.error?.message ?? `flock exited ${code}`;
+          say(`heavy-queue: cannot lock ${path}: ${lockError}; running without the gate until restart`);
+          unlock();
+          step();
+        }
       }
       if (held === request) { held = undefined; step(); }
       if (releasing === request) { releasing = undefined; step(); }
@@ -112,11 +117,12 @@ function queueLock(path, step, say) {
     });
   };
   return {
-    get held() { return !!held; },
+    get error() { return lockError; },
     ready(running, waiting) {
       if (closed) return false;
+      if (lockError) return true;
       if (!running && !waiting) { cancel(); unlock(); return false; }
-      if (!held && !pending && !releasing) take(true);
+      if (!held && !pending && !releasing) take(!running);
       if (!held) return false;
       if (!fresh && waiting) {
         const users = flockUsers(path);
@@ -138,7 +144,7 @@ function queueLock(path, step, say) {
       if (pending?.probe) await pending.checked;
     },
     fallback() {
-      if (held) return null;
+      if (held || lockError) return null;
       const holder = flockUsers(path).find((u) => !u.wait && u.pid !== pending?.child.pid && u.pid !== releasing?.child.pid);
       return holder ? { pid: holder.pid > 0 ? holder.pid : null } : null;
     },
@@ -146,7 +152,8 @@ function queueLock(path, step, say) {
   };
 }
 
-export function startServer({ scan = procScan, renice = reniceProc, sweepMs = process.env.HEAVY_SWEEP_MS === undefined ? 20000 : Number(process.env.HEAVY_SWEEP_MS), log = join(process.env.HEAVY_HOME || join(homedir(), '.local/share/heavy-queue'), 'bypass.log'), port = defaultPort(), lock = defaultLock(), slots = Number(process.env.HEAVY_SLOTS) || 1, cores = Number(process.env.HEAVY_CORES) || availableParallelism(), ttl = Number(process.env.HEAVY_TTL) || 30000, readCache = cachedGB, runDrop = sudoDrop, dropGb = process.env.HEAVY_DROP_CACHE_GB === undefined ? 6 : Number(process.env.HEAVY_DROP_CACHE_GB), dropEveryMs = process.env.HEAVY_DROP_EVERY_MS === undefined ? 600000 : Number(process.env.HEAVY_DROP_EVERY_MS), say = (m) => console.log(m), tick = 1000, age = Number(process.env.HEAVY_AGE_MS) || 600000 } = {}) {
+export function startServer({ scan = procScan, renice = reniceProc, sweepMs = process.env.HEAVY_SWEEP_MS === undefined ? 20000 : Number(process.env.HEAVY_SWEEP_MS), log = join(process.env.HEAVY_HOME || join(homedir(), '.local/share/heavy-queue'), 'bypass.log'), port = defaultPort(), lock = defaultLock(), slots = Number(process.env.HEAVY_SLOTS) || 1, cores = Number(process.env.HEAVY_CORES) || availableParallelism(), ttl = Number(process.env.HEAVY_TTL) || 30000, readCache = cachedGB, runDrop = sudoDrop, dropGb = process.env.HEAVY_DROP_CACHE_GB === undefined ? 6 : Number(process.env.HEAVY_DROP_CACHE_GB), dropEveryMs = process.env.HEAVY_DROP_EVERY_MS === undefined ? 600000 : Number(process.env.HEAVY_DROP_EVERY_MS), say = (m) => console.log(m), tick = 1000, age = Number(process.env.HEAVY_AGE_MS) || 600000, restartGraceMs = Number(process.env.HEAVY_RESTART_GRACE_MS ?? 2 * DEFAULT_BEAT) } = {}) {
+  const resumeUntil = performance.now() + (Number.isFinite(restartGraceMs) ? restartGraceMs : 2 * DEFAULT_BEAT);
   const workers = Math.max(1, Math.floor(cores / slots));
   const hi = (x) => x.priority === 'high' || Date.now() - x.queuedAt >= age;
   const leases = new Map();
@@ -182,10 +189,11 @@ export function startServer({ scan = procScan, renice = reniceProc, sweepMs = pr
     const all = [...leases.values()];
     const running = all.filter((l) => l.startedAt);
     const waiting = all.filter((l) => !l.startedAt);
-    if (gate && !gate.ready(running.length, waiting.length)) return;
+    const accepting = performance.now() >= resumeUntil;
+    if (gate && !gate.ready(running.length, accepting ? waiting.length : 0)) return;
+    if (!accepting) return;
     let free = slots - running.reduce((n, l) => n + l.need, 0);
-    for (const l of waiting.filter((l) => l.resume)) { l.startedAt = now; free -= l.need; }
-    for (const l of waiting.filter((l) => !l.resume).sort((a, b) => (hi(a) ? 0 : 1) - (hi(b) ? 0 : 1) || a.seq - b.seq)) {
+    for (const l of waiting.sort((a, b) => (hi(a) ? 0 : 1) - (hi(b) ? 0 : 1) || a.seq - b.seq)) {
       if (l.need > free) break; // first in line waits for its slots (K474): a many-slot job is not starved
       free -= l.need;
       l.startedAt = now;
@@ -215,7 +223,7 @@ export function startServer({ scan = procScan, renice = reniceProc, sweepMs = pr
   const status = () => {
     const now = Date.now();
     const ls = [...leases.values()].map((l) => ({ id: l.id, label: l.label, priority: l.priority, pid: l.pid, need: l.need, queuedAt: l.queuedAt, startedAt: l.startedAt, waitedMs: (l.startedAt ?? now) - l.queuedAt, runningMs: l.startedAt ? now - l.startedAt : null }));
-    return { slots, cores, workers, load1: loadavg()[0], cacheGB: readCache(), lastDrop, fallback: gate?.fallback() ?? null, running: ls.filter((l) => l.startedAt), waiting: ls.filter((l) => !l.startedAt), history, unqueued: [...unqueued.values()] };
+    return { slots, cores, workers, load1: loadavg()[0], cacheGB: readCache(), lastDrop, fallback: gate?.fallback() ?? null, lockError: gate?.error ?? null, running: ls.filter((l) => l.startedAt), waiting: ls.filter((l) => !l.startedAt), history, unqueued: [...unqueued.values()] };
   };
   const page = () => {
     const s = status();
@@ -245,20 +253,17 @@ ${s.unqueued.length ? `<h2 style="color:#c00">Unqueued (${s.unqueued.length})</h
       if (req.method !== 'POST') return send(404, { error: 'not found' });
       if (path === '/acquire') {
         const l = { id: `${Date.now().toString(36)}-${++seq}`, seq, label: String(b.label ?? 'heavy'), priority: b.priority === 'high' ? 'high' : 'normal', pid: Number(b.pid) || 0, run: !!b.run, need: b.slots === 'all' ? slots : Math.min(slots, Math.max(1, Math.floor(Number(b.slots)) || 1)), queuedAt: Date.now(), lastBeat: performance.now() };
-        if (b.resume) {
-          l.resume = true;
-          if (!gate || gate.held) l.startedAt = Date.now();
-        }
+        if (b.resume) l.startedAt = l.queuedAt;
         leases.set(l.id, l);
         step();
-        if (gate) return void gate.checked().then(() => send(200, view(l)));
+        if (gate && !b.resume) return void gate.checked().then(() => send(200, view(l)));
         return send(200, view(l));
       }
       const l = leases.get(b.id);
       if (!l) return history.some((h) => h.id === b.id) ? send(410, { error: 'lease ended' }) : send(404, { error: 'unknown lease' });
       if (path === '/beat') { l.lastBeat = performance.now(); step(); return send(200, view(l)); }
       if (path === '/cancel') {
-        if (!l.startedAt && !l.resume) { end(l, null, 'cancelled'); step(); return send(200, { ok: true, was: 'waiting' }); }
+        if (!l.startedAt) { end(l, null, 'cancelled'); step(); return send(200, { ok: true, was: 'waiting' }); }
         if (!l.run) return send(409, { error: 'not started by heavy run' });
         l.cancelled = true;
         return send(200, { ok: true, was: 'running' });
