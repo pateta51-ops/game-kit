@@ -40,6 +40,8 @@ Template files end in `.tpl` (the kit's own lint and tests skip them); `{{id}} {
 
 Hook for the reference game (K205): `scaffold({ dir, id, name, kit, ports, overlay: [<template folder>], components: [...] })` from `scaffold.js` applies more template folders over the base one (same path replaces) and pulls more components.
 
+- `existingCheck({ dir, overlay?, link? })` from `scaffold.js` checks the destination without writing. It throws on template and workflow collisions, and on an existing `node_modules` when a link was requested. An existing `.gitignore` can be merged.
+
 Profile-only gates wired: tests, lint, types, kit check, CI check, repo-gate (default config, engine folder only) and bundle size (`size.config.json`: 2 MB first download, 500 KB chunk). Its TODOs still need the game's own inputs: traceability, theme-check, plan-checker, plain-text; repo-gate's `cardIdLiteral` and `artFolder`. `kit check` fails the unset `cardIdLiteral`, the missing plan-checker lane and the missing traceability lane once the part is in use and `package.json` has `kit.rules: 2` (rule 16). The courier overlay below supplies the first four for its bounded rules and UI.
 
 ## Scaffold browser smoke

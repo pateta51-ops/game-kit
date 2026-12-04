@@ -137,7 +137,7 @@ The catalogue as data, achievements as pure functions over finished-game summari
 A choice box that appears beside the card or piece the player clicked, never on top of it (a popover menu), placed with tutorial `placePanel`, in a fitted stage's own units when given one.
 
 - **Also called:** Choice box beside the clicked card or piece
-- **Words:** place menu on preferred edge, keep menu near moving target, clamp choice popup to board, card action menu, options beside card, popover choice menu, choice next to clicked card, decision panel beside its target, choice box beside several targets, popover beside two zones, prompt preferred side, popup keep clear of targets, prompt follows panned board, prompt covers keep clear, choice box overlaps card, menu covers selectable, popover, anchor, menu, clicked
+- **Words:** place menu on preferred edge, keep menu near panned target, clamp choice popup to board, card action menu, options beside card, popover choice menu, choice next to clicked card, decision panel beside its target, choice box beside several targets, popover beside two zones, prompt preferred side, popup keep clear of targets, prompt follows panned board, prompt covers keep clear, choice box overlaps card, menu covers selectable, popover, anchor, menu, clicked
 - **Release:** 1.0; not seen
 - **The game supplies:** The target element, the stage, the options (prompt-host) and the look.
 - **Use it when:** A choice box beside the card or piece the player clicked, never on it, in stage units on a fitted stage; on a phone the dock.
@@ -199,7 +199,7 @@ Game-free scripts that get a card game's art from its sources to `public/` with 
 Sounds, music and voice lines for a game, made with free local models in WSL and finished by rules in code. Python 3 and ffmpeg; no paid service is called anywhere (the paid speech client is `voice`, K66). Model weights and generated audio are never committed. It knows no game: names, paths, tiers and wording are in a config. Not for the browser.
 
 - **Also called:** Make sounds, music and voices offline
-- **Words:** sound, music, voice, generate, audio, offline, model, sfx
+- **Words:** sound effect tail cap, sound, music, voice, generate, audio, offline, model, sfx
 - **Release:** 1.2; not seen
 - **The game supplies:** The sound, music and voice prompts and the output folder.
 - **Use it when:** Making the game's sounds, music and voice lines offline with free local models (release 1.2 and 1.3 assets).
@@ -313,7 +313,7 @@ A bug report dialog: screenshot (scrolled areas, game fonts embedded), markup ed
 
 - **Also called:** In-game bug report with screenshot
 - **Looks like:** A dialog with a screenshot you can draw on, a text box and a send button.
-- **Words:** exclude button from bug capture, download portable report json, capture error with game state, bug, report, screenshot, markup, issue, feedback, offline
+- **Words:** exclude control from bug capture, download portable report json, capture error with game state, bug, report, screenshot, markup, issue, feedback, offline
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The filing target, game fonts and its own words.
 - **Use it when:** An in-game bug report with screenshot, markup, offline queue and a filed GitHub issue.
@@ -425,7 +425,7 @@ Card tests on real cards. Test code only; the engine imports nothing here but `c
 The card-language shell (K206): card effects as data, one typed verb table where each verb has a field check, a handler that runs on engine-core and a text generator that prints the card's words from the same step. The game writes its own verbs; the standard pack (K232, `pack.ts`) gives the common ones.
 
 - **Also called:** Card effects written as data
-- **Words:** resource substitution payment rates, keep reserve after payment, explain unavailable card choice, typed nested pack steps, nested game steps typed, pack branch game step type, typed step union in may then, card, effects, data, verbs, text, validator, rules, language, offered, can resolve, unpayable cost, dry run, would change nothing, offer, offer policy, no change, effect offered, paid effect, modified cost, tax, discount, cannot know, hidden cards, resolve in full, resolve in part, partial resolution, full or partial, why not offered, why is an effect not offered, reason, no target, condition false, full option bars partial, prefer options that resolve fully, skip forced choice nothing resolves, partial option barred, choose number bar dead, gain zero no change, pick among the cards just moved, cards just moved, draw then discard one of them, effect interpreter, interpreter, ops, bespoke ability, custom handler, one-off, ability, draw three keep one, draft pick, pay or else, otherwise, target filter, select cards, randomly rearrange, reshuffle, search a deck, stop at first, draw until you find, delay effect until, gain tokens, would do nothing, cannot be paid, amount expression count per, then only if previous resolved, condition expression all any not compare, barred option, reason code, not offered, resource cap, put cards on top or bottom of deck, top of deck, bottom of deck, resource pool with limit, resource limit cap
+- **Words:** keep reserve after payment, explain unavailable card choice, typed nested pack steps, nested game steps typed, pack branch game step type, typed step union in may then, card, effects, data, verbs, text, validator, rules, language, offered, can resolve, unpayable cost, dry run, would change nothing, offer, offer policy, no change, effect offered, paid effect, modified cost, tax, discount, cannot know, hidden cards, resolve in full, resolve in part, partial resolution, full or partial, why not offered, why is an effect not offered, reason, no target, condition false, full option bars partial, prefer options that resolve fully, skip forced choice nothing resolves, partial option barred, choose number bar dead, gain zero no change, pick among the cards just moved, cards just moved, draw then discard one of them, effect interpreter, interpreter, ops, bespoke ability, custom handler, one-off, ability, draw three keep one, draft pick, pay or else, otherwise, target filter, select cards, randomly rearrange, reshuffle, search a deck, stop at first, draw until you find, delay effect until, gain tokens, would do nothing, cannot be paid, amount expression count per, then only if previous resolved, condition expression all any not compare, barred option, reason code, not offered, resource cap, put cards on top or bottom of deck, top of deck, bottom of deck, resource pool with limit, resource limit cap
 - **Release:** 1.0; not seen
 - **The game supplies:** The verbs, with their field checks, handlers and text.
 - **Use it when:** A new game encodes card effects as data: verb table with handler, resume and text slots, validator, every-verb test; the standard verb pack (cardPack) on card-zones: draw, discard, mill, move, putIntoPlay, setAside, recall, gain, refill, shuffle, search, destroy, attach, detach, reveal, lookAt, scout, flip, exhaust, ready, chooseCards, chooseOption, may, chooseNumber, chooseDestination, choosePlayer, choosePayment, orderEffects, gainResource, pay, convert, adjust, seq, if, forEach, eachPlayer, repeat, count, later, payThen, custom; every card move through timing would; words overridable. Recipe: docs/recipes/card-effect.md.
@@ -470,7 +470,7 @@ The card-language shell (K206): card effects as data, one typed verb table where
 ### card-language/payment-plans
 
 - **Also called:** Substitutable resource payment plans
-- **Words:** payment plans, substitute resources, wild resource, required holdings, spending vectors
+- **Words:** payment plans, substitute resources, wild resource, required holdings, spending vectors, resource substitution payment rates
 - **Use it when:** Enumerate minimal ways to pay from a shared pool with substitutions and required holdings (`paymentPlans`), or rank affordable plans with a game-owned policy (`preferredPayment`).
 - **Guide:** [payment.md](../components/card-language/payment.md)
 
@@ -511,7 +511,7 @@ A pile on the table: a stack at rest (top card, edges of the cards beneath, empt
 
 - **Also called:** Draw pile, discard pile and fan view
 - **Looks like:** A stack showing its top card and edges, which fans out to look through.
-- **Words:** mount pile fan elsewhere, browse landscape card pile, keep decision panel clickable, overlay above card pile hit area, pile, deck, discard, stack, fan, look-through, grid, stack of cards per pile
+- **Words:** mount pile fan elsewhere, browse landscape card pile, keep decision panel clickable, overlay above card pile hitbox, pile, deck, discard, stack, fan, look-through, grid, stack of cards per pile
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The pile contents, card views and the look.
 - **Use it when:** A pile on the table: stack at rest, an animated fan to look through it, picks from it, a grid in the phone sheet.
@@ -612,7 +612,7 @@ A character select screen before a game: roster by set, hero, deck browser, trac
 Dev cheats a game declares as data at set-up (more starting units, more actions each round), applied only as recorded engine-core debug edits, gated by `allowCheats`, with a `cheated` mark.
 
 - **Also called:** Cheat options at set-up
-- **Words:** set bounded debug counter, cheat, cheats, allowCheats, cheated, dev, setup, mark, bonus
+- **Words:** set bounded numeric cheat, cheat, cheats, allowCheats, cheated, dev, setup, mark, bonus
 - **Release:** 1.0; not seen
 - **The game supplies:** The cheat list (paths and amounts) and the options that hold the choice.
 - **Use it when:** Dev cheats a game declares as data at set-up (number or toggle; once at set-up or every round start), applied only as recorded debug set edits behind allowCheats, with set-up form fields and a cheated mark.
@@ -1267,7 +1267,7 @@ Plays motion specs in the director's format (one JSON per beat: `actors`, `steps
 
 - **Also called:** Motion player
 - **Looks like:** Plays a director motion file on the screen, step by step.
-- **Words:** start verb at timeline offset, wait for play completion callback, respect reduced motion preference, inject animation frame scheduler, commit board after animation beat, motion, play, animation, spec, beats, director, timeline, sound cue timing, check game uses kit hooks, no bypass, game bypasses the kit, beat from engine events, events, sound cue, cue sound from events, event order, after the animation step, timer hold, hold until, auto continue, animation queue, event queue for animations, observe actual animation actor start, actor start notification on soft skip, custom motion controller actor lifecycle
+- **Words:** camera pan on beat commit, start verb at timeline offset, wait for play completion callback, respect reduced motion preference, inject animation frame scheduler, commit board after animation beat, motion, play, animation, spec, beats, director, timeline, sound cue timing, check game uses kit hooks, no bypass, game bypasses the kit, beat from engine events, events, sound cue, cue sound from events, event order, after the animation step, timer hold, hold until, auto continue, animation queue, event queue for animations, observe actual animation actor start, actor start notification on soft skip, custom motion controller actor lifecycle
 - **Release:** 1.1; seen on screen
 - **The game supplies:** The motion spec files and the elements they name.
 - **Use it when:** Playing the director's motion specs (JSON beats) on the screen.
@@ -1360,7 +1360,7 @@ The mechanism of a phone layout: which layout a window gets, the fit zoom of the
 
 - **Also called:** Phone screen layout
 - **Looks like:** A phone-sized layout with one bottom sheet and a second tap to confirm.
-- **Words:** phone, mobile, layout, sheet, safe-area, zoom, tap, phone campaign panel, campaign panel tabs, sheet keyboard ownership, sheet child keys, sheet Escape ownership, landscape notch right inset, phone safe area padding, phone frame landscape
+- **Words:** scale a card to phone width, phone, mobile, layout, sheet, safe-area, zoom, tap, phone campaign panel, campaign panel tabs, sheet keyboard ownership, sheet child keys, sheet Escape ownership, landscape notch right inset, phone safe area padding, phone frame landscape
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The layouts, breakpoints and the sheet content.
 - **Use it when:** The game has a phone layout: layout choice, fit zoom, safe areas, the one bottom sheet, second-tap commit.
@@ -1453,7 +1453,7 @@ The owner's rule "no rule ids on screen" as code: rule, ruling and decision ids 
 The plan checker: `plancheck.py` checks a game's build plan (Markdown) for balanced fences, anchors, section references, defined and cited ids, tables, session-plan and phase coverage. It also prints a worker's order (`--batch <id>`: the shared preamble, the batch block and the line ranges to read) or one numbered section (`--section 5.3`). `plancheck.ts` wraps it for tests. It warns (never fails) when the kit pin is 5+ minor versions behind the latest tag or a `Phase GK` targets a K row the kit's PLAN marks done (a major jump counts; `--kit PATH` or `$KIT_DIR`; skipped when no checkout is found). With no kit checkout (a game's CI), the reuse map's Pull rows are checked against the game's locked copy `kit/` (K568). The docstring at the top of `plancheck.py` lists every check and flag.
 
 - **Also called:** Check a build plan document
-- **Words:** batch includes parent subsection lead, opt in non card plan applicability, plan, check, markdown, references, batch, lead text, ranges, kit fit, build own table, game sheet, reuse map, game sheet check, mechanics map, closed candidate, plan check in ci, locked copy, pull rows, reuse map check
+- **Words:** check plan imports, compile TypeScript examples in a plan, batch includes parent subsection lead, opt in non card plan applicability, plan, check, markdown, references, batch, lead text, ranges, kit fit, build own table, game sheet, reuse map, game sheet check, mechanics map, closed candidate, plan check in ci, locked copy, pull rows, reuse map check
 - **Release:** 1.0; not seen
 - **The game supplies:** The build plan file.
 - **Use it when:** Checking a game plan and listing a batch's line ranges (`plancheck.py --batch`); explicit strict applicability supports non-card plans while retaining rule, scenario, session and reuse checks.
@@ -1858,7 +1858,7 @@ The panels every game writes around its table, as logic plus unstyled slots: log
 
 - **Also called:** Log, turn banner and game-over panels
 - **Looks like:** The log, the turn banner, the opponent-turn notice and the game-over panel.
-- **Words:** add results panel button after home, log, banner, turn, game, over, opponent, panel, table, log newest first, game log whole lines no cut line, log panel order, final score breakdown, end game bonus points, game over summary screen, score breakdown
+- **Words:** solo game over screen, add results panel button after home, log, banner, turn, game, over, opponent, panel, table, log newest first, game log whole lines no cut line, log panel order, final score breakdown, end game bonus points, game over summary screen, score breakdown
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The words, layout and look.
 - **Use it when:** The panels around the table, unstyled: log (event words with slots, by turn, seat filter), banner (turn, seat, phase, fires on change), game over (result, breakdown slot, rematch, review log, home), opponent turn (paced-view steps, what the viewer may see, skip to end).
@@ -1920,7 +1920,7 @@ A bag of tokens with its count; the draw shown as a 2D flight from the bag or a 
 
 - **Also called:** Bag of tokens with a draw
 - **Looks like:** A bag with a count; a token flies out or the bag shakes in 3D.
-- **Words:** label remaining tokens in bag, skip token draw animation, two dimensional token bag without threejs, bag, draw, tokens, pull, shake, random, cubes, token pool, finite, token, supply, stock, runs out, short bag, draw from a bag, pieces run out, dice pool, pool of dice
+- **Words:** label remaining tokens in bag, skip token draw motion, two dimensional token bag without threejs, bag, draw, tokens, pull, shake, random, cubes, token pool, finite, token, supply, stock, runs out, short bag, draw from a bag, pieces run out, dice pool, pool of dice
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The tokens, their count and the draw result.
 - **Use it when:** A bag of tokens with its count; the engine's draw shown as a 2D flight from the bag or a 3D shake-and-draw (three.js by dynamic import) that never decides the draw and falls back to 2D; a finite supply of pieces counted from the engine's integers (supply.ts); finite stocks and a bag for the engine (stock.ts, pure): each piece in one named place, a gain from a stock that runs out says so, a seeded draw of N with the game's short-bag rule per kind of draw (draw what is left, refill when the bag runs out, or fail).

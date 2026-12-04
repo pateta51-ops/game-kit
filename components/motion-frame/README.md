@@ -180,6 +180,8 @@ For the owner's motion review: a clip of the beat on the real screen and a still
 - `PlayerOptions` supplies specs, stages, verbs and playback hooks when creating the motion player.
 - `PlayOptions` supplies per-beat data, commit and completion callbacks.
 - `prefersReducedMotion` reads the browser's reduced-motion preference and returns false when media queries are unavailable.
+- `automatedWithoutMotion(marker?, env?)` detects a WebDriver browser that has neither the user-agent marker (default `KitMotion`) nor `?motion=on`.
+- `AutomationEnv` supplies the optional `navigator` and `location` fields read by `automatedWithoutMotion` and `withAutomationOff`.
 
 ## Use it in 10 lines
 

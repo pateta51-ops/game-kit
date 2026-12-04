@@ -5,7 +5,7 @@
     "title": "Choice box beside the clicked card or piece",
     "tags": [
       "place menu on preferred edge",
-      "keep menu near moving target",
+      "keep menu near panned target",
       "clamp choice popup to board",
       "card action menu",
       "options beside card",
@@ -77,6 +77,7 @@
     "not": "Playing sound in the browser (use sound-player and voice).",
     "title": "Make sounds, music and voices offline",
     "tags": [
+      "sound effect tail cap",
       "sound",
       "music",
       "voice",
@@ -354,7 +355,7 @@
     "not": "Crash screens (app-frame) or analytics.",
     "title": "In-game bug report with screenshot",
     "tags": [
-      "exclude button from bug capture",
+      "exclude control from bug capture",
       "download portable report json",
       "capture error with game state",
       "bug",
@@ -628,7 +629,6 @@
     "not": "The game's own rules and words: verbs the pack lacks, card text as printed (override the pack's words), when later effects fire.",
     "title": "Card effects written as data",
     "tags": [
-      "resource substitution payment rates",
       "keep reserve after payment",
       "explain unavailable card choice",
       "typed nested pack steps",
@@ -785,7 +785,7 @@
       "mount pile fan elsewhere",
       "browse landscape card pile",
       "keep decision panel clickable",
-      "overlay above card pile hit area",
+      "overlay above card pile hitbox",
       "pile",
       "deck",
       "discard",
@@ -1624,6 +1624,7 @@
     "not": "The effects themselves (effect-library) or game logic.",
     "title": "Motion player",
     "tags": [
+      "camera pan on beat commit",
       "start verb at timeline offset",
       "wait for play completion callback",
       "respect reduced motion preference",
@@ -1796,6 +1797,7 @@
     "not": "Desktop-only games; some owners skip phone.",
     "title": "Phone screen layout",
     "tags": [
+      "scale a card to phone width",
       "phone",
       "mobile",
       "layout",
@@ -1915,6 +1917,8 @@
     "not": "Anything but the plan file format.",
     "title": "Check a build plan document",
     "tags": [
+      "check plan imports",
+      "compile TypeScript examples in a plan",
       "batch includes parent subsection lead",
       "opt in non card plan applicability",
       "plan",
@@ -2585,6 +2589,7 @@
     "not": "Any look, layout or game text; the log data itself (game-log); the opponent's decisions (opponent).",
     "title": "Log, turn banner and game-over panels",
     "tags": [
+      "solo game over screen",
       "add results panel button after home",
       "log",
       "banner",
@@ -2667,7 +2672,7 @@
     "title": "Bag of tokens with a draw",
     "tags": [
       "label remaining tokens in bag",
-      "skip token draw animation",
+      "skip token draw motion",
       "two dimensional token bag without threejs",
       "bag",
       "draw",
@@ -3174,7 +3179,7 @@
   },
   "card-language/payment-plans": {
     "title": "Substitutable resource payment plans",
-    "tags": ["payment plans", "substitute resources", "wild resource", "required holdings", "spending vectors"],
+    "tags": ["payment plans", "substitute resources", "wild resource", "required holdings", "spending vectors", "resource substitution payment rates"],
     "use": "Enumerate minimal ways to pay from a shared pool with substitutions and required holdings (`paymentPlans`), or rank affordable plans with a game-owned policy (`preferredPayment`).",
     "guide": "payment.md"
   },
@@ -3304,7 +3309,7 @@
     "not": "Debug edits typed by hand (debug-console) or rigging a sim deck or hand.",
     "title": "Cheat options at set-up",
     "tags": [
-      "set bounded debug counter",
+      "set bounded numeric cheat",
       "cheat",
       "cheats",
       "allowCheats",

@@ -26,6 +26,8 @@ Playwright helpers a game's browser tests share. Lifted from Imperium's `e2e/hel
 - `expectNoHorizontalScroll(page, where)`.
 - `settle(page, timeout?)` waits for every animation and transition that ends (5 s at most); `finishAnimations(page)` jumps them to their end (steadies screenshots and contrast readings); `motionsDone(page, moving?, timeout?)` waits until nothing matches the marker the game sets while its motions play (default `html[data-moving]`).
 - `VIEWPORTS` (`uhd`, `laptop`, `phone`) for `page.setViewportSize`.
+- `WaitPage` is the page interface that supplies `waitForFunction` to `motionsDone`.
+- `ViewportName` is the union of the preset names in `VIEWPORTS`.
 - `shoot(page, testInfo, name)`: a full-page screenshot in the test's results and report.
 - `autosaveSettled(memory, stored, timeout?)` before `page.reload()`: waits until both counts are equal. The game passes how to read each, for example
   `autosaveSettled(() => page.evaluate(() => window.game.actions.length), () => idbCount(page, { db: 'g-saves', store: 'saves', key: 'autosave', path: ['save', 'actions'] }))`.

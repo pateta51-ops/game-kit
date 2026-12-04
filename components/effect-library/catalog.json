@@ -21,6 +21,7 @@
   ],
   "use": "A card or token changes zone: drawn, played, moved on the board.",
   "tags": [
+   "resize",
    "slide",
    "move",
    "travel",
@@ -3205,6 +3206,8 @@
   ],
   "use": "Power gathering or released at a spot.",
   "tags": [
+   "colour",
+   "color",
    "burst",
    "streaks",
    "rays",
