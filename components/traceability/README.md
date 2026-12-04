@@ -15,8 +15,8 @@ Rule-citation gate. The game passes a `trace.config.json` (any subset of the opt
 6. List ids that are not due in the pending file named by `pending` (id to batch); `--release` fails while it is not empty.
 7. Use `citeFiles` to require rule citations in comments for engine folders.
 
-8. For [executable arbiter fixtures](rule-evidence.md), set `executableSuite`, configure rule discovery, and declare the intended inventory in `executableRuleIds` to catch partial discovery. Bind every case rule to a setup or action assertion. Have the arbiter validate each mapping and require a rejection control for rules that forbid an action.
-9. If the catalogue distinguishes `SC-10` and `SC-10b`, set `scenarioSuffix: '[a-z]?'` and cite the full id in test titles. Set `scenarioDigits: '2,3'` for mixed two- and three-digit ids.
+8. (K744) For [executable arbiter fixtures](rule-evidence.md), set `executableSuite`, configure rule discovery, and declare the intended inventory in `executableRuleIds` to catch partial discovery. Bind every case rule to a setup or action assertion. Have the arbiter validate each mapping and require a rejection control for rules that forbid an action.
+9. (K831) If the catalogue distinguishes `SC-10` and `SC-10b`, set `scenarioSuffix: '[a-z]?'` and cite the full id in test titles. Set `scenarioDigits: '2,3'` for mixed two- and three-digit ids.
 
 **Common mistakes:**
 - Citing an id in a `.skip`, `.todo` or `.fails` test: it counts for none unless `countSkipped` is set.

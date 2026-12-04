@@ -19,6 +19,12 @@ A small web panel that updates any game to its latest `origin/main` in its own c
 - Forgetting `copyIgnored` or `build` on the game's line when it needs private files.
 - Treating it as a kit component: it runs on the owner's PC and is never pulled into a game.
 
+## Use it in 10 lines
+
+```sh
+node tools/game-server/server.mjs status
+```
+
 ## Install (once, on the PC)
 
 `sudo powershell -ExecutionPolicy Bypass -File tools\game-server\install.ps1` (elevated: a task that runs before logon needs it). It registers the Scheduled Task `game-server` for this user with two triggers, at boot (30 s delay, runs without anyone logged in, no window) and at logon, restarts it on failure, maps the panel onto the tailnet, and puts a **Game Server** icon (`game-server.ico`) on the desktop. The icon opens the panel in the browser and starts the task first if the panel is not answering. `uninstall.ps1` removes the task, the mapping and the icon. Re-run `install.ps1` after moving the kit or changing the panel port.

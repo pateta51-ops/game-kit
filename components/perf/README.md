@@ -46,6 +46,13 @@ const report = expectBudgets(() => measure(perfGame, content, specs), { apply: {
 - A thrown error or an invariant violation stops the measurement. State freezing and invariant checking stay as the game set them (`setStateFreezing`, `setInvariantChecking`): set them as the shipped game runs.
 - Also exported: `timeGame`, `reportOf`, `overBudget`, `formatReport`, `percentile`, `distribution`, `run`.
 
+## Additional API
+
+- `now` injects the clock used for simulation timing.
+- `readyTimeoutMs` sets the browser page readiness timeout for capture.
+- `minMs` ignores timing growth below the supplied millisecond threshold in capture comparisons.
+- `thresholds` sets different percentage growth thresholds for specific capture fields.
+
 ## Use it in 10 lines
 
 ```ts

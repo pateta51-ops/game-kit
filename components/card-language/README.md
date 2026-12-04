@@ -202,6 +202,14 @@ console.log(describeOps(EX, [{ op: 'gain', coins: 2 }])) // "Gain 2 coins."
 console.log(validateOps(EX, { purse: [{ op: 'gain' }, { op: 'fly' }] })) // missing-field coins, unknown-op fly
 ```
 
+## Additional API
+
+- `AnyVerbTable` is the common verb-table type accepted by generic language helpers.
+- `Amounts` maps each resource name to its quantity.
+- `PaymentInput` supplies the resource pool, cost, substitution rates, reserves and search caps.
+- `PaymentPlan` reports resources spent and the holdings left after payment.
+- `PaymentRate` defines the resources and whole-unit quantities exchanged in one substitution.
+
 ## Use it in 10 lines
 
 ```ts

@@ -21,6 +21,8 @@ Links glossary terms and icon codes to a lookup, shows a searchable glossary pag
 9. For a full-page glossary (K845), put `GlossaryScreen` inside the provider and the game's screen frame. Pass the kinds in display order and, for a rules or lookup link, pass the entry id from the route as `initial`.
 
 **Optional (off by default):** to link only a term's first occurrence, pass `once` to one `GlossaryText`, or draw a block's lines with `GlossaryOnce lines`; for lines you match yourself, pass each line's `matchText` segments through `firstTermOccurrences(segments, seen)` and carry `seen` to the next line. The lookup's own text: `LookupHost once` (or `EntryBody once`) links each entry only at its first occurrence across the summary and body, and never links the entry's own term (icon links stay). `card-zoom` and `rules-screen` link every occurrence.
+10. (K820) Use `GlossaryText once` for a single line or `GlossaryOnce` for an ordered block when only the first occurrence of each term should link.
+11. (K822, K824) Use `LookupHost once` to share the first-occurrence tracking across the entry summary and body. `EntryBody once` skips the current entry ID. Supply `skip` to `GlossaryOnce` to keep specified entry IDs as plain text.
 
 **Common mistakes:**
 - Showing rule ids on screen: use `hideRules`.
@@ -60,6 +62,12 @@ Printed words (`printed.ts`, node only, not in `index.ts`): `node kit/glossary/p
 The screen supplies no page styles. Style `kit-glo-screen` (plus `className`) and the `kit-glo-screen-` parts `search`, `group`, `list`, `entry`, `toggle`, `icon`, `body` and `back`. Use the glossary link variables for the entry text. The game supplies the page heading and navigation, for example with `ScreenFrame`. See the [demo](../../gallery/glossary.html) through Vite.
 
 Tests: `glossary.test.ts`, `printed.test.ts` (node), `ui.test.tsx`, `GlossaryScreen.test.tsx` (jsdom), `GlossaryScreen.e2e.test.ts` (Chromium).
+
+## Additional API
+
+- `GlossaryIndex` indexes entries by ID, label prefix and exact icon code.
+- `OnCard` receives the card ID, anchor and element when glossary text invokes a card link.
+- `OnTerm` receives the glossary entry ID and anchor element for a term link.
 
 ## Use it in 10 lines
 

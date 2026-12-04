@@ -4,6 +4,11 @@ Campaign steps, logs, calendars, rosters and shared card boxes as plain data and
 
 ## Rules for agents
 
+<!-- hooks: written by scripts/catalog.mjs from docs/catalog-notes.json; do not edit -->
+**Hooks a game calls:**
+- `CampaignLog`: store recorded steps, cross outs and counters
+<!-- /hooks -->
+
 **What it does:** The campaign log, steps, saves, graph runner and between-scenario screens as plain data and pure functions; nothing is stored by the kit.
 
 **You must:**
@@ -57,6 +62,12 @@ Campaign steps, logs, calendars, rosters and shared card boxes as plain data and
 ## Screens (K159, `screens.ts` pure; React in `ui.ts`, static)
 
 `betweenQuestion(save, actions)` + `answerBetween`: the between-scenarios screen as one question (`continue` and the game's `BetweenAction`s, detours). `logSections(log, fields, players)` + `<LogTabs sections tabs />` (the game adds tabs: `changeRows` per instruction, `<AchievementList />`). `handledList` (automated setup as sentences). `startAt({ steps, at, form, answers })` + `<StartForm />`: start anywhere with a chosen history.
+
+## Additional API
+
+- `CampaignLog` holds the recorded steps, cross-outs, counters, sets and ledger.
+- `CampaignPlayer` records a campaign player's status and current deck.
+- `CampaignBetweenSessions` holds the versioned calendar and roster in the campaign save.
 
 ## Use it in 10 lines
 

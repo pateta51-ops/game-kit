@@ -17,6 +17,8 @@ Cards fly from a pile to their places (deal, refill turn-over, deck cycle) and a
 8. For a different top-view face on each physical card, pass a painter with a required fourth parameter for the index or a list of images and painters. Index 0 is the bottom card. Every bend strip uses its card's baked face.
 9. K837. To put a card on the bottom, set `under: true` on an incoming move. Supply `lift: (pile, speed) => pileLift(pile, { speed })` to raise the destination. Without the hook the card slides beneath a stationary pile. Await `done` for completion when a custom settle can run late.
 10. K840. When the game supplies the cut, list each card's half in `drops` in final pile order, bottom to top. Use 0 for the left half and 1 for the right. Each half opens with its last listed card on top. The halves may be any sizes (6 and 1, 13 and 12), as long as each has a card. To shuffle several piles at once (`shuffleDecks`, or a deal's `shuffled` piles), give each its own cut with `pileDrops: { <pile id>: drops }`; a pile it does not list uses `drops`. Through the `riffle` verb, a step's own `drops` (`{ do: 'riffle', drops }`) is that shuffle's cut and overrides the one given to `registerRiffle`.
+11. (K835) Pass an indexed painter with four declared parameters or a list of backs to the top riffle when each physical card needs its own back.
+12. (K836, K839, K842) Use the side riffle’s own card projection and paint order. It begins and ends at the flat deck’s depth and sorts whole cards by their inner edge during the shuffle.
 
 **Common mistakes:**
 - Calling `dealFrom` before the new view is rendered: the places are not found.
@@ -46,6 +48,11 @@ Cards fly from a pile to their places (deal, refill turn-over, deck cycle) and a
 - None at speed 0, reduced motion or without Web Animations. `finishDeckMotions()` ends everything now; `finishOnInput()` does so on any press or key (call `finishDeckMotions` on undo and leaving the screen too).
 - Not here: which cards move, the look, a market row slide. `market-row` keeps its own deal (`rowMotions`, same 520/90 timing): it is one flight from the deck element and needs no riffle or cycle; since K406 it turns its new cards over with `flipFrames`.
 - Ported from STCC `8e6f55b` `dealing.ts`, from LordOfTheRings (BSD-3, `LICENSE-LordOfTheRings.txt`).
+
+## Additional API
+
+- `FlipOpts` configures the geometry and timing of the card flip.
+- `vanish` fades the far face out at the end of the flip.
 
 ## Use it in 10 lines
 

@@ -42,6 +42,12 @@ Card zones as data on engine-core state (K223): decks, hands, discards and play 
 - Seam for the UI parts (K218 hand, K219 pile, K220 drag): they render a `ZoneView`; a `null` is a card back.
 - Not here: rules about running out (reshuffle the discard, game end), card faces, what a reveal means in the game.
 
+## Additional API
+
+- `Zone` stores the ordered card IDs, visibility, owner, reveal overrides and optional limit.
+- `At` selects the top, bottom or numeric insertion position of a zone.
+- `OverLimit` configures the destination, chooser and prompt for excess cards.
+
 ## Use it in 10 lines
 
 ```ts

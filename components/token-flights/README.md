@@ -32,6 +32,12 @@ Tokens that moved between two views fly from where they were to where they are, 
 ## Look and rules
 Unstyled but for the layer's structure (absolute, page coordinates, `pointer-events: none`); `data-part="token-flights"` and `data-part="token-flight"`. 700 ms eased arc, 1.15 scale mid-way, 110 ms stagger, 24 in the air at most (`flightMs`, `staggerMs`, `maxFlying`); at most 5 tokens of one value per place (`MAX_PER_CHANGE`). A place that left the view takes its tokens back unseen. **3D tokens** (`three.ts`, needs three.js; `index.ts` holds the pure parts): `flight3dPose(preset, { mode, from, to }, t)` gives the pose of a `draw`, `flick` or `discard` flight in screen px (centre, radius, lift, tilt `rx`, spin `rz`, the flick's trail); `flight3dMs` its length with the settle. `flyObject3d(object, flight, { preset, toWorld, onFrame, speed })` moves any Object3D of the caller's scene on animation frames (speed 0 lands at once; `cancel` lands it); `tableMapper(camera, size)` maps screen px onto the table plane z = 0. No default preset: `WARP_FLIGHTS_3D` is Warp's Edge's approved mock (draw 760 ms + 300 settle, 260 stagger; flick 520 + 80; discard 560, 70 stagger). `endRect(el)`: an element's rect once its running animations end (where a token lands). `isSoftwareGl(gl?)`: CPU WebGL (SwiftShader, llvmpipe, WARP) or none, to keep 2D tokens. The 2D arc above is unchanged. Not here: cards flying (Imperium's `FlightLayer` hides a card's destination; follow-up) and drawn motion specs (`motion-frame`).
 
+## Additional API
+
+- `FLIGHT_MS` sets the default token flight duration to 700 ms.
+- `STAGGER_MS` sets the default offset between successive token flights to 110 ms.
+- `raf` supplies the animation-frame scheduler to `flyObject3d`.
+
 ## Use it in 10 lines
 ```ts
 import { createFlightLedger, movesBetween, shownTokens } from '../kit/token-flights/index'

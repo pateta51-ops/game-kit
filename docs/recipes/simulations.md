@@ -23,3 +23,5 @@ Export `simGame: PortSimGame` with `content()`, a per-game `port(spec, content)`
 The game supplies legal `PortAnswer` values, including its own quantities, ordering and repeated-pick rules. `randomPortDriver()` chooses among those supplied answers. The same `runGames`, `fuzzMain` and whole-game reporting commands run the module; state and transition invariant checks belong to the port contract. See the component README for supported options and evidence requirements before requesting kernel-specific checks.
 
 Run long jobs on the self-hosted runner, not local Windows ([AGENTS.md](../../AGENTS.md)).
+
+- Use the optional playtest adapter when a model should choose from the same numbered legal options as a player. [`llm-playtester`](../../components/llm-playtester/README.md)

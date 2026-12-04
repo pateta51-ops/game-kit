@@ -30,6 +30,12 @@ The board UI's registry of things (space, piece, marker, stack), highlighted str
 Pairs with `board-model` (spaces, adjacency, `fromLayout`) and `board-layout` (click rects: `spaceAt`). Words shown on screen are the game's.
 - Movement (K235, breaking: now `../kit/effect-library/index`, file `movement.ts`; opt-in, pure): `placements(reg, { rectOf, size?, stack?, types? })` gives each piece rect (`type:id`; its space rect plus its `stackLayout` offset); `movements(prevReg, nextReg, opts)` gives `{ moves, ghosts }` from the effect library `entryMotions` (a Motion per piece whose rect changed, restacked ones too; `arc`, `stagger` pass through). Play them with `move` verbs; never calling it leaves the board as it was.
 
+## Additional API
+
+- `Thing` identifies a registered object by type, ID and optional board space.
+- `Registry` holds the registered objects and their stable order.
+- `StackOpts` controls the offsets and row wrapping for collapsed and expanded stacks.
+
 ## Use it in 10 lines
 
 ```ts

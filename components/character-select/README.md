@@ -50,6 +50,8 @@ export const Select = () => (
 
 ## Controls, text and Begin slots
 
+- `ControlSlot` is the optional `(kind, props) => ReactNode` callback type for `slots.control`.
+
 `slots.control(kind, props)` is called for every interactive element the screen draws; return your own part, or null/undefined to keep the built-in (defaults render exactly as without it). `props` is `ControlProps`: `children` (the built-in content to reuse), `onClick`, `disabled`, `on`, `expanded`, `title`, `label` (aria label), `id`, `value`, `onChange(v)`, `placeholder`, `choices`. Fields not listed for a kind are undefined.
 
 | kind | element | props used |

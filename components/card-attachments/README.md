@@ -13,9 +13,9 @@ Cards tucked under a host card (a visible L, slide out on hover) or fanned past 
 4. Pass `ms` from the settings' speed (0 for no slide); pass `open` only for a controlled slide-out.
 5. Give `TokenRow` and `NumberBox` a `render`: the token shapes, colours and fonts are the game's.
 6. Put anchored tokens at fixed spots of a face in `card-parts` (`TokenLayer`), not here; draw a token row from `shownCount(...)` of `counter` when a number must bump or fly.
-7. Draw cards in one sleeve with `<SleeveStack host={{ front, back }} inserts={[{ key, front, back }]} face open? />`: each face an image `{ src, width, height, outline?, cutout? }` (the scan's px size upright, tab on top, and its die-cut outline normalised on that upright image; `open: 'left'` turns an insert, never pass it pre-turned); list the inserts from the host's front (index 0 lies against it); pass `open={{ back: 'left' }}` when the sleeve opens on the left of that face's image; size it by its parent's width. Never mirror its ranks or layers in the game, and never port a game's own notch or tab code beside it.
+7. (K721) Draw cards in one sleeve with `<SleeveStack host={{ front, back }} inserts={[{ key, front, back }]} face open? />`: each face an image `{ src, width, height, outline?, cutout? }` (the scan's px size upright, tab on top, and its die-cut outline normalised on that upright image; `open: 'left'` turns an insert, never pass it pre-turned); list the inserts from the host's front (index 0 lies against it); pass `open={{ back: 'left' }}` when the sleeve opens on the left of that face's image; size it by its parent's width. Never mirror its ranks or layers in the game, and never port a game's own notch or tab code beside it.
 8. Style it yourself: the CSS is structural only; hook on `data-part` (`host-stack`, `host`, `attachment`, `token-row`, `token`, `number-box`, `sleeve`, `sleeve-host`, `sleeve-insert`, `sleeve-tab`).
-9. Supply `onRead` to make an attachment focusable and readable by click, Enter or Space. Nested buttons, links, inputs, their associated labels, disclosure summaries and editable content own their actions and do not also invoke `onRead`.
+9. (K768) Supply `onRead` to make an attachment focusable and readable by click, Enter or Space. Nested buttons, links, inputs, their associated labels, disclosure summaries and editable content own their actions and do not also invoke `onRead`.
 
 **Common mistakes:**
 - Putting a card id or face text in the DOM for a face-down attachment: pass the back as `node`.
@@ -35,6 +35,18 @@ A host card with inserts in its sleeve, drawn as one composite: on `face="front"
 
 ## Look
 Structural CSS only (absolute spots, a slide transition). `cls(part)` gives class names (default `kc-<part>`); `data-part` is `host-stack` (`data-mode`, `data-open`, `data-count`), `host`, `attachment` (`data-index`, `data-turned`), `token-row`, `token`, `token-times`, `number-box` (`data-dir`, `data-zero`).
+
+## Additional API
+
+- `SleeveImage` describes the dimensions and optional cutout of a scanned sleeve face.
+- `SleeveOpen` selects a top or left opening for the insert tabs.
+- `SleeveFace` adds the image source to the face geometry used by SleeveStack.
+- `layerStyle` converts an insert layer and host aspect ratio to placement CSS.
+- `hostTurned` tells the stack that the host is turned when calculating attachment placement.
+- `tuck` supplies the tucked-card offsets.
+- `fanDir` sets the direction in which attached cards peek out.
+- `fanStep` sets the spacing between peeking cards.
+- `tabStep` sets how far each deeper insert projects, measured in tab heights.
 
 ## Use it in 10 lines
 ```ts

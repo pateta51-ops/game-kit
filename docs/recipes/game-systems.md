@@ -41,3 +41,6 @@ The [four-card continuation reference](../../components/reference-game/campaign-
 6. Test that scenario 1's result changes scenario 2's setup (the reference game's `tests/smoke.test.ts`).
 
 What a rule says (turn order, who chooses, what a card does) is never decided here: ask the arbiter or write a "Rules question".
+
+- Use a rules clock when steps across a track fire thresholds or use values attached to spaces. [`clock`](../../components/clock/README.md)
+- Store flavor separately and use story beats when a narrative choice needs a recorded prompt. [`story`](../../components/story/README.md)

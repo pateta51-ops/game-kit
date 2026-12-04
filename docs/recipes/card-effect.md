@@ -28,3 +28,6 @@ Pattern: [docs/patterns/card-language.md](../patterns/card-language.md). The car
 Proof: the card's test, `runInventory` clean, `traceability` clean.
 
 Card data: declare the game's record kinds, ids and references once in `content-pack` and `load` the CSV or JSON; it refuses duplicate ids, dangling references, schema failures and unknown verbs (it runs `validateEffect` on your effect fields) before any card reaches the engine.
+
+- Run semantic card-clause mutations to see which intended behaviors the card tests detect. [`card-harness/mutations`](../../components/card-harness/mutations-guide.md)
+- Enumerate valid cost payments when the player can substitute resources. [`card-language/payment-plans`](../../components/card-language/payment.md)

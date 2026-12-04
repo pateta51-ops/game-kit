@@ -24,7 +24,7 @@ content pack. Real scans never enter the kit; the tests draw their own sheets.
 6. Real scans never enter the kit (its tests draw their own sheets); keep the game's plug-in and tools in the game, outside `kit/`.
 7. For printed boards (`index.ts`, `ui.ts`) pass the game's scan, box list and state: `ScanBoard` draws the scan and calls `render(id, sizePx)` in each box; frames and colours stay in the game.
 8. Tesseract is optional and only for reading print; without it callers get None and one warning.
-9. A kind that comes both plain and die-cut in one size: put it in both `cast_kinds` and `silhouette_kinds` (the fit is then skipped on notched and tabbed items, unknown sizes included, `castSkipped` in the manifest), or override `cast_for`; never fit a die-cut card. Such a skipped item has its band taken off its straight sides (`cast_skip_mode = "sides"`, the default; `None` keeps the plain cut); read `cast.removedMm` in the manifest, and `cast.sides` (per side `bandPct` and the `reason` it was or was not trimmed, K793) before changing a threshold.
+9. (K789) A kind that comes both plain and die-cut in one size: put it in both `cast_kinds` and `silhouette_kinds` (the fit is then skipped on notched and tabbed items, unknown sizes included, `castSkipped` in the manifest), or override `cast_for`; never fit a die-cut card. Such a skipped item has its band taken off its straight sides (`cast_skip_mode = "sides"`, the default; `None` keeps the plain cut); read `cast.removedMm` in the manifest, and `cast.sides` (per side `bandPct` and the `reason` it was or was not trimmed, K793) before changing a threshold.
 10. Treat `loadGeometry` returning `null` as an unsuccessful attempt: keep fallback geometry and call again when the image is available. Concurrent calls share one attempt; only successful geometry is cached. A failed optional store read falls back to decoding, and a failed store write leaves decoded geometry usable. Change the key when the scan or its asks change.
 11. To say which card a crop shows, give the plug-in `identify_refs` (the game's built card images) or run `python -m scanpipe identify CROPS --refs REFS`; trust `identity.card` only when `held` is empty (the item is flagged otherwise; the CLI exits 1).
 12. Trace a map's zone rects with `scripts/trace_zones.py` (marker colours, names and hand rects from the game's config) and merge the JSON with board-layout's `withZones` at content build; never hand-copy rects into code. Pass `--name` so a missed or extra blob exits 1.
@@ -277,6 +277,15 @@ In Python: `from scanpipe import zones` (`find`, `trace`, `layout`, `overlay`, `
     cd components/scan-ingest && OMP_THREAD_LIMIT=1 python -m pytest tests -q
 
 Run by the kit CI (job `pytest scan-ingest`, in a venv), about 2 minutes. The OCR tests skip when Tesseract is absent.
+
+## Additional API
+
+- `minH` sets the minimum detected row height as a fraction of the image.
+- `onFail` runs if the board scan image fails to load.
+- `children` adds content within the positioned scan board.
+- `--corner-threshold` sets the vtrace colour-trace corner threshold in degrees.
+- `--length-threshold` sets the vtrace colour-trace minimum segment length.
+- `--cols` sets the number of columns in a vtrace proof sheet.
 
 ## Use it in 10 lines
 

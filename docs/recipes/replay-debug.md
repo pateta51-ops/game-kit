@@ -13,3 +13,5 @@ Components: [`replay-cli`](../../components/replay-cli/README.md), [`engine-core
 | Why did the AI do that | `decisionLines(record)` from `opponent`; `prompt-source` names the card and clause behind any prompt. |
 
 Rules: a replay is a function of seed, options and actions only. Do not read time or `Math.random` in the engine; use `ctx.rng`. Determinism across two checkouts is checked by `replay-cli` golden compare.
+
+- Drive a development table to the next requested prompt kind for inspection. [`dev-autoplay`](../../components/dev-autoplay/README.md)

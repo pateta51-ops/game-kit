@@ -12,6 +12,10 @@ Explore a board by drawing from a seeded tile deck and joining a tile's new spac
 
 One action must join the selected edge. It can join more marked edges to the same tile if the game permits it. Every join consumes the named marker and connects its existing space to a new tile space. Internal links and new markers can name only new tile spaces. Existing spaces, ownership and neighbor order are preserved. The game supplies coordinates, turning and collision rules. Use `grid-map` separately when you need square-grid geometry.
 
+## Additional API
+
+- `TilePlacement` describes spaces, internal links, existing edge joins and newly opened edges for a tile.
+
 ## Use it in 10 lines
 
 ```ts

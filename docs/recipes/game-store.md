@@ -11,3 +11,8 @@ One store holds the history and answers every prompt; screens only read the view
 7. **Sims and replays.** `game-store/sim.ts` (node only): `simGame = simGameOf(GAME_DEF, { summary, maxActions })` (drivers `random`, the supplied `opponent`, and explicit registrations and aliases), `replayEngineOf(GAME_DEF)`. Pass `view: true` in the simulation request and supply `viewValidation.secrets(state, seat)` to validate seat snapshots and the exact views passed to the opponent and bot adapters. Keep `sim.ts` in Node scripts.
 
 Proof: `components/game-store/store.test.ts` (undo of a click with forced and opponent answers, a stale id, safe refusal, autosave, load with steps) and the reference game's `tests/smoke.test.ts` (a whole game, undo, save in the middle of a card effect, no hidden card in any seat's view).
+
+- Declare development-only debug edits at setup or round starts and record them in history. [`cheat-options`](../../components/cheat-options/README.md)
+- Build the legal-action table when the UI needs to explain which actions are offered. [`engine-core/legal`](../../components/engine-core/legal.md)
+- Preview an action on a copy for a readout that can stop at a choice or hidden information. [`engine-core/preview`](../../components/engine-core/legal.md)
+- Probe whether an offered action changes observable state. [`engine-core/do-nothing`](../../components/engine-core/idle.md)

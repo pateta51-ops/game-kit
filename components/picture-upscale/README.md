@@ -24,6 +24,14 @@ Enlarges a picture 2-4x offline with a super-resolution model (any spandrel mode
 | 2 | refused: arguments, unknown model, no licence line, weights not fetched |
 | 3 | no CUDA |
 
+## Additional API
+
+- `--registry` selects the model registry JSON file.
+- `--models-dir` selects the directory holding the model weights.
+- `--model` selects a model by its registry key for run or check.
+- `--overlap` sets the tile overlap in input pixels. The default is 32.
+- `--verify` checks the selected model weights against the registry checksum.
+
 ## Use it in 10 lines
 
 ```sh

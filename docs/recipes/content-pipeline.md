@@ -12,3 +12,8 @@
 6. **Show it:** `card-zoom` shows the full transcription ([card-face-zoom.md](card-face-zoom.md)); effects are tested on real cards ([card-effect.md](card-effect.md)).
 
 Proof: the pack loads (`loadOrThrow` in a test), `transcriptionCheck` clean, `checkGlossary` clean, patch log in the PR.
+
+- Stage, verify and publish a complete art set with its manifest. [`art-pipeline`](../../components/art-pipeline/README.md)
+- Enlarge source art offline before publishing assets that need more resolution. [`picture-upscale`](../../components/picture-upscale/README.md)
+- Review a pack’s faces alongside transcribed fields and generated text. [`proof-sheet`](../../components/proof-sheet/README.md)
+- Parse card filter expressions against the game’s declared field table. [`card-query`](../../components/card-query/README.md)

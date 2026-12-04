@@ -47,6 +47,11 @@ const spec: GallerySpec<State> = {
 ## Look
 Only the shell is drawn here; the fixture has the game's look. Variables: `--gal-bg`, `--gal-text`, `--gal-border`, `--gal-link-bg`, `--gal-current-bg`, `--gal-current-text`, `--gal-alert`, `--gal-font`, `--gal-side-width`.
 
+## Additional API
+
+- `title` sets the heading displayed by the prompt gallery.
+- `loadMs` bounds the time the gallery waits for a fixture.
+
 ## Use it in 10 lines
 
 ```ts

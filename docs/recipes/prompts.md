@@ -44,3 +44,5 @@ Pitfalls
 Proof: a jsdom test (`components/prompt-host/widgets.test.tsx` shows clicks answering each kind), an `autoAnswer` test in node, `forced.test.ts` (forced answers sent once, one undo per click, none for the other seat), `npm run check`.
 
 Drag instead of two taps: [drag-drop](../../components/drag-drop/README.md) (`useDragDrop` over the same `useBoardPick`; a drop is `tapMany([source, target])`).
+
+- Keep focus inside a modal and use its confirm dialog for a decision that blocks the board. [`modal-dialog`](../../components/modal-dialog/README.md)

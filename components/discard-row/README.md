@@ -10,6 +10,8 @@ Grow face-up card rows, check their triggers after each addition, and pay icon c
 - For a card-language effect, use a game custom verb. `choosePayment` expects ways defined as card-language steps. In the custom verb’s `run`, ask with the `PaymentOption[]` returned by `payments` and pass them directly to prompt-host’s `PayCost` widget. In `resume`, call `pay` with the picked id.
 - Rebuild the payment spec from current state on answer and pass the picked id to `pay`. Supply only currently available extras with unique ids distinct from card ids, and spend them with the synchronous `spend` callback on the draft. Only specs with `spend` can offer extra payers. Use `canSpend` to validate extras together when they share a resource. Continue the effect only on success. Deck exhaustion, rewards and responses remain game rules.
 
+- `predicates` maps game-owned predicate names to the checks named by row triggers.
+
 <!-- prettier-ignore-start -->
 
 ## Use it in 10 lines

@@ -23,6 +23,7 @@ Rounds, turns per seat and phases and steps inside a turn as one data table; the
 3. Do the game's work for a position in `step`, by pushing tasks or `ctx.ask`; they run before the runner moves on.
 4. End a turn early with `endTurn(ctx)` inside the turn's work: the current phase ends and the rest of the turn's phases are skipped.
 5. Read the position with `flowOf(s)` and `whoseTurn(s)` (undefined once `done`); the runner state lives in `state.flow`.
+5a. (K729) Return `{ by, why? }` from `skip` to emit a `skipped` event with the supplied cause.
 6. Expect boundaries in this order: `turnBegin`, `phaseEnd`, `turnEnd`, `roundEnd`; steps get none, and a skipped turn or phase gets none.
 7. Run `expireEffects` at the game's checkpoint; ended effects stay in state until then (they count nothing).
 8. With `roundEnds`, expect a round with no turn played to end anyway; `over(s)` stops before the next position.
@@ -59,6 +60,11 @@ ctx.ask({ min: 1, max: 1, options }, { kind: 'pick' })
 console.log(options) // [{ id: 'draw', enabled: false, reason: 'used', why: 'drawn this turn' }, { id: 'power:c7', enabled: true }]
 ```
 Run as written by `limits.test.ts` ("README recipe").
+
+## Additional API
+
+- `LimitRef` identifies a limit by key and the applicable card or seat.
+- `LimitsState` maps each limit slot to the list of marks recording its uses.
 
 ## Use it in 10 lines
 

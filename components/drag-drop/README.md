@@ -33,6 +33,10 @@ Drag a source onto a target, both option ids of the open prompt: a drop answers 
 - Animation (Web Animations): illegal drop or cancel: the ghost glides back to the source (`[data-drag]` of its id); legal drop: it settles onto the target. `speed` divides the 180 ms; 0, `'instant'` or prefers-reduced-motion: none. The answer is sent at the drop, never after the animation.
 - Look hooks: `[data-part="ghost"]` with `data-flight` (`drag`, `back`, `settle`) and `data-source`; `data-drop-state`; `data-drag`. `gesture.ts` (node, `index.ts`) is the pure reducer.
 
+## Additional API
+
+- `DRAG_THRESHOLD_PX` sets the default distance threshold between a click and a drag to eight pixels.
+
 ## Use it in 10 lines
 ```tsx
 import { useDragDrop, DragGhost } from '../kit/drag-drop/ui'
