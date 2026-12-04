@@ -192,6 +192,7 @@ Components with no row above. Each starts from the game and commit in its `compo
 
 | Component | Selection | Plan |
 |---|---|---|
+| [`art-pipeline`](../components/art-pipeline/component.json) | Fitting oversized faces in a pixel box before encoding, from a game. | [K853](plan/K853.md) |
 | [`cheat-options`](../components/cheat-options/component.json) | Game-declared setup and round edits generalized as recorded debug actions. | [K738](plan/K738.md) |
 | [`controls`](../components/controls/component.json) | Behavior of four form controls retained and the styling left to the consumer. | [K469](plan/K469.md) |
 | [`coverage-report`](../components/coverage-report/component.json) | Card-pack usage analysis retained as a pure report, CLI and view. | [K364](plan/K364.md) |

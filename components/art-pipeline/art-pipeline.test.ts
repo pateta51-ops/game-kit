@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -10,7 +11,7 @@ import { fetchAll, run as fetchArt, type FetchDeps } from './art-fetch.ts';
 import { buildArtIndex, run as index } from './art-index.ts';
 import { run as publish } from './art-publish.ts';
 import { pdfjsRender, run as renderPdf } from './art-render-pdf.ts';
-import { cellBox, decodePng, encodePng, imageSize } from './lib.ts';
+import { cellBox, codec, decodePng, encodePng, imageSize } from './lib.ts';
 
 const solid = (w: number, h: number, rgba: number[]): Buffer => encodePng({ width: w, height: h, data: Buffer.from(Array.from({ length: w * h }, () => rgba).flat()) });
 const io = () => {
@@ -38,6 +39,62 @@ beforeAll(() => {
   w('local/sheet.png', encodePng({ width: 4, height: 2, data: sheet }));
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+describe('K853 publish pixel cap', () => {
+  const setup = (ext: string, source: Uint8Array, config: object = {}) => {
+    w(`pixels/art/face.${ext}`, source);
+    w('pixels/index.json', { defs: { face: `face.${ext}` } });
+    return ['--config', w('pixels/pub.json', { index: 'index.json', root: 'art', stage: 'chosen', out: 'public', manifest: 'm.json', ext, ...config })];
+  };
+  const bytes = (file: string) => readFileSync(join(dir, 'pixels', file));
+  const hash = (image: Uint8Array) => createHash('sha256').update(image).digest('hex');
+  let sharp: string | undefined;
+  try { sharp = createRequire(import.meta.url).resolve('sharp'); } catch { /* games install the optional codec */ }
+
+  it.skipIf(!sharp).each([
+    { ext: 'png', width: 140, height: 100, expected: [84, 60], config: { maxPixels: { width: 84, height: 84 } } },
+    { ext: 'jpg', width: 100, height: 140, expected: [60, 84], config: { maxPixels: { width: 100, height: 140 }, faces: { face: { maxPixels: { width: 84, height: 84 } } } } },
+  ])('fits an oversized $ext without changing its aspect ratio', async ({ ext, width, height, expected, config }) => {
+    const png = solid(width, height, [90, 120, 140, 255]);
+    const source = ext === 'png' ? png : await (await codec(sharp)).out(png, ext);
+    expect(await publish(setup(ext, source, { ...config, sharp }), io())).toBe(0);
+    expect(imageSize(bytes(`public/face.${ext}`))).toEqual(expected);
+    expect(rd('pixels/m.json').face).toMatchObject({ width: expected[0], height: expected[1], sourceWidth: width, sourceHeight: height, sha256: hash(source) });
+    expect(hash(bytes(`chosen/face.${ext}`))).toBe(hash(source));
+  });
+
+  it('uses the resized pixels in the byte-cap search and records both sizes', async () => {
+    const source = solid(12, 8, [1, 2, 3, 255]);
+    const resized = solid(6, 4, [1, 2, 3, 255]);
+    const calls: ([number, number] | null)[] = [];
+    const fake = {
+      fit: () => Promise.resolve({ size: [12, 8] as [number, number], resized }),
+      out: (image: Uint8Array, _ext: string, _box?: unknown, quality = 100) => {
+        calls.push(imageSize(image));
+        return Promise.resolve(Buffer.concat([image, Buffer.alloc(quality)]));
+      },
+    };
+    const cap = resized.length + 70;
+    expect(await publish(setup('png', source, { ext: 'jpg', maxPixels: { width: 6, height: 6 }, quality: { min: 50 }, maxFileBytes: cap }), io(), fake)).toBe(0);
+    expect(calls.length).toBeGreaterThan(2);
+    expect(calls).toEqual(calls.map(() => [6, 4]));
+    expect(bytes('public/face.jpg')).toHaveLength(cap);
+    expect(rd('pixels/m.json').face).toMatchObject({ width: 6, height: 4, sourceWidth: 12, sourceHeight: 8 });
+  });
+
+  it.skipIf(!sharp)('copies a smaller face unchanged with a cap set', async () => {
+    const source = solid(8, 6, [1, 2, 3, 255]);
+    expect(await publish(setup('png', source, { sharp, maxPixels: { width: 16, height: 16 } }), io())).toBe(0);
+    expect(hash(bytes('public/face.png'))).toBe(hash(source));
+  });
+
+  it('keeps the default output byte-identical by hash', async () => {
+    const source = solid(140, 100, [90, 120, 140, 255]);
+    expect(await publish(setup('png', source), io())).toBe(0);
+    expect(hash(bytes('public/face.png'))).toBe(hash(source));
+    expect(rd('pixels/m.json').face).toMatchObject({ outSha256: hash(source), width: 140, height: 100, sourceWidth: 140, sourceHeight: 100 });
+  });
+});
 
 describe('art-pipeline on a fake game', () => {
   it('fetches from local folders and a file: URL into a cache with sha256, remembers misses', async () => {
@@ -223,7 +280,8 @@ describe('art-pipeline on a fake game', () => {
     it('README recipe runs', async () => {
       const md = readFileSync(join(__dirname, 'README.md'), 'utf8');
       const cfg = JSON.parse(/```json recipe-quality\r?\n([\s\S]*?)\r?\n```/.exec(md)![1]!) as Record<string, unknown>;
-      expect(await publish(['--config', setup({ ...cfg, sharp: undefined })], io(), fake)).toBe(0);
+      const fit = () => Promise.resolve({ size: [4, 4] as [number, number] });
+      expect(await publish(['--config', setup({ ...cfg, sharp: undefined })], io(), { ...fake, fit })).toBe(0);
       const n = readFileSync(join(dir, 'q/public/art/a.jpg')).length;
       expect(n).toBeGreaterThanOrEqual(1000 + 90 * 100);
       expect(n).toBeLessThanOrEqual(200000);

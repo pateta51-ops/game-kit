@@ -159,6 +159,7 @@ export function encodePng(r: Raster): Buffer {
 /** Crops and converts pictures; `ext` is the output's extension without the dot, `box` omitted means the whole picture. */
 export interface Codec {
   out(src: Uint8Array, ext: string, box?: Box, quality?: number): Promise<Uint8Array>;
+  fit?(src: Uint8Array, maxPixels: { width: number; height: number }): Promise<{ size: [number, number]; resized?: Uint8Array }>;
 }
 
 /** Encodes at the highest quality (from `max`, default 100, down to `min`) whose output fits `cap` bytes; throws naming the face when even `min` does not fit. */
@@ -181,6 +182,8 @@ export async function encodeWithin(c: Codec, src: Uint8Array, ext: string, face:
 }
 interface SharpImg {
   extract(o: { left: number; top: number; width: number; height: number }): SharpImg;
+  metadata(): Promise<{ width?: number; height?: number }>;
+  resize(o: { width: number; height: number; fit: 'inside'; withoutEnlargement: true }): SharpImg;
   toFormat(f: string, o?: { quality: number }): SharpImg;
   toBuffer(): Promise<Uint8Array>;
 }
@@ -205,6 +208,15 @@ export async function codec(sharpModule?: string): Promise<Codec> {
       let s = m.default(src);
       if (box) s = s.extract({ left: box.x, top: box.y, width: box.w, height: box.h });
       return s.toFormat(ext === 'jpg' ? 'jpeg' : ext, ...(quality === undefined ? [] : [{ quality }])).toBuffer();
+    },
+    fit: async (src, maxPixels) => {
+      const image = m.default(src);
+      const { width, height } = await image.metadata();
+      if (!width || !height) throw new Error('cannot read source dimensions');
+      const size: [number, number] = [width, height];
+      if (width <= maxPixels.width && height <= maxPixels.height) return { size };
+      const resized = await image.resize({ width: Math.min(width, maxPixels.width), height: Math.min(height, maxPixels.height), fit: 'inside', withoutEnlargement: true }).toFormat('png').toBuffer();
+      return { size, resized };
     },
   };
 }

@@ -18,6 +18,7 @@ import { beginPublication, publicationPath, recoverPublication, withinPublicatio
 const USAGE = 'usage: node art-publish.ts --config <json> [--recover]';
 
 export type Quality = { min: number; max?: number };
+type FaceEncoding = { quality?: Quality; maxFileBytes?: number; maxPixels?: { width: number; height: number } };
 
 function pngData(buf: Buffer, [width, height]: readonly number[]): boolean {
   const depth = buf[24]!, color = buf[25]!, interlace = buf[28]!;
@@ -125,7 +126,7 @@ export async function run(args: readonly string[], io: Io = stdio, codecOverride
       io.err(USAGE);
       return 2;
     }
-    const c = l.config as { index: string; root: string; stage: string; out: string; manifest: string; ext: string; sharp?: string; quality?: Quality; maxFileBytes?: number; faces?: Record<string, { quality?: Quality; maxFileBytes?: number }> };
+    const c = l.config as FaceEncoding & { index: string; root: string; stage: string; out: string; manifest: string; ext: string; sharp?: string; faces?: Record<string, FaceEncoding> };
     const [root, stage, out] = [resolve(l.dir, c.root), resolve(l.dir, c.stage), resolve(l.dir, c.out)];
     const manifestFile = resolve(l.dir, c.manifest);
     const configFile = resolve(args[args.lastIndexOf('--config') + 1]!);
@@ -180,13 +181,25 @@ export async function run(args: readonly string[], io: Io = stdio, codecOverride
     for (const { id, name, file, src, stageName } of selected) {
       const bytes = readFileSync(src);
       writeFileSync(join(nextStage, stageName), bytes);
-      const passthrough = extname(file).slice(1).toLowerCase() === format;
-      const made = passthrough ? bytes : await (() => { const q = c.faces?.[id]?.quality ?? c.quality; return q ? encodeWithin(cod, bytes, format, id, q, c.faces?.[id]?.maxFileBytes ?? c.maxFileBytes) : cod.out(bytes, format); })();
+      const face = c.faces?.[id];
+      const box = face?.maxPixels ?? c.maxPixels;
+      let input: Uint8Array = bytes;
+      let from: [number, number] | null = null;
+      if (box !== undefined) {
+        if (!box || ![box.width, box.height].every((n) => Number.isSafeInteger(n) && n > 0)) throw new Error(`${id}: maxPixels width and height must be positive integers`);
+        if (!cod.fit) throw new Error(`${id}: maxPixels needs the sharp module`);
+        const fitted = await cod.fit(bytes, box);
+        input = fitted.resized ?? bytes;
+        from = fitted.size;
+      }
+      const passthrough = input === bytes && extname(file).slice(1).toLowerCase() === format;
+      const q = face?.quality ?? c.quality;
+      const cap = face?.maxFileBytes ?? c.maxFileBytes;
+      const made = passthrough ? bytes : await (q ? encodeWithin(cod, input, format, id, q, cap) : cod.out(input, format));
       const size = passthrough || !codecOverride ? outputSize(made, format, id) : imageSize(made);
-      const cap = c.faces?.[id]?.maxFileBytes ?? c.maxFileBytes;
       if (cap !== undefined && (!Number.isSafeInteger(cap) || cap < 0 || made.length > cap)) throw new Error(`${id}: ${String(made.length)} bytes is over the file cap of ${String(cap)}`);
       writeFileSync(join(nextOut, `${name}.${c.ext}`), made);
-      const from = imageSize(bytes);
+      from ??= imageSize(bytes);
       manifest[name] = { source: stageName, sha256: sha256(bytes), bytes: made.length, outSha256: sha256(made), id, ...(size ? { width: size[0], height: size[1] } : {}), ...(from ? { sourceWidth: from[0], sourceHeight: from[1] } : {}) };
     }
     const nextManifest = manifestGroup < 0 ? publication.paths[2]! : join(publication.paths[manifestGroup]!, relative(targets[manifestGroup]!, manifestFile));
