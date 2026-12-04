@@ -55,6 +55,7 @@ A worker starts with a fresh context. The brief stands alone when it names:
 
 Pitfalls
 - Never run the heavy check on local Windows; in a game `kit.mjs finish` runs it in WSL.
+- The [heavy queue](../../tools/heavy-queue/README.md) and sandbox fallback share `HEAVY_LOCK`. Check `heavy status` to see when fallback holds every slot.
 - `worktree --here` (the `node_modules` link) is not optional in a worktree: without it nothing resolves and the check fails.
 - Do not copy `node_modules` into the worktree and do not commit the link.
 - `next-id` needs `gh` signed in to see open PRs; re-run it just before you open the PR if the batch was long.
