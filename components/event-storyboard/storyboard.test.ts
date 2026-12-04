@@ -1,21 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMotionPlayer, createVerbs, skipOnInput, type PlayOptions, type Speed } from '../motion-frame/index.ts';
-import { createStoryboard, type StoryboardEvent } from './index.ts';
+import { createStoryboard, type StoryboardEvent, type StoryboardOptions } from './index.ts';
 
 const events = ['move', 'note', 'score'];
-const fixture = (speed: Speed = 1, read?: string, onStart?: (event: StoryboardEvent<string>) => void) => {
+const fixture = (
+  speed: Speed | (() => Speed) = 1, read?: string, onStart?: (event: StoryboardEvent<string>) => void,
+  overrides?: Partial<StoryboardOptions<string, string>>,
+) => {
   const trace: string[] = [];
   const problems: string[] = [];
+  const getSpeed = typeof speed === 'function' ? speed : () => speed;
+  const verbs = createVerbs();
   const player = createMotionPlayer({
-    specs: {}, stages: { default: () => [0, 0, 10, 10] }, verbs: createVerbs(), speed: () => speed, context: undefined,
+    specs: {}, stages: { default: () => [0, 0, 10, 10] }, verbs, speed: getSpeed, context: undefined,
+    visible: () => false,
     onBeatStart: ({ timeline, data }) => {
       const entry = data as StoryboardEvent<string> | undefined;
       if (!entry?.isCurrent()) return;
-      if (events.includes(timeline.id)) trace.push(`start ${timeline.id}`);
+      trace.push(`start ${entry.event} (${timeline.id})`);
       onStart?.(entry);
     },
     onBeatEnd: ({ timeline, data }) => {
-      if ((data as StoryboardEvent<string> | undefined)?.isCurrent() && events.includes(timeline.id)) trace.push(`end ${timeline.id}`);
+      const entry = data as StoryboardEvent<string> | undefined;
+      if (entry?.isCurrent()) trace.push(`end ${entry.event} (${timeline.id})`);
     },
     onProblem: (message) => problems.push(message),
   });
@@ -25,12 +32,12 @@ const fixture = (speed: Speed = 1, read?: string, onStart?: (event: StoryboardEv
   const showRead = vi.fn();
   const story = createStoryboard({
     player, beatOf: (event: string) => event === 'note' ? null : {
-      id: event, steps: [{ t: 0, dur: 50, actor: 'slot', do: 'move' }], maxMs: 50,
+      id: event, steps: [{ t: 0, dur: 50, actor: 'slot', do: 'move' }], maxMs: 50, whenVisible: getSpeed() === 0,
     },
-    viewAt: (i) => String(i), show, logTo, speed: () => speed,
-    read: (event) => event === 'note' ? read ?? null : null, showRead,
+    viewAt: (i) => String(i), show, logTo, speed: getSpeed,
+    read: (event) => event === 'note' ? read ?? null : null, showRead, ...overrides,
   });
-  return { story, player, play, show, logTo, showRead, trace, problems };
+  return { story, player, play, show, logTo, showRead, trace, problems, verbs };
 };
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }); });
@@ -40,11 +47,11 @@ describe('event storyboard', () => {
   it('starts each event only after its predecessor ends', () => {
     const { story, trace, problems } = fixture();
     story.answer({ events: ['move', 'score'], after: 'after' });
-    expect(trace).toEqual(['start move', 'log 0', 'view 0']);
+    expect(trace).toEqual(['start move (move)', 'log 0', 'view 0']);
     vi.advanceTimersByTime(49);
-    expect(trace).not.toContain('start score');
+    expect(trace).not.toContain('start score (score)');
     vi.advanceTimersByTime(1);
-    expect(trace.slice(3)).toEqual(['end move', 'start score', 'log 1', 'view 1']);
+    expect(trace.slice(3)).toEqual(['end move (move)', 'start score (score)', 'log 1', 'view 1']);
     vi.runAllTimers();
     expect(problems).toEqual([]);
   });
@@ -62,8 +69,9 @@ describe('event storyboard', () => {
     vi.runAllTimers();
     expect(logTo.mock.calls.flat()).toEqual([0, 1, 2]);
     expect(trace).toEqual([
-      'start move', 'log 0', 'view 0', 'end move', 'log 1', 'view 1',
-      'start score', 'log 2', 'view 2', 'end score', 'view after',
+      'start move (move)', 'log 0', 'view 0', 'end move (move)',
+      'start note (storyboard-event)', 'log 1', 'view 1', 'end note (storyboard-event)',
+      'start score (score)', 'log 2', 'view 2', 'end score (score)', 'view after',
     ]);
   });
 
@@ -131,8 +139,9 @@ describe('event storyboard', () => {
     expect(player.held()).toBe(true);
     expect(logTo.mock.calls.flat()).toEqual([8]);
     landed?.();
-    vi.runAllTimers();
+    vi.advanceTimersByTime(20);
     expect(logTo.mock.calls.flat()).toEqual([8, 9]);
+    vi.runAllTimers();
     expect(player.pending()).toBe(0);
   });
 
@@ -166,5 +175,155 @@ describe('event storyboard', () => {
     expect(show.mock.calls.flat()).toEqual(['0', '1', '2', 'after']);
     expect(logTo.mock.calls.flat()).toEqual([0, 1, 2]);
     expect(player.pending()).toBe(0);
+  });
+});
+
+const timed = (id: string, maxMs = 25) => ({ id, steps: [], maxMs });
+
+describe('storyboard review regressions', () => {
+  it('releases the kept beat’s hold after later commits snap', () => {
+    const { story, player, show, logTo } = fixture(1, undefined, undefined, {
+      beatOf: (event) => event === 'note' ? null : { ...timed(event), hurry: event === 'move' ? 'keep' : 'snap' },
+    });
+    story.answer({ events, after: 'after', logFrom: 60 });
+    player.hurry();
+    expect(logTo.mock.calls.flat()).toEqual([60, 61, 62]);
+    expect(show).toHaveBeenLastCalledWith('after');
+    vi.advanceTimersByTime(70);
+    expect([player.pending(), player.held()]).toEqual([0, false]);
+  });
+
+  it('queues a reentrant answer behind the whole first answer', () => {
+    const { story, show, logTo } = fixture();
+    show.mockImplementationOnce(() => story.answer({ events: ['score'], after: 'new', logFrom: 90 }));
+    story.answer({ events: ['move', 'note'], after: 'old', logFrom: 80 });
+    vi.runAllTimers();
+    expect(logTo.mock.calls.flat()).toEqual([80, 81, 90]);
+    expect(show.mock.calls.flat()).toEqual(['0', '1', 'old', '0', 'new']);
+  });
+
+  it('skips the entire answer when the first show skips', () => {
+    const { story, show, player, logTo } = fixture();
+    show.mockImplementationOnce(() => player.skipAll());
+    story.answer({ events: ['move', 'score'], after: 'after' });
+    expect(player.pending()).toBe(0);
+    expect(logTo.mock.calls.flat()).toEqual([0, 1]);
+    expect(show.mock.calls.flat()).toEqual(['0', '1', 'after']);
+  });
+
+  it('keeps each answer’s viewAt and passes the event to both projection callbacks', () => {
+    const fallback = vi.fn((i: number, event: string) => `fallback ${i} ${event}`);
+    const { story, show } = fixture(1, undefined, undefined, { viewAt: fallback });
+    story.answer({ events: ['move', 'note'], after: 'A', logFrom: 20, viewAt: (i, event) => `A ${i} ${event}` });
+    story.answer({ events: ['score'], after: 'B', logFrom: 22 });
+    vi.runAllTimers();
+    expect(show.mock.calls.flat()).toEqual(['A 0 move', 'A 1 note', 'A', 'fallback 0 score', 'B']);
+    expect(fallback.mock.calls).toEqual([[0, 'score']]);
+  });
+
+  it('holds a failed stage for its start hook’s wait', () => {
+    let landed: (() => void) | undefined;
+    const { story, player, logTo, problems } = fixture(1, undefined, (entry) => {
+      if (entry.event === 'move') landed = entry.wait();
+    }, { beatOf: (event) => event === 'move' ? { ...timed(event), stage: 'missing' } : null });
+    story.answer({ events: ['move', 'note'], after: 'after' });
+    vi.advanceTimersByTime(20);
+    expect(logTo.mock.calls.flat()).toEqual([0]);
+    expect(player.held()).toBe(true);
+    expect(problems).toEqual(['motion-frame move: stage missing is not known']);
+    landed?.();
+    vi.runAllTimers();
+    expect(logTo.mock.calls.flat()).toEqual([0, 1]);
+    expect(player.pending()).toBe(0);
+  });
+
+  it('drops in-flight waits and drains when speed changes to Off', () => {
+    let speed = 1;
+    const { story, player, logTo, show } = fixture(() => speed);
+    const landed = story.wait();
+    story.answer({ events, after: 'after' });
+    vi.advanceTimersByTime(60);
+    expect(player.held()).toBe(true);
+    speed = 0;
+    story.speedChanged();
+    expect(logTo.mock.calls.flat()).toEqual([0, 1, 2]);
+    expect(show).toHaveBeenLastCalledWith('after');
+    expect([player.pending(), player.held()]).toEqual([0, false]);
+    landed();
+  });
+
+  it('plays beside beats with shared data and waits for their contact commits', () => {
+    const entries: StoryboardEvent<string>[] = [];
+    const { story, logTo, trace, verbs } = fixture(1, undefined, (entry) => entries.push(entry), {
+      beatOf: (event) => event === 'note' ? null : {
+        spec: {
+          id: 'contacts', maxMs: 25, steps: [
+            { t: 5, dur: 1, actor: 'slot', do: 'contact' },
+            { t: 15, dur: 1, actor: 'slot', do: 'contact' },
+          ],
+        },
+        beside: [timed('visual', 60)],
+      },
+    });
+    const once = () => trace.push('once');
+    verbs.register('contact', ({ step }, run) => {
+      const entry = run.data as StoryboardEvent<string>;
+      entry.commit(once);
+      entry.commit(() => trace.push(`contact ${step.t}`));
+      return undefined;
+    });
+    story.answer({ events: ['move', 'note'], after: 'after' });
+    expect(trace.filter((line) => line.startsWith('start'))).toEqual(['start move (contacts)', 'start move (visual)']);
+    expect(entries[0]).toBe(entries[1]);
+    vi.advanceTimersByTime(40);
+    expect(trace.filter((line) => /^(once|contact)/.test(line))).toEqual(['once', 'contact 5', 'contact 15']);
+    expect(logTo.mock.calls.flat()).toEqual([0]);
+    vi.advanceTimersByTime(25);
+    expect(logTo.mock.calls.flat()).toEqual([0, 1]);
+    entries[0]?.commit(() => trace.push('late'));
+    expect(trace).not.toContain('late');
+  });
+
+  it('keeps a manual read until Continue consumes a press', () => {
+    const { story, player, showRead } = fixture(1, undefined, undefined, {
+      read: () => ({ text: 'Manual', auto: false }),
+    });
+    story.answer({ events: ['note'], after: 'after' });
+    expect(showRead).toHaveBeenLastCalledWith('Manual');
+    vi.advanceTimersByTime(5000);
+    expect(player.held()).toBe(true);
+    expect(story.continueReading()).toBe(true);
+    expect(story.continueReading()).toBe(false);
+    expect(player.pending()).toBe(0);
+  });
+
+  it('uses the selected reading slot less its own motion time', () => {
+    const readMs = vi.fn(() => 100);
+    const { story, logTo } = fixture(0.5, undefined, undefined, {
+      read: (event) => event === 'move' ? { text: 'Timed' } : null, readMs, readCountsMotion: true,
+    });
+    story.answer({ events: ['move', 'note'], after: 'after' });
+    vi.advanceTimersByTime(90);
+    expect(logTo.mock.calls.flat()).toEqual([0]);
+    vi.advanceTimersByTime(20);
+    expect(logTo.mock.calls.flat()).toEqual([0, 1]);
+    expect(readMs).toHaveBeenCalledWith(0.5);
+  });
+
+  it.each(['skip', 'hurry', 'reset'] as const)('invalidates delayed work from live and queued events on %s', (mode) => {
+    const delayed = vi.fn();
+    let queued: StoryboardEvent<string> | undefined;
+    const { story, player, play } = fixture(1, undefined, (entry) => {
+      setTimeout(() => { if (entry.isCurrent()) delayed(); }, 60);
+    });
+    story.answer({ events: ['move', 'score'], after: 'after' });
+    queued = play.mock.calls.find(([spec]) => typeof spec !== 'string' && spec.id === 'score')?.[1]?.data as StoryboardEvent<string>;
+    expect(queued).toBeDefined();
+    if (mode === 'reset') story.reset('restored');
+    else if (mode === 'hurry') player.hurry();
+    else player.skipAll();
+    vi.advanceTimersByTime(80);
+    expect(delayed).not.toHaveBeenCalled();
+    expect(queued.isCurrent()).toBe(false);
   });
 });
