@@ -141,6 +141,27 @@ Known bugs are pinned as `it.fails('EXPECTED FAILURE: …')`.
 
 - **cards:check** (K488, `cardsCheck.ts`): the four parts, `--list-restrictions`, `--hashes <batch>` (prints `<clause> | <hash>`), `--record` (accepts `requireHash: true` in the input) and the clause tools above (rules 13-17); `cardsCheck(input)` returns the four problem lists without logging. `deepShape` and `deepShapeOf` are exported from `./cardsCheck` and the index. AR-map rows accept `fixed?: readonly string[]` with any shape callback (rule 46). The restriction input accepts `excuses?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>` (rule 47).
 
+## Additional API
+
+- `RanRecord` captures the probe evidence from one passing test.
+- `cardCasesIn` extracts statically readable `cardCase` fields from test source.
+- `AbilityTrace` exposes the wrapped ability registry and the sets of considered and resolved abilities.
+- `Grammar` describes the node kinds, fields and variable references that the strict checker accepts.
+- `restrictionCounts` ranks catalogue clauses by their number of distinct restriction phrases.
+- `KnownIo` allows custom reads and writes for a known-findings file.
+- `KnownFindings` configures the findings file, open owners and release policy.
+- `KnownResult` reports new, stale, owner-closed and remaining findings and the resulting problems.
+- `parseKnown` reads finding text and optional owners from the saved findings formats.
+- `knownCheck` compares current findings with the recorded exceptions and returns any problems.
+- `writeKnown` updates the findings file, preserving owners for retained findings.
+- `refuseWrite` formats the error directing callers to run the separate write command.
+- `RuntimeCardNote` attaches a clause observation to runtime probe evidence.
+- `RuntimeCardSuite` supplies the printed clauses, card records and engine adapter for the runtime check.
+- `runCardSuite` derives and runs cases for the current card pack in memory.
+- `runtimeCardMain` prints runtime card case results and returns a failing exit code when the suite has problems.
+- `StandardCardRule` describes a printed gain, draw or paid draw for the standard case builder.
+- `standardCardCases` builds the applicable success and insufficient-resource cases from a standard card rule.
+
 ## Use it in 10 lines
 
 ```ts

@@ -166,6 +166,21 @@ For the owner's motion review: a clip of the beat on the real screen and a still
 - `recordClip({ ctx, page, waitMs }, { id, out, tmp, spec, ms, play, fps? })` (node only, import from `record`, not `index`): CDP screencast of a Playwright page, `play()` starts the beat and returns, in epoch seconds (`Date.now() / 1000` in the page, the clock of the screencast frames' timestamps; not `performance.now`), when the step begins; writes `out/<id>.webm` (needs `ffmpeg`) and `out/<id>-stills.jpg` (needs `python3` with PIL). Use a 1920-wide viewport with an even height (libvpx-vp9 with yuv420p fails on an odd one). It throws when no frame falls in the clip (a wrong clock).
 - Real play, not a staged state: the game finds a seed and a line of answers that reaches the beat (its own driver), replays them at instant pace in the page, and `play` gives the last answer at normal pace. That part is the game's.
 
+## Additional API
+
+- `Rect` is a stage rectangle as x, y, width and height.
+- `Point` is an x and y coordinate in stage units.
+- `Actor` describes a named animation subject and its starting location.
+- `Step` describes a timed verb on an actor in a motion spec.
+- `MotionSpec` defines a named beat with actors, steps and optional stage and duration settings.
+- `VerbCall` is a resolved invocation with actor, timing and target information.
+- `Speed` sets the motion playback multiplier or instant mode.
+- `Ended` indicates whether playback ended normally or was skipped.
+- `VerbRegistry` stores named motion verbs for the player.
+- `PlayerOptions` supplies specs, stages, verbs and playback hooks when creating the motion player.
+- `PlayOptions` supplies per-beat data, commit and completion callbacks.
+- `prefersReducedMotion` reads the browser's reduced-motion preference and returns false when media queries are unavailable.
+
 ## Use it in 10 lines
 
 ```ts

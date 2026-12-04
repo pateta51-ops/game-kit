@@ -127,6 +127,75 @@ const late = objectivesRoundEnd(ctx, 5); // ['reach']: not done by the end of ro
 const mine = objectivesOf(ctx.s, 'p1').map((p) => p.outcome); // ['done']
 ```
 
+## Additional API
+
+- `fnv1a64` hashes UTF-8 text to a 64-bit FNV-1a value in lowercase hex.
+- `hashValue` hashes a value through its canonical JSON representation.
+- `copyState` makes the full JSON working copy used in full-copy action mode.
+- `setStateFreezing` sets whether the engine freezes returned states. The setting defaults to on.
+- `isFreezing` reads the current state-freezing setting.
+- `applyActionWith` applies an action using the caller's task handlers.
+- `isRevealing` checks whether any event in an action revealed hidden information.
+- `isChecking` reads the legacy engine invariant diagnostic switch.
+- `openDraft` sets up action-local copy ownership and returns the previous ownership set.
+- `closeDraft` restores the previous action draft. Call it in a finally block after `openDraft`.
+- `setCowChecks` enables the test guard that detects writes through an unowned parent.
+- `Draft` is the writable form of the read-only game state used inside an action.
+- `draftOf` returns the context's working state with the writable draft type.
+- `makeCtx` builds a kernel context over a working state with an event collector.
+- `GameOver` ends the current procedure after the state records its result.
+- `formatTriggerCap` formats the location and work counts of a trigger-cap diagnostic for display.
+- `OLDER_BUILD` is the shared message for a save from an unsupported older build.
+- `DAMAGED` is the shared message for a damaged save.
+- `UNKNOWN_COMMIT` is the substitute commit value when a build cannot identify itself.
+- `SaveFile` is the versioned replay envelope for a saved game.
+- `RawSave` is the read-only save object before migration.
+- `SaveFormat` sets the save version, migration functions and optional build commit.
+- `DEFAULT_SAVE_FORMAT` selects version 1 of the save envelope.
+- `sealOf` hashes the state and its undo-used flag together.
+- `UndoMode` selects safe or free undo.
+- `History` stores a replayable action list with its cursor and undo-used flag.
+- `IllegalActionError` carries the validation refusal when an action is rejected by the open prompt.
+- `StepHistory` stores the replay base, state and action history used by step-wise undo.
+- `StepResult` reports the step outcome, resulting history, emitted events and any refusal.
+- `seedRng` turns a string seed into four unsigned state words.
+- `randomInt` draws an unbiased integer from zero up to but excluding the supplied bound.
+- `Tracked` adds object-reference tracking to a game state.
+- `isCurrent` checks whether an object reference still has the card's current zone-change counter.
+- `CauseCheck` specifies which events require a cause and optionally validates known causes.
+- `KernelTask` is the task shape read by the kernel, including the kind and optional resume answer or batch.
+- `KernelEvent` is the event shape read by the kernel, including the sequence, reveal mark and cause.
+- `KernelState` is the state shape owned by the kernel, including random state, tasks, prompt and result.
+- `InvariantViolation` pairs a failed invariant's ID with its diagnostic message.
+- `TriggerCapDiagnostic` records the cap, processed count and dropped work when a trigger chain exceeds its budget.
+- `LocatedTriggerCap` adds the action index or setup location to a trigger-cap diagnostic.
+- `CtxRng` provides seeded integer draws and shuffles inside a task context.
+- `Ctx` gives a task handler its state, content, random source and operations for tasks, prompts and events.
+- `TaskHandler` runs one task against the current engine context.
+- `HandlerTable` maps task kinds to their handlers.
+- `Occurrence` represents a numbered occurrence in its timing batch.
+- `Boundary` identifies a turn, round or phase boundary for continuous effects.
+- `StateCheck` runs a rule at a checkpoint and reports whether it changed or scheduled work.
+- `TriggerOrder` selects silent, interactive or ranked automatic trigger ordering.
+- `afterGameOver` allows step-wise undo once a game result has been set.
+- `nested` lets preview identify prompts belonging to the current action and stop at a nested choice.
+- `isDecision` lets the port step adapter decide which prompts begin a new undo step.
+- `happen` applies the occurrence at its final amount.
+- `preventions` supplies prevention candidates for the occurrence at the prevention window.
+- `onPrevent` handles payment or use counting after the timing runner applies prevention.
+- `applyReplacement` applies the selected replacement and returns its outcome.
+- `resolveTrigger` runs a pending trigger and may schedule tasks or ask a prompt.
+- `held` keeps a pending trigger waiting until the game schedules the trigger runner again.
+- `turnOrder` supplies the active player first, followed by the other players in turn order.
+- `afterTrigger` runs after the trigger and its scheduled tasks.
+- `batchEndAfterTriggers` keeps end-of-batch effects through the batch's after-trigger chain.
+- `priority` supplies the ranking table for automatically ordered triggers.
+- `orderPrompt` builds the prompt for choosing the next trigger to resolve.
+- `layers` lists continuous-effect layers in application order.
+- `apply` folds one continuous effect into the current derived value.
+- `recomputeCap` bounds checkpoint recomputation passes.
+- `unchanged` includes in-scope number modifiers that did not change the result.
+
 ## Use it in 10 lines
 
 ```ts

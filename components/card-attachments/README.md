@@ -36,6 +36,18 @@ A host card with inserts in its sleeve, drawn as one composite: on `face="front"
 ## Look
 Structural CSS only (absolute spots, a slide transition). `cls(part)` gives class names (default `kc-<part>`); `data-part` is `host-stack` (`data-mode`, `data-open`, `data-count`), `host`, `attachment` (`data-index`, `data-turned`), `token-row`, `token`, `token-times`, `number-box` (`data-dir`, `data-zero`).
 
+## Additional API
+
+- `SleeveImage` describes the dimensions and optional cutout of a scanned sleeve face.
+- `SleeveOpen` selects a top or left opening for the insert tabs.
+- `SleeveFace` adds the image source to the face geometry used by SleeveStack.
+- `layerStyle` converts an insert layer and host aspect ratio to placement CSS.
+- `hostTurned` rotates the host within the attachment stack.
+- `tuck` supplies the tucked-card offsets.
+- `fanDir` sets the direction in which attached cards peek out.
+- `fanStep` sets the spacing between peeking cards.
+- `tabStep` sets how far each deeper insert projects, measured in tab heights.
+
 ## Use it in 10 lines
 ```ts
 import { countDown, footprint, outSpots, tokenRow } from '../kit/card-attachments/index'

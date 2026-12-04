@@ -38,6 +38,19 @@ Every class of this component starts with `p3-`, and so do the `data-p3-*` attri
 
 Tests: `pieces3d.test.ts` (node: faces per value, ball turn per distance, geometry counts); `token.test.ts` (node: outline traced from a disc, hexagon and non-convex alpha, closed mesh counts, size; K720: recess closed with its counts, refused when it does not fit); `chip.test.tsx` (jsdom: Chip, Token fallback, recess attribute and layer stop); `pieces-3d-verbs`: the Chromium test of the demo.
 
+## Additional API
+
+- `M3` represents a row-major 3 by 3 matrix.
+- `ID` provides the 3D identity matrix.
+- `rotAxis` builds a rotation matrix about the supplied axis for an angle in radians.
+- `BallLook` sets the ball's surface, seam curve and stitch appearance.
+- `offRest` returns the axis and angle from the ball's rest orientation.
+- `Pt` represents an outline point as a pair of coordinates.
+- `TokenMm` supplies a token's width, height and thickness in millimetres.
+- `TokenMesh` adds surface kinds, triangle counts and optional refusal status to the base mesh.
+- `area` returns an outline's signed area, positive for counterclockwise order in a y-up space.
+- `TokenLayer` exposes the token canvas, a stop callback and a frame counter.
+
 ## Use it in 10 lines
 
 ```ts

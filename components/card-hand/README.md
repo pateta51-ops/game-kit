@@ -39,6 +39,10 @@ A hand of cards as a fan that fits any number of cards in a width, lifts the car
 - Phone grid (K262, ported from Imperium `Hand.tsx` + phone.css, defaults kept: 2 columns, 12px / 16px gaps, whole cards): `layout="grid"` with optional `columns` (the game passes 3 or 5 as Imperium does for an open dock or a wide screen), `header` (the game's "Hand · 7 cards · hand size 5"; `data-part="head"`), `empty` (`data-part="empty"`), `bandHeight` (a CSS length) to cap the band so it scrolls inside (off by default, as Imperium, so outlines and glows never clip). A picked or armed card does not move in the grid (Imperium only rings the card box). The list is `data-part="grid"`, the hand `data-layout="grid"`. No fan, lift or hint; strips cover the whole card; marks, `markOf`, `stripProps`, `onTap`, `phone`/`phoneTap="all"`/`onSheet`, drag and the draw-in rise are the same; nothing animates at speed 0 or reduced motion. From STCC and Unstoppable nothing was taken (their phone hands are fan wraps without a grid).
 - Every `<button>` carries `data-kit`, so a theme can write `:where(button:not([data-kit]))` (K293).
 
+## Additional API
+
+- `msAt` scales a base animation duration by playback speed and returns zero for instant or reduced motion.
+
 ## Use it in 10 lines
 ```tsx
 import { CardHand } from '../kit/card-hand/ui'

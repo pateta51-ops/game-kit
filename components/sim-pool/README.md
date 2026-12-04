@@ -164,6 +164,15 @@ const trace = clauseTrace(gameLog, (e): ClauseStep => ({ clause: `${e.card}-1`, 
 proveResolved('.cache/proof.jsonl', trace, 'c12-1', 'c30-1')
 ```
 
+## Additional API
+
+- `openCheckpoint` loads complete checkpoint records for the given settings and returns an appendable checkpoint.
+- `ProofRecord` records a clause ID and the test evidence that reached it.
+- `onStep` reports simulation step timings and the largest serialized view observed, including a step that throws.
+- `onRecord` receives each completed simulation record during a sweep.
+- `onGeneration` receives the tuning report after each generation.
+- `ties` chooses between the first equally scored answer and a seeded random choice.
+
 ## Use it in 10 lines
 
 ```ts

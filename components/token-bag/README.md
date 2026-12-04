@@ -68,6 +68,15 @@ const d = drawPieces(s, rng, 'bag', 'hand', 4, rules.turn) // the bag runs out a
 console.log(d.ids, d.refilled, piecesIn(d.state, 'hand'), d.why)
 ```
 
+## Additional API
+
+- `totalDuration` returns the time in seconds through the final shake-and-draw settle.
+- `subscribeFallback` notifies a listener when 3D token-bag mode falls back and returns an unsubscribe callback.
+- `TokenBagProps` supplies bag contents and appearance, selected mode and draw callbacks.
+- `label` sets the bag control's accessible label.
+- `countLabel` labels the count shown in the draw view.
+- `skipText` sets the skip instruction in the draw view.
+
 ## Use it in 10 lines
 ```ts
 import { placeTokens } from '../kit/token-bag/index'

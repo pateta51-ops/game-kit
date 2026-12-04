@@ -26,6 +26,11 @@ A mat with named zones from a layout: each zone fits its cards (largest size, tw
 - `<PlayerBoard>` (`ui.ts`) draws the mat image, zone divs (`data-zone`, `data-place`, `data-count`, `data-rows`, `data-fan`) and a slot per card that `slot(info)` fills. Sizes are design pixels times `rem` (default 1/32 rem), so a table scale grows everything.
 - Structural CSS only; hooks `data-part`: `player-board mat zone slot`.
 
+## Additional API
+
+- `squeeze` lets `layRow` overlap cards evenly to fit the available width.
+- `zoneExtra` adds game-rendered content such as a label or count inside a zone.
+
 ## Use it in 10 lines
 
 ```tsx

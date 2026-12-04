@@ -44,6 +44,14 @@ Import nothing else: `bugs.css` defines neutral `--bug-*` variables (colours, fo
 
 React tests run in the `ui` (jsdom) Vitest project. `test-utils.ts` configures a stand-in game.
 
+## Additional API
+
+- `downloadText` downloads a text file through the browser.
+- `pressed` carries the pressed state of a toggle into a custom bug-report button.
+- `ariaLabel` gives a custom bug-report button its accessible label.
+- `title` carries tooltip text into a custom bug-report button.
+- `noCapture` marks a custom bug-report button for exclusion from the report capture.
+
 ## Use it in 10 lines
 
 ```ts

@@ -42,6 +42,13 @@ Both return `{ machine, index, from, to, message }[]`, empty when legal; a state
 
 End-turn / set-phase requests stamped with the turn or phase and the call site. `flush(now, same, run)` runs the current ones, returns the stale ones it dropped, and throws past `max` runs (default 100) naming the call site.
 
+## Additional API
+
+- `Machine` contains the machine definition, state and event names and source information.
+- `IllegalTransitionError` reports the machine, current state, rejected event and allowed events.
+- `setMachineMode` forces throw or log mode for tests, with auto mode using the build environment.
+- `--config` selects the JSON configuration for machines-doc.ts.
+
 ## Use it in 10 lines
 
 ```ts

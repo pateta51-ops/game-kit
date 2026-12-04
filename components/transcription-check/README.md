@@ -21,6 +21,30 @@ Every printed item (card, tile, board) is transcribed twice, independently, then
 - A `NOTE:` flag naming `n` for a difference at `n.first`: it does not resolve it.
 - Building the pack from unverified items: `gate()` is the stop.
 
+## Additional API
+
+- `--render` selects the rendered image for alignment or calibration.
+- `--reference` selects the reference scan or photograph for alignment or calibration.
+- `--boxes` loads the named boxes for element matching.
+- `--policy` overrides the matching policy used for alignment or calibration.
+- `--out` writes the alignment or measurement result to a file where the command supports it.
+- `--faces` loads the faces JSON for automatic field-size tuning.
+- `--floor` sets the minimum candidate font size when fitting or tuning text.
+- `--font` selects a font file for measuring the text fit.
+- `--ceil` sets the maximum candidate font size when fitting or tuning text.
+- `--kinds` loads the element-kind mapping used to group calibration scores.
+- `--crop` selects the common crop for each image in a crop sheet.
+- `--cols` sets the number of columns in a crop sheet.
+- `--thumb` sets the thumbnail width in a crop sheet.
+- `--grid` sets the grid interval in fractions of each crop.
+- `--label` labels crop-sheet cells by file name or index.
+- `--text` supplies the text for the font-fit measurement.
+- `--box` supplies the available width and height in pixels for font fitting.
+- `--line-height` sets the line-height multiplier for font fitting.
+- `--image` selects the rendered image to measure.
+- `--regions` loads the named regions for the measurement.
+- `--thresh` sets the pixel threshold used when measuring ink.
+
 ## Use it in 10 lines
 
 ```ts

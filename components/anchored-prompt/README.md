@@ -1,5 +1,9 @@
 A choice box that appears beside the card or piece the player clicked, never on top of it (a popover menu), placed with tutorial `placePanel`, in a fitted stage's own units when given one.
 
+## Additional API
+
+- `Side` names one placement edge for `AnchorOptions.sides.`
+
 ## Use it in 10 lines
 
 ```ts

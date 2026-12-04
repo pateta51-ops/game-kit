@@ -74,6 +74,13 @@ A panel stops only before keep-outs that overlap the zone horizontally and end b
 
 Row mode (K442): when the answers container is a flex row, the hook first sets `flex-wrap: wrap` (font untouched). If it still overflows the zone, the host carries `data-overflow="rows"` and scrolls inside the zone: no panel, no font shrink. Vertical lists are unchanged. Pass `rows: false` in the overflow options to opt out: a flex row then shrinks and uses columns or the panel like a list.
 
+## Additional API
+
+- `Forced` returns the picks to submit automatically or null to leave the prompt open.
+- `Answer` submits picked option IDs with an optional prompt ID for rejecting stale answers.
+- `Mark` labels a board option as legal, barred or armed.
+- `BoardPick` exposes the marked options, armed choice and selection controls for the board.
+
 ## Use it in 10 lines
 ```ts
 import { autoAnswer } from '../kit/prompt-host/index'

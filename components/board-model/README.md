@@ -30,6 +30,10 @@ Spaces as data, adjacency computed once, named placement kinds resolved by the b
 
 Costs, bonuses and expansion tiles belong in the game's kinds, not here.
 
+## Additional API
+
+- `Board` holds the read-only spaces, their order and their adjacency lists.
+
 ## Use it in 10 lines
 
 ```ts

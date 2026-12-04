@@ -49,6 +49,11 @@ Cards fly from a pile to their places (deal, refill turn-over, deck cycle) and a
 - Not here: which cards move, the look, a market row slide. `market-row` keeps its own deal (`rowMotions`, same 520/90 timing): it is one flight from the deck element and needs no riffle or cycle; since K406 it turns its new cards over with `flipFrames`.
 - Ported from STCC `8e6f55b` `dealing.ts`, from LordOfTheRings (BSD-3, `LICENSE-LordOfTheRings.txt`).
 
+## Additional API
+
+- `FlipOpts` configures the geometry and timing of the card flip.
+- `vanish` fades the far face out at the end of the flip.
+
 ## Use it in 10 lines
 
 ```ts

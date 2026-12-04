@@ -50,6 +50,11 @@ RUNNER_REPO=<owner>/<repo> RUNNER_LABEL=<label> RUNNER_TOKEN=<token> bash kit/ci
 
 A label that is also a runner name needs `.github/` and `ci.config.json` in `skipText`.
 
+## Additional API
+
+- `dependencyLink` marks a tracked file record as a node_modules symlink from the Git index for the DEPENDENCY_LINK check.
+- `--config` selects an alternate repository gate configuration file.
+
 ## Use it in 10 lines
 
 ```sh

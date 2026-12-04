@@ -35,6 +35,12 @@ A pile on the table: a stack at rest (top card, edges of the cards beneath, empt
 - `index.ts` (fan geometry `fanPlaces`, `flight`, the pure `step` machine) loads in node; `ui.ts` holds the React parts.
 - Every `<button>` carries `data-kit`, so a theme can write `:where(button:not([data-kit]))` (K293).
 
+## Additional API
+
+- `host` sets the DOM element where Pile renders its fan.
+- `unit` supplies the table unit in pixels for the pile.
+- `landscape` requests the pile's landscape card presentation.
+
 ## Use it in 10 lines
 
 ```tsx

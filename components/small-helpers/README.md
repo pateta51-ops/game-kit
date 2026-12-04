@@ -26,6 +26,10 @@ Small pure helpers from the outside harvest (K109). No packages; import from `in
 
 Not here: the rules, fixtures, field maps and the stand-in card itself; the game supplies them.
 
+## Additional API
+
+- `downloadText` downloads text through the browser and returns false if the attempt fails.
+
 ## Use it in 10 lines
 
 ```ts

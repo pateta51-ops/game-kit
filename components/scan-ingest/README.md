@@ -278,6 +278,15 @@ In Python: `from scanpipe import zones` (`find`, `trace`, `layout`, `overlay`, `
 
 Run by the kit CI (job `pytest scan-ingest`, in a venv), about 2 minutes. The OCR tests skip when Tesseract is absent.
 
+## Additional API
+
+- `minH` sets the minimum detected row height as a fraction of the image.
+- `onFail` runs if the board scan image fails to load.
+- `children` adds content within the positioned scan board.
+- `--corner-threshold` sets the vtrace colour-trace corner threshold in degrees.
+- `--length-threshold` sets the vtrace colour-trace minimum segment length.
+- `--cols` sets the number of columns in a vtrace proof sheet.
+
 ## Use it in 10 lines
 
 ```sh

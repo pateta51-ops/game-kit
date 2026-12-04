@@ -61,6 +61,11 @@ console.log(options) // [{ id: 'draw', enabled: false, reason: 'used', why: 'dra
 ```
 Run as written by `limits.test.ts` ("README recipe").
 
+## Additional API
+
+- `LimitRef` identifies a limit by key and the applicable card or seat.
+- `LimitsState` maps each limit slot to the list of marks recording its uses.
+
 ## Use it in 10 lines
 
 ```ts

@@ -35,6 +35,18 @@ The parts a game builds its own card face from: the layout as the game's data, a
 ## Look
 Unstyled: positions only. `cls(part)` gives class names (default `kc-<part>`: face, zone, art, icon, unknown, tokens, token); `data-zone`, `data-kind`, `data-anchor`, `data-icon` mark the parts. A face that is not boxes (STCC's SVG hybrid) uses the layout, text and art parts in its own component.
 
+## Additional API
+
+- `IconDef` supplies accessible text and SVG or image artwork for a rules-text icon.
+- `BRACKETS` is the default double-bracket icon syntax with backslash escaping.
+- `Icon` renders an individual rules-text symbol with its accessible label.
+- `Cls` maps card part names to CSS classes.
+- `concurrency` limits concurrent image work in the cache filler and decoder.
+- `onProgress` receives cache-fill progress as image requests complete.
+- `onChange` reports completed image preparations in batches.
+- `decode` supplies a custom image decoder to `prepareImages`.
+- `decodeTimeoutMs` marks an image as failed when it has not decoded within the given milliseconds. The default is 8000.
+
 ## Use it in 10 lines
 ```ts
 import { checkLayout, parseIconText, placeTokens, plainOf, type CardLayout } from '../kit/card-parts/index'

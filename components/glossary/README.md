@@ -63,6 +63,12 @@ The screen supplies no page styles. Style `kit-glo-screen` (plus `className`) an
 
 Tests: `glossary.test.ts`, `printed.test.ts` (node), `ui.test.tsx`, `GlossaryScreen.test.tsx` (jsdom), `GlossaryScreen.e2e.test.ts` (Chromium).
 
+## Additional API
+
+- `GlossaryIndex` indexes entries by ID, label prefix and exact icon code.
+- `OnCard` receives the card ID, anchor and element when glossary text invokes a card link.
+- `OnTerm` receives the glossary entry ID and anchor element for a term link.
+
 ## Use it in 10 lines
 
 ```ts

@@ -28,6 +28,12 @@ Dev cheats a game declares as data at set-up (more starting units, more actions 
 
 `cheatActions` reads the current value at each path (`add`: value plus the chosen number times `by`; `set`: the number times `by`; a toggle on counts as 1) and tags each edit `args.cheat` with its id; edits on one path add up. A loaded save replays the recorded edits and applies nothing again; the cheat edits it holds join the step before them. `GameOver cheated` renders `<p data-part="game-over-cheated">` with `labels.cheated` (default "Cheats on") or the node you pass.
 
+## Additional API
+
+- `CheatChoice` holds the enable flag and values chosen for the debug options.
+- `CheatConfig` supplies the cheat definitions and optional readers for the choices and round.
+- `roundOf` reads the cheat round from the configured reader or `state.flow.round.`
+
 ## Use it in 10 lines
 
 ```ts

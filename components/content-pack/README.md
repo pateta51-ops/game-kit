@@ -29,6 +29,11 @@ Card and scenario data as a checked pack: the game names its record kinds, each 
 - `mergePacks(def, registry, packs: { id, data, replaces? }[], choice, { replacements?, printedAs? })`: needs and cycles checked; one owner per record id (`E_PACK_CONFLICT` across packs, `E_DUP_ID` inside one); `replaces: { kind, id, by }` puts the `by` record under the replaced id (field `printedAs` = `by`) and drops `by`, inactive ones (`replacements: 'variantsOnly'`, expansions only) keep the original; a variant is all its records or none; then `load(def, merged)`.
 - `ui.ts`: `ExpansionPicker({ registry, base, ticked, onChange, words? })`, unstyled: base locked on, one checkbox per product, variant note, unavailable ones disabled with their reason.
 
+## Additional API
+
+- `Source` wraps the CSV or JSON text supplied for one pack kind.
+- `className` adds a class to the expansion picker's wrapper.
+
 ## Use it in 10 lines
 
 ```ts

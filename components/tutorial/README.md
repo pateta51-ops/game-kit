@@ -56,6 +56,11 @@ Mount (`ui.ts`): `<TutorialPanel lock phase title? text? words? outro? onNext on
 ## Look
 `tutorial.css` (loaded by the panel) defines neutral `--tut-*` variables at zero specificity; set them on `:root` or an ancestor: with the value type each takes: `--tut-panel-bg` (colour), `--tut-panel-text` (colour), `--tut-panel-border` (colour; the rule draws `1px solid` with it), `--tut-panel-shadow` (`box-shadow` shorthand), `--tut-panel-width` (length), `--tut-panel-radius` (length), `--tut-font-body` and `--tut-font-heading` (font-family list), `--tut-heading-font` (`font` shorthand for the panel heading, default `600 1.15em var(--tut-font-heading)`; unset changes nothing), `--tut-text-size` (length), `--tut-count-text` (colour), `--tut-button-bg` (colour), `--tut-button-text` (colour), `--tut-link` (colour), `--tut-shade` (colour), `--tut-target-ring` (colour), `--tut-arrow` (colour), `--tut-z` (number), `--tut-side-max` (length; the height limit docked top or bottom, default 45vh). Classes: `kit-tutorial-panel`, `-target`, `-shade`. Tests: `tutorial.test.ts`, `seed.test.ts`, `build.test.ts`, `ui.test.tsx` (jsdom), on the engine-core fake counter game.
 
+## Additional API
+
+- `eventKey` selects the event field that `playScript` reads as the event kind. The default is type.
+- `Rect` holds the x, y, width and height for a target or free area in the same coordinate space.
+
 ## Use it in 10 lines
 
 ```ts

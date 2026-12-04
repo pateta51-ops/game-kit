@@ -254,6 +254,36 @@ All opt-in; without them every verb plays as before.
 - `sheen`: `pseudo` (`::before` / `::after`: animates the actor's own pseudo-element, the game's CSS draws the band), `hover: true` (plays while the pointer is over the actor, pauses where it is when it leaves), `blend`.
 - `fizzle` and `spark-burst` draw nothing at speed 0 (a call of no duration). `rotate` and transform-only output for `arc-move` and the other flights: row K438.
 
+## Additional API
+
+- `leave` selects the ghost animation for each card leaving an entry layout.
+- `stepMs` sets the interval between successive banner lines in `bannerAt`.
+- `tapped` keeps the banner open until the caller dismisses it.
+- `types` chooses the registered object types included by placements.
+- `stack` supplies placement offsets for stacked pieces.
+- `cohortPhase` spaces the ages of pre-existing drift cohorts in still mode.
+- `variation` sets the modulus used to vary drift speed and size per shard.
+- `angleStep` sets the angle in radians between successive departing shards.
+- `emerge` sets the drift shard fade-in time in milliseconds.
+- `firstGroup` sets how many drift shards depart before the delayed second group.
+- `secondPhase` sets when the second group starts as a fraction of cohort life.
+- `speedBands` sets the number of discrete drift speeds.
+- `firstSize` sets the size of the first drift shard.
+- `sizeBands` sets the number of discrete sizes for the remaining drift shards.
+- `sizeStep` sets the increment between adjacent drift shard sizes.
+- `startRadius` sets the initial radial distance of a drift shard.
+- `initialSpin` sets how much a shard's departure angle contributes to its initial rotation.
+- `cohortDim` dims each older cohort relative to the next newer one.
+- `cutoff` skips shards whose alpha falls below the draw threshold.
+- `edgeFade` sets where the drift begins to fade near the canvas edge.
+- `emberEvery` draws an ember for every nth drift shard, starting with the first.
+- `emberOpacity` scales the opacity of a drift ember.
+- `minEmberSize` sets the lower pixel bound for the drawn ember size.
+- `ringColour` sets the stroke colour of the drift ring.
+- `dashColour` sets the stroke colour of the ring's dashes.
+- `minLineWidth` sets the lower pixel bound for the drift ring's line width.
+- `--check` makes catalog-sync.ts report generated catalogue or README drift with a failing exit code.
+
 ## Use it in 10 lines
 
 ```ts

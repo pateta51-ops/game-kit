@@ -39,6 +39,10 @@ Give the viewport a width and height through its class or style. Draw children a
 
 The ref exposes the live `view` (including `view.rotate` while turned), `fit()` for an immediate upright whole-board fit, and `focus(rect, opts?: { rotate?: number }): Promise<void>` for an eased fit to a board rectangle. `rotate` is an absolute clockwise angle in degrees. Any finite angle works. Omit it for an upright focus. `focus` resolves when the move ends, at once for speed 0 or reduced motion, and when a newer `focus`, `fit`, a wheel, a drag, a resize refit or an unmount interrupts it. `hold(opts?: { keepOnInput?: boolean })` returns a release function. With `keepOnInput: true`, wheel, pinch and drag leave the waiting move queued while that hold is open (rule 5b). A viewport resize refits the most recent camera rectangle at its requested angle. The default scale range is whole-board fit at the current angle through eight times that scale. `minScale` and `maxScale` override those limits in CSS pixels per board unit.
 
+## Additional API
+
+- `className` adds a class to the viewport wrapper.
+
 ## Use it in 10 lines
 
 ```tsx
