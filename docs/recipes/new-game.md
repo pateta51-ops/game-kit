@@ -17,6 +17,7 @@ The [courier assembly](../../components/scaffold/README.md#bounded-courier-assem
 5. **Wire the check chain** with `check-runner`: `new` has lanes for lint, types, tests, `kit.mjs check`, `repo-gate`, `bundle-size`; add `traceability` and the others by hand (scenario ids of mixed width: `scenarioDigits: '2,3'`; with letter suffixes such as SC-10b: `scenarioSuffix: '[a-z]?'`). CI comes from `ci-templates` (`ci.config.json`, `render.mjs`), never hand-written.
 6. **Add the sim module** (`simGame = simGameOf(GAME_DEF, ...)` from `game-store/sim.ts`) as soon as one prompt can be answered, so fuzz catches engine bugs from day one ([simulations.md](simulations.md)).
 7. **Screens**: `new` wires `app-frame` routes, `screens` (menu, set-up), `settings` schema and `saves` over engine-core's save file; the game fills in its own ([saves-settings-frame.md](saves-settings-frame.md)). The look comes from the director's wireframes and the game's token file, never from guesses.
+   In the [layout editor](../../components/layout-editor/README.md), add art in the Zone panel or drop an image onto the selected zone. The art moves with the box and is saved in the exported layout.
 8. **Rules and looks are never decided by you.** Ask the arbiter or director session, or write the question in the PR.
 
 Proof it works: `node kit/kit.mjs check`, then the game's own `npm run check` on the self-hosted runner (`node kit/kit.mjs finish` runs it there: [agent-workflow.md](agent-workflow.md)).
