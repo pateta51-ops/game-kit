@@ -17,7 +17,7 @@ Saved games in IndexedDB over engine-core's `SaveFile`, and a screen for them. `
 8. For an engine-port game pass the `EnginePort` as `game`; the save then holds the seed, content hash and answers. Saving an invalid port history throws "Cannot save an invalid game."
 9. (K855) Use `named={false}` to hide named-save UI. Keep CSS selectors that hide children by position out of the screen, where they can hide the wrong controls after a markup change.
 
-`named?: boolean` (default `true`). `false` omits the named-save form and list with their headings and copy. The current saves and import controls still render.
+`named?: boolean` (default `true`). `false` omits the named-save form and list with their headings and copy. The current saves and import controls still render. The built-in file picker still calls `saves.importNamed`. Use a custom `renderImport` control with its own picker to load a file directly.
 
 **Common mistakes:**
 - Two games sharing one `database` name: they overwrite each other's slots.

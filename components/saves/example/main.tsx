@@ -10,7 +10,7 @@ const saves = makeSaves({ game: COUNTER, content: CONTENT, database: 'saves-scre
 await saves.writeAutosave(history, 'Autosave');
 if ((await saves.listNamed()).length === 0) await saves.saveNamed('Checkpoint', history);
 
-function Demo() {
+export function Demo() {
   const [loaded, setLoaded] = useState(false);
   return (
     <>

@@ -37,8 +37,7 @@ describe('SavesScreen', () => {
     expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual([
       'Current game', 'Save the game you are playing', 'Saved games', 'Import',
     ]);
-    expect(within(screen.getAllByRole('list')[0]).getByText('Autosave')).toBeVisible();
-    expect(within(screen.getAllByRole('list')[1]).getByText('Checkpoint')).toBeVisible();
+    expect(screen.getAllByRole('list').map((list) => list.querySelector('b')?.textContent)).toEqual(['Autosave', 'Checkpoint']);
     expect(screen.getByTestId('save-import')).toBeVisible();
   });
 
@@ -67,7 +66,8 @@ describe('SavesScreen', () => {
         renderImport={(open, label) => <button type="button" onClick={open}>{label}</button>} />,
     );
     await screen.findByRole('button', { name: 'Continue' });
-    expect([...container.querySelectorAll('button, input')].filter((control) => control.tabIndex >= 0 && !control.hidden && !control.disabled)).toEqual([
+    const controls = container.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input');
+    expect([...controls].filter((control) => control.tabIndex >= 0 && !control.hidden && !control.disabled)).toEqual([
       screen.getByRole('button', { name: 'Continue' }),
       screen.getByRole('button', { name: 'Export' }),
       screen.getByRole('button', { name: 'Delete' }),
