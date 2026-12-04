@@ -12,12 +12,16 @@
   height: calc(var(--_w) * var(--_ratio));
 }
 :where([data-part='hand'] [data-part='fan']) {
+  --_spread-factor: 1;
   position: absolute;
   inset: 0;
   container-type: inline-size;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+:where([data-part='hand']:is([data-no-neighbour-slide], [data-suppress-lift]) > [data-part='fan']) {
+  --_spread-factor: 0;
 }
 /* the strip: where the pointer finds a card, the part of it shown at rest (the whole card for the last one). It never moves. */
 [data-part='card'] {
@@ -28,7 +32,7 @@
   --grow: 1;
   --shift: clamp(
     calc(var(--_w) / 2 - var(--k) * var(--step) - 50cqw + 0.3rem),
-    calc(var(--spread) * var(--step)),
+    calc(var(--spread) * var(--step) * var(--_spread-factor, 1)),
     calc(50cqw - var(--_w) / 2 - var(--k) * var(--step) - 0.3rem)
   );
   --slide: rotate(calc(var(--rot) * -1)) translateX(var(--shift)) rotate(var(--rot));
@@ -62,11 +66,15 @@ span[data-part='strip'] {
 [data-part='strip']:focus {
   outline: none;
 }
+[data-part='hand'][data-suppress-lift] > [data-part='fan'] > [data-part='card'] > [data-part='strip']:focus {
+  outline: 2px solid Highlight;
+  outline-offset: -2px;
+}
 [data-part='card']:last-child > [data-part='strip'] {
   width: 100%;
 }
 /* K310/K394: the lifted card keeps the pointer on the part of its grown face above the card's rest box (never over a neighbour's strip, which must answer for itself) */
-[data-part='hand']:not([data-face-events]) > [data-part='fan'] > [data-part='card']:hover > button[data-part='strip']::before {
+[data-part='hand']:not([data-face-events]):where(:not([data-suppress-lift])) > [data-part='fan'] > [data-part='card']:hover > button[data-part='strip']::before {
   content: '';
   position: absolute;
   bottom: 100%;
@@ -107,16 +115,16 @@ span[data-part='strip'] {
   --rise: calc(var(--drop) * var(--_w) * -1 - var(--hand-stand, 1.3rem));
 }
 /* the lifted card: under the pointer, or holding the focus while none is under the pointer (one lifts at a time): straightens, rises, grows */
-[data-part='fan'] > [data-part='card']:hover,
-[data-part='fan']:not(:has(> [data-part='card']:hover)) > [data-part='card']:focus-within {
+:where(:not([data-suppress-lift])) > [data-part='fan'] > [data-part='card']:hover,
+:where(:not([data-suppress-lift])) > [data-part='fan']:not(:has(> [data-part='card']:hover)) > [data-part='card']:focus-within {
   z-index: 50;
   --spread: 0;
   --turn: calc(var(--rot) * -1);
   --rise: calc(var(--drop) * var(--_w) * -1 - var(--hand-lift, 2rem));
   --grow: var(--hand-grow, 1.5);
 }
-[data-part='fan'] > [data-part='card']:hover > [data-part='hint'],
-[data-part='fan']:not(:has(> [data-part='card']:hover)) > [data-part='card']:focus-within > [data-part='hint'] {
+:where(:not([data-suppress-lift])) > [data-part='fan'] > [data-part='card']:hover > [data-part='hint'],
+:where(:not([data-suppress-lift])) > [data-part='fan']:not(:has(> [data-part='card']:hover)) > [data-part='card']:focus-within > [data-part='hint'] {
   visibility: visible;
 }
 /* the neighbours slide away from it, the nearest one step (SPREAD in fan.ts: 1, .65, .4, .2) */

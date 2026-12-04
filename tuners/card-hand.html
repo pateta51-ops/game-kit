@@ -54,12 +54,16 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
   height: calc(var(--_w) * var(--_ratio));
 }
 :where([data-part='hand'] [data-part='fan']) {
+  --_spread-factor: 1;
   position: absolute;
   inset: 0;
   container-type: inline-size;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+:where([data-part='hand']:is([data-no-neighbour-slide], [data-suppress-lift]) > [data-part='fan']) {
+  --_spread-factor: 0;
 }
 /* the strip: where the pointer finds a card, the part of it shown at rest (the whole card for the last one). It never moves. */
 [data-part='card'] {
@@ -70,7 +74,7 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
   --grow: 1;
   --shift: clamp(
     calc(var(--_w) / 2 - var(--k) * var(--step) - 50cqw + 0.3rem),
-    calc(var(--spread) * var(--step)),
+    calc(var(--spread) * var(--step) * var(--_spread-factor, 1)),
     calc(50cqw - var(--_w) / 2 - var(--k) * var(--step) - 0.3rem)
   );
   --slide: rotate(calc(var(--rot) * -1)) translateX(var(--shift)) rotate(var(--rot));
@@ -104,11 +108,15 @@ span[data-part='strip'] {
 [data-part='strip']:focus {
   outline: none;
 }
+[data-part='hand'][data-suppress-lift] > [data-part='fan'] > [data-part='card'] > [data-part='strip']:focus {
+  outline: 2px solid Highlight;
+  outline-offset: -2px;
+}
 [data-part='card']:last-child > [data-part='strip'] {
   width: 100%;
 }
 /* K310/K394: the lifted card keeps the pointer on the part of its grown face above the card's rest box (never over a neighbour's strip, which must answer for itself) */
-[data-part='hand']:not([data-face-events]) > [data-part='fan'] > [data-part='card']:hover > button[data-part='strip']::before {
+[data-part='hand']:not([data-face-events]):where(:not([data-suppress-lift])) > [data-part='fan'] > [data-part='card']:hover > button[data-part='strip']::before {
   content: '';
   position: absolute;
   bottom: 100%;
@@ -149,16 +157,16 @@ span[data-part='strip'] {
   --rise: calc(var(--drop) * var(--_w) * -1 - var(--hand-stand, 1.3rem));
 }
 /* the lifted card: under the pointer, or holding the focus while none is under the pointer (one lifts at a time): straightens, rises, grows */
-[data-part='fan'] > [data-part='card']:hover,
-[data-part='fan']:not(:has(> [data-part='card']:hover)) > [data-part='card']:focus-within {
+:where(:not([data-suppress-lift])) > [data-part='fan'] > [data-part='card']:hover,
+:where(:not([data-suppress-lift])) > [data-part='fan']:not(:has(> [data-part='card']:hover)) > [data-part='card']:focus-within {
   z-index: 50;
   --spread: 0;
   --turn: calc(var(--rot) * -1);
   --rise: calc(var(--drop) * var(--_w) * -1 - var(--hand-lift, 2rem));
   --grow: var(--hand-grow, 1.5);
 }
-[data-part='fan'] > [data-part='card']:hover > [data-part='hint'],
-[data-part='fan']:not(:has(> [data-part='card']:hover)) > [data-part='card']:focus-within > [data-part='hint'] {
+:where(:not([data-suppress-lift])) > [data-part='fan'] > [data-part='card']:hover > [data-part='hint'],
+:where(:not([data-suppress-lift])) > [data-part='fan']:not(:has(> [data-part='card']:hover)) > [data-part='card']:focus-within > [data-part='hint'] {
   visibility: visible;
 }
 /* the neighbours slide away from it, the nearest one step (SPREAD in fan.ts: 1, .65, .4, .2) */
@@ -661,7 +669,7 @@ var HOVER_TILT = (() => {
 const { bindHoverTilt } = HOVER_TILT;
 const { fanOf, TILT } = FAN;
 // Kit default: fan.ts TILT and the card-hand.css fallbacks at 16px a rem. Imperium before 18 Nov: its own TILT and tokens at u = 7px.
-const KIT = { step: TILT.step, total: TILT.total, radius: TILT.radius, n: 7, w: 112, stepMax: 64, margin: 32, lift: 32, grow: 1.5, stand: 21, ms: 280, hoverTilt: false, maxDeg: 6, tiltLift: 8, tiltSpeed: 1 };
+const KIT = { step: TILT.step, total: TILT.total, radius: TILT.radius, n: 7, w: 112, stepMax: 64, margin: 32, lift: 32, grow: 1.5, stand: 21, ms: 280, disableNeighbourSlide: false, suppressLift: false, hoverTilt: false, maxDeg: 6, tiltLift: 8, tiltSpeed: 1 };
 const PRESETS = {
   kit: KIT,
   flat: { ...KIT, step: 0, total: 0 },
@@ -680,6 +688,12 @@ function build() {
   for (const [title, rows] of CTLS) {
     const fs = document.createElement('fieldset');
     fs.innerHTML = `<legend>${title}</legend>`;
+    if (title === 'Lift') {
+      fs.insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="c-disableNeighbourSlide"> Keep neighbours still</label><label><input type="checkbox" id="c-suppressLift"> Suppress hover and focus lift</label>');
+      for (const key of ['disableNeighbourSlide', 'suppressLift']) {
+        fs.querySelector('#c-' + key).addEventListener('change', (event) => { s[key] = event.target.checked; mark(null); render(); });
+      }
+    }
     if (title === 'Hover tilt') {
       fs.insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="c-hoverTilt"> Enable hover tilt</label>');
       fs.querySelector('input').addEventListener('change', (event) => { s.hoverTilt = event.target.checked; mark(null); render(); });
@@ -706,12 +720,16 @@ function mark(p) { document.querySelectorAll('[data-preset]').forEach((b) => b.s
 
 function render() {
   unbindTilt?.();
+  $('c-disableNeighbourSlide').checked = s.disableNeighbourSlide;
+  $('c-suppressLift').checked = s.suppressLift;
   $('c-hoverTilt').checked = s.hoverTilt;
   for (const [, rows] of CTLS) for (const [key, , , , step] of rows) {
     const inp = $('c-' + key); inp.value = s[key];
     $('o-' + key).textContent = (step < 1 ? Number(s[key]).toFixed(step < 0.1 ? 2 : 1) : s[key]) + inp.dataset.unit;
   }
   const hand = $('hand'), fan = $('fan');
+  hand.toggleAttribute('data-no-neighbour-slide', s.disableNeighbourSlide);
+  hand.toggleAttribute('data-suppress-lift', s.suppressLift);
   const st = hand.style;
   st.setProperty('--hand-card-w', s.w + 'px'); st.setProperty('--hand-step-max', s.stepMax + 'px'); st.setProperty('--hand-margin', s.margin + 'px');
   st.setProperty('--hand-lift', s.lift + 'px'); st.setProperty('--hand-grow', s.grow); st.setProperty('--hand-stand', s.stand + 'px'); st.setProperty('--hand-ms', s.ms + 'ms');
@@ -740,7 +758,7 @@ function render() {
   for (const i of [...picked]) if (i >= s.n) picked.delete(i);
   $('code').textContent =
 `${s.hoverTilt ? "import '../kit/card-hand/looks/tilt.css'\n\n" : ''}// the game's hand component (kit card-hand)
-<CardHand ... tilt={{ step: ${s.step}, total: ${s.total}, radius: ${s.radius} }} speed={${s.ms === 0 ? 0 : +(280 / s.ms).toFixed(2)}}${s.hoverTilt ? ` hoverTilt={{ maxDeg: ${s.maxDeg}, lift: ${s.tiltLift}, speed: ${s.tiltSpeed} }}` : ''} />
+<CardHand ... tilt={{ step: ${s.step}, total: ${s.total}, radius: ${s.radius} }} speed={${s.ms === 0 ? 0 : +(280 / s.ms).toFixed(2)}}${s.disableNeighbourSlide ? ' disableNeighbourSlide' : ''}${s.suppressLift ? ' suppressLift' : ''}${s.hoverTilt ? ` hoverTilt={{ maxDeg: ${s.maxDeg}, lift: ${s.tiltLift}, speed: ${s.tiltSpeed} }}` : ''} />
 
 /* the game's CSS, on the hand or above it */
 --hand-card-w: ${s.w}px;

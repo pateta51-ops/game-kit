@@ -470,6 +470,9 @@
     "title": "Fan of cards in hand",
     "tags": [
       "scale fan animation duration",
+      "hand card lift without moving neighbours",
+      "stop hand cards lifting during drag",
+      "card hand lift off while prompt open",
       "ignore second click on card",
       "bring hand card forward",
       "locked card darken",

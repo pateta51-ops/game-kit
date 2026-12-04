@@ -22,6 +22,7 @@ A hand of cards as a fan that fits any number of cards in a width, lifts the car
 8. With `onTap`, call `pick.tap` yourself; a barred card still reaches `onTap`, so decide there.
 9. On a phone use `layout="grid"` (and `phone`, `phoneTap="all"`, `onSheet` for a card sheet); the grid has no fan, lift or hint.
 10. Word `label`, `cardLabel` and `hint` in the game; style on `data-part` hooks (hand, fan, card, strip, face, hint, back).
+11. (K854) Use `disableNeighbourSlide` and `suppressLift` for fan motion controls. Never override the kit's internal CSS variables: those overrides can leave the lift hint and the enlarged pointer target active when the face stays down.
 
 **Common mistakes:**
 - Expecting a theme's blanket `button` rule to leave the strips alone: every button carries `data-kit`, so write `:where(button:not([data-kit]))`.
@@ -42,15 +43,18 @@ A hand of cards as a fan that fits any number of cards in a width, lifts the car
 ## Additional API
 
 - `msAt` scales a base animation duration by playback speed and returns zero for instant or reduced motion.
+- `disableNeighbourSlide?: boolean` defaults to `false`. When true, the hand has the CSS hook `data-no-neighbour-slide` and the neighbours stay in place during hover or focus lift.
+- `suppressLift?: boolean` defaults to `false`. Pass a game flag such as a held drag or an open prompt. While true, the hand has the CSS hook `data-suppress-lift` and the fan suspends hover and focus lift, neighbour slide, the lift hint and the expanded hover target. The focused strip has an outline, and picked cards still stand up. Both CSS hooks are presence attributes on `[data-part="hand"]` and control the fan only.
 
 ## Use it in 10 lines
 ```tsx
 import { CardHand } from '../kit/card-hand/ui'
 import { useBoardPick } from '../kit/prompt-host/ui'
 
-export function Hand({ prompt, answer, cards }: { prompt: Parameters<typeof useBoardPick>[0]; answer: Parameters<typeof useBoardPick>[1]; cards: (string | null)[] }) {
+export function Hand({ prompt, answer, cards, dragHeld }: { prompt: Parameters<typeof useBoardPick>[0]; answer: Parameters<typeof useBoardPick>[1]; cards: (string | null)[]; dragHeld: boolean }) {
   const pick = useBoardPick(prompt, answer, { confirm: false })
-  return <CardHand view={{ cards }} pick={pick} speed={1} label="Hand" face={(id) => <b>{id}</b>} hint={() => 'Play'} />
+  return <CardHand view={{ cards }} pick={pick} speed={1} label="Hand" face={(id) => <b>{id}</b>} hint={() => 'Play'}
+    disableNeighbourSlide suppressLift={dragHeld} />
 }
 ```
 
