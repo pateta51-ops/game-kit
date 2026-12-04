@@ -27,7 +27,7 @@ Short task guides for agents. Each names the components, the order, and the chec
 | Timing windows, replacement, durations, state checks, triggers | [timing.md](timing.md) | engine-core (`timed.ts`) |
 | Add a card-language effect or card trigger and test it on real cards | [card-effect.md](card-effect.md) | card-language, card-harness |
 | Content: scans, transcription, checked data pack, patches, glossary | [content-pipeline.md](content-pipeline.md) | scan-ingest, transcription-check, content-pack, card-patches, glossary |
-| The game store: history, undo, forced answers, autosave, opponent seat | [game-store.md](game-store.md) | game-store, prompt-host, paced-view |
+| The game store: history, undo, forced answers, autosave, opponent seat | [game-store.md](game-store.md) | game-store, prompt-host, paced-view, event-storyboard |
 | Add an AI opponent (rule-based, one `Bot`, K200 tuner, learned) | [ai-opponent.md](ai-opponent.md) | opponent, sim-pool, learned-opponent |
 | An official solo automa (deck, priority table, difficulty) | [automa.md](automa.md) | automa, game-store |
 | Run simulations, fuzz, bands, balance report | [simulations.md](simulations.md) | sim-pool, perf |

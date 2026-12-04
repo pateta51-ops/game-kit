@@ -14,7 +14,7 @@ A row of spaces with a marker that glides, on a drawn row or on spots of a mat i
 5. For `HopTrack`, draw the fill from `--v` (call `registerFill()` so it animates) and pass `color`; a new value during a hop ends the run.
 6. Give each mark a letter and a name so colour is never the only signal.
 7. Use `StepTrack` for a phase list with a lit step; a banner that fires on a change is table-panels' `TurnBanner`.
-8. Use `planTrackUps` for the prime, hold, release pattern with the game's animation queue; no pan is done, the game scrolls to the track.
+8. Use `planTrackUps` for the prime, hold, release pattern with the game's animation queue; no pan is done, the game scrolls to the track. Use [clock](../clock/README.md) for a marker whose space or crossings affect the rules, and draw its position with `Track`.
 
 **Common mistakes:**
 - Expecting a backward glide: forward only unless `backward` is set.

@@ -12,7 +12,7 @@ Spaces as data, adjacency computed once, named placement kinds resolved by the b
 3. Put placement rules in kinds `(board, space, ctx) => boolean`: spread `baseKinds()` and add the game's own kinds.
 4. Let card data name a kind and ask `availableSpaces(board, kinds, kind, ctx)`; never filter spaces in card code.
 5. Pass the context a kind needs (for `away-from`: `{ tile }`).
-6. Keep costs, bonuses and expansion tiles in the game's kinds, not in the board.
+6. Keep placement costs and bonuses in the game's kinds. Use [growing-map](../growing-map/README.md) when exploration draws a tile and adds spaces and connections at an open edge.
 7. Follow the [movement contract and executable examples](movement.md) when using the opt-in `movement.ts` entry. Check route stopping and legal endpoints separately. Apply all positions in a displacement chain plan in one engine transition.
 
 **Common mistakes:**
@@ -28,7 +28,7 @@ Spaces as data, adjacency computed once, named placement kinds resolved by the b
 - `availableSpaces(board, kinds, 'isolated', ctx?)`: `kinds` is a table of `(board, space, ctx) => boolean`. `baseKinds()` has `any`, `land`, `water`, `isolated`, `away-from` (ctx `{ tile }`); spread it and add the game's own.
 - `emptyBoard(n, type?)`: test fixture of free, unconnected spaces.
 
-Costs, bonuses and expansion tiles belong in the game's kinds, not here.
+For square-grid distance, walls and line of sight, use [grid-map](../grid-map/README.md). For stacked footprints and placement on cells, use [layered-grid](../layered-grid/README.md).
 
 ## Additional API
 

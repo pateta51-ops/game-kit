@@ -14,7 +14,7 @@ Focused context for `defineGame` retains this README and gives explicit same-pin
 3. Answer only through `store.answer(picks, promptId)`. From a prompt-host callback, forward only answers with a supplied prompt ID so the store can reject stale clicks. A click, the forced answers and the opponent's answers are one undo step.
 4. The opponent decides from the view only: `opponent(view, prompt, rng)`; use `botOpponent(bot)` so the store and the sim share one bot.
 5. Mount debug edits with `store.debug`, load with `store.load(save)`, undo with `undo()` / `redo()` (mode `safe` unless `undo` says otherwise).
-6. Set `openingSteps: true` to pace the setup events as steps; the default is off.
+6. Set `openingSteps: true` to pace the setup events as steps; the default is off. These steps belong to the built-in paced-view path. If the game drives [event-storyboard](../event-storyboard/README.md), let it own playback and supply accepted events and projected views from the dispatch path. `store.answer` returns a boolean, and `snap.steps` is a paced-view snapshot, not a per-action storyboard feed.
 7. Use `sim.ts` (`simGameOf`, `botDriverOf`) in node only.
 8. With `simGameOf`, pass `view: true` to validate seat snapshots after setup and each action and the actual views passed to opponent and bot adapters. Supply `viewValidation.secrets(state, seat)` and `leakKeys(state, seat)` for game-owned secrecy assertions. A view must satisfy sim-pool's JSON data contract.
 9. Use `random`, the provided `opponent`, a key in `drivers`, or an explicit `aliases` entry. K750 (breaking): change unintended driver names to `random` or register the intended policy. A misspelling or unavailable opponent is a preflight error.

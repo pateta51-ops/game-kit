@@ -15,6 +15,7 @@ The mechanism of a phone layout: which layout a window gets, the fit zoom of the
 6. To close a `Sheet` from outside set `leaving` and handle `onLeft` (`onClose` is not called then).
 7. Feed `createHaptics({ enabled })` from the game's Haptics setting; use `setSafeArea` in e2e tests (a browser cannot emulate a notch).
 8. Use `dockWantsOpen`, `useDock(wants, dockKey(...))` and `shortPrompt` together for the prompt dock.
+8a. Use `useCommitTap` for a selectable target whose tap count follows the game's setting. Use [guarded-button](../guarded-button/README.md) for an action button with a guard that lifts on the first tap. Engine prompt picks use prompt-host's `useBoardPick`.
 9. Install Playwright separately if you run the standalone screenshot script `demo/imp-shots.mjs`. The phone component does not require it.
 10. (K771) Keep nested dialogs in opening order. The last active dialog marked `aria-modal="true"` handles Escape. A Modal above a Sheet closes first, a nested nonmodal dialog leaves Escape with the Sheet, and an inert leaving sheet no longer owns the keys.
 11. Let child handlers consume Escape before the Sheet fallback: `preventDefault()` or `stopPropagation()` keeps the sheet open. The active panel contains Escape and Tab before React ancestors and document shortcuts, while preserving native Tab movement. An unconsumed Escape closes only the active overlay; keys originating outside the panel use its capture fallback.

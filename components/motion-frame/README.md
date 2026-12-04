@@ -31,7 +31,7 @@ Plays motion specs in the director's format (one JSON per beat: `actors`, `steps
 4. Apply the next game state with `play(beat, { commit, data })`, never from a verb: the player never touches game state.
 5. If sound is wired to `onCue`, also pass `onDroppedCue(cue, beat, why)` (`skipped`, `failed`, `cut`): every cue goes to exactly one of the two, so a sound is lost when a beat is skipped and only `onCue` is wired.
 6. Pass `onProblem`: a throwing verb, hook or cue, or zones still missing after 60 frames, goes there and the queue goes on.
-7. Call `skipAll()` on undo, load and leaving the screen; bind `skipOnInput` / `hurryOnInput` / `releaseOnInput` to the window and keep the unbind.
+7. For a standalone motion player, call `skipAll()` on undo, load and leaving the screen. If the player belongs to [event-storyboard](../event-storyboard/README.md), submit the answer to the storyboard and call its `reset(restoredView)` on those transitions to clear its event callbacks and reading state. Bind `skipOnInput` / `hurryOnInput` / `releaseOnInput` to the window and keep the unbind.
 8. Call `putMotionSpeed(speed, name)` at start and when the setting changes (or `bindMotionSpeed`), and import `view-transition.css` when using `withViewTransition`.
 9. Give swapped board elements unique `data-motion-key` values.
 10. Give `mountMotionLab` a player of its own: on the game's player a press would end the game's beats.
