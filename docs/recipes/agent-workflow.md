@@ -11,6 +11,35 @@ Use when you are a worker given one batch. The order below is the order of use. 
    While the queue holds a waiting or running job `finish <branch>`, a second `finish` is refused (exit 3, the job named): never start another, read the first; so is one whose result folder shows a run with a heartbeat less than 2 minutes old. It prints `queued, N ahead` or `running, mm:ss` about once a minute on stderr (stdout carries only the result). When the call may outlast your tool's ten-minute limit, run `node kit.mjs finish --detach [same flags]` (returns at once, prints the result folder under `~/.game-kit/finish/`), then `node kit.mjs finish --result [--comment]` now and then: exit 4 with the status line (stderr) while it runs, else the stored `PASS <sha>`/`FAIL <sha>` output and its exit code; exit 5 `STALE` when the stored result is for another commit than the run's head. The run writes a start marker first; if it is missing after 45 s (the WSL launch from Git Bash, PowerShell or WSL did not take), `finish` exits 6 with one line `the run did not start` and the exact command to run by hand (`wsl -e bash -c "bash '<run.sh>'"`, the same text in PowerShell and Git Bash), never waiting silently (K644). A plain `finish` cut off by a timeout keeps running; `--result` reads it too.
 6. **Teardown** after the merge: `node kit.mjs teardown --worktree <dir>` cuts the link (never its target), then removes the worktree. `--force` discards uncommitted changes: only on purpose.
 
+## Scripts agents run
+
+- `node kit.mjs list` lists the available parts in the catalogue.
+- `node kit.mjs search <words>` finds parts and mechanics. Use `--check` to verify search cases or `--misses [n]` to read the latest recorded misses.
+- `node kit.mjs effects [words]` finds effects. Use `--used <folder>...` to count their uses and registrations.
+- `node kit.mjs pull <checkout> <ref> [part...]` installs parts with their dependencies and moves the entire installed kit to the given ref.
+- `node kit.mjs check [--source <checkout>]` checks installed files and worker rules against the lock. A source checkout also verifies the pin and reconstructs installed docs.
+- `node kit.mjs outdated [checkout]` compares the installed pin with the latest tag and lists intervening rows and breaking changes.
+- `node kit.mjs worker-rules --adopt <game>` prints local worker rules outside the managed block for review.
+- `node kit.mjs state` reports open work, pull requests and kit pins.
+- `node kit.mjs next-id [n] [--from <path>...] [--reserve]` finds free row IDs. Use `--reserve` to claim them on origin.
+- `node kit.mjs worktree` makes a worker checkout. Use `--here` to set up a worktree that already exists.
+- `node kit.mjs finish` checks a game branch and records its result for the branch's commit.
+- `node kit.mjs teardown --worktree <dir>` removes a worker checkout after unlinking its shared dependencies.
+- `node kit.mjs claims <file> [--repo <repo>] [--before <file>]` checks one document's claims about missing kit capabilities.
+- `node kit.mjs spec resolve <spec.json>` resolves a starter specification and its pins. Run `spec generate <spec.json> --dir <dir>` to generate the scaffold.
+- `node kit.mjs new <dir> <id> "<Name>"` creates a game checkout, allocates its port block and installs the initial kit.
+- `node scripts/agent.mjs <worktree|finish|teardown|claims> ...` runs the worker commands directly. Use the `kit.mjs` wrapper to give `claims` the checkout's fallback kit search.
+- `node scripts/coverage-table.mjs` reports V8 coverage. Use `--capture` before a check and `--started` with `--check-outcome` when reporting its result.
+- `node scripts/coverage-baseline.mjs <new-directory>` retrieves the latest eligible retained coverage baseline for the current commit.
+- `scripts/coverage-compare.mjs` exports `compareCoverage`, which verifies and compares coverage from the two commit trees for the reporter.
+- `node scripts/mechanics-check.mjs` checks mechanics coverage, public references and fixed searches.
+- `node scripts/catalog.mjs [--check]` regenerates or verifies the catalogue, dependency graph, mechanics recipe and README hook blocks.
+- `node scripts/plan.mjs [--check]` regenerates or verifies the plan and candidate list from row files.
+- `node scripts/check-components.mjs` checks manifests, component boundaries and required files.
+- `node scripts/readme-examples.mjs` checks README examples against the installed code.
+- `node scripts/personal-check.mjs` scans tracked content for details excluded from the public kit.
+- `node scripts/platform-cases.mjs <windows|pdf> <new-report.json>` records and verifies the named platform's executed cases.
+
 ## Checks and what each catches
 In this repo `npm run check` (CI runs it through `check-runner`):
 - `lint`: ESLint with type-checked rules (`require-await`, no `any`, type imports).
@@ -102,7 +131,7 @@ Use the [checkout scripts guide](../../scripts/README.md) to regenerate the plan
 
 Every component entry also carries `title` (up to 8 plain words), `tags` (3 or more plain words a person would type), `visible`, `release` (1.0, 1.1 effects, 1.2 sound, 1.3 voice), `gameSupplies` (one line) and, if seen on screen, `looks` (one sentence). A new component arrives with all of them; `node scripts/catalog.mjs --check` fails without. `hooks` (K685, optional): one `name + name: what it does, in plain words` line per hook a game calls, each name a code span of its README; `search` prints a matching line under the component and scores its words as title words, and `catalog.mjs` writes them as the block between `<!-- hooks: ... -->` and `<!-- /hooks -->` at the top of the README's "Rules for agents" (never edit the block by hand). Naming rules: the id or title says what the player sees; the purpose goes in `use`, not the name; use words a director would type: no game's name, no building word (canvas, radial, pool), no rare word; two or three words for an id, 20 characters at most; one look per entry. `release` is the first game release that uses the part. A part with motion that games run at speed 0 in 1.0 (hand, pile, track, counter and the like) is 1.0. 1.1 is for parts that exist only for effects, 1.2 for sound and music, 1.3 for voice.
 
-When a K row adds an export or option, add a numbered README rule with its row ID and an API line. Add a search case for the capability and put its row ID in the case's optional `row` field. Keep three searches for each new part and link the matching task recipe from the index. Search checks verify the first result and ignore the row field.
+When a K row adds an export or option, document it in the README and add a numbered rule if callers are likely to misuse it. Search in plain words and add a case when the intended part needs help reaching the first result. Use the case's optional `row` field when Git identifies the row that added the capability. Keep three searches for each new part and link the matching task recipe from the index. The search check verifies the first result.
 
 - Check forbidden imports, card catalogue requirements and release-ladder boundaries. [`boundary-check`](../../components/boundary-check/README.md)
 - Report card-language constructs that have no handler and identify the cards that use them. [`coverage-report`](../../components/coverage-report/README.md)
