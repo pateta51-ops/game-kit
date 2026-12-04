@@ -244,8 +244,8 @@ export function createStoryboard<E, V>(options: StoryboardOptions<E, V>) {
           player.skipAll();
           if (run !== generation) return;
           clearRead();
-          if (run === generation) show(view);
           if (run === generation) logTo(Infinity);
+          if (run === generation) show(view);
         });
       } finally {
         resetting -= 1;

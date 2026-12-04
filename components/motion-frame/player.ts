@@ -845,7 +845,7 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
         const decided = decisions.get(item);
         if (decided !== undefined) return decided;
         const snap = item.spec.hurry !== 'keep';
-        decisions.set(item, snap);
+        if (item.onSkip) decisions.set(item, snap);
         return snap;
       }, opts);
     },

@@ -113,7 +113,7 @@ describe('event storyboard', () => {
     const old = play.mock.calls.find(([spec]) => typeof spec !== 'string' && spec.id === 'score')?.[1];
     expect(old?.commit).toBeTypeOf('function');
     story.reset('restored');
-    expect(trace.slice(-2)).toEqual(['view restored', 'log Infinity']);
+    expect(trace.slice(-2)).toEqual(['log Infinity', 'view restored']);
     const release = story.wait();
     story.answer({ events: ['note'], after: 'new' });
     vi.runAllTimers();
@@ -251,16 +251,19 @@ describe('storyboard review regressions', () => {
     expect(show.mock.calls.flat()).toEqual(['0', '1', 'old', '0', 'new']);
   });
 
-  it.each([1, 0])('publishes the reset view and full log before a reentrant answer at speed %s', (speed) => {
-    const { story, show, trace, logTo } = fixture(speed);
+  it.each([
+    [1, 'skipAll'], [0, 'skipAll'], [1, 'hurry'], [0, 'hurry'], [1, 'no skip'], [0, 'no skip'],
+  ] as const)('publishes the reset view and full log before a reentrant answer at speed %s with %s', (speed, action) => {
+    const { story, show, trace, logTo, player } = fixture(speed);
     show.mockImplementationOnce((view) => {
       trace.push(`view ${view}`);
       story.answer({ events: ['move', 'note'], after: 'new', logFrom: 260 });
+      if (action !== 'no skip') player[action]();
     });
     story.reset('restored');
     vi.runAllTimers();
     expect(logTo.mock.calls.flat()).toEqual([Infinity, 260, 261]);
-    expect(trace.slice(0, 2)).toEqual(['view restored', 'log Infinity']);
+    expect(trace.slice(0, 2)).toEqual(['log Infinity', 'view restored']);
     expect(show).toHaveBeenLastCalledWith('new');
   });
 

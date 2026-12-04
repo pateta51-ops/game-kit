@@ -18,7 +18,7 @@ Play an answer one event at a time, revealing its log and projected board in ord
 - `wait()` returns an idempotent release function. An early release is remembered. External waits hold the queue even if the beat fails. A reading hold follows motion and external waits.
 - `continueReading(): boolean` returns `true` if a message was showing, even when pressed before its reading hold starts. Reads advance automatically by default. Use `auto: false` to wait for Continue. `readMs(speed)` gives the total reading slot in milliseconds for a positive duration factor and defaults to `1500 * speed`. If it throws, the player reports it to `onProblem` and uses the default. Set `readCountsMotion: true` to subtract the time the event's motion played, including its beside beats, from that slot.
 - `speedChanged()` drains immediately at Off, including a pending reading hold. A regular skip also commits and logs all remaining events in order.
-- `reset(view)` invalidates storyboard callbacks and game callbacks that check `run.data.isCurrent()`. It drains the player, clears the message, shows `view` and calls `logTo(Infinity)` before answers queued from those callbacks start.
+- `reset(view)` invalidates storyboard callbacks and game callbacks that check `run.data.isCurrent()`. It skips the player's beats, clears the message, calls `logTo(Infinity)`, then shows `view`. An answer queued in `show(view)` logs after the full log, even if `show` calls `skipAll()` or `hurry()`.
 - `planStoryboard(events, beatOf, read?)` builds the ordered entries without touching the player. Supply planners that can run when the answer is queued.
 
 ## Use it in 10 lines

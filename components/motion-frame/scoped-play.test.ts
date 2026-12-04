@@ -21,6 +21,19 @@ it('reads a plain hurry decision once and skips according to that decision', () 
   expect(player.pending()).toBe(0);
 });
 
+it('rechecks a soft hurry decision before finishing a beat with no step in progress', () => {
+  vi.useFakeTimers();
+  const player = setup();
+  const onEnded = vi.fn();
+  let reads = 0;
+  player.play({ id: 'beat', steps: [{ t: 10, dur: 20, actor: 'slot', do: 'draw' }], get hurry() { return ++reads === 1 ? 'keep' : 'snap'; } }, { onEnded });
+  vi.advanceTimersByTime(5);
+  player.hurry({ finishStep: true });
+  expect(onEnded.mock.calls).toEqual([['skipped']]);
+  expect(reads).toBe(2);
+  expect(player.pending()).toBe(0);
+});
+
 it('keeps a named target behind a scoped hold', () => {
   vi.useFakeTimers();
   const player = setup();
