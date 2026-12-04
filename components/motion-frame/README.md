@@ -41,6 +41,9 @@ Plays motion specs in the director's format (one JSON per beat: `actors`, `steps
 13. (K329) Use the run's `onActorStart` subscription for work that must follow actual takeoff. It reports each actor once, immediately before its first registered verb is called; cancelled steps and missing verbs report nothing. Keep the returned unsubscribe. Effect-library uses this automatically for per-actor source visibility.
 14. (K849) Use `batch` to queue a serial group before playback. `skipAll()` and `hurry()` can still snap beats during the batch. With `holdAfter`, advance using the supplied release. Use `onSkip` to invalidate work before skipped beat callbacks run.
 15. (K849) Use `parallelPan: true` with `parallel: true` to let a side beat pan alongside the serial beat. Panned sides share the player's camera session. The game owns arbitration when their `ensure()` calls overlap.
+16. (K852) Map events to zone names or points in the game and pass those positions to `retargetSpec` before playback. Hand-copying the spec can miss steps in reduced and per-place variants. Validate the result against the playback stage. String destinations must resolve on that stage, step actor references must name an actor or stage zone, and actors placed at points need `w` and `h`.
+
+    `retargetSpec(spec: MotionSpec, from: string | Point, to: string | Point, options?: { label?: string }): MotionSpec` returns a new spec. It matches actor `at`, step `actor` and positional step `to` fields, including variant steps. A `Point` is compared by its two coordinates and can replace `at` or `to`. Step actor references take string replacements. Custom verb options and numeric `to` values pass through. Actor labels default to their original values. Pass `{ label }` to set every actor's label.
 
 **Common mistakes:**
 - A `holdUntil` beat holds the queue until `release()`, `skipAll()` or `autoContinueMs`: wire a release or the board freezes.
@@ -184,6 +187,15 @@ For the owner's motion review: a clip of the beat on the real screen and a still
 - `AutomationEnv` supplies the optional `navigator` and `location` fields read by `automatedWithoutMotion` and `withAutomationOff`.
 
 ## Use it in 10 lines
+
+```ts
+import { retargetSpec, type MotionPlayer, type MotionSpec } from '../kit/motion-frame/index'
+
+declare const player: MotionPlayer
+declare const template: MotionSpec
+declare const hitZone: string // the zone resolved from the game's event
+player.play(retargetSpec(template, 'target', hitZone))
+```
 
 ```ts
 import { scrollPan, skipOnInput, type MotionPlayer } from '../kit/motion-frame/index'

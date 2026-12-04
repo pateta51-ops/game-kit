@@ -1662,7 +1662,10 @@
       "event queue for animations",
       "observe actual animation actor start",
       "actor start notification on soft skip",
-      "custom motion controller actor lifecycle"
+      "custom motion controller actor lifecycle",
+      "retarget motion spec to the hit zone",
+      "point a motion at another zone",
+      "swap destination in an animation spec"
     ],
     "looks": "Plays a director motion file on the screen, step by step.",
     "visible": true,

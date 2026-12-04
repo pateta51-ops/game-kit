@@ -1,4 +1,7 @@
 [
+  { "q": "retarget motion spec to the hit zone", "first": "motion-frame", "row": "K852" },
+  { "q": "point a motion at another zone", "first": "motion-frame", "row": "K852" },
+  { "q": "swap destination in an animation spec", "first": "motion-frame", "row": "K852" },
   { "q": "opponent turn panel with storyboard", "first": "table-panels", "row": "K851" },
   { "q": "forced answers storyboard", "first": "prompt-host", "row": "K851" },
   { "q": "event storyboard", "first": "event-storyboard" },
