@@ -149,7 +149,7 @@ export function createStoryboard<E, V>(options: StoryboardOptions<E, V>) {
                   const { holdUntil: _hold, autoContinueMs: _auto, ...spec } = side;
                   remaining += 1;
                   player.play({ ...spec, hurry: beat.hurry === 'keep' ? 'keep' : 'snap' }, {
-                    parallel: true, data,
+                    parallel: true, parallelPan: true, data,
                     onEnded: () => {
                       remaining -= 1;
                       motionEnded();

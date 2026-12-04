@@ -17,6 +17,9 @@ Plays motion specs in the director's format (one JSON per beat: `actors`, `steps
 - `withReducedMotion` + `withAutomationOff`: the motion speed setting, still in tests and under reduced motion
 - `validateSpecs`: check that every motion spec names a known verb and zone
 - `motionRate`: share one motion preference across hand, drag and timeline durations by converting a duration factor to a rate
+- `batch`: queue the whole answer before playback starts
+- `holdAfter`: hold a beat through a playback failure
+- `onSkip`: invalidate delayed callbacks when a beat snaps
 <!-- /hooks -->
 
 **What it does:** Plays the director's motion specs as timed beats; verbs draw, the game keeps its state.
@@ -87,6 +90,7 @@ Player-created runs also provide `run.onActorStart(listener)` before `onBeatStar
 - K448 timing: steps start and end at offsets from one `performance.now()` read at play start (no drift); step times and lengths keep fractional ms. A verb's returned finish may carry `finished` (a promise of its animations, type `Finish`): the step ends when its time is up and the promise settled (100 ms grace after the time if it never settles), and the beat end (`onBeatEnd`, `layer.end`, `onEnd`) waits for those; a skip ends everything at once. The Warp items are K452.
 - K464: every `onBeatStart` is paired with one `onBeatEnd`. A beat that never plays (snapped while queued, skipped, instant, failed or a problem beat) and carries `data` or a `commit` gets `onBeatEnd` with the same run right after its commit, so state a game sets in `onBeatStart` is always cleared.
 - `play(beat, { onEnd? })`: a beat name, or a spec the game built from a template. Beats play in order, one at a time; with `parallel: true` a beat starts at once beside the one playing, outside the queue (for `constant` beats of one answer that overlap). `skipAll`, `pending()` and `busy()` count it.
+- Add `parallelPan: true` to let a parallel beat pan concurrently using the player's pan session.
 - `batch(enqueue)` defers serial playback and notifications until the synchronous enqueue callback returns. Use it to queue a group of beats before any of their commits can enqueue another group or skip the queue.
 - `play(beat, { holdAfter, onSkip })` supports scoped playback controls. When supplied, `holdAfter(release)` replaces the spec's hold and receives a release for this beat after its end hooks, including on failure or at instant speed. Call it once the game is ready to advance. `onSkip()` runs once before skipping or snapping the beat, including a skip that lets the current step finish.
 - `play(beat, { commit?, data? })`: commit applies the game's next state once, in queue order.

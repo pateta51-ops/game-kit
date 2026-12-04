@@ -101,6 +101,8 @@ export interface PlayOptions {
   gate?: GateData;
   /** starts at once, alongside what plays, outside the queue (for `constant` beats that overlap); `skipAll` still ends it */
   parallel?: boolean;
+  /** allows a parallel beat to use the player's pan session without queuing behind the serial beat */
+  parallelPan?: boolean;
   /** K437: the verbs of steps that last to the beat's end finish when its hold ends (release, autoContinueMs, the named beat, a skip), not at the beat's end */
   keepUntilReleased?: boolean;
 }
@@ -131,7 +133,7 @@ export interface MotionPlayer {
   /** the game's `visible()` may have turned true: a waiting `whenVisible` beat starts now */
   visibilityChanged(): void;
   /** several beats under one stage: each plays its `places` variant (lone, first, middle, last); `onEnd` fires after the last */
-  playRun(beats: readonly (string | MotionSpec)[], opts?: Omit<PlayOptions, 'parallel' | 'commit' | 'data'>): void;
+  playRun(beats: readonly (string | MotionSpec)[], opts?: Omit<PlayOptions, 'parallel' | 'parallelPan' | 'commit' | 'data' | 'onSkip' | 'holdAfter'>): void;
 }
 
 interface Item {
@@ -517,7 +519,7 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
       const endBeat = (): void => {
         if (!live.has(me)) return;
         reached(spec.id);
-        const delay = (spec.autoContinueMs ?? 0) * factor;
+        const delay = item.holdAfter ? 0 : (spec.autoContinueMs ?? 0) * factor;
         if (item.holdAfter || spec.holdUntil !== undefined || delay > 0) {
           if (!item.holdAfter) {
             const timer = delay > 0 ? setTimeout(() => {
@@ -799,7 +801,7 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
         onSkip: opts?.onSkip, holdAfter: opts?.holdAfter,
         ...(!spec && { problem: `motion-frame: no spec named ${beat as string}` }),
       };
-      if (opts?.parallel === true && !item.commit) {
+      if (opts?.parallel === true && !item.commit && (opts.parallelPan === true || !o.pan || item.spec.pan === undefined)) {
         // during a skip it jumps to its end at once, like everything else
         if (skipping) snapEnd(item);
         else {

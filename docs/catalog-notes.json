@@ -1557,7 +1557,10 @@
       "skipOnInput + hurryOnInput: skip or hurry the animation on a click or key",
       "withReducedMotion + withAutomationOff: the motion speed setting, still in tests and under reduced motion",
       "validateSpecs: check that every motion spec names a known verb and zone",
-      "motionRate: share one motion preference across hand, drag and timeline durations by converting a duration factor to a rate"
+      "motionRate: share one motion preference across hand, drag and timeline durations by converting a duration factor to a rate",
+      "batch: queue the whole answer before playback starts",
+      "holdAfter: hold a beat through a playback failure",
+      "onSkip: invalidate delayed callbacks when a beat snaps"
     ]
   },
   "offline": {

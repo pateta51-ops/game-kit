@@ -1285,6 +1285,9 @@ Plays motion specs in the director's format (one JSON per beat: `actors`, `steps
 - **Hook:** withReducedMotion + withAutomationOff: the motion speed setting, still in tests and under reduced motion
 - **Hook:** validateSpecs: check that every motion spec names a known verb and zone
 - **Hook:** motionRate: share one motion preference across hand, drag and timeline durations by converting a duration factor to a rate
+- **Hook:** batch: queue the whole answer before playback starts
+- **Hook:** holdAfter: hold a beat through a playback failure
+- **Hook:** onSkip: invalidate delayed callbacks when a beat snaps
 - **Needs:** nothing
 - **Came from:** warps
 - **Docs:** [README](../components/motion-frame/README.md) ([rules for agents](../components/motion-frame/README.md#rules-for-agents))
