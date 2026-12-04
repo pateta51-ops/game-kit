@@ -122,7 +122,7 @@ describe('event storyboard', () => {
     oldRelease();
     old?.commit?.();
     expect(player.held()).toBe(true);
-    expect(trace.slice(-2)).toEqual(['log 0', 'view 0']);
+    expect(trace.slice(-3)).toEqual(['log 0', 'view 0', 'end note (storyboard-event)']);
     release();
     vi.runAllTimers();
     expect(trace.at(-1)).toBe('view new');
@@ -178,7 +178,9 @@ describe('event storyboard', () => {
   });
 });
 
-const timed = (id: string, maxMs = 25) => ({ id, steps: [], maxMs });
+const timed = (id: string, maxMs = 25) => ({
+  id, maxMs, steps: [{ t: 0, dur: maxMs, actor: 'slot', do: id }],
+});
 
 describe('storyboard review regressions', () => {
   it('releases the kept beat’s hold after later commits snap', () => {
@@ -294,6 +296,8 @@ describe('storyboard review regressions', () => {
     expect(player.held()).toBe(true);
     expect(story.continueReading()).toBe(true);
     expect(story.continueReading()).toBe(false);
+    expect(player.held()).toBe(false);
+    vi.runAllTimers();
     expect(player.pending()).toBe(0);
   });
 
@@ -312,12 +316,11 @@ describe('storyboard review regressions', () => {
 
   it.each(['skip', 'hurry', 'reset'] as const)('invalidates delayed work from live and queued events on %s', (mode) => {
     const delayed = vi.fn();
-    let queued: StoryboardEvent<string> | undefined;
     const { story, player, play } = fixture(1, undefined, (entry) => {
       setTimeout(() => { if (entry.isCurrent()) delayed(); }, 60);
     });
     story.answer({ events: ['move', 'score'], after: 'after' });
-    queued = play.mock.calls.find(([spec]) => typeof spec !== 'string' && spec.id === 'score')?.[1]?.data as StoryboardEvent<string>;
+    const queued = play.mock.calls.find(([spec]) => typeof spec !== 'string' && spec.id === 'score')?.[1]?.data as StoryboardEvent<string>;
     expect(queued).toBeDefined();
     if (mode === 'reset') story.reset('restored');
     else if (mode === 'hurry') player.hurry();

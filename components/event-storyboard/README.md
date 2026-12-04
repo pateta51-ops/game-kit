@@ -3,28 +3,32 @@ Play an answer one event at a time, revealing its log and projected board in ord
 
 ## Rules for agents
 
-1. (K849) Give the storyboard its own motion-frame player with a default stage. Feed it the accepted events in order, including duplicates and events without a picture. Return `null` from `beatOf` for a zero-length event beat.
-2. (K849) Supply the displayed board just after each event through `viewAt`. Reveal the log through the inclusive index passed to `logTo`. Use `logFrom` if your log uses absolute indices, and treat `Infinity` as the full log.
-3. (K849) Use `wait()` before the next event or in a projection callback. In motion-frame hooks or delayed work use `run.data.wait()` and keep the returned release. Guard game-owned callbacks with `run.data.isCurrent()`. The storyboard owns the specs' `holdUntil` and `autoContinueMs`.
-4. (K849) Use `showRead` to display the message and `continueReading()` for Continue. Pass the same speed getter to the storyboard and motion-frame. Motion-frame scales the 1,500 ms reading hold with that setting.
+1. (K849) Give the storyboard its own motion-frame player with a default stage. Feed it the accepted events in order, including duplicates and events without a picture. Return `null` from `beatOf` for a zero-length event beat or `{ spec, beside }` to play parallel visuals with it.
+2. (K849) Supply the displayed board just after each event through `viewAt(i, event)`. When a dispatch produces several real action snapshots, call `answer()` once per action with its own `viewAt` and `after`. The answers queue in order. Reveal the log through the inclusive index passed to `logTo`. Use `logFrom` for absolute indices and treat `Infinity` as the full log.
+3. (K849) Use `wait()` before the next event or in a projection callback. In motion-frame hooks or delayed work use `run.data.wait()` and keep the returned release. Guard delayed game callbacks with `run.data.isCurrent()` and use `run.data.commit(fn)` for a mid-event commit. The storyboard owns the specs' `holdUntil` and `autoContinueMs`.
+4. (K849) Use `showRead` to display the message and `continueReading()` for Continue. Pass the same speed getter to the storyboard and motion-frame and call `speedChanged()` when it changes. Switching to Off drops in-flight waits and applies the remaining log and view commits in order.
 5. (K849) Bind skipping with motion-frame's `skipOnInput` and keep its unbind. Call `reset(restoredView)` on undo, redo, load, new game and unmount.
 
 ## API
 
-- `createStoryboard<E, V>({ player, beatOf, viewAt, show, logTo, read?, showRead?, speed? })`. The optional `read(event)` returns a string or `null`, and `showRead(message)` receives it at event start and receives `null` when cleared.
-- `answer({ events, after, logFrom = 0 })` queues one beat per event. At commit it reveals the log, publishes the message if any, and shows `viewAt(i)`. `beatOf` and `viewAt` use zero-based answer indices. The final queue commit shows `after`.
-- `StoryboardEvent<E>` is the event beat's `run.data` with `event`, `index`, `logIndex`, `generation`, `isCurrent()` and `wait()`. Internal reading and settlement markers carry no event data.
-- `wait()` returns an idempotent release function. An early release is remembered. When an event also has a message, its reading hold follows its external waits. Continue can be pressed early.
-- `reset(view)` invalidates old event callbacks, drains the player, clears the message, shows `view` and calls `logTo(Infinity)`. A regular skip commits and logs all remaining events in order. Off does this synchronously.
+- `createStoryboard<E, V>({ player, beatOf, viewAt, show, logTo, read?, showRead?, speed?, readMs?, readCountsMotion? })`. The optional `read(event)` returns a string, `{ text, auto?: boolean }` or `null`. `showRead` receives the text at event start and `null` when cleared.
+- `answer({ events, after, viewAt?, logFrom = 0 })` queues the entire answer before playback starts. At commit it reveals the log, publishes the message if any, and shows the result of `viewAt(i, event)`. The answer's `viewAt` takes precedence over the option-level callback. The index is zero-based within the answer. The final queue commit shows `after`.
+- `beatOf(event, i)` may return a motion spec, `null`, or `{ spec, beside?: MotionSpec[] }`. The beside beats play in parallel with `spec`, share its `run.data` and hurry policy, and finish before the queue moves on.
+- `StoryboardEvent<E>` is the event beat's `run.data` with `event`, `index`, `logIndex`, `generation`, `isCurrent()`, `wait()` and `commit(fn)`. Each function passed to `commit(fn)` runs once per event while it is current. Skip and snap invalidate `isCurrent()`. `generation` changes on reset. Internal reading and settlement markers carry no event data.
+- `wait()` returns an idempotent release function. An early release is remembered. External waits hold the queue even if the beat fails. A reading hold follows motion and external waits.
+- `continueReading(): boolean` returns `true` if a message was showing, even when pressed before its reading hold starts. Reads advance automatically by default. Use `auto: false` to wait for Continue. `readMs(speed)` gives the total reading slot in milliseconds for a positive duration factor and defaults to `1500 * speed`. Set `readCountsMotion: true` to subtract the time the event's motion played, including its beside beats, from that slot.
+- `speedChanged()` drains immediately at Off, including a pending reading hold. A regular skip also commits and logs all remaining events in order.
+- `reset(view)` invalidates storyboard callbacks and game callbacks that check `run.data.isCurrent()`. It drains the player, clears the message, shows `view` and calls `logTo(Infinity)`.
 - `planStoryboard(events, beatOf, read?)` builds the ordered entries without touching the player. Supply planners that can run when the answer is queued.
 
 ## Use it in 10 lines
 
 ```ts
-import { createStoryboard } from '../kit/event-storyboard/index'
+import { createStoryboard, type StoryboardEvent } from '../kit/event-storyboard/index'
 import { createMotionPlayer, createVerbs } from '../kit/motion-frame/index'
 const speed = () => 1
-const player = createMotionPlayer({ specs: {}, stages: { default: () => undefined }, verbs: createVerbs(), speed, context: undefined })
+const player = createMotionPlayer({ specs: {}, stages: { default: () => undefined }, verbs: createVerbs(), speed, context: undefined,
+  onBeatStart: (run) => { const entry = run.data as StoryboardEvent<string> | undefined; if (entry?.isCurrent()) console.log(entry.event); } })
 const story = createStoryboard({
   player, speed, beatOf: (_event: string) => null, viewAt: (i) => i + 1,
   show: (total) => console.log(total), logTo: (i) => console.log(i),

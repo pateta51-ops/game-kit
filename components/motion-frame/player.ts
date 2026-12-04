@@ -93,6 +93,10 @@ export interface PlayOptions {
   onEnd?: () => void;
   /** like onEnd, told whether the beat ran out (`done`) or was skipped or hurried (`skipped`) */
   onEnded?: (how: Ended) => void;
+  /** called before a skip or snap runs this beat's callbacks */
+  onSkip?: () => void;
+  /** replaces spec holds and receives this beat's release after its end hooks, including on failure */
+  holdAfter?: (release: () => void) => void;
   /** opens the gate while this beat is playing or queued; input is never held */
   gate?: GateData;
   /** starts at once, alongside what plays, outside the queue (for `constant` beats that overlap); `skipAll` still ends it */
@@ -107,6 +111,8 @@ export interface SkipOptions {
 export interface MotionPlayer {
   /** queue a beat by name, or a spec built by the game (a template filled with live actors) */
   play(beat: string | MotionSpec, opts?: PlayOptions): void;
+  /** queue synchronous play calls before starting the next serial beat */
+  batch(enqueue: () => void): void;
   /** a rare or once beat is playing or queued, or a pan is returning */
   busy(): boolean;
   /** beats playing (parallel ones too) or queued, plus a pan return */
@@ -135,6 +141,8 @@ interface Item {
   skipped?: true;
   spec: MotionSpec;
   onEnd: ((how: Ended) => void) | undefined;
+  onSkip?: (() => void) | undefined;
+  holdAfter?: ((release: () => void) => void) | undefined;
   gate?: GateData | undefined;
   place?: RunPlace;
   keep?: boolean;
@@ -191,7 +199,7 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
     }
   };
   const reached = (id: string): void => {
-    if (id !== 'press') endHolds((item) => item.spec.holdUntil === id);
+    if (id !== 'press') endHolds((item) => !item.holdAfter && item.spec.holdUntil === id);
   };
   let pan: { session: PanSession; controller: AbortController } | undefined;
   let returning = false;
@@ -217,6 +225,7 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
   };
   const frame = o.frame ?? ((f: FrameRequestCallback) => requestAnimationFrame(f));
   let runs = 0;
+  let batching = 0;
   let skipping = false;
   let starting: Item | undefined;
   let committing = false;
@@ -229,6 +238,7 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
     return { ...i.gate, beat: i.spec.id, leaving: c?.leaving ?? false, ...(i.place && { place: i.place }) };
   };
   const emit = (): void => {
+    if (batching > 0) return;
     subs.forEach((f) => {
       f();
     });
@@ -282,9 +292,44 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
     if (item.problem) o.onProblem?.(item.problem);
   };
   const snapEnd = (item: Item): void => {
+    markSkipped(item);
     drop(variant(item), 'skipped');
     snapStart(item);
     safe(`${item.spec.id} onEnd`, () => item.onEnd?.('skipped'));
+  };
+  const markSkipped = (item: Item): void => {
+    const mark = item.onSkip;
+    delete item.onSkip;
+    if (mark) safe(`${item.spec.id} onSkip`, mark);
+  };
+  const prepareHold = (item: Item, how: Ended): (() => void) | undefined => {
+    const hold = item.holdAfter;
+    if (!hold || how === 'skipped') return;
+    holds.set(item, undefined);
+    const release = (): void => {
+      if (!holds.delete(item)) return;
+      unkeep(item);
+      next();
+      emit();
+    };
+    return () => {
+      if (!holds.has(item)) return;
+      safe(`${item.spec.id} holdAfter`, () => {
+        try {
+          hold(release);
+        } catch (e) {
+          release();
+          throw e;
+        }
+      });
+    };
+  };
+  const snapDone = (item: Item, after: () => void): void => {
+    const notifyHold = prepareHold(item, 'done');
+    snapStart(item);
+    after();
+    safe(`${item.spec.id} onEnd`, () => item.onEnd?.('done'));
+    notifyHold?.();
   };
   const waitForRects = (spec: MotionSpec, stage: Stage, ready: () => void, fail: (e: unknown) => void): (() => void) => {
     const zones = new Set([...(spec.whenReady ? requiredRects(spec) : []), ...(spec.awaitRects ?? [])]);
@@ -319,6 +364,7 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
 
   const finish = (c: Current<C>, how: Ended, why?: 'failed'): void => {
     if (!live.delete(c)) return;
+    const notifyHold = prepareHold(c.item, how);
     c.drop?.(why ?? (how === 'skipped' ? 'skipped' : 'cut'));
     if (cur === c) cur = null;
     c.waiting.clear();
@@ -333,6 +379,7 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
     });
     safe(`${c.run.timeline.id} end`, () => o.onBeatEnd?.(c.run));
     safe(`${c.run.timeline.id} onEnd`, () => c.item.onEnd?.(how));
+    notifyHold?.();
   };
 
   const start = (item: Item, spec: MotionSpec, stage: Stage, factor: number, parallel: boolean): void => {
@@ -471,15 +518,17 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
         if (!live.has(me)) return;
         reached(spec.id);
         const delay = (spec.autoContinueMs ?? 0) * factor;
-        if (spec.holdUntil !== undefined || delay > 0) {
-          const timer = delay > 0 ? setTimeout(() => {
-            if (!holds.has(item)) return;
-            holds.delete(item);
-            unkeep(item);
-            next();
-            emit();
-          }, delay) : undefined;
-          holds.set(item, timer);
+        if (item.holdAfter || spec.holdUntil !== undefined || delay > 0) {
+          if (!item.holdAfter) {
+            const timer = delay > 0 ? setTimeout(() => {
+              if (!holds.has(item)) return;
+              holds.delete(item);
+              unkeep(item);
+              next();
+              emit();
+            }, delay) : undefined;
+            holds.set(item, timer);
+          }
           if (item.keep) {
             kept.set(item, [...open]);
             open.clear();
@@ -522,7 +571,7 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
   };
 
   const next = (): void => {
-    while (cur === null && drawingHead === undefined && !skipping && !starting && !committing && !returning) {
+    while (cur === null && drawingHead === undefined && !skipping && !starting && !committing && !returning && batching === 0) {
       if (queue.length === 0 && live.size === 0 && drawing.size === 0 && holds.size === 0 && pan) {
         const { session, controller } = pan;
         if (controller.signal.aborted) closePan();
@@ -538,7 +587,7 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
         }
       }
       const index = holds.size === 0 || queue[0]?.skipped ? 0 : queue.findIndex(({ spec }) =>
-        spec.id !== 'press' && [...holds.keys()].some((i) => i.spec.holdUntil === spec.id));
+        spec.id !== 'press' && [...holds.keys()].some((i) => !i.holdAfter && i.spec.holdUntil === spec.id));
       const item = queue[index];
       if (item === undefined || (!item.skipped && item.spec.whenVisible === true && o.visible?.() === false)) return;
       if (item.commit && queue.slice(0, index).some((i) => i.commit)) return;
@@ -574,8 +623,7 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
   };
   const begin = (item: Item, parallel: boolean): void => {
     if (item.problem) {
-      snapStart(item);
-      safe(`${item.spec.id} onEnd`, () => item.onEnd?.('done'));
+      snapDone(item, () => undefined);
       return;
     }
     const speed = o.speed();
@@ -584,22 +632,22 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
     const spec = reduced ? withVariant(base, base.reduced) : withVariant(base, item.place && base.places?.[item.place.at]);
     if (speed === 'instant' || !(speed > 0) || (reduced && base.reduced === undefined)) {
       // no timeline is built; the cues still sound, in order
-      snapStart(item);
-      [...(spec.sound ?? [])]
-        .sort((a, b) => a.t - b.t)
-        .forEach((c) => {
-          cue(c.cue, item.spec.id);
-        });
-      reached(spec.id);
-      safe(`${item.spec.id} onEnd`, () => item.onEnd?.('done'));
+      snapDone(item, () => {
+        [...(spec.sound ?? [])]
+          .sort((a, b) => a.t - b.t)
+          .forEach((c) => {
+            cue(c.cue, item.spec.id);
+          });
+        reached(spec.id);
+      });
       return;
     }
     const fail = (e: unknown): void => {
       reached(spec.id);
-      snapStart(item);
-      drop(spec, 'failed');
-      o.onProblem?.(e instanceof Error ? e.message : String(e));
-      safe(`${spec.id} onEnd`, () => item.onEnd?.('done'));
+      snapDone(item, () => {
+        drop(spec, 'failed');
+        o.onProblem?.(e instanceof Error ? e.message : String(e));
+      });
     };
     const stage = o.stages[spec.stage ?? 'default'] ?? (spec.swap && spec.stage === undefined ? () => undefined : undefined);
     if (stage === undefined) {
@@ -664,7 +712,7 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
       ready();
       return;
     }
-    drawingHead = item;
+    if (!parallel) drawingHead = item;
     drawing.set(item, undraw);
     void panWork(() => session.ensure(spec.pan), active.controller).then(() => {
       if (!drawing.has(item)) return;
@@ -705,6 +753,10 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
     skipping = true;
     snapping.push(waiting);
     try {
+      for (const item of [...holds.keys(), ...[...live].map((c) => c.item), ...waiting, ...kept]) {
+        if (snap(item)) markSkipped(item);
+      }
+      if (starting && snap(starting)) markSkipped(starting);
       endHolds(snap);
       for (const [, cancel] of drawingItems) cancel();
       closePan();
@@ -744,15 +796,12 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
       const item: Item = {
         spec: spec ?? { id: beat as string, steps: [] },
         onEnd: end, gate: opts?.gate, commit, data: opts?.data, ...(opts?.keepUntilReleased && { keep: true }),
+        onSkip: opts?.onSkip, holdAfter: opts?.holdAfter,
         ...(!spec && { problem: `motion-frame: no spec named ${beat as string}` }),
       };
-      if (opts?.parallel === true && !item.commit && (!o.pan || item.spec.pan === undefined)) {
+      if (opts?.parallel === true && !item.commit) {
         // during a skip it jumps to its end at once, like everything else
-        if (skipping) {
-          drop(variant(item), 'skipped');
-          snapStart(item);
-          safe(`${item.spec.id} onEnd`, () => end?.('skipped'));
-        }
+        if (skipping) snapEnd(item);
         else {
           begin(item, true);
           next();
@@ -763,6 +812,16 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
         next();
       }
       emit();
+    },
+    batch(enqueue) {
+      batching += 1;
+      try {
+        enqueue();
+      } finally {
+        batching -= 1;
+        next();
+        emit();
+      }
     },
     playRun(beats, opts) {
       const end = ender(opts);
@@ -791,7 +850,7 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
     held: () => holds.size > 0,
     release() {
       const size = holds.size;
-      endHolds((i) => i.spec.holdUntil === 'press');
+      endHolds((i) => !i.holdAfter && i.spec.holdUntil === 'press');
       if (size === holds.size) return;
       next();
       emit();

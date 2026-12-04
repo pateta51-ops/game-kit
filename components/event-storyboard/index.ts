@@ -1,14 +1,18 @@
 import type { MotionPlayer, MotionSpec, Speed } from '../motion-frame/index.ts';
 
+type Read = string | { text: string; auto?: boolean } | null;
+
 export interface StoryboardOptions<E, V> {
   player: MotionPlayer;
-  beatOf: (event: E, i: number) => MotionSpec | null;
-  viewAt: (i: number) => V;
+  beatOf: (event: E, i: number) => MotionSpec | { spec: MotionSpec; beside?: MotionSpec[] } | null;
+  viewAt: (i: number, event: E) => V;
   show: (view: V) => void;
   logTo: (i: number) => void;
-  read?: (event: E) => string | null;
+  read?: (event: E) => Read;
   showRead?: (message: string | null) => void;
   speed?: () => Speed;
+  readMs?: (speed: number) => number;
+  readCountsMotion?: boolean;
 }
 
 export interface StoryboardEvent<E> {
@@ -18,15 +22,19 @@ export interface StoryboardEvent<E> {
   generation: number;
   isCurrent(): boolean;
   wait(): () => void;
+  commit(fn: () => void): void;
 }
 
 export function planStoryboard<E>(
-  events: readonly E[], beatOf: StoryboardOptions<E, unknown>['beatOf'], read?: (event: E) => string | null,
+  events: readonly E[], beatOf: StoryboardOptions<E, unknown>['beatOf'], read?: (event: E) => Read,
 ) {
-  return events.map((event, index) => ({
-    event, index, beat: beatOf(event, index) ?? { id: 'storyboard-event', steps: [], maxMs: 0 },
-    message: read?.(event) ?? null,
-  }));
+  return events.map((event, index) => {
+    const planned = beatOf(event, index);
+    const { spec: beat, beside } = planned && !('id' in planned) ? planned : {
+      spec: planned ?? { id: 'storyboard-event', steps: [], maxMs: 0 }, beside: undefined,
+    };
+    return { event, index, beat, ...(beside && { beside }), message: read?.(event) ?? null };
+  });
 }
 
 const controls: MotionSpec = { id: 'storyboard-settle', steps: [], maxMs: 0 };
@@ -35,13 +43,18 @@ type Waits = { count: number; changed?: () => void };
 type Reading = { pressed: boolean; holding: boolean };
 
 export function createStoryboard<E, V>(options: StoryboardOptions<E, V>) {
-  const { player, beatOf, viewAt, show, logTo, read, showRead } = options;
+  const { player, beatOf, show, logTo, read, showRead } = options;
+  const speed = options.speed ?? (() => 1);
   const isOff = () => {
-    const speed = options.speed?.() ?? 1;
-    return speed === 'instant' || !(speed > 0);
+    const factor = speed();
+    return factor === 'instant' || !(factor > 0);
+  };
+  const drainIfOff = () => {
+    if (!isOff()) return;
+    nextWaits = { count: 0 };
+    if (player.pending() > 0) player.skipAll();
   };
   let generation = 0;
-  let active: StoryboardEvent<E> | undefined;
   let reading: Reading | undefined;
   let nextWaits: Waits = { count: 0 };
   let scope: Waits | undefined;
@@ -64,100 +77,139 @@ export function createStoryboard<E, V>(options: StoryboardOptions<E, V>) {
   };
 
   return {
-    answer({ events, after, logFrom = 0 }: { events: readonly E[]; after: V; logFrom?: number }) {
+    answer({ events, after, viewAt = options.viewAt, logFrom = 0 }: {
+      events: readonly E[]; after: V; viewAt?: StoryboardOptions<E, V>['viewAt']; logFrom?: number;
+    }) {
       const run = generation;
-      const isCurrent = () => run === generation;
-      for (const { event, index, beat, message } of planStoryboard(events, beatOf, read)) {
-        if (!isCurrent()) return;
-        const waits: Waits = { count: 0 };
-        let reserved: Waits | undefined;
-        let ended = false;
-        let holding = false;
-        const data: StoryboardEvent<E> = {
-          event, index, logIndex: logFrom + index, generation: run, isCurrent,
-          wait: () => isCurrent() && !ended ? hold(waits, isCurrent) : noop,
-        };
-        const releaseIfReady = () => {
-          if (active !== data || !holding || waits.count > 0 || (reserved?.count ?? 0) > 0) return;
-          holding = false;
-          player.release();
-        };
-        const messageState = message === null ? undefined : { pressed: false, holding: false };
-        const spec: MotionSpec = { ...beat, holdUntil: 'press' };
-        delete spec.autoContinueMs;
-        player.play(spec, {
-          data,
-          commit: () => {
-            if (!isCurrent() || reserved) return;
-            active = data;
-            reserved = nextWaits;
-            nextWaits = { count: 0 };
-            reserved.changed = releaseIfReady;
-            waits.changed = releaseIfReady;
-            const previous = scope;
-            scope = waits;
-            try {
-              clearRead();
-              if (!isCurrent()) return;
-              logTo(data.logIndex);
-              if (!isCurrent()) return;
-              reading = messageState;
-              if (message !== null) showRead?.(message);
-              if (!isCurrent()) return;
-              const view = viewAt(index);
-              if (isCurrent()) show(view);
-            } finally {
-              if (isCurrent()) scope = previous;
-            }
-          },
-          onEnded: (how) => {
-            ended = true;
-            if (!isCurrent() || how === 'skipped') return;
-            holding = player.held();
-            releaseIfReady();
-          },
-        });
-        if (messageState && isCurrent()) {
-          const readingBeat: MotionSpec = {
-            ...controls, id: 'storyboard-read', holdUntil: 'press',
-            get autoContinueMs() { return isOff() ? 0 : 1500; },
+      const sameGeneration = () => run === generation;
+      player.batch(() => {
+        for (const { event, index, beat, beside = [], message } of planStoryboard(events, beatOf, read)) {
+          if (!sameGeneration()) return;
+          const waits: Waits = { count: 0 };
+          const commits = new Set<() => void>();
+          let reserved: Waits | undefined;
+          let release: (() => void) | undefined;
+          let current = true;
+          let remaining = 0;
+          let motionStarted = 0;
+          let motionMs = 0;
+          const isCurrent = () => current && sameGeneration();
+          const data: StoryboardEvent<E> = {
+            event, index, logIndex: logFrom + index, generation: run, isCurrent,
+            wait: () => isCurrent() && !isOff() ? hold(waits, isCurrent) : noop,
+            commit(fn) {
+              if (!isCurrent() || commits.has(fn)) return;
+              commits.add(fn);
+              fn();
+            },
           };
-          player.play(readingBeat, {
-            commit: () => { if (isCurrent()) active = undefined; },
-            onEnded: (how) => {
-              if (!isCurrent() || reading !== messageState || how === 'skipped') return;
-              messageState.holding = true;
-              if (messageState.pressed) player.release();
+          const releaseIfReady = () => {
+            if (!release || (isCurrent() && !isOff() && (remaining > 0 || waits.count > 0 || (reserved?.count ?? 0) > 0))) return;
+            current = false;
+            const done = release;
+            release = undefined;
+            done();
+          };
+          const motionEnded = () => {
+            if (!release) return;
+            if (remaining === 0) motionMs = performance.now() - motionStarted;
+            releaseIfReady();
+          };
+          const messageState = message === null ? undefined : { pressed: false, holding: false };
+          const text = typeof message === 'string' ? message : message?.text ?? null;
+          const auto = typeof message === 'string' || message?.auto !== false;
+          player.play(beat, {
+            data,
+            onSkip: () => { current = false; },
+            holdAfter: (done) => {
+              release = done;
+              motionEnded();
+            },
+            commit: () => {
+              if (!sameGeneration() || reserved) return;
+              reserved = nextWaits;
+              nextWaits = { count: 0 };
+              reserved.changed = releaseIfReady;
+              waits.changed = releaseIfReady;
+              const previous = scope;
+              scope = waits;
+              try {
+                clearRead();
+                if (!sameGeneration()) return;
+                logTo(data.logIndex);
+                if (!sameGeneration()) return;
+                motionStarted = performance.now();
+                reading = messageState;
+                if (text !== null) showRead?.(text);
+                if (!sameGeneration()) return;
+                const view = viewAt(index, event);
+                if (sameGeneration()) show(view);
+                for (const side of beside) {
+                  if (!isCurrent()) break;
+                  const { holdUntil: _hold, autoContinueMs: _auto, ...spec } = side;
+                  remaining += 1;
+                  player.play({ ...spec, hurry: beat.hurry === 'keep' ? 'keep' : 'snap' }, {
+                    parallel: true, data,
+                    onEnded: () => {
+                      remaining -= 1;
+                      motionEnded();
+                    },
+                  });
+                }
+              } finally {
+                if (sameGeneration()) scope = previous;
+              }
             },
           });
+          if (messageState) {
+            let delay = 0;
+            const readBeat: MotionSpec = {
+              ...controls, id: 'storyboard-read', holdUntil: 'press',
+              get autoContinueMs() {
+                const factor = speed();
+                if (!auto || factor === 'instant' || !(factor > 0)) return 0;
+                const slot = options.readMs?.(factor) ?? 1500 * factor;
+                delay = Math.max(0, slot - (options.readCountsMotion ? motionMs : 0));
+                return delay / factor;
+              },
+            };
+            player.play(readBeat, {
+              onEnded: (how) => {
+                if (!sameGeneration() || reading !== messageState || how === 'skipped') return;
+                messageState.holding = true;
+                if (messageState.pressed || (auto && delay === 0)) player.release();
+              },
+            });
+          }
         }
-      }
-      if (!isCurrent()) return;
-      player.play(controls, {
-        commit: () => {
-          if (!isCurrent()) return;
-          active = undefined;
-          clearRead();
-          if (isCurrent()) show(after);
-        },
+        if (!sameGeneration()) return;
+        player.play(controls, {
+          commit: () => {
+            if (!sameGeneration()) return;
+            clearRead();
+            if (sameGeneration()) show(after);
+          },
+        });
       });
-      if (isCurrent() && isOff() && player.pending() > 0) player.skipAll();
+      if (sameGeneration()) drainIfOff();
     },
 
     wait() {
       const run = generation;
-      return hold(scope ?? nextWaits, () => run === generation);
+      return isOff() ? noop : hold(scope ?? nextWaits, () => run === generation);
     },
 
-    continueReading() {
-      if (!reading) return;
+    continueReading(): boolean {
+      if (!reading) return false;
       reading.pressed = true;
       if (reading.holding) player.release();
+      return true;
     },
+
+    speedChanged: drainIfOff,
 
     reset(view: V) {
       const run = ++generation;
-      active = undefined;
       nextWaits = { count: 0 };
       scope = undefined;
       player.skipAll();
