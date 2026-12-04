@@ -10,7 +10,7 @@ Compare one consumer's declared package ranges with the requirements of its lock
 4. Leave changes to manifests and lockfiles to the game. Review unresolved declarations and retain `kit.old` when recovering from an interrupted pull.
 5. Before a planned upgrade, obtain the expected release commit independently and run the upgrade preview from a trusted checkout. Read the reported migration notes and run relevant game checks after the pull. Keep private game output local.
 
-## Use it
+## Use it in 10 lines
 
 ```sh
 node tools/package-plan/plan.mjs ../my-game

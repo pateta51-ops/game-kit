@@ -23,6 +23,13 @@ One machine-wide queue for heavy runs (`kit.mjs finish`, e2e suites, full gates,
 - No server answering: `heavy` reports that it is waiting for the shared `flock` lock, then reports when it holds the lock. If flock fails, it warns and runs without a slot.
 - Killing the job by hand and expecting the slot to stay: a lease is freed when its `heavy` process dies.
 
+## Use it in 10 lines
+
+```sh
+heavy status
+heavy run --label "README example check" -- node scripts/readme-examples.mjs
+```
+
 ## Install (WSL)
 `bash tools/heavy-queue/install-wsl.sh` (from a WSL path of a game-kit checkout; `HEAVY_SLOTS=2 bash ...` for two slots). A normal run that has waited `HEAVY_AGE_MS` (default 10 min) ranks with high ones, so a stream of CI jobs cannot starve `finish` runs. It copies the tool to `~/.local/share/heavy-queue` (`HEAVY_HOME`), writes the always-on systemd unit `heavy-queue.service` (runs that copy as you, restarts on failure) and links `heavy` into `~/.local/bin`; nothing points at a checkout. Run it again to update the copy or change the slots; it is idempotent. A restarted queue forgets its leases: running clients and runner watchers take theirs again at their next heartbeat, waiting ones queue again.
 

@@ -96,6 +96,17 @@ The focused hosted Windows lane runs the three art-publication path aliases, the
 
 The separate PDF capability lane installs pinned optional PDF/canvas dependencies and executes the real rendering case. Its report records package versions. The ordinary Ubuntu check and native Chromium suite remain in place. A missing browser or PDF capability must remain unexecuted evidence, and a newly exposed Windows defect remains open until its repair passes the same cases.
 
+Use the [checkout scripts guide](../../scripts/README.md) to regenerate the plan and catalogue, check public content, and locate the coverage and platform case evidence commands.
+
 ## Catalogue entry fields
 
 Every component entry also carries `title` (up to 8 plain words), `tags` (3 or more plain words a person would type), `visible`, `release` (1.0, 1.1 effects, 1.2 sound, 1.3 voice), `gameSupplies` (one line) and, if seen on screen, `looks` (one sentence). A new component arrives with all of them; `node scripts/catalog.mjs --check` fails without. `hooks` (K685, optional): one `name + name: what it does, in plain words` line per hook a game calls, each name a code span of its README; `search` prints a matching line under the component and scores its words as title words, and `catalog.mjs` writes them as the block between `<!-- hooks: ... -->` and `<!-- /hooks -->` at the top of the README's "Rules for agents" (never edit the block by hand). Naming rules: the id or title says what the player sees; the purpose goes in `use`, not the name; use words a director would type: no game's name, no building word (canvas, radial, pool), no rare word; two or three words for an id, 20 characters at most; one look per entry. `release` is the first game release that uses the part. A part with motion that games run at speed 0 in 1.0 (hand, pile, track, counter and the like) is 1.0. 1.1 is for parts that exist only for effects, 1.2 for sound and music, 1.3 for voice.
+
+When a K row adds an export or option, add a numbered README rule with its row ID and an API line. Add a search case for the capability and put its row ID in the case's optional `row` field. Keep three searches for each new part and link the matching task recipe from the index. Search checks verify the first result and ignore the row field.
+
+- Check forbidden imports, card catalogue requirements and release-ladder boundaries. [`boundary-check`](../../components/boundary-check/README.md)
+- Report card-language constructs that have no handler and identify the cards that use them. [`coverage-report`](../../components/coverage-report/README.md)
+- Reuse its pure data helpers when a matching operation already exists. [`small-helpers`](../../components/small-helpers/README.md)
+- Use the game-side scripts for small repository maintenance and configured checks. [`tooling-scripts`](../../components/tooling-scripts/README.md)
+- Use the assertion guide when test evidence must identify the precise rule assertion executed. [`traceability/assertions`](../../components/traceability/rule-evidence.md)
+- Compare local evidence of locked components, literal references and explicitly supplied observations. [`reuse-metrics`](../../tools/reuse-metrics/README.md)

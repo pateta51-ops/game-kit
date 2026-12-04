@@ -8,6 +8,8 @@ Play an answer one event at a time, revealing its log and projected board in ord
 3. (K849) Use `wait()` before the next event or in a projection callback. In motion-frame hooks or delayed work use `run.data.wait()` and keep the returned release. Guard delayed game callbacks with `run.data.isCurrent()` and use `run.data.commit(fn)` for a mid-event commit. The storyboard owns the specs' `holdUntil` and `autoContinueMs`.
 4. (K849) Use `showRead` to display the message and `continueReading()` for Continue. Pass the same speed getter to the storyboard and motion-frame and call `speedChanged()` when it changes. Switching to Off drops in-flight waits and applies the remaining log and view commits in order.
 5. (K849) Bind skipping with motion-frame's `skipOnInput` and keep its unbind. Call `reset(restoredView)` on undo, redo, load, new game and unmount.
+6. (K849) Use this queue for a commit per accepted event, ordered log and board reveals, reading holds and waits. Use [paced-view](../paced-view/README.md) when the store selects which events become steps and the game folds the displayed view and advances those steps.
+7. (K849) Put effect-library verbs, deck-motions' registered riffle, pieces-3d-verbs, sound cues and board-viewport pans wired through the player's `pan` session in motion-frame beats. Call `wait()` for independently started token flights or card-hand glide-ins that must finish before the next event. Release it when the game observes completion or cancellation. See the [motion recipe](../../docs/recipes/effects-sound-voice.md#11-effects) for the wiring.
 
 ## API
 

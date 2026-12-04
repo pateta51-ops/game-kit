@@ -14,6 +14,12 @@ Local, read-only measurement of locked kit availability, static references and e
 7. Record the playable milestone and quality result independently of efficiency, with a reviewer identity distinct from the worker. Use `--baseline <observation.json>` only with one current observation and a genuinely compatible task. Missing usage, review or comparison evidence stays missing. Keep coding-agent development usage separate from LLM gameplay usage.
 8. For a fresh single-turn Codex CLI 0.166.0 run using the OpenAI provider, retain both `exec --json` output and the exact local rollout. Reconcile them with `codex-cli.mjs` before creating the usage record. Keep both originals and their hashes private.
 
+## Use it in 10 lines
+
+```sh
+node tools/reuse-metrics/report.mjs <game-dir>
+```
+
 ## Measurement input
 
 The file is optional. An omitted file or an empty object produces a static scan with missing telemetry. This synthetic example shows the format.

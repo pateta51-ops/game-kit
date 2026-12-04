@@ -20,7 +20,7 @@ Produce a bounded machine-readable context packet for a public component export,
 11. For an assembly assignment, use `brief.mjs --assembly` with the explicit decisions described below. Supply an owner for every decision and retain unresolved questions. Compare a saved brief by regenerating with `--compare`; matching inputs are not executed acceptance, approved scope or proven gameplay.
 12. To inspect versioned observations, pass an explicitly authorized local inventory with `--observations`. Keep its consumer roots, retained logs, command details and output private unless sharing is authorized. Use `consumer` for a real gameplay path with a matching bound declaration and an actual command receipt. Report test, reference, consumer gameplay and authorized production execution separately. Supply `--production-consumers` only for IDs whose production classification the owner authorized independently of that inventory.
 
-## Use it
+## Use it in 10 lines
 
 ```sh
 node tools/kit-context/context.mjs engine-core preview --entry kernel.ts --max-chars 10000

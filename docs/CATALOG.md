@@ -1003,7 +1003,7 @@ Play an answer one event at a time, revealing its log and projected board in ord
 
 - **Also called:** Event storyboard
 - **Looks like:** The board and log advance through the answer one event at a time.
-- **Words:** event storyboard, play next animation when previous finishes, show the board as it stood at each event, log line released at beat start
+- **Words:** hold next event until token flight lands, glide in external animation wait, wait for external animation, commit projected board and log per event, event storyboard, play next animation when previous finishes, show the board as it stood at each event, log line released at beat start
 - **Release:** 1.1; seen on screen
 - **The game supplies:** The event list, motion specs, per-event board views and log renderer.
 - **Use it when:** Play next animation when previous finishes, show the board as it stood at each event, and release the log line at beat start.
@@ -1329,7 +1329,7 @@ What the table shows while an answer's events play one step at a time. Pure, no 
 
 - **Also called:** Step-by-step playback of an answer
 - **Looks like:** The table updates one event at a time after a move.
-- **Words:** playback, steps, events, one, at, a, time, table, pace, opponent turn, step display, timer for bot thinking delay
+- **Words:** store step queue, fold displayed view, select visible event steps, playback, steps, events, one, at, a, time, table, pace, opponent turn, step display, timer for bot thinking delay
 - **Release:** 1.0; seen on screen
 - **The game supplies:** Its view and event types and the step function.
 - **Use it when:** The table must show an answer's events one step at a time.

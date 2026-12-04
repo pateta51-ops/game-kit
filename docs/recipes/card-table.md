@@ -35,3 +35,6 @@ Offer slots refilled from decks, buy and cycle options, slide refill and the dea
 
 For a face-up row that checks triggers after each addition or pays icon costs by discarding cards, use [discard-row](../../components/discard-row/README.md).
 Cards dealt from a pile to places, refill turn-over, deck cycle and the riffle shuffle: `deck-motions` (piles by `data-pile`; the game says which cards move; README).
+
+- Remember which cards a player peeked at and show those faces on demand. [`looked-at`](../../components/looked-at/README.md)
+- Use a two-tap control when the first tap should open a guard and the second should commit. [`guarded-button`](../../components/guarded-button/README.md)

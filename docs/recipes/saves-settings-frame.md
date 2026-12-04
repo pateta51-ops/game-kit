@@ -25,3 +25,11 @@ Components: [`screens`](../../components/screens/README.md), [`saves`](../../com
 **Screen states** that are not engine state (dialogs, sheets) are explicit machines (`defineMachine`), not scattered flags.
 
 Proof: the component tests' pattern (`ui.test.tsx` with jsdom) in your game; `node kit/kit.mjs check`.
+
+- Generate an installable app’s icons and web manifest from its mark. [`app-icons`](../../components/app-icons/README.md)
+- Precache a built app for offline launch and surface the service-worker update state. [`offline`](../../components/offline/README.md)
+- Use a setup screen for grouped rosters and a deck browser. [`character-select`](../../components/character-select/README.md)
+- Provide a searchable in-app rulebook with glossary links and reference sheets. [`rules-screen`](../../components/rules-screen/README.md)
+- Summarize finished-game records and track play time. [`play-stats`](../../components/play-stats/README.md)
+- Evaluate feats against finished-game summaries. [`achievements`](../../components/achievements/README.md)
+- Offer a setup restriction and its triggered penalties as a content item. [`challenges`](../../components/challenges/README.md)

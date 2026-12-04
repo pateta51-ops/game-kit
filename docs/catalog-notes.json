@@ -1191,6 +1191,10 @@
     "use": "Play next animation when previous finishes, show the board as it stood at each event, and release the log line at beat start.",
     "not": "Producing motion specs, projecting game state, or generating log text.",
     "tags": [
+      "hold next event until token flight lands",
+      "glide in external animation wait",
+      "wait for external animation",
+      "commit projected board and log per event",
       "event storyboard",
       "play next animation when previous finishes",
       "show the board as it stood at each event",
@@ -1631,6 +1635,9 @@
     "not": "Animation itself (motion-frame, effect-library).",
     "title": "Step-by-step playback of an answer",
     "tags": [
+      "store step queue",
+      "fold displayed view",
+      "select visible event steps",
       "playback",
       "steps",
       "events",

@@ -25,3 +25,8 @@ Read each README before use: [counter](../../components/counter/README.md), [tok
 - **Track + counter.** A track's marker moves by the game's index; a counter shows a number. Use `Track` for spaces, `Counter` for a count.
 
 Proof: reference-game wires the parts; a game's own tests check its engine, never the part's motion.
+
+- Extract space rectangles and adjacency from a drawn board layout. [`board-layout`](../../components/board-layout/README.md)
+- Map legal actions to highlights and arrange pieces sharing a space. [`board-registry`](../../components/board-registry/README.md)
+- Use square-grid walls, paths and line of sight for a tiled board. [`grid-map`](../../components/grid-map/README.md)
+- Use the board-model movement guide for routes and their legal endpoints on a board graph. [`board-model/movement`](../../components/board-model/movement.md)

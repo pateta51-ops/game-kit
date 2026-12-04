@@ -9,6 +9,8 @@ Compare source-bound Vitest line and branch coverage by component using retained
 3. Keep missing or incompatible evidence unknown. The comparator binds all tracked root and nested `tsconfig.json` files. Configs with unsupported syntax, `extends` or project `references` leave the comparison unknown because their effective transform settings are unresolved. A loss in a partially comparable subset is still visible, while a flat subset cannot speak for excluded files. Coverage is informative and has no blocking threshold. Inspect the independent rule and acceptance tests when evaluating correctness.
 4. Replay historical archives with a repository that has both Git objects. Verify the candidate workflow run and archive against GitHub metadata, then independently extract the two named members. Run the existing comparator against those candidate bytes and the selected baseline directory. It validates the embedded reporter against each original Git tree even if the current comparison code has changed.
 
+## Use it in 10 lines
+
 From the checkout root, supply the following module on standard input to `node --input-type=module - <candidate-dir> <baseline-dir>`.
 
 ```js
