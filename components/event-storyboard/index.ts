@@ -56,10 +56,16 @@ export function createStoryboard<E, V>(options: StoryboardOptions<E, V>) {
     if (player.pending() > 0) player.skipAll();
   };
   let generation = 0;
-  let invalidateEvent = noop;
+  let invalidateEvent: (() => void) | undefined;
   let reading: Reading | undefined;
   let nextWaits: Waits = { count: 0 };
   let scope: Waits | undefined;
+
+  const closeEvent = () => {
+    const invalidate = invalidateEvent;
+    invalidateEvent = undefined;
+    invalidate?.();
+  };
 
   const hold = (waits: Waits, isCurrent: () => boolean): (() => void) => {
     waits.count += 1;
@@ -131,8 +137,12 @@ export function createStoryboard<E, V>(options: StoryboardOptions<E, V>) {
             },
             commit: () => {
               if (!sameGeneration() || reserved) return;
-              invalidateEvent();
-              invalidateEvent = invalidate;
+              closeEvent();
+              if (!sameGeneration()) return;
+              invalidateEvent = () => {
+                invalidate();
+                releaseIfReady();
+              };
               reserved = nextWaits;
               nextWaits = { count: 0 };
               reserved.changed = releaseIfReady;
@@ -199,8 +209,8 @@ export function createStoryboard<E, V>(options: StoryboardOptions<E, V>) {
         player.play(controls, {
           commit: () => {
             if (!sameGeneration()) return;
-            invalidateEvent();
-            invalidateEvent = noop;
+            closeEvent();
+            if (!sameGeneration()) return;
             clearRead();
             if (sameGeneration()) show(after);
           },
@@ -225,7 +235,7 @@ export function createStoryboard<E, V>(options: StoryboardOptions<E, V>) {
 
     reset(view: V) {
       const run = ++generation;
-      invalidateEvent = noop;
+      invalidateEvent = undefined;
       nextWaits = { count: 0 };
       scope = undefined;
       resetting += 1;
