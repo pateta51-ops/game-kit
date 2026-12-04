@@ -1,4 +1,11 @@
 [
+  { "q": "event storyboard", "first": "event-storyboard" },
+  { "q": "play next animation when previous finishes", "first": "event-storyboard" },
+  { "q": "show the board as it stood at each event", "first": "event-storyboard" },
+  { "q": "log line released at beat start", "first": "event-storyboard" },
+  { "q": "queue the whole answer before playback starts", "first": "motion-frame" },
+  { "q": "hold a beat through a playback failure", "first": "motion-frame" },
+  { "q": "invalidate delayed callbacks when a beat snaps", "first": "motion-frame" },
   { "q": "reading hash", "first": "card-harness" },
   { "q": "recorded reading stale record", "first": "card-harness" },
   { "q": "review certifies changed record", "first": "card-harness" },

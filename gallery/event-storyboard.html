@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event storyboard</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #101a20; color: #edf5f2; font: 1rem/1.5 system-ui, sans-serif; }
+  main { width: min(920px, 100%); margin: auto; padding: clamp(20px, 5vw, 48px); }
+  h1 { margin: 0 0 20px; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.045em; }
+  h2 { margin: 0; font-size: 1rem; }
+  .panels { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
+  section { min-width: 0; border: 1px solid #375050; border-radius: 14px; padding: 18px; background: #192a2e; }
+  .board { position: relative; display: flex; justify-content: space-between; padding: 0 0 42px; margin: 20px 0 10px; }
+  .board::before { content: ''; position: absolute; top: 40px; inset-inline: 40px; border-top: 2px dashed #59736f; }
+  .slot { position: relative; display: grid; place-items: center; width: 80px; height: 80px; border: 1px solid #59736f; border-radius: 12px; background: #223c3d; }
+  .slot span { position: absolute; top: calc(100% + 6px); color: #c4d7d1; font-size: .85rem; white-space: nowrap; }
+  .piece { width: 36px; height: 36px; border: 2px solid #fff2a7; border-radius: 50%; background: #e0ad48; box-shadow: 0 3px 0 #916221; }
+  footer, .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  footer { align-items: center; justify-content: space-between; min-height: 44px; }
+  .actions { margin-top: 16px; }
+  button { padding: 8px 14px; border: 1px solid #648985; border-radius: 8px; color: inherit; background: #244344; font: inherit; cursor: pointer; }
+  button:first-child { background: #bce8d5; color: #15302b; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible { outline: 2px solid #f4d582; outline-offset: 3px; }
+  ol { margin: 18px 0 0; padding-left: 1.7em; }
+  li { padding: 6px 0 6px 4px; border-bottom: 1px solid #375050; }
+  li::marker { color: #9addc7; }
+  @media (max-width: 620px) { .panels { grid-template-columns: 1fr; } }
+</style>
+<main>
+  <h1>Event storyboard</h1>
+  <div class="panels">
+    <section aria-labelledby="board-title">
+      <h2 id="board-title">Board</h2>
+      <div class="board">
+        <div class="slot" id="origin"><span>Origin</span><div class="piece" role="img" aria-label="Piece"></div></div>
+        <div class="slot" id="destination"><span>Destination</span></div>
+      </div>
+      <footer>
+        <output id="board-status">Awaiting delivery</output>
+        <button id="continue" type="button" disabled>Continue</button>
+      </footer>
+    </section>
+    <section aria-labelledby="log-title">
+      <h2 id="log-title">Event log</h2>
+      <ol aria-live="polite"></ol>
+    </section>
+  </div>
+  <div class="actions">
+    <button id="play" type="button">Play answer</button>
+    <button id="skip" type="button" disabled>Skip</button>
+    <button id="reset" type="button">Reset</button>
+  </div>
+</main>
+<script type="module" src="../components/event-storyboard/demo.ts"></script>
+</html>

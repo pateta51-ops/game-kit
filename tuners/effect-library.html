@@ -6796,7 +6796,7 @@ void main() {
       }
     };
     const reached = (id) => {
-      if (id !== "press") endHolds((item) => item.spec.holdUntil === id);
+      if (id !== "press") endHolds((item) => !item.holdAfter && item.spec.holdUntil === id);
     };
     let pan;
     let returning = false;
@@ -6826,6 +6826,7 @@ void main() {
     };
     const frame = o.frame ?? ((f) => requestAnimationFrame(f));
     let runs = 0;
+    let batching = 0;
     let skipping = false;
     let starting;
     let committing = false;
@@ -6838,6 +6839,7 @@ void main() {
       return { ...i.gate, beat: i.spec.id, leaving: c?.leaving ?? false, ...i.place && { place: i.place } };
     };
     const emit = () => {
+      if (batching > 0) return;
       subs.forEach((f) => {
         f();
       });
@@ -6892,9 +6894,44 @@ void main() {
       if (item.problem) o.onProblem?.(item.problem);
     };
     const snapEnd = (item) => {
+      markSkipped(item);
       drop(variant(item), "skipped");
       snapStart(item);
       safe(`${item.spec.id} onEnd`, () => item.onEnd?.("skipped"));
+    };
+    const markSkipped = (item) => {
+      const mark = item.onSkip;
+      delete item.onSkip;
+      if (mark) safe(`${item.spec.id} onSkip`, mark);
+    };
+    const prepareHold = (item, how) => {
+      const hold = item.holdAfter;
+      if (!hold || how === "skipped") return;
+      holds.set(item, void 0);
+      const release = () => {
+        if (!holds.delete(item)) return;
+        unkeep(item);
+        next();
+        emit();
+      };
+      return () => {
+        if (!holds.has(item)) return;
+        safe(`${item.spec.id} holdAfter`, () => {
+          try {
+            hold(release);
+          } catch (e) {
+            release();
+            throw e;
+          }
+        });
+      };
+    };
+    const snapDone = (item, after) => {
+      const notifyHold = prepareHold(item, "done");
+      snapStart(item);
+      after();
+      safe(`${item.spec.id} onEnd`, () => item.onEnd?.("done"));
+      notifyHold?.();
     };
     const waitForRects = (spec, stage, ready, fail) => {
       const zones = /* @__PURE__ */ new Set([...spec.whenReady ? requiredRects(spec) : [], ...spec.awaitRects ?? []]);
@@ -6928,6 +6965,7 @@ void main() {
     };
     const finish = (c, how, why) => {
       if (!live.delete(c)) return;
+      const notifyHold = prepareHold(c.item, how);
       c.drop?.(why ?? (how === "skipped" ? "skipped" : "cut"));
       if (cur === c) cur = null;
       c.waiting.clear();
@@ -6942,6 +6980,7 @@ void main() {
       });
       safe(`${c.run.timeline.id} end`, () => o.onBeatEnd?.(c.run));
       safe(`${c.run.timeline.id} onEnd`, () => c.item.onEnd?.(how));
+      notifyHold?.();
     };
     const start = (item, spec, stage, factor, parallel) => {
       const swap = item.commit && typeof document !== "undefined" ? spec.swap : void 0;
@@ -7080,16 +7119,18 @@ void main() {
         const endBeat = () => {
           if (!live.has(me)) return;
           reached(spec.id);
-          const delay = (spec.autoContinueMs ?? 0) * factor;
-          if (spec.holdUntil !== void 0 || delay > 0) {
-            const timer = delay > 0 ? setTimeout(() => {
-              if (!holds.has(item)) return;
-              holds.delete(item);
-              unkeep(item);
-              next();
-              emit();
-            }, delay) : void 0;
-            holds.set(item, timer);
+          const delay = item.holdAfter ? 0 : (spec.autoContinueMs ?? 0) * factor;
+          if (item.holdAfter || spec.holdUntil !== void 0 || delay > 0) {
+            if (!item.holdAfter) {
+              const timer = delay > 0 ? setTimeout(() => {
+                if (!holds.has(item)) return;
+                holds.delete(item);
+                unkeep(item);
+                next();
+                emit();
+              }, delay) : void 0;
+              holds.set(item, timer);
+            }
             if (item.keep) {
               kept.set(item, [...open2]);
               open2.clear();
@@ -7102,6 +7143,7 @@ void main() {
       };
       if (!redraw) {
         commit(item);
+        if (!live.has(me)) return;
         item.afterCommit?.(me);
         if (live.has(me)) schedule();
         return;
@@ -7116,6 +7158,7 @@ void main() {
       try {
         const before = swap && measureBoard(swap, swap.leave !== "none");
         commit(item);
+        if (!live.has(me)) return;
         item.afterCommit?.(me);
         if (!live.has(me)) return;
         const cancel = waitForRects(spec, stage, () => {
@@ -7131,7 +7174,7 @@ void main() {
       }
     };
     const next = () => {
-      while (cur === null && drawingHead === void 0 && !skipping && !starting && !committing && !returning) {
+      while (cur === null && drawingHead === void 0 && !skipping && !starting && !committing && !returning && batching === 0) {
         if (queue.length === 0 && live.size === 0 && drawing.size === 0 && holds.size === 0 && pan) {
           const { session, controller } = pan;
           if (controller.signal.aborted) closePan();
@@ -7146,7 +7189,8 @@ void main() {
             return;
           }
         }
-        const index = holds.size === 0 || queue[0]?.skipped ? 0 : queue.findIndex(({ spec }) => spec.id !== "press" && [...holds.keys()].some((i) => i.spec.holdUntil === spec.id));
+        if (!queue[0]?.skipped && [...holds.keys()].some((item2) => item2.holdAfter)) return;
+        const index = holds.size === 0 || queue[0]?.skipped ? 0 : queue.findIndex(({ spec }) => spec.id !== "press" && [...holds.keys()].some((i) => !i.holdAfter && i.spec.holdUntil === spec.id));
         const item = queue[index];
         if (item === void 0 || !item.skipped && item.spec.whenVisible === true && o.visible?.() === false) return;
         if (item.commit && queue.slice(0, index).some((i) => i.commit)) return;
@@ -7184,8 +7228,7 @@ void main() {
     };
     const begin = (item, parallel) => {
       if (item.problem) {
-        snapStart(item);
-        safe(`${item.spec.id} onEnd`, () => item.onEnd?.("done"));
+        snapDone(item, () => void 0);
         return;
       }
       const speed = o.speed();
@@ -7193,20 +7236,20 @@ void main() {
       const { spec: base } = item;
       const spec = reduced ? withVariant(base, base.reduced) : withVariant(base, item.place && base.places?.[item.place.at]);
       if (speed === "instant" || !(speed > 0) || reduced && base.reduced === void 0) {
-        snapStart(item);
-        [...spec.sound ?? []].sort((a, b) => a.t - b.t).forEach((c) => {
-          cue(c.cue, item.spec.id);
+        snapDone(item, () => {
+          [...spec.sound ?? []].sort((a, b) => a.t - b.t).forEach((c) => {
+            cue(c.cue, item.spec.id);
+          });
+          reached(spec.id);
         });
-        reached(spec.id);
-        safe(`${item.spec.id} onEnd`, () => item.onEnd?.("done"));
         return;
       }
       const fail = (e) => {
         reached(spec.id);
-        snapStart(item);
-        drop(spec, "failed");
-        o.onProblem?.(e instanceof Error ? e.message : String(e));
-        safe(`${spec.id} onEnd`, () => item.onEnd?.("done"));
+        snapDone(item, () => {
+          drop(spec, "failed");
+          o.onProblem?.(e instanceof Error ? e.message : String(e));
+        });
       };
       const stage = o.stages[spec.stage ?? "default"] ?? (spec.swap && spec.stage === void 0 ? () => void 0 : void 0);
       if (stage === void 0) {
@@ -7271,7 +7314,7 @@ void main() {
         ready();
         return;
       }
-      drawingHead = item;
+      if (!parallel) drawingHead = item;
       drawing.set(item, undraw);
       void panWork(() => session.ensure(spec.pan), active.controller).then(() => {
         if (!drawing.has(item)) return;
@@ -7309,6 +7352,10 @@ void main() {
       skipping = true;
       snapping.push(waiting);
       try {
+        for (const item of [...holds.keys(), ...[...live].map((c) => c.item), ...waiting, ...kept2]) {
+          if (item.onSkip && snap(item)) markSkipped(item);
+        }
+        if (starting?.onSkip && snap(starting)) markSkipped(starting);
         endHolds(snap);
         for (const [, cancel] of drawingItems) cancel();
         closePan();
@@ -7339,8 +7386,9 @@ void main() {
       play(beat, opts) {
         const end = ender(opts);
         const commit2 = opts?.commit;
-        const spec = typeof beat === "string" && commit2 ? o.specs[beat] : lookup(beat, end);
-        if (spec === void 0 && !commit2) return;
+        const holdAfter = opts?.holdAfter;
+        const spec = typeof beat === "string" && (commit2 || holdAfter) ? o.specs[beat] : lookup(beat, end);
+        if (spec === void 0 && !commit2 && !holdAfter) return;
         const item = {
           spec: spec ?? { id: beat, steps: [] },
           onEnd: end,
@@ -7348,14 +7396,13 @@ void main() {
           commit: commit2,
           data: opts?.data,
           ...opts?.keepUntilReleased && { keep: true },
+          onSkip: opts?.onSkip,
+          holdAfter,
           ...!spec && { problem: `motion-frame: no spec named ${beat}` }
         };
-        if (opts?.parallel === true && !item.commit && (!o.pan || item.spec.pan === void 0)) {
-          if (skipping) {
-            drop(variant(item), "skipped");
-            snapStart(item);
-            safe(`${item.spec.id} onEnd`, () => end?.("skipped"));
-          } else {
+        if (opts?.parallel === true && !item.commit && (opts.parallelPan === true || !o.pan || item.spec.pan === void 0)) {
+          if (skipping) snapEnd(item);
+          else {
             begin(item, true);
             next();
           }
@@ -7364,6 +7411,16 @@ void main() {
           next();
         }
         emit();
+      },
+      batch(enqueue) {
+        batching += 1;
+        try {
+          enqueue();
+        } finally {
+          batching -= 1;
+          next();
+          emit();
+        }
       },
       playRun(beats, opts) {
         const end = ender(opts);
@@ -7376,7 +7433,14 @@ void main() {
         emit();
       },
       hurry(opts) {
-        skip((i) => i.spec.hurry !== "keep", opts);
+        const decisions = /* @__PURE__ */ new Map();
+        skip((item) => {
+          const decided = decisions.get(item);
+          if (decided !== void 0) return decided;
+          const snap = item.spec.hurry !== "keep";
+          if (item.onSkip) decisions.set(item, snap);
+          return snap;
+        }, opts);
       },
       gate,
       afterGate(f) {
@@ -7392,7 +7456,7 @@ void main() {
       held: () => holds.size > 0,
       release() {
         const size = holds.size;
-        endHolds((i) => i.spec.holdUntil === "press");
+        endHolds((i) => !i.holdAfter && i.spec.holdUntil === "press");
         if (size === holds.size) return;
         next();
         emit();
@@ -8338,7 +8402,7 @@ var MOTION = (() => {
       }
     };
     const reached = (id) => {
-      if (id !== "press") endHolds((item) => item.spec.holdUntil === id);
+      if (id !== "press") endHolds((item) => !item.holdAfter && item.spec.holdUntil === id);
     };
     let pan;
     let returning = false;
@@ -8368,6 +8432,7 @@ var MOTION = (() => {
     };
     const frame = o.frame ?? ((f) => requestAnimationFrame(f));
     let runs = 0;
+    let batching = 0;
     let skipping = false;
     let starting;
     let committing = false;
@@ -8380,6 +8445,7 @@ var MOTION = (() => {
       return { ...i.gate, beat: i.spec.id, leaving: c?.leaving ?? false, ...i.place && { place: i.place } };
     };
     const emit = () => {
+      if (batching > 0) return;
       subs.forEach((f) => {
         f();
       });
@@ -8434,9 +8500,44 @@ var MOTION = (() => {
       if (item.problem) o.onProblem?.(item.problem);
     };
     const snapEnd = (item) => {
+      markSkipped(item);
       drop(variant(item), "skipped");
       snapStart(item);
       safe(`${item.spec.id} onEnd`, () => item.onEnd?.("skipped"));
+    };
+    const markSkipped = (item) => {
+      const mark = item.onSkip;
+      delete item.onSkip;
+      if (mark) safe(`${item.spec.id} onSkip`, mark);
+    };
+    const prepareHold = (item, how) => {
+      const hold = item.holdAfter;
+      if (!hold || how === "skipped") return;
+      holds.set(item, void 0);
+      const release = () => {
+        if (!holds.delete(item)) return;
+        unkeep(item);
+        next();
+        emit();
+      };
+      return () => {
+        if (!holds.has(item)) return;
+        safe(`${item.spec.id} holdAfter`, () => {
+          try {
+            hold(release);
+          } catch (e) {
+            release();
+            throw e;
+          }
+        });
+      };
+    };
+    const snapDone = (item, after) => {
+      const notifyHold = prepareHold(item, "done");
+      snapStart(item);
+      after();
+      safe(`${item.spec.id} onEnd`, () => item.onEnd?.("done"));
+      notifyHold?.();
     };
     const waitForRects = (spec, stage, ready, fail) => {
       const zones = /* @__PURE__ */ new Set([...spec.whenReady ? requiredRects(spec) : [], ...spec.awaitRects ?? []]);
@@ -8470,6 +8571,7 @@ var MOTION = (() => {
     };
     const finish = (c, how, why) => {
       if (!live.delete(c)) return;
+      const notifyHold = prepareHold(c.item, how);
       c.drop?.(why ?? (how === "skipped" ? "skipped" : "cut"));
       if (cur === c) cur = null;
       c.waiting.clear();
@@ -8484,6 +8586,7 @@ var MOTION = (() => {
       });
       safe(`${c.run.timeline.id} end`, () => o.onBeatEnd?.(c.run));
       safe(`${c.run.timeline.id} onEnd`, () => c.item.onEnd?.(how));
+      notifyHold?.();
     };
     const start = (item, spec, stage, factor, parallel) => {
       const swap = item.commit && typeof document !== "undefined" ? spec.swap : void 0;
@@ -8622,16 +8725,18 @@ var MOTION = (() => {
         const endBeat = () => {
           if (!live.has(me)) return;
           reached(spec.id);
-          const delay = (spec.autoContinueMs ?? 0) * factor;
-          if (spec.holdUntil !== void 0 || delay > 0) {
-            const timer = delay > 0 ? setTimeout(() => {
-              if (!holds.has(item)) return;
-              holds.delete(item);
-              unkeep(item);
-              next();
-              emit();
-            }, delay) : void 0;
-            holds.set(item, timer);
+          const delay = item.holdAfter ? 0 : (spec.autoContinueMs ?? 0) * factor;
+          if (item.holdAfter || spec.holdUntil !== void 0 || delay > 0) {
+            if (!item.holdAfter) {
+              const timer = delay > 0 ? setTimeout(() => {
+                if (!holds.has(item)) return;
+                holds.delete(item);
+                unkeep(item);
+                next();
+                emit();
+              }, delay) : void 0;
+              holds.set(item, timer);
+            }
             if (item.keep) {
               kept.set(item, [...open]);
               open.clear();
@@ -8644,6 +8749,7 @@ var MOTION = (() => {
       };
       if (!redraw) {
         commit(item);
+        if (!live.has(me)) return;
         item.afterCommit?.(me);
         if (live.has(me)) schedule();
         return;
@@ -8658,6 +8764,7 @@ var MOTION = (() => {
       try {
         const before = swap && measureBoard(swap, swap.leave !== "none");
         commit(item);
+        if (!live.has(me)) return;
         item.afterCommit?.(me);
         if (!live.has(me)) return;
         const cancel = waitForRects(spec, stage, () => {
@@ -8673,7 +8780,7 @@ var MOTION = (() => {
       }
     };
     const next = () => {
-      while (cur === null && drawingHead === void 0 && !skipping && !starting && !committing && !returning) {
+      while (cur === null && drawingHead === void 0 && !skipping && !starting && !committing && !returning && batching === 0) {
         if (queue.length === 0 && live.size === 0 && drawing.size === 0 && holds.size === 0 && pan) {
           const { session, controller } = pan;
           if (controller.signal.aborted) closePan();
@@ -8688,7 +8795,8 @@ var MOTION = (() => {
             return;
           }
         }
-        const index = holds.size === 0 || queue[0]?.skipped ? 0 : queue.findIndex(({ spec }) => spec.id !== "press" && [...holds.keys()].some((i) => i.spec.holdUntil === spec.id));
+        if (!queue[0]?.skipped && [...holds.keys()].some((item2) => item2.holdAfter)) return;
+        const index = holds.size === 0 || queue[0]?.skipped ? 0 : queue.findIndex(({ spec }) => spec.id !== "press" && [...holds.keys()].some((i) => !i.holdAfter && i.spec.holdUntil === spec.id));
         const item = queue[index];
         if (item === void 0 || !item.skipped && item.spec.whenVisible === true && o.visible?.() === false) return;
         if (item.commit && queue.slice(0, index).some((i) => i.commit)) return;
@@ -8726,8 +8834,7 @@ var MOTION = (() => {
     };
     const begin = (item, parallel) => {
       if (item.problem) {
-        snapStart(item);
-        safe(`${item.spec.id} onEnd`, () => item.onEnd?.("done"));
+        snapDone(item, () => void 0);
         return;
       }
       const speed = o.speed();
@@ -8735,20 +8842,20 @@ var MOTION = (() => {
       const { spec: base } = item;
       const spec = reduced ? withVariant(base, base.reduced) : withVariant(base, item.place && base.places?.[item.place.at]);
       if (speed === "instant" || !(speed > 0) || reduced && base.reduced === void 0) {
-        snapStart(item);
-        [...spec.sound ?? []].sort((a, b) => a.t - b.t).forEach((c) => {
-          cue(c.cue, item.spec.id);
+        snapDone(item, () => {
+          [...spec.sound ?? []].sort((a, b) => a.t - b.t).forEach((c) => {
+            cue(c.cue, item.spec.id);
+          });
+          reached(spec.id);
         });
-        reached(spec.id);
-        safe(`${item.spec.id} onEnd`, () => item.onEnd?.("done"));
         return;
       }
       const fail = (e) => {
         reached(spec.id);
-        snapStart(item);
-        drop(spec, "failed");
-        o.onProblem?.(e instanceof Error ? e.message : String(e));
-        safe(`${spec.id} onEnd`, () => item.onEnd?.("done"));
+        snapDone(item, () => {
+          drop(spec, "failed");
+          o.onProblem?.(e instanceof Error ? e.message : String(e));
+        });
       };
       const stage = o.stages[spec.stage ?? "default"] ?? (spec.swap && spec.stage === void 0 ? () => void 0 : void 0);
       if (stage === void 0) {
@@ -8813,7 +8920,7 @@ var MOTION = (() => {
         ready();
         return;
       }
-      drawingHead = item;
+      if (!parallel) drawingHead = item;
       drawing.set(item, undraw);
       void panWork(() => session.ensure(spec.pan), active.controller).then(() => {
         if (!drawing.has(item)) return;
@@ -8851,6 +8958,10 @@ var MOTION = (() => {
       skipping = true;
       snapping.push(waiting);
       try {
+        for (const item of [...holds.keys(), ...[...live].map((c) => c.item), ...waiting, ...kept2]) {
+          if (item.onSkip && snap(item)) markSkipped(item);
+        }
+        if (starting?.onSkip && snap(starting)) markSkipped(starting);
         endHolds(snap);
         for (const [, cancel] of drawingItems) cancel();
         closePan();
@@ -8881,8 +8992,9 @@ var MOTION = (() => {
       play(beat, opts) {
         const end = ender(opts);
         const commit2 = opts?.commit;
-        const spec = typeof beat === "string" && commit2 ? o.specs[beat] : lookup(beat, end);
-        if (spec === void 0 && !commit2) return;
+        const holdAfter = opts?.holdAfter;
+        const spec = typeof beat === "string" && (commit2 || holdAfter) ? o.specs[beat] : lookup(beat, end);
+        if (spec === void 0 && !commit2 && !holdAfter) return;
         const item = {
           spec: spec ?? { id: beat, steps: [] },
           onEnd: end,
@@ -8890,14 +9002,13 @@ var MOTION = (() => {
           commit: commit2,
           data: opts?.data,
           ...opts?.keepUntilReleased && { keep: true },
+          onSkip: opts?.onSkip,
+          holdAfter,
           ...!spec && { problem: `motion-frame: no spec named ${beat}` }
         };
-        if (opts?.parallel === true && !item.commit && (!o.pan || item.spec.pan === void 0)) {
-          if (skipping) {
-            drop(variant(item), "skipped");
-            snapStart(item);
-            safe(`${item.spec.id} onEnd`, () => end?.("skipped"));
-          } else {
+        if (opts?.parallel === true && !item.commit && (opts.parallelPan === true || !o.pan || item.spec.pan === void 0)) {
+          if (skipping) snapEnd(item);
+          else {
             begin(item, true);
             next();
           }
@@ -8906,6 +9017,16 @@ var MOTION = (() => {
           next();
         }
         emit();
+      },
+      batch(enqueue) {
+        batching += 1;
+        try {
+          enqueue();
+        } finally {
+          batching -= 1;
+          next();
+          emit();
+        }
       },
       playRun(beats, opts) {
         const end = ender(opts);
@@ -8918,7 +9039,14 @@ var MOTION = (() => {
         emit();
       },
       hurry(opts) {
-        skip((i) => i.spec.hurry !== "keep", opts);
+        const decisions = /* @__PURE__ */ new Map();
+        skip((item) => {
+          const decided = decisions.get(item);
+          if (decided !== void 0) return decided;
+          const snap = item.spec.hurry !== "keep";
+          if (item.onSkip) decisions.set(item, snap);
+          return snap;
+        }, opts);
       },
       gate,
       afterGate(f) {
@@ -8934,7 +9062,7 @@ var MOTION = (() => {
       held: () => holds.size > 0,
       release() {
         const size = holds.size;
-        endHolds((i) => i.spec.holdUntil === "press");
+        endHolds((i) => !i.holdAfter && i.spec.holdUntil === "press");
         if (size === holds.size) return;
         next();
         emit();

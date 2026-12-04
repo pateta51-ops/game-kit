@@ -7,6 +7,7 @@ Components: [`motion-frame`](../../components/motion-frame/README.md) plays the 
 1. `createVerbs()`, `registerEffects(verbs, { resolve })` returns the layer; `createMotionPlayer({ specs, stages, verbs, speed, context: layer, onBeatEnd })`.
 2. `stageFromLayout` builds stages from the screen layout JSON; `validateSpecs` in the game's check.
 3. `speed` honours reduced motion (`withReducedMotion`) and automation (`withAutomationOff`). `paced-view` shows an answer's events one step at a time.
+   Use [event-storyboard](../../components/event-storyboard/README.md) to queue one motion beat per accepted event and reveal its projected board and log as it starts.
 4. Import `movements` from `effect-library` to get piece moves between two registries.
 5. `token-flights`: tokens (coins, damage, discs) that moved between two views fly there; a ledger draws each in one place at a time.
 7. A shine or flicker that repeats on a live element until the game stops it (outside a beat): `startSweep` and `startFlicker` in `effect-library`, each returns a stop function.

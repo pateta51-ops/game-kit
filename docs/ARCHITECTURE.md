@@ -83,6 +83,7 @@ graph LR
   effect_library["effect-library"] --> motion_frame["motion-frame"]
   effect_library["effect-library"] --> board_registry["board-registry"]
   engine_core["engine-core"]
+  event_storyboard["event-storyboard"] --> motion_frame["motion-frame"]
   game_log["game-log"] --> engine_core["engine-core"]
   game_store["game-store"] --> engine_core["engine-core"]
   game_store["game-store"] --> prompt_host["prompt-host"]
@@ -213,6 +214,7 @@ graph LR
 - `dice-tray`
 - `discard-row`
 - `e2e-helpers`
+- `event-storyboard`
 - `ghost-card`
 - `grid-map`
 - `growing-map`
