@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendLog, replayLog, logKeeper, blocks, groupBox, refFocus, refsOf, rowFocus, delta, exportText, num, previewAt, rewindLog, stepOf, plainLine, ref, text, wordingProblems, type LogEntry, type Narrator, type TypedEvent } from './index.ts';
+import { appendLog, replayLog, logKeeper, blocks, groupBox, cardNames, refFocus, refsOf, rowFocus, delta, exportText, num, previewAt, rewindLog, stepOf, plainLine, ref, text, wordingProblems, type LogEntry, type Narrator, type Part, type TypedEvent } from './index.ts';
 
 type Ev = (TypedEvent & { type: 'hurt'; who: string; n: number }) | (TypedEvent & { type: 'tick' }) | (TypedEvent & { type: 'boom' });
 const table: Narrator<Ev> = {
@@ -9,6 +9,19 @@ const table: Narrator<Ev> = {
 const evs: Ev[] = [{ seq: 1, type: 'tick' }, { seq: 2, type: 'hurt', who: 'a', n: 2 }, { seq: 3, type: 'hurt', who: 'a', n: 1 }, { seq: 4, type: 'boom' }];
 
 describe('game-log', () => {
+  it('K843 extracts named card refs in reading order, resolving only unlabelled cards', () => {
+    const parts: Part[] = [
+      ref('card', '1', 'Sample'), text(' and '),
+      { t: 'list', items: [[ref('space', 's')], [{ t: 'list', items: [[ref('card', '2'), ref('card', '3')]] }]] },
+    ];
+    expect(cardNames(parts)).toEqual([{ name: 'Sample', id: '1' }]);
+    const resolved: string[] = [];
+    expect(cardNames(parts, (id) => {
+      resolved.push(id);
+      return id === '2' ? 'Sample B' : undefined;
+    })).toEqual([{ name: 'Sample', id: '1' }, { name: 'Sample B', id: '2' }]);
+    expect(resolved).toEqual(['2', '3']);
+  });
   it('writes rows only for events in the table; silence is the default', () => {
     const log = appendLog([], evs, table, 7);
     expect(log.map((r) => [r.id, r.seq, r.step, r.kind])).toEqual([[0, 2, 7, 'mechanic'], [1, 3, 7, 'mechanic'], [2, 4, 7, 'problem']]);

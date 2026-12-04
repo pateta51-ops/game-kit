@@ -15784,6 +15784,22 @@ var K = (() => {
   var import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
   var CONTROL = "button, [role=button], label, [data-glossary-hold]";
   var HOLD_MS = 500;
+  function linkProps(open) {
+    const press = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      open(event.currentTarget);
+    };
+    return {
+      role: "link",
+      tabIndex: 0,
+      onClick: press,
+      onPointerDown: (event) => event.stopPropagation(),
+      onKeyDown: (event) => {
+        if (event.key === "Enter" || event.key === " ") press(event);
+      }
+    };
+  }
   function GlossaryLink({ id, children, onTerm = openEntry, mode = "auto" }) {
     const timer = (0, import_react9.useRef)(null);
     const held = (0, import_react9.useRef)(false);
@@ -15853,28 +15869,15 @@ var K = (() => {
         }
       );
     }
-    const press = (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      onTerm(id, event.currentTarget);
-    };
     return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
       "span",
       {
         ref: el,
         className: "kit-glo-link",
-        role: "link",
-        tabIndex: 0,
+        ...linkProps((el2) => onTerm(id, el2)),
         "data-glossary": id,
         "data-testid": "glossary-link",
         title: summary,
-        onClick: press,
-        onPointerDown: (event) => {
-          event.stopPropagation();
-        },
-        onKeyDown: (event) => {
-          if (event.key === "Enter" || event.key === " ") press(event);
-        },
         children
       }
     );

@@ -203,6 +203,68 @@ function within(testId: string, glossary: string): HTMLElement {
   return [...box.querySelectorAll<HTMLElement>('[data-glossary]')].find((l) => l.dataset['glossary'] === glossary)!;
 }
 
+const cards = [{ name: 'Sample', id: 'short' }, { name: 'Sample B', id: 'long' }];
+
+it('K843 links the longest card name first and opens the card at the pressed link', () => {
+  const onCard = vi.fn();
+  const table = vi.fn();
+  render(
+    <GlossaryProvider entries={E} onCard={onCard}>
+      <div onPointerDown={table} onClick={table} onKeyDown={table}><GlossaryText text="Sample B, Sample" cards={cards} /></div>
+    </GlossaryProvider>,
+  );
+  const links = screen.getAllByRole('link');
+  expect(links.map((link) => [link.textContent, link.dataset['cardLink'], link.tabIndex])).toEqual([
+    ['Sample B', 'long', 0], ['Sample', 'short', 0],
+  ]);
+  const [long, short] = links;
+  vi.spyOn(long!, 'getBoundingClientRect').mockReturnValue(new DOMRect(1, 2, 3, 4));
+  vi.spyOn(short!, 'getBoundingClientRect').mockReturnValue(new DOMRect(5, 6, 7, 8));
+  fireEvent.pointerDown(long!);
+  fireEvent.click(long!);
+  fireEvent.keyDown(short!, { key: 'Enter' });
+  fireEvent.keyDown(short!, { key: ' ' });
+  expect(table).not.toHaveBeenCalled();
+  const anchor = { left: 5, top: 6, right: 12, bottom: 14 };
+  expect(onCard.mock.calls.every((c) => c[2] instanceof HTMLElement && c[2].dataset['cardLink'] === c[0])).toBe(true);
+  expect(onCard.mock.calls.map((c): unknown[] => c.slice(0, 2))).toEqual([['long', { left: 1, top: 2, right: 4, bottom: 6 }], ['short', anchor], ['short', anchor]]);
+});
+
+it('K843 cards win inside glossary terms, while once, mode, onTerm and icons still apply to the rest of the line', () => {
+  const onCard = vi.fn();
+  const providerCard = vi.fn();
+  const onTerm = vi.fn();
+  const entries = [...E, { id: 'range', term: 'Sample B range', summary: 'A range.' }];
+  const { container } = render(
+    <GlossaryProvider entries={entries} onCard={providerCard} renderIcon={(code) => <i>{code}</i>}>
+      <GlossaryText text="stun Sample B range, Sample B, stunned {energy}" cards={cards} onCard={onCard} once mode="hold" onTerm={onTerm} />
+    </GlossaryProvider>,
+  );
+  expect(container.textContent).toBe('stun Sample B range, Sample B, stunned energy');
+  const cardLinks = screen.getAllByRole('link', { name: 'Sample B' });
+  expect(cardLinks).toHaveLength(2);
+  fireEvent.click(cardLinks[0]!);
+  expect(onCard).toHaveBeenCalledTimes(1);
+  expect(providerCard).not.toHaveBeenCalled();
+  const terms = screen.getAllByTestId('glossary-link');
+  expect(terms.map((link) => link.dataset['glossary'])).toEqual(['stun', 'energy']);
+  expect(terms[1]!.querySelector('i')).toHaveTextContent('energy');
+  fireEvent.contextMenu(terms[0]!);
+  expect(onTerm).toHaveBeenCalledWith('stun', terms[0]);
+});
+
+it('K843 renders a named card as plain text without an opener even when its name is a glossary term', () => {
+  const { container } = render(
+    <GlossaryProvider entries={E}><GlossaryText text="stun" cards={[{ name: 'stun', id: 'a' }]} /></GlossaryProvider>,
+  );
+  expect(container.innerHTML).toBe('stun');
+});
+
+it('K843 pins the existing markup when cards are omitted', () => {
+  const { container } = render(<GlossaryProvider entries={E}><GlossaryText text="A stun &amp; {energy}." /></GlossaryProvider>);
+  expect(container.innerHTML).toBe('A <span class="kit-glo-link" role="link" tabindex="0" data-glossary="stun" data-testid="glossary-link" title="Stops an enemy.">stun</span> &amp; <span class="kit-glo-link" role="link" tabindex="0" data-glossary="energy" data-testid="glossary-link" title="Fuel."><span class="kit-glo-icon">energy</span></span>.');
+});
+
 it('keeps all default links but links only the first word form with once', () => {
   render(
     <GlossaryProvider entries={E}>
@@ -262,4 +324,14 @@ it('K822 EntryBody and LookupHost once link each entry only at its first occurre
   expect(count()).toEqual(['stun', 'enemy', 'stun', 'enemy', 'stun', 'enemy']);
   // K824: with once the entry's own term is not linked in its own lookup.
   expect(count(true)).toEqual(['enemy']);
+});
+
+it('K843 links whole words only, never inside icon markup, and same-name cards in order', () => {
+  const twins = [{ name: 'Aid', id: 'a' }, { name: 'Guard', id: 'g1' }, { name: 'Guard', id: 'g2' }, { name: 'energy', id: 'e' }];
+  render(
+    <GlossaryProvider entries={E} onCard={() => {}}>
+      <GlossaryText text="Raid, Aid. Guard blocks Guard {energy} [[energy]]" cards={twins} />
+    </GlossaryProvider>,
+  );
+  expect([...document.querySelectorAll<HTMLElement>('[data-card-link]')].map((link) => [link.textContent, link.dataset['cardLink']])).toEqual([['Aid', 'a'], ['Guard', 'g1'], ['Guard', 'g2']]);
 });
