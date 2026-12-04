@@ -3,7 +3,8 @@
 // `--sources`, with its default `--source-id`); the outputs go to `<out>/<name>.<ext>`; the manifest maps name -> { source, sha256, bytes,
 // outSha256, id, width, height }. A picture of another format than `ext` is converted (the built-in codec: PNG only; else `sharp`).
 // Config: { index, root, stage, out, manifest, ext, sharp? } (paths relative to the config file; the index's files relative to `root`).
-// quality?: { min, max? } (or per face in faces: { <id>: { quality, maxFileBytes } }) encodes a converted picture at the highest quality up to max (100) that fits maxFileBytes, never below min; a face that does not fit at min fails the run.
+// maxPixels?: { width, height } fits oversize pictures before encoding. `quality` and `maxFileBytes` limit converted or resized pictures.
+// Any of those options can be overridden per face under faces.<id>.
 // The manifest also holds the source's pixel size (sourceWidth, sourceHeight) for art-check's enlarged rule.
 // Check afterwards: node tooling-scripts/art-check.ts --manifest <manifest> --sources <stage> --out <out> --ext <ext>.
 // Exit 0, 2 usage or a failed read.
