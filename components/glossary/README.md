@@ -1,6 +1,6 @@
 # glossary
 
-Links every glossary term and icon code in the game's texts to a lookup, and checks the glossary covers what the game shows. The game passes its entries as data and keeps its words, routes and look. Needs `phone-mode` (and so `state-machines`) and the packages `react` and `zustand`. `index.ts` draws nothing and loads in node; `ui.ts` holds the React parts.
+Links glossary terms and icon codes to a lookup, shows a searchable glossary page, and checks glossary coverage. The game passes its entries as data and keeps its words, routes and look. Needs `phone-mode` (and so `state-machines`) and the packages `react` and `zustand`. `index.ts` draws nothing and loads in node; `ui.ts` holds the React parts.
 
 ## Rules for agents
 
@@ -15,6 +15,10 @@ Links every glossary term and icon code in the game's texts to a lookup, and che
 6. Run `node kit/glossary/printed.ts --entries ... --source ...` in the check chain so summaries match the printed text.
 7. Set `--glo-*` variables for the look.
 8. To link card names (K843), pass the cards named in that line to `GlossaryText` and set `onCard(id, anchor, el)` on `GlossaryProvider` to open the game's card view.
+
+**Optional screen**
+
+9. For a full-page glossary (K845), put `GlossaryScreen` inside the provider and the game's screen frame. Pass the kinds in display order and, for a rules or lookup link, pass the entry id from the route as `initial`.
 
 **Optional (off by default):** to link only a term's first occurrence, pass `once` to one `GlossaryText`, or draw a block's lines with `GlossaryOnce lines`; for lines you match yourself, pass each line's `matchText` segments through `firstTermOccurrences(segments, seen)` and carry `seen` to the next line. The lookup's own text: `LookupHost once` (or `EntryBody once`) links each entry only at its first occurrence across the summary and body, and never links the entry's own term (icon links stay). `card-zoom` and `rules-screen` link every occurrence.
 
@@ -44,14 +48,18 @@ Printed words (`printed.ts`, node only, not in `index.ts`): `node kit/glossary/p
 - `<GlossaryText text onTerm? mode? once? cards? onCard?>`: `mode` default `auto`: a glossary link inside a control (closest `button`, `[role=button]`, `label` or `[data-glossary-hold]`) is `hold`, elsewhere `click`; force either. `click` opens on a press; `hold` opens on right-click or a long press (`HOLD_MS`), a tap presses the control. `<GlossaryLink id>`.
 - `cards?: readonly CardName[]` takes `{ name, id }` pairs. Every occurrence matches exactly as written. Whole words only, never inside icon markup; cards sharing a name are linked in the order given. At the same position the longest card name wins, and a card name inside a glossary term takes precedence. Click, Enter or Space calls `onCard(id, anchor, el)` with the id as given (opaque, e.g. a hidden face's ref), the link's viewport rectangle and the link element. A line's callback overrides the provider's. With neither callback the card name is plain text. A card link always opens on a press (no `hold` mode), so keep `cards` for text that is not inside a control.
 - With `once`, the first word form per entry links and subsequent forms render as plain text. Icon links stay active.
-- `<GlossaryOnce lines renderLine? skip? onTerm? mode?>` (`skip`: entry ids never linked) links first occurrences across the ordered array of texts. Each line renders in a `div` by default. Use `renderLine(content, index)` to wrap each line in document order. Computing the matches from the full array keeps links stable when a line renders independently.
+- `<GlossaryOnce lines renderLine? skip? onTerm? mode? cards? onCard?>` (`skip`: entry ids never linked) links first occurrences across the ordered array of texts. Card names use the same matching and callbacks as `GlossaryText`. Each line renders in a `div` by default. Use `renderLine(content, index)` to wrap each line in document order. Computing the matches from the full array keeps links stable when a line renders independently.
 - `<LookupHost once? closeOn? phone? words? kindTitle? ruleHref? glossaryHref? slideMs? hideRules? frame? prefer? avoid?>`: mounted once inside the provider. A popover beside the link (`besideAnchor`), or phone-mode's `Sheet` when `phone` (default: phone-mode's layout). `prefer` orders the placement sides, and `avoid` returns rectangles to keep clear of, such as a panel. Links inside follow, Back returns, Escape, Close or a press outside close. `hideRules` leaves rule ids out of the DOM (also on `EntryBody`). `frame` is a component `({icon, name, children})` that replaces the popover's head and wraps its body and buttons (desktop popover only; `icon` is the entry's `icon` through `renderIcon`). `closeOn`: the lookup also closes when this value changes (the game passes its route or path) and on `popstate` / `hashchange` (no router dependency). Store: `useLookup` (also exported from `ui.ts`), `openEntry`.
+- `<GlossaryScreen kinds initial? className? speed? once? cards? onCard? words?>` reads the provider's index and icon renderer. Pass ordered `kinds` as `{ id, title }[]`. Unlisted named kinds follow in entry order under their ids. Entries without a kind appear last under Other. Search matches every query word as a case-insensitive substring across the term, aliases (including `searchAliases`), summary and body. One entry opens in place through `EntryBody` with rule ids hidden. Following a term clears the search. Back or Escape anywhere in the screen restores the previous entry, search and toggle focus. With no history, Escape inside the open row closes it, and Escape in the search field uses the browser's default behavior (which may clear the search). A valid `initial` opens and focuses the entry on mount or when the id changes. The screen scrolls the focused toggle to the top of the view where possible so as much of the definition as fits is visible. A game can supply it from an AppFrame route's `parts[0]` and use the same URL in `LookupHost glossaryHref`. `speed={0}` (default) scrolls without motion; positive values opt into smooth scrolling when reduced motion is off. `words` overrides `search`, `hint`, `other`, `none`, `count(shown, total)` and `back`.
+- `EntryBody` accepts `cards` and `onCard` as in `GlossaryText`. `GlossaryScreen` passes them to it, including with `once`. With no callback on the screen or provider, the card names remain plain text.
 
 ## Look
 
 `glossary.css` (loaded by `GlossaryText.tsx`) sets neutral values at zero specificity: with the value type each takes: `--glo-link` (colour), `--glo-link-line` (`text-decoration` shorthand), `--glo-focus` (colour), `--glo-icon-size` (length), `--glo-z` (number), `--glo-scrim` (colour), `--glo-pop-width` (length), `--glo-pop-pad` (length, one to four), `--glo-pop-bg` (colour), `--glo-pop-text` (colour), `--glo-pop-border` (`border` shorthand), `--glo-pop-radius` (length), `--glo-pop-shadow` (`box-shadow` shorthand), `--glo-font` (`font` shorthand), `--glo-kind` (colour), `--glo-kind-font` (`font` shorthand), `--glo-kind-opacity` (number), `--glo-head-font` (`font` shorthand), `--glo-meta-opacity` (number), `--glo-btn-h` (length), `--glo-btn-border` (`border` shorthand), `--glo-btn-radius` (length), `--glo-btn-bg` (colour), `--glo-btn-text` (colour), `--glo-btn-primary-bg` (colour), `--glo-btn-primary-text` (colour). The sheet takes phone-mode's `--pm-*`. Classes: `kit-glo-link`, `-link--hold`, `-icon`, `-scrim`, `-pop`, `-sheet`, `-head`, `-kind`, `-term`, `-body`, `-summary`, `-para`, `-rules`, `-rule`, `-see`, `-foot`, `-btn`, `-btn--primary`.
 
-Tests: `glossary.test.ts`, `printed.test.ts` (node), `ui.test.tsx` (jsdom).
+The screen supplies no page styles. Style `kit-glo-screen` (plus `className`) and the `kit-glo-screen-` parts `search`, `group`, `list`, `entry`, `toggle`, `icon`, `body` and `back`. Use the glossary link variables for the entry text. The game supplies the page heading and navigation, for example with `ScreenFrame`. See the [demo](../../gallery/glossary.html) through Vite.
+
+Tests: `glossary.test.ts`, `printed.test.ts` (node), `ui.test.tsx`, `GlossaryScreen.test.tsx` (jsdom), `GlossaryScreen.e2e.test.ts` (Chromium).
 
 ## Use it in 10 lines
 
@@ -60,4 +68,17 @@ import { buildIndex, matchText } from '../kit/glossary/index'
 
 const index = buildIndex([{ id: 'g1', term: 'Shield', summary: 'Blocks one hit.' }])
 console.log(matchText(index, 'Gain a Shield.')) // text segments, the term linked to its entry
+```
+
+```tsx
+import { GlossaryProvider, GlossaryScreen } from '../kit/glossary/ui'
+
+const entries = [{ id: 'marker', term: 'Marker', kind: 'piece', summary: 'A wooden counter.' }]
+const kinds = [{ id: 'piece', title: 'Pieces' }]
+export const GlossaryPage = ({ initial }: { initial?: string }) => (
+  <GlossaryProvider entries={entries}>
+    <h1>Glossary</h1>
+    <GlossaryScreen kinds={kinds} initial={initial} />
+  </GlossaryProvider>
+)
 ```

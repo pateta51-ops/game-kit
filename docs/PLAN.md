@@ -442,6 +442,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K842 | The side riffle paints whole cards by their height at the released inner edge on every frame, breaking ties by final pile index for both supplied and default cuts. | S |  | done |
 | K843 | Glossary text can link card names to the game's card view. A log line can supply its named cards from its reference parts. | S |  | done |
 | K844 | Board viewport takes an optional angle in `focus(rect, { rotate })` so sideways print reads upright. Click areas and highlights turn with the board, and tracked prompts follow their measured targets. `fit()` and a focus without an angle return upright. | M |  | done |
+| K845 | `GlossaryScreen` groups entries by kind, searches terms, aliases and definitions, and opens entries in place with deep links, keyboard navigation and card links. | M |  | done |
 | K846 | `layout-editor` supports optional zone pictures with opacity and fit. They move and resize with the zone, travel in the layout JSON, and support undo, redo and Reset. | S |  | done |
 
 ## Asked for by the owner
@@ -616,7 +617,6 @@ A candidate is a part some game wants and nobody builds yet. A second game that 
 | K794 | `scan-ingest`: printed_edge thick pieces lose their cast shadow and keep their size; a mark on the backing touching a piece is not cut with it. | S | Unstoppable (28 Nov 2026) | done |
 | K806 | `sound-player` music table: a minimum hold per state (a state sounds at least its own time before the next state may fade in), with states that leave at once (results, a storm, a stinger), instead of the one global `holdMs`. | S | Dieson Crusoe | done |
 | K827 | `cheat-options`: a `CheatDef` may name a game action (built by the game from the choice) that the store plays as a recorded debug step, instead of path `edits`, so a cheat that moves pieces between finite stocks keeps every piece in one place; `cheatFields`, `cheatsFrom`, `cheatProblem` and the cheated mark unchanged. | S | Civolution | candidate |
-| K845 | `glossary`: a full-page glossary screen on the glossary part: entries grouped by kind, search, entries opening in place, linked terms; ported from two games' screens. | M | STCC, Rome, SETI | candidate |
 
 ## Harvest from the existing games (owner, 15 Nov 2026)
 

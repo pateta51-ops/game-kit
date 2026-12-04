@@ -1343,13 +1343,16 @@
   },
   "glossary": {
     "mechanics": "none: shows or checks text on screen",
-    "use": "Linking glossary terms and icon codes in any shown text to a lookup, with a coverage check. Link card names in a log line to the game's card view.",
+    "use": "Linking glossary terms and icon codes to a lookup, with a coverage check. Browse and search a full glossary page grouped by kind. Link card names to the game's card view.",
     "not": "Writing glossary text; the game owns it.",
     "title": "Glossary links in game text",
     "tags": [
       "card name link in log opens card zoom",
       "log card reference link",
       "click card name open card view",
+      "glossary screen full page",
+      "glossary page grouped by kind",
+      "search glossary terms page",
       "glossary first occurrence",
       "link term only once",
       "repeated glossary term plain",
