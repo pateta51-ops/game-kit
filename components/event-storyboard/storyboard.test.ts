@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMotionPlayer, createVerbs, skipOnInput, type PlayOptions, type Speed } from '../motion-frame/index.ts';
+import { createMotionPlayer, createVerbs, skipOnInput, type PlayerOptions, type PlayOptions, type Speed } from '../motion-frame/index.ts';
 import { createStoryboard, type StoryboardEvent, type StoryboardOptions } from './index.ts';
 
 const events = ['move', 'note', 'score'];
 const fixture = (
   speed: Speed | (() => Speed) = 1, read?: string, onStart?: (event: StoryboardEvent<string>) => void,
-  overrides?: Partial<StoryboardOptions<string, string>>,
+  overrides?: Partial<StoryboardOptions<string, string>>, pan?: PlayerOptions['pan'],
 ) => {
   const trace: string[] = [];
   const problems: string[] = [];
@@ -13,7 +13,7 @@ const fixture = (
   const verbs = createVerbs();
   const player = createMotionPlayer({
     specs: {}, stages: { default: () => [0, 0, 10, 10] }, verbs, speed: getSpeed, context: undefined,
-    visible: () => false,
+    visible: () => false, ...(pan && { pan }),
     onBeatStart: ({ timeline, data }) => {
       const entry = data as StoryboardEvent<string> | undefined;
       if (!entry?.isCurrent()) return;
@@ -183,15 +183,45 @@ const timed = (id: string, maxMs = 25) => ({
 });
 
 describe('storyboard review regressions', () => {
-  it('releases the kept beat’s hold after later commits snap', () => {
-    const { story, player, show, logTo } = fixture(1, undefined, undefined, {
+  it('invalidates a kept beat’s pending game commits when later commits snap', () => {
+    const gameCommit = vi.fn();
+    const { story, player, show, logTo } = fixture(1, undefined, (entry) => {
+      if (entry.event === 'move') setTimeout(() => entry.commit(gameCommit), 15);
+    }, {
       beatOf: (event) => event === 'note' ? null : { ...timed(event), hurry: event === 'move' ? 'keep' : 'snap' },
     });
     story.answer({ events, after: 'after', logFrom: 60 });
+    vi.advanceTimersByTime(5);
     player.hurry();
     expect(logTo.mock.calls.flat()).toEqual([60, 61, 62]);
     expect(show).toHaveBeenLastCalledWith('after');
     vi.advanceTimersByTime(70);
+    expect(gameCommit).not.toHaveBeenCalled();
+    expect([player.pending(), player.held()]).toEqual([0, false]);
+  });
+
+  it('keeps side visuals running without publishing contacts after settlement', () => {
+    const contacts = vi.fn();
+    const { story, player, show, logTo, verbs } = fixture(1, undefined, undefined, {
+      beatOf: (event) => event === 'note' ? null : {
+        spec: { ...timed('anchor', 20), hurry: 'keep' },
+        beside: [{ id: 'side', maxMs: 60, steps: [15, 45].map(t => ({ t, dur: 1, actor: 'slot', do: 'contact' })) }],
+      },
+    });
+    verbs.register('contact', ({ step }, run) => {
+      contacts(step.t);
+      const entry = run.data as StoryboardEvent<string>;
+      if (entry.isCurrent()) show(`contact ${step.t}`);
+      return undefined;
+    });
+    story.answer({ events: ['move', 'note'], after: 'after', logFrom: 200 });
+    vi.advanceTimersByTime(5);
+    player.hurry();
+    expect(logTo.mock.calls.flat()).toEqual([200, 201]);
+    expect(show).toHaveBeenLastCalledWith('after');
+    vi.advanceTimersByTime(55);
+    expect(contacts.mock.calls.flat()).toEqual([15, 45]);
+    expect(show.mock.calls.flat()).toEqual(['0', '1', 'after']);
     expect([player.pending(), player.held()]).toEqual([0, false]);
   });
 
@@ -202,6 +232,19 @@ describe('storyboard review regressions', () => {
     vi.runAllTimers();
     expect(logTo.mock.calls.flat()).toEqual([80, 81, 90]);
     expect(show.mock.calls.flat()).toEqual(['0', '1', 'old', '0', 'new']);
+  });
+
+  it.each([1, 0])('publishes the reset view and full log before a reentrant answer at speed %s', (speed) => {
+    const { story, show, trace, logTo } = fixture(speed);
+    show.mockImplementationOnce((view) => {
+      trace.push(`view ${view}`);
+      story.answer({ events: ['move', 'note'], after: 'new', logFrom: 260 });
+    });
+    story.reset('restored');
+    vi.runAllTimers();
+    expect(logTo.mock.calls.flat()).toEqual([Infinity, 260, 261]);
+    expect(trace.slice(0, 2)).toEqual(['view restored', 'log Infinity']);
+    expect(show).toHaveBeenLastCalledWith('new');
   });
 
   it('skips the entire answer when the first show skips', () => {
@@ -254,19 +297,21 @@ describe('storyboard review regressions', () => {
     landed();
   });
 
-  it('plays beside beats with shared data and waits for their contact commits', () => {
+  it('plays panned beside beats with shared data and waits for their contact commits', async () => {
     const entries: StoryboardEvent<string>[] = [];
+    const ensure = vi.fn(() => Promise.resolve());
     const { story, logTo, trace, verbs } = fixture(1, undefined, (entry) => entries.push(entry), {
       beatOf: (event) => event === 'note' ? null : {
         spec: {
           id: 'contacts', maxMs: 25, steps: [
             { t: 5, dur: 1, actor: 'slot', do: 'contact' },
-            { t: 15, dur: 1, actor: 'slot', do: 'contact' },
           ],
         },
-        beside: [timed('visual', 60)],
+        beside: [{ id: 'visual', maxMs: 60, pan: 'destination', steps: [
+          { t: 15, dur: 1, actor: 'slot', do: 'contact' },
+        ] }],
       },
-    });
+    }, () => ({ ensure, back: () => Promise.resolve() }));
     const once = () => trace.push('once');
     verbs.register('contact', ({ step }, run) => {
       const entry = run.data as StoryboardEvent<string>;
@@ -275,12 +320,14 @@ describe('storyboard review regressions', () => {
       return undefined;
     });
     story.answer({ events: ['move', 'note'], after: 'after' });
+    expect(ensure).toHaveBeenCalledExactlyOnceWith('destination');
+    await vi.advanceTimersByTimeAsync(0);
     expect(trace.filter((line) => line.startsWith('start'))).toEqual(['start move (contacts)', 'start move (visual)']);
     expect(entries[0]).toBe(entries[1]);
     vi.advanceTimersByTime(40);
     expect(trace.filter((line) => /^(once|contact)/.test(line))).toEqual(['once', 'contact 5', 'contact 15']);
     expect(logTo.mock.calls.flat()).toEqual([0]);
-    vi.advanceTimersByTime(25);
+    await vi.advanceTimersByTimeAsync(25);
     expect(logTo.mock.calls.flat()).toEqual([0, 1]);
     entries[0]?.commit(() => trace.push('late'));
     expect(trace).not.toContain('late');
@@ -312,6 +359,34 @@ describe('storyboard review regressions', () => {
     vi.advanceTimersByTime(20);
     expect(logTo.mock.calls.flat()).toEqual([0, 1]);
     expect(readMs).toHaveBeenCalledWith(0.5);
+  });
+
+  it('leaves no reading hold when readMs resets the storyboard', () => {
+    const f = fixture(1, 'Read this', undefined, {
+      readMs: (): number => { f.story.reset('restored'); return 0; },
+    });
+    f.story.answer({ events: ['note', 'move'], after: 'obsolete', logFrom: 220 });
+    vi.advanceTimersByTime(5);
+    f.story.answer({ events: ['move', 'score'], after: 'fresh', logFrom: 230 });
+    vi.advanceTimersByTime(995);
+    expect([f.player.pending(), f.player.held()]).toEqual([0, false]);
+    expect(f.logTo.mock.calls.flat()).toEqual([220, Infinity, 230, 231]);
+    expect(f.show).toHaveBeenLastCalledWith('fresh');
+  });
+
+  it('reports a throwing readMs and uses the default reading slot', () => {
+    const { story, player, problems, logTo, show } = fixture(0.5, 'Read this', undefined, {
+      readMs: () => { throw new Error('reading time failed'); },
+    });
+    story.answer({ events: ['note', 'move'], after: 'after', logFrom: 240 });
+    vi.advanceTimersByTime(740);
+    expect(problems).toEqual(['storyboard-read commit: reading time failed']);
+    expect(player.held()).toBe(true);
+    expect(logTo.mock.calls.flat()).toEqual([240]);
+    vi.advanceTimersByTime(60);
+    expect(logTo.mock.calls.flat()).toEqual([240, 241]);
+    expect(show).toHaveBeenLastCalledWith('after');
+    expect([player.pending(), player.held()]).toEqual([0, false]);
   });
 
   it.each(['skip', 'hurry', 'reset'] as const)('invalidates delayed work from live and queued events on %s', (mode) => {
