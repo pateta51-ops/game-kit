@@ -2,11 +2,14 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } fro
 import type { CSSProperties, ReactNode, Ref } from "react";
 import { clampView, fitRect, tweenView, zoomAbout } from "./index.ts";
 import type { Point, Rect, View, ViewLimits } from "./index.ts";
+import { fitScale } from "./rotation.ts";
+
+type FocusOptions = { rotate?: number };
 
 export interface BoardViewportHandle {
   readonly view: View;
   fit(): void;
-  focus(rect: Rect): Promise<void>;
+  focus(rect: Rect, opts?: FocusOptions): Promise<void>;
   hold(opts?: { keepOnInput?: boolean }): () => void;
 }
 
@@ -41,7 +44,7 @@ export function BoardViewport({
   const viewport = useRef<HTMLDivElement>(null);
   const current = useRef(initialView);
   const [view, setView] = useState(initialView);
-  const camera = useRef<{ fit(): void; focus(rect: Rect): Promise<void>; refit(): void; stop(): void }>(null);
+  const camera = useRef<{ fit(): void; focus(rect: Rect, opts?: FocusOptions): Promise<void>; refit(): void; stop(): void }>(null);
   const holds = useRef(new Map<object, boolean>());
   const pending = useRef<{ run(): Promise<void>; end(): void } | null>(null);
   const defer = (run: () => Promise<void>) => {
@@ -67,10 +70,10 @@ export function BoardViewport({
         if (!holds.current.size) return camera.current?.fit();
         void defer(() => { camera.current?.fit(); return Promise.resolve(); });
       },
-      focus: (rect) =>
+      focus: (rect, opts) =>
         holds.current.size
-          ? defer(() => camera.current?.focus(rect) ?? Promise.resolve())
-          : camera.current?.focus(rect) ?? Promise.resolve(),
+          ? defer(() => camera.current?.focus(rect, opts) ?? Promise.resolve())
+          : camera.current?.focus(rect, opts) ?? Promise.resolve(),
       hold: (opts) => {
         const token = {};
         holds.current.set(token, opts?.keepOnInput === true);
@@ -97,11 +100,11 @@ export function BoardViewport({
     const el = viewport.current!;
     const win = el.ownerDocument.defaultView!;
     const bounds: Rect = [x, y, width, height];
-    const limits = (): ViewLimits | undefined => {
+    const limits = (rotate = current.current.rotate ?? 0): ViewLimits | undefined => {
       const w = el.clientWidth;
       const h = el.clientHeight;
       if (!w || !h) return;
-      const fitted = Math.min(w / width, h / height);
+      const fitted = fitScale(bounds, [w, h], rotate);
       const min = minScale ?? fitted;
       return {
         size: [w, h],
@@ -112,6 +115,7 @@ export function BoardViewport({
     };
     let frame = 0;
     let target: Rect = bounds;
+    let targetRotation = 0;
     let settle: (() => void) | undefined;
     const stop = () => {
       win.cancelAnimationFrame(frame);
@@ -125,17 +129,19 @@ export function BoardViewport({
     };
     const fit = () => {
       stop();
-      const range = limits();
+      const range = limits(0);
       target = bounds;
+      targetRotation = 0;
       if (range) show(fitRect(bounds, range));
     };
-    const focus = (rect: Rect): Promise<void> => {
+    const focus = (rect: Rect, { rotate = 0 }: FocusOptions = {}): Promise<void> => {
       stop();
       target = rect;
-      const range = limits();
+      targetRotation = rotate;
+      const range = limits(rotate);
       if (!range) return Promise.resolve();
       const from = current.current;
-      const to = fitRect(rect, range);
+      const to = fitRect(rect, range, rotate);
       const speed = win.matchMedia?.("(prefers-reduced-motion: reduce)").matches
         ? 0
         : motionSpeed.current;
@@ -143,10 +149,12 @@ export function BoardViewport({
         show(to);
         return Promise.resolve();
       }
+      const center: Point = [rect[0] + rect[2] / 2, rect[1] + rect[3] / 2];
       const start = win.performance.now();
       function step(now: number) {
-        const next = tweenView(from, to, now - start, speed);
-        show(clampView(next, range!));
+        const next = tweenView(from, to, now - start, speed, center);
+        const frameRange = (next.rotate ?? 0) === rotate ? range : limits(next.rotate ?? 0);
+        show(clampView(next, frameRange ?? range!));
         if (next !== to) frame = win.requestAnimationFrame(step);
         else stop();
       }
@@ -157,8 +165,8 @@ export function BoardViewport({
     };
     const refit = () => {
       stop();
-      const range = limits();
-      if (range) show(fitRect(target, range));
+      const range = limits(targetRotation);
+      if (range) show(fitRect(target, range, targetRotation));
     };
     const player = () => {
       for (const keepOnInput of holds.current.values()) if (keepOnInput) return;
@@ -266,6 +274,7 @@ export function BoardViewport({
         show(
           clampView(
             {
+              ...view,
               x: center[0] - (center[0] - view.x) * ratio + (bx - ax) / 2,
               y: center[1] - (center[1] - view.y) * ratio + (by - ay) / 2,
               scale,
@@ -356,7 +365,7 @@ export function BoardViewport({
           left: 0,
           width: "max-content",
           transformOrigin: "0 0",
-          transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
+          transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})${view.rotate ? ` rotate(${view.rotate % 360}deg)` : ""}`,
         }}
       >
         {children}
