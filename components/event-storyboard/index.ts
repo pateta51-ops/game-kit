@@ -2,13 +2,13 @@ import type { MotionPlayer, MotionSpec, Speed } from '../motion-frame/index.ts';
 
 export interface StoryboardOptions<E, V> {
   player: MotionPlayer;
-  beatOf(event: E, i: number): MotionSpec | null;
-  viewAt(i: number): V;
-  show(view: V): void;
-  logTo(i: number): void;
-  read?(event: E): string | null;
-  showRead?(message: string | null): void;
-  speed?(): Speed;
+  beatOf: (event: E, i: number) => MotionSpec | null;
+  viewAt: (i: number) => V;
+  show: (view: V) => void;
+  logTo: (i: number) => void;
+  read?: (event: E) => string | null;
+  showRead?: (message: string | null) => void;
+  speed?: () => Speed;
 }
 
 export interface StoryboardEvent<E> {
@@ -36,6 +36,10 @@ type Reading = { pressed: boolean; holding: boolean };
 
 export function createStoryboard<E, V>(options: StoryboardOptions<E, V>) {
   const { player, beatOf, viewAt, show, logTo, read, showRead } = options;
+  const isOff = () => {
+    const speed = options.speed?.() ?? 1;
+    return speed === 'instant' || !(speed > 0);
+  };
   let generation = 0;
   let active: StoryboardEvent<E> | undefined;
   let reading: Reading | undefined;
@@ -116,10 +120,7 @@ export function createStoryboard<E, V>(options: StoryboardOptions<E, V>) {
         if (messageState && isCurrent()) {
           const readingBeat: MotionSpec = {
             ...controls, id: 'storyboard-read', holdUntil: 'press',
-            get autoContinueMs() {
-              const speed = options.speed?.() ?? 1;
-              return speed !== 'instant' && speed > 0 ? 1500 : 0;
-            },
+            get autoContinueMs() { return isOff() ? 0 : 1500; },
           };
           player.play(readingBeat, {
             commit: () => { if (isCurrent()) active = undefined; },
@@ -140,6 +141,7 @@ export function createStoryboard<E, V>(options: StoryboardOptions<E, V>) {
           if (isCurrent()) show(after);
         },
       });
+      if (isCurrent() && isOff() && player.pending() > 0) player.skipAll();
     },
 
     wait() {

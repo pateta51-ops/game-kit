@@ -1,4 +1,8 @@
 [
+  { "q": "event storyboard", "first": "event-storyboard" },
+  { "q": "play next animation when previous finishes", "first": "event-storyboard" },
+  { "q": "show the board as it stood at each event", "first": "event-storyboard" },
+  { "q": "log line released at beat start", "first": "event-storyboard" },
   { "q": "reading hash", "first": "card-harness" },
   { "q": "recorded reading stale record", "first": "card-harness" },
   { "q": "review certifies changed record", "first": "card-harness" },
