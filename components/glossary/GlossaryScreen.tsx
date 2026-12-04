@@ -42,7 +42,7 @@ function EntryList({ kinds, initial, className, speed = 0, once, cards, onCard, 
     if (!el) return;
     const smooth = speed > 0 && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     el.focus({ preventScroll: true });
-    el.scrollIntoView?.({ block: 'nearest', behavior: smooth ? 'smooth' : 'instant' });
+    el.scrollIntoView?.({ block: 'start', behavior: smooth ? 'smooth' : 'instant' });
   }, [visit.id, speed]);
 
   const terms = visit.query.toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -59,6 +59,11 @@ function EntryList({ kinds, initial, className, speed = 0, once, cards, onCard, 
     group.entries.push(entry);
     groups.set(entry.kind, group);
     shown += 1;
+  }
+  const otherGroup = groups.get(undefined);
+  if (otherGroup) {
+    groups.delete(undefined);
+    groups.set(undefined, otherGroup);
   }
   const toggle = (id: string): void => {
     setPage({ visit: { id: visit.id === id ? undefined : id, query: visit.query }, trail: [] });
@@ -78,7 +83,12 @@ function EntryList({ kinds, initial, className, speed = 0, once, cards, onCard, 
   };
 
   return (
-    <div className={className ? `kit-glo-screen ${className}` : 'kit-glo-screen'}>
+    <div className={className ? `kit-glo-screen ${className}` : 'kit-glo-screen'} onKeyDown={(event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (trail.length === 0 && !active.current?.parentElement?.contains(event.target as Node)) return;
+      event.preventDefault();
+      goBack();
+    }}>
       <div className="kit-glo-screen-search">
         <label htmlFor={`${uid}-search`}>{search}</label>
         <input
@@ -100,12 +110,7 @@ function EntryList({ kinds, initial, className, speed = 0, once, cards, onCard, 
               const expanded = visit.id === id;
               const bodyId = `${uid}-entry-${id}`;
               return (
-                <li key={id} className="kit-glo-screen-entry" onKeyDown={(event) => {
-                  if (expanded && event.key === 'Escape' && !event.defaultPrevented) {
-                    event.preventDefault();
-                    goBack();
-                  }
-                }}>
+                <li key={id} className="kit-glo-screen-entry">
                   <button
                     ref={expanded ? active : undefined}
                     type="button"

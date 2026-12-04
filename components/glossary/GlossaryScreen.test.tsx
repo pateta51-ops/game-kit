@@ -27,6 +27,19 @@ it('K845 groups entries by the supplied kind order and keeps entry order within 
   expect(toggle('Tray')).toHaveAttribute('aria-expanded', 'false');
 });
 
+it('K845 puts Other after unlisted named kinds', () => {
+  render(
+    <GlossaryProvider entries={[
+      ...entries,
+      { id: 'phase', term: 'Phase', kind: 'phase', summary: '' },
+      { id: 'token', term: 'Token', kind: 'icon', summary: '' },
+    ]}>
+      <GlossaryScreen kinds={kinds} />
+    </GlossaryProvider>,
+  );
+  expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Places', 'Pieces', 'phase', 'icon', 'Other']);
+});
+
 it('K845 search narrows by term, aliases and definition words, reports no results, and clears', () => {
   render(page());
   const search = screen.getByRole('searchbox', { name: 'Search the glossary' });
@@ -83,6 +96,20 @@ it('K845 puts focus on the destination of a keyboard link and restores focus on 
   fireEvent.keyDown(toggle('Reserve'), { key: 'Escape' });
   expect(toggle('Reserve')).toHaveFocus();
   expect(toggle('Reserve')).toHaveAttribute('aria-expanded', 'false');
+});
+
+it.each(['Tray', 'search'])('K845 goes back on Escape from %s', (target) => {
+  render(page());
+  const search = screen.getByRole('searchbox');
+  fireEvent.change(search, { target: { value: 'Supply' } });
+  fireEvent.click(toggle('Reserve'));
+  fireEvent.click(screen.getByRole('link', { name: 'Marker' }));
+  const control = target === 'search' ? search : toggle(target);
+  control.focus();
+  fireEvent.keyDown(control, { key: 'Escape' });
+  expect(search).toHaveValue('Supply');
+  expect(toggle('Reserve')).toHaveAttribute('aria-expanded', 'true');
+  expect(toggle('Reserve')).toHaveFocus();
 });
 
 it('K845 sends card links to the card opener and keeps glossary links with once enabled', () => {
