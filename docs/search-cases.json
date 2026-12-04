@@ -935,5 +935,11 @@
   { "q": "typed step union in may then", "first": "card-language" },
   { "q": "layout editor picture per zone", "first": "layout-editor" },
   { "q": "zone backdrop image", "first": "layout-editor" },
-  { "q": "wireframe component art in a zone", "first": "layout-editor" }
+  { "q": "wireframe component art in a zone", "first": "layout-editor" },
+  { "q": "rotate board view read upright", "first": "board-viewport" },
+  { "q": "board view rotates", "first": "board-viewport" },
+  { "q": "turn board so text is upright", "first": "board-viewport" },
+  { "q": "card name link in log opens card zoom", "first": "glossary" },
+  { "q": "log card reference link", "first": "glossary" },
+  { "q": "click card name open card view", "first": "glossary" }
 ]

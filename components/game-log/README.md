@@ -15,6 +15,7 @@ The game's log, derived from engine events by one table. Cards and rules write n
 6. Run `wordingProblems(row)` over what the table writes in a test; export a golden with `exportText`.
 7. Draw the log yourself: refs (card, space, piece) are resolved by the client.
 8. Save actions, not log rows; rebuild with `replayLog`/`logKeeper` on load (K742).
+9. When linking a line's card names (K843), pass `cardNames(row.parts, resolve)` to the glossary's `cards` prop. Use the same names when drawing the line.
 
 **Common mistakes:**
 - Expecting a catch-all: unlisted events are silent.
@@ -24,6 +25,7 @@ The game's log, derived from engine events by one table. Cards and rules write n
 - `Narrator<E>`: event type to `Narrated` (one, several, or null). Silence is the default: no catch-all, and wrapper copies (when/after/would) of one occurrence are left out. A narration is pure, never pushes, throws or assumes an entity still exists; one that throws becomes a `problem` row.
 - `appendLog(log, events, table, step)`: returns a new array with rows added; old rows are never edited. Row: `id`, `seq` (the event), `step` (the undo point; one action's rows share it), `kind`, `parts`, `cause`, `group`, `tone`, `tag`.
 - Parts: `text`, `num`, `delta`, `ref(type, id, label?)` (card, space, piece: the client resolves it), `icon`, `list`. Build with `text`, `num`, `delta`, `ref`, `icon`.
+- `cardNames(parts, resolve?)` returns `{ name, id }` for card refs in reading order, including nested lists. Labels supply the name. For an unlabelled card it calls `resolve(id)` if supplied and skips cards with no name.
 - `cause` is a ref, never prose. `group: { id, role }` marks a header, members and summary; `blocks(log)` collects each run sharing an id. Rows stay flat, so undo needs no special case.
 - `plainLine(row)`: the row as one plain string.
 - `stepOf(log, id)`, `rewindLog(log, id, after?)` (log before that line's action, or just after it, and the step to restore), `previewAt(log, id)` (rows through that action and its step, for a read-only snapshot). The game owns snapshots keyed by step.

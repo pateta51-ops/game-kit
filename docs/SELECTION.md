@@ -71,7 +71,7 @@ Open check before the lift: the canonical JSON of the Jarl line and of STCC buil
 | Component | Base | Graft from others | Effort |
 |---|---|---|---|
 | Bug reporter | Rome (has Jarl's fixes plus the memory-only notice, scrolled capture, floating button, fake GitHub for tests) | Jarl's dialog state machine; STCC's font embedding in captures | M |
-| Glossary | Warp's (pure matcher, newest, most tests, broadest check) | STCC's linking index; EBR's data-in interface | M |
+| Glossary | Warp's (pure matcher, newest, most tests, broadest check) | STCC's linking index and card-name links (K843, `6eafbe7d`); EBR's data-in interface | M |
 | Card patches | New (arkham.build design: one patch file per reason, applied on import) | | S |
 | Transcription check (K168) | UFS (the only one: two independent transcriptions, diff, owner verification by file hash, gate; generic once the item list and schema are passed in) | - | M |
 | Tutorial engine | STCC (most complete and tested, owner decision notes) | Jarl's pure state machine and placement; Rome's highlight; Warp's deck-order seed script; UFS's coach, first-time tips and driver suggestions with reasons (K170) | L |

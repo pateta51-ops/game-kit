@@ -14889,30 +14889,66 @@ var K = (() => {
   // components/board-viewport/BoardViewport.tsx
   var import_react = __toESM(require_react(), 1);
 
+  // components/board-viewport/rotation.ts
+  function turn([x, y], degrees = 0) {
+    const angle = degrees % 360;
+    if (!angle) return [x, y];
+    if (angle === 90 || angle === -270) return [-y, x];
+    if (angle === 180 || angle === -180) return [-x, -y];
+    if (angle === 270 || angle === -90) return [y, -x];
+    const rad = angle * Math.PI / 180;
+    const c = Math.cos(rad), s = Math.sin(rad);
+    return [c * x - s * y, s * x + c * y];
+  }
+  function rotatedRect(rect, rotate = 0) {
+    if (!(rotate % 360)) return rect;
+    const [x, y, width, height] = rect;
+    const [left, top] = turn([x, y], rotate);
+    const [ax, ay] = turn([width, 0], rotate);
+    const [bx, by] = turn([0, height], rotate);
+    return [
+      left + Math.min(0, ax) + Math.min(0, bx),
+      top + Math.min(0, ay) + Math.min(0, by),
+      Math.abs(ax) + Math.abs(bx),
+      Math.abs(ay) + Math.abs(by)
+    ];
+  }
+  function fitScale(rect, [w, h2], rotate) {
+    const [, , width, height] = rotatedRect(rect, rotate);
+    return Math.min(w / width, h2 / height);
+  }
+
   // components/board-viewport/index.ts
   var clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  function boardToViewport(view, point) {
+    const [x, y] = turn(point, view.rotate);
+    return [view.x + x * view.scale, view.y + y * view.scale];
+  }
   function clampAxis(offset, size, start, length, scale) {
     const spare = size - length * scale;
     return (spare >= 0 ? spare / 2 : clamp(offset + start * scale, spare, 0)) - start * scale;
   }
   function clampView(view, { size, bounds, minScale, maxScale }) {
     const scale = clamp(view.scale, minScale, maxScale);
+    const [x, y, width, height] = rotatedRect(bounds, view.rotate);
     return {
-      x: clampAxis(view.x, size[0], bounds[0], bounds[2], scale),
-      y: clampAxis(view.y, size[1], bounds[1], bounds[3], scale),
-      scale
+      x: clampAxis(view.x, size[0], x, width, scale),
+      y: clampAxis(view.y, size[1], y, height, scale),
+      scale,
+      ...view.rotate ? { rotate: view.rotate } : {}
     };
   }
   function zoomAbout(view, factor, [x, y], limits) {
     const scale = clamp(view.scale * factor, limits.minScale, limits.maxScale);
     const ratio = scale / view.scale;
     return clampView(
-      { x: x - (x - view.x) * ratio, y: y - (y - view.y) * ratio, scale },
+      { ...view, x: x - (x - view.x) * ratio, y: y - (y - view.y) * ratio, scale },
       limits
     );
   }
-  function fitRect([x, y, width, height], limits) {
+  function fitRect(rect, limits, rotate = 0) {
     const [w, h2] = limits.size;
+    const [x, y, width, height] = rotatedRect(rect, rotate);
     const scale = clamp(
       Math.min(w / width, h2 / height),
       limits.minScale,
@@ -14922,21 +14958,37 @@ var K = (() => {
       {
         x: (w - width * scale) / 2 - x * scale,
         y: (h2 - height * scale) / 2 - y * scale,
-        scale
+        scale,
+        ...rotate ? { rotate } : {}
       },
       limits
     );
   }
-  function tweenView(from, to, elapsedMs, speed = 1) {
+  function tweenView(from, to, elapsedMs, speed = 1, around = [0, 0]) {
     const t = speed <= 0 ? 1 : clamp(elapsedMs / (350 * speed), 0, 1);
     if (t === 1) return to;
     if (t === 0) return from;
     const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
     const mix = (a, b) => a + (b - a) * eased;
+    const scale = mix(from.scale, to.scale);
+    if (from.rotate || to.rotate) {
+      const start = (from.rotate ?? 0) % 360;
+      const end = (to.rotate ?? 0) % 360;
+      const rotate = start + (((end - start) % 360 + 540) % 360 - 180) * eased;
+      const [fx, fy] = boardToViewport(from, around);
+      const [tx, ty] = boardToViewport(to, around);
+      const [x, y] = turn(around, rotate);
+      return {
+        x: mix(fx, tx) - x * scale,
+        y: mix(fy, ty) - y * scale,
+        scale,
+        ...rotate ? { rotate } : {}
+      };
+    }
     return {
       x: mix(from.x, to.x),
       y: mix(from.y, to.y),
-      scale: mix(from.scale, to.scale)
+      scale
     };
   }
 
@@ -14987,7 +15039,7 @@ var K = (() => {
             return Promise.resolve();
           });
         },
-        focus: (rect) => holds2.current.size ? defer(() => camera.current?.focus(rect) ?? Promise.resolve()) : camera.current?.focus(rect) ?? Promise.resolve(),
+        focus: (rect, opts) => holds2.current.size ? defer(() => camera.current?.focus(rect, opts) ?? Promise.resolve()) : camera.current?.focus(rect, opts) ?? Promise.resolve(),
         hold: (opts) => {
           const token = {};
           holds2.current.set(token, opts?.keepOnInput === true);
@@ -15012,11 +15064,11 @@ var K = (() => {
       const el = viewport.current;
       const win = el.ownerDocument.defaultView;
       const bounds = [x, y, width, height];
-      const limits = () => {
+      const limits = (rotate = current.current.rotate ?? 0) => {
         const w = el.clientWidth;
         const h2 = el.clientHeight;
         if (!w || !h2) return;
-        const fitted = Math.min(w / width, h2 / height);
+        const fitted = fitScale(bounds, [w, h2], rotate);
         const min = minScale ?? fitted;
         return {
           size: [w, h2],
@@ -15027,6 +15079,7 @@ var K = (() => {
       };
       let frame = 0;
       let target = bounds;
+      let targetRotation = 0;
       let settle;
       const stop = () => {
         win.cancelAnimationFrame(frame);
@@ -15040,26 +15093,30 @@ var K = (() => {
       };
       const fit = () => {
         stop();
-        const range = limits();
+        const range = limits(0);
         target = bounds;
+        targetRotation = 0;
         if (range) show(fitRect(bounds, range));
       };
-      const focus = (rect) => {
+      const focus = (rect, { rotate = 0 } = {}) => {
         stop();
         target = rect;
-        const range = limits();
+        targetRotation = rotate;
+        const range = limits(rotate);
         if (!range) return Promise.resolve();
         const from = current.current;
-        const to = fitRect(rect, range);
+        const to = fitRect(rect, range, rotate);
         const speed2 = win.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : motionSpeed.current;
         if (speed2 <= 0) {
           show(to);
           return Promise.resolve();
         }
+        const center = [rect[0] + rect[2] / 2, rect[1] + rect[3] / 2];
         const start = win.performance.now();
         function step(now) {
-          const next = tweenView(from, to, now - start, speed2);
-          show(clampView(next, range));
+          const next = tweenView(from, to, now - start, speed2, center);
+          const frameRange = (next.rotate ?? 0) === rotate ? range : limits(next.rotate ?? 0);
+          show(clampView(next, frameRange ?? range));
           if (next !== to) frame = win.requestAnimationFrame(step);
           else stop();
         }
@@ -15070,8 +15127,8 @@ var K = (() => {
       };
       const refit = () => {
         stop();
-        const range = limits();
-        if (range) show(fitRect(target, range));
+        const range = limits(targetRotation);
+        if (range) show(fitRect(target, range, targetRotation));
       };
       const player = () => {
         for (const keepOnInput of holds2.current.values()) if (keepOnInput) return;
@@ -15163,6 +15220,7 @@ var K = (() => {
           show(
             clampView(
               {
+                ...view2,
                 x: center[0] - (center[0] - view2.x) * ratio + (bx - ax) / 2,
                 y: center[1] - (center[1] - view2.y) * ratio + (by - ay) / 2,
                 scale
@@ -15255,7 +15313,7 @@ var K = (() => {
               left: 0,
               width: "max-content",
               transformOrigin: "0 0",
-              transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`
+              transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})${view.rotate ? ` rotate(${view.rotate % 360}deg)` : ""}`
             },
             children
           }
@@ -15726,6 +15784,22 @@ var K = (() => {
   var import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
   var CONTROL = "button, [role=button], label, [data-glossary-hold]";
   var HOLD_MS = 500;
+  function linkProps(open) {
+    const press = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      open(event.currentTarget);
+    };
+    return {
+      role: "link",
+      tabIndex: 0,
+      onClick: press,
+      onPointerDown: (event) => event.stopPropagation(),
+      onKeyDown: (event) => {
+        if (event.key === "Enter" || event.key === " ") press(event);
+      }
+    };
+  }
   function GlossaryLink({ id, children, onTerm = openEntry, mode = "auto" }) {
     const timer = (0, import_react9.useRef)(null);
     const held = (0, import_react9.useRef)(false);
@@ -15795,28 +15869,15 @@ var K = (() => {
         }
       );
     }
-    const press = (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      onTerm(id, event.currentTarget);
-    };
     return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
       "span",
       {
         ref: el,
         className: "kit-glo-link",
-        role: "link",
-        tabIndex: 0,
+        ...linkProps((el2) => onTerm(id, el2)),
         "data-glossary": id,
         "data-testid": "glossary-link",
         title: summary,
-        onClick: press,
-        onPointerDown: (event) => {
-          event.stopPropagation();
-        },
-        onKeyDown: (event) => {
-          if (event.key === "Enter" || event.key === " ") press(event);
-        },
         children
       }
     );
@@ -16506,6 +16567,7 @@ var K = (() => {
       ...Array.from({ length: 13 }, (_, i) => (0, import_react11.createElement)("line", { key: "v" + i, x1: i * 100, y1: 0, x2: i * 100, y2: 800, stroke: "#3c5d51", strokeWidth: 2 })),
       ...Array.from({ length: 9 }, (_, i) => (0, import_react11.createElement)("line", { key: "h" + i, x1: 0, y1: i * 100, x2: 1200, y2: i * 100, stroke: "#3c5d51", strokeWidth: 2 })),
       (0, import_react11.createElement)("rect", { x: 400, y: 300, width: 200, height: 200, fill: "#e9c46a" }),
+      (0, import_react11.createElement)("text", { x: 500, y: 410, fill: "#20382f", fontSize: 32, textAnchor: "middle", transform: "rotate(-90 500 400)" }, "Meridian"),
       (0, import_react11.createElement)("circle", { cx: 900, cy: 200, r: 60, fill: "#d96c5b" }),
       (0, import_react11.createElement)("circle", { cx: 200, cy: 650, r: 60, fill: "#5b9bd9" })
     );
@@ -16604,15 +16666,15 @@ P.push({ id: 'scroll-pan', title: 'Scroll pan', parts: 'motion-frame scrollPan',
     return { apply() {}, async play(s) { ab.abort(); ab = new AbortController(); const my = ab; sc.scrollTop = 0; const ses = K.scrollPan({ scroller: () => sc })(s.scale, my.signal); if (!ses) return; await ses.ensure('#pan-target'); if (my.signal.aborted) return; await sleep(s.hold); if (!my.signal.aborted) await ses.back(); } }; },
   code: (s) => `const pan = scrollPan({ scroller: () => document.querySelector('.board-scroll') })\n// motion-frame calls pan(scale, signal); scale ${s.scale} gives scrolls of ${Math.round(350 * s.scale)} ms\nconst session = pan(${s.scale}, signal)\nawait session.ensure('#target'); await session.back()` });
 
-P.push({ id: 'board-viewport', title: 'Board viewport', parts: 'board-viewport zoom and pan', about: 'Wheel or pinch zooms, a drag pans. Play eases the camera to a board rectangle and back; the ease lasts 350 ms times speed.',
+P.push({ id: 'board-viewport', title: 'Board viewport', parts: 'board-viewport zoom, pan and rotation', about: 'Wheel or pinch zooms, a drag pans. Play eases the camera to a board rectangle, then fits the board upright. Set rotation to 90° to read the sideways label.',
   html: `<div class="stage" style="height:280px"><div data-r style="position:absolute;inset:0"></div></div>`,
-  kit: { speed: 1, minX: 1, maxX: 8, focus: 200 },
-  ctls: [['speed', 'Speed', 0, 4, 0.1, '×', 'Scales the focus ease (350 ms); 0 is instant.'], ['minX', 'Furthest out', 0.25, 1, 0.05, '× whole board', '1 is the whole board fitting the view.'], ['maxX', 'Closest in', 1, 16, 0.5, '× whole board', 'Kit default is 8 times the fitting scale.'], ['focus', 'Focus area (this page only)', 60, 600, 10, ' units', 'Side of the square Play eases to, centred at 500, 400.']],
+  kit: { speed: 1, minX: 1, maxX: 8, focus: 200, rotate: 0 },
+  ctls: [['speed', 'Speed', 0, 4, 0.1, '×', 'Scales the focus ease (350 ms); 0 is instant.'], ['minX', 'Furthest out', 0.25, 1, 0.05, '× whole board', '1 is the whole board fitting the view.'], ['maxX', 'Closest in', 1, 16, 0.5, '× whole board', 'Kit default is 8 times the fitting scale.'], ['focus', 'Focus area (this page only)', 60, 600, 10, ' units', 'Side of the square Play eases to, centred at 500, 400.'], ['rotate', 'Rotation', -180, 180, 1, '°', 'Clockwise angle at the end of the focus.']],
   mount(el) { const host = $('[data-r]', el), v = K.mountBoard(host); let cancel = () => {};
     const fit = (st) => Math.min(host.clientWidth / 1200, host.clientHeight / 800);
-    return { apply(s) { const f = fit(); v.render({ speed: s.speed, minScale: f * s.minX, maxScale: f * s.maxX }); }, play(s) { cancel(); const h = v.ref.current; if (!h) return; const z = s.focus; h.focus([500 - z / 2, 400 - z / 2, z, z]); let dead = false; cancel = () => { dead = true; }; sleep(350 * s.speed + 900).then(() => { if (!dead) h.fit(); }); } }; },
+    return { apply(s) { const f = fit(); v.render({ speed: s.speed, minScale: f * s.minX, maxScale: f * s.maxX }); }, play(s) { cancel(); const h = v.ref.current; if (!h) return; const z = s.focus; h.focus([500 - z / 2, 400 - z / 2, z, z], { rotate: s.rotate }); let dead = false; cancel = () => { dead = true; }; sleep(350 * s.speed + 900).then(() => { if (!dead) h.fit(); }); } }; },
   replay: false,
-  code: (s) => `<BoardViewport bounds={[0, 0, 1200, 800]} speed={${s.speed}} minScale={${s.minX} * fitScale} maxScale={${s.maxX} * fitScale}>\n  {board}\n</BoardViewport>\n// fitScale is the scale that fits the whole board; leave minScale and maxScale out for the kit default (1 and 8 times)\ncamera.current.focus([x, y, w, h]) // eased fit to a board rectangle` });
+  code: (s) => `<BoardViewport bounds={[0, 0, 1200, 800]} speed={${s.speed}} minScale={${s.minX} * fitScale} maxScale={${s.maxX} * fitScale}>\n  {board}\n</BoardViewport>\n// fitScale is the scale that fits the whole board; leave minScale and maxScale out for the kit default (1 and 8 times)\n${s.rotate ? `await camera.current.focus([x, y, w, h], { rotate: ${s.rotate} })\ncamera.current.fit()` : 'camera.current.focus([x, y, w, h]) // eased fit to a board rectangle'}` });
 
 P.push({ id: 'modal', title: 'Modal dialog', parts: 'modal-dialog', about: 'The dialog fades in over a backdrop. This stage draws the kit\'s own modal classes and CSS inside the stage (the kit\'s Modal portals to the page body).',
   html: `<div class="stage" style="height:300px" data-r><div class="pg">The board sits here behind the dialog.${fill('Board')}</div><div class="kc-modal-backdrop" hidden inert><div class="kc-modal" tabindex="-1"><h2 class="kc-modal-title">Reset board?</h2><div class="kc-modal-body">Your current turn will be cleared.</div><div class="kc-modal-actions"><button class="kc-modal-button" type="button">Cancel</button><button class="kc-modal-button kc-modal-danger" type="button">Reset</button></div></div></div></div>`,
