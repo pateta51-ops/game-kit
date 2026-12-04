@@ -108,6 +108,23 @@ describe('agent commands (K216): plain node, no tsx', () => {
     expect(out).toHaveLength(1);
     expect(out[0]).toContain('Windows node');
   });
+  it('K848 finish checks orders past 1 MB in the committed build plan', () => {
+    const main = repo('k848');
+    fs.rmSync(path.join(main, 'node_modules'), { recursive: true });
+    fs.mkdirSync(path.join(main, 'docs'));
+    fs.mkdirSync(path.join(main, 'src'));
+    fs.writeFileSync(path.join(main, 'docs', 'BUILD_PLAN.md'), `${('x'.repeat(100) + '\n').repeat(15_000)}\n## Batch B1\nMust use: tool:read\n`);
+    fs.writeFileSync(path.join(main, 'src', 'rules.ts'), "import { read } from '../kit/tool/index';\nread();\n");
+    fs.writeFileSync(path.join(main, 'package.json'), '{"kit":{"rules":2}}');
+    g(main, 'add', '.');
+    g(main, 'commit', '-qm', 'large plan');
+    g(main, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    g(main, 'switch', '-qc', 'batch/b1-tool');
+    const out: string[] = [];
+    const io = { out: (l: string) => void out.push(l), err: (l: string) => void out.push(l) };
+    expect(finish(['--repo', main], io, () => ({ status: 0, output: '' }), false)).toBe(0);
+    expect(out[0]).toMatch(/^PASS .*\nORDERS 1\/1/);
+  });
   it('teardown cuts a dangling node_modules link before removing the worktree', () => {
     const main = repo('w6');
     const wt = path.join(root, 'w6-wt');
