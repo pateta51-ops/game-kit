@@ -31,10 +31,10 @@ A mat of named zones whose cards fit (two rows, a fan below the readable minimum
 Cards tucked under or fanned past a host, with a pure `footprint` for the row layout, and tokens on a card (a row, ×N past 5, number boxes): `card-attachments` (`HostStack`, `TokenRow`, `NumberBox`; README). The game passes its own token render.
 
 ## Market (K243)
-Offer slots refilled from decks, buy and cycle options, slide refill and the deal animation: `market-row` (slots are card-zones zones; payment and rules stay the game's; README).
+Offer slots refilled from decks, buy and cycle options, slide refill and the deal animation: `market-row` (slots are card-zones zones; payment and rules stay the game's; README). By default, `MarketRow` flips its own refill cards as it deals them from a face-down deck.
 
 For a face-up row that checks triggers after each addition or pays icon costs by discarding cards, use [discard-row](../../components/discard-row/README.md).
-Cards dealt from a pile to places, refill turn-over, deck cycle and the riffle shuffle: `deck-motions` (piles by `data-pile`; the game says which cards move; README).
+For separately choreographed flights, flips, deck cycles and riffles, use `deck-motions` (piles by `data-pile`; the game says which cards move; README).
 
 - Remember which cards a player peeked at and show those faces on demand. [`looked-at`](../../components/looked-at/README.md)
 - Use a two-tap control when the first tap should open a guard and the second should commit. [`guarded-button`](../../components/guarded-button/README.md)
