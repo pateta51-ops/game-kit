@@ -2,13 +2,13 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { availableParallelism, constants, loadavg } from 'node:os';
 import { basename } from 'node:path';
-import { defaultPort } from './server.mjs';
+import { defaultLock, defaultPort } from './server.mjs';
 
 const URL_ = process.env.HEAVY_URL || `http://127.0.0.1:${defaultPort()}`;
 const POLL = Number(process.env.HEAVY_POLL) || 1000;
 const BEAT = Number(process.env.HEAVY_BEAT) || 5000;
 const GIVEUP = Number(process.env.HEAVY_GIVEUP) || 60000;
-const LOCK = process.env.HEAVY_LOCK || '/tmp/heavy-queue.lock';
+const LOCK = defaultLock();
 const SIGS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 const say = (m) => process.stderr.write(`[heavy] ${m}\n`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -18,7 +18,7 @@ const CANCELLED = 143, GRACE = Number(process.env.HEAVY_GRACE) || 3000;
 const sigCode = (code, sig) => code ?? 128 + (constants.signals[sig] ?? 1);
 const listen = (on) => { for (const [s, h] of Object.entries(on)) process.on(s, h); return () => { for (const [s, h] of Object.entries(on)) process.off(s, h); }; };
 
-const loadLine = (s, la = loadavg(), cores = s.cores ?? availableParallelism()) => `load ${la.map((x) => x.toFixed(2)).join(' ')} | cores ${cores} | slots ${s.running.length}/${s.slots} | queued ${s.waiting.length} | unqueued ${s.unqueued.length}${s.cacheGB == null ? '' : ` | cache ${s.cacheGB.toFixed(1)} GB`}`;
+const loadLine = (s, la = loadavg(), cores = s.cores ?? availableParallelism()) => `load ${la.map((x) => x.toFixed(2)).join(' ')} | cores ${cores} | slots ${s.fallback ? s.slots : s.running.length}/${s.slots} | queued ${s.waiting.length} | unqueued ${s.unqueued.length}${s.cacheGB == null ? '' : ` | cache ${s.cacheGB.toFixed(1)} GB`}${s.fallback ? ` | fallback: held${s.fallback.pid ? ` (PID ${s.fallback.pid})` : ''}` : ''}`;
 function flags(a) {
   const f = { priority: 'normal' };
   let i = 0;
@@ -69,6 +69,7 @@ async function acquire(f, pid, resume = false) {
 // No server: hold the lock file with flock (through WSL on Windows) while the command runs; neither: run directly.
 async function fallback(cmd) {
   const fl = process.platform === 'win32' ? ['wsl', '-e', 'flock'] : ['flock'];
+  say(`queue unreachable: waiting for ${LOCK}`);
   const h = spawn(fl[0], [...fl.slice(1), LOCK, 'sh', '-c', 'echo locked; cat >/dev/null'], { stdio: ['pipe', 'pipe', 'ignore'] });
   const got = await new Promise((r) => { h.on('error', () => r(false)); h.on('exit', () => r(false)); h.stdout.on('data', () => r(true)); });
   if (!got) say('queue unreachable and no flock: running without a slot');

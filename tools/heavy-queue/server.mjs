@@ -1,6 +1,6 @@
 // Machine-wide queue for heavy runs (K399): N slots, high before normal, FIFO within; leases end on release, missed heartbeats or a dead pid.
 import http from 'node:http';
-import { appendFileSync, existsSync, readFileSync, readdirSync, readlinkSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, readdirSync, readlinkSync, statSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { availableParallelism, homedir, loadavg } from 'node:os';
 import { join } from 'node:path';
@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 const PORTS = [new URL('./ports.json', import.meta.url), new URL('../../ports.json', import.meta.url)];
 export const defaultPort = () => Number(process.env.HEAVY_PORT) || JSON.parse(readFileSync(PORTS.find((u) => existsSync(u)), 'utf8')).tools['heavy-queue'];
+export const defaultLock = () => process.env.HEAVY_LOCK || '/tmp/heavy-queue.lock';
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const dur = (ms) => ms == null ? '' : `${Math.round(ms / 1000)} s`;
@@ -57,7 +58,95 @@ export const cachedGB = (file = '/proc/meminfo') => { const m = /^Cached:\s+(\d+
 const sudoDrop = () => new Promise((res) => { const c = spawn('sudo', ['-n', 'sh', '-c', 'sync; echo 1 > /proc/sys/vm/drop_caches'], { stdio: 'ignore' }); c.on('error', () => res(false)); c.on('exit', (code) => res(code === 0)); });
 const reniceProc = (pid) => { spawnSync('renice', ['-n', '19', '-p', String(pid)], { stdio: 'ignore' }); };
 
-export function startServer({ scan = procScan, renice = reniceProc, sweepMs = process.env.HEAVY_SWEEP_MS === undefined ? 20000 : Number(process.env.HEAVY_SWEEP_MS), log = join(process.env.HEAVY_HOME || join(homedir(), '.local/share/heavy-queue'), 'bypass.log'), port = defaultPort(), slots = Number(process.env.HEAVY_SLOTS) || 1, cores = Number(process.env.HEAVY_CORES) || availableParallelism(), ttl = Number(process.env.HEAVY_TTL) || 30000, readCache = cachedGB, runDrop = sudoDrop, dropGb = process.env.HEAVY_DROP_CACHE_GB === undefined ? 6 : Number(process.env.HEAVY_DROP_CACHE_GB), dropEveryMs = process.env.HEAVY_DROP_EVERY_MS === undefined ? 600000 : Number(process.env.HEAVY_DROP_EVERY_MS), say = (m) => console.log(m), tick = 1000, age = Number(process.env.HEAVY_AGE_MS) || 600000 } = {}) {
+function flockUsers(path) {
+  let file;
+  try { file = statSync(path, { bigint: true }); } catch { return []; }
+  const { dev, ino } = file;
+  const major = ((dev >> 8n) & 0xfffn) | ((dev >> 32n) & ~0xfffn);
+  const minor = (dev & 0xffn) | ((dev >> 12n) & ~0xffn);
+  return [...(rd('/proc/locks') ?? '').matchAll(/^\d+: +((?:-> +)*)FLOCK +\S+ +\S+ +(-?\d+) +([a-f\d]+):([a-f\d]+):(\d+) /gm)]
+    .filter(([, , , a, b, i]) => BigInt(`0x${a}`) === major && BigInt(`0x${b}`) === minor && BigInt(i) === ino)
+    .map(([, wait, pid]) => ({ wait: !!wait, pid: Number(pid) }));
+}
+
+function queueLock(path, step, say) {
+  let held, pending, releasing, fresh = false, warned = false, closed = false;
+  const warn = (message) => { if (!warned) say(`heavy-queue: cannot lock ${path}: ${message}`); warned = true; };
+  const unlock = () => {
+    if (!held) return;
+    releasing = held;
+    held = undefined;
+    releasing.child.stdin.end();
+  };
+  const cancel = () => {
+    if (!pending) return;
+    pending.child.kill();
+    pending = undefined;
+  };
+  const take = (probe) => {
+    // A single PID owns the lock and exits when the server closes its pipe.
+    const child = spawn('flock', ['-F', ...(probe ? ['-n', '-E', '75'] : []), '--', path, 'sh', '-c', 'echo locked; exec cat >/dev/null'], { stdio: ['pipe', 'pipe', 'ignore'] });
+    const request = pending = { child, probe };
+    let settle;
+    request.checked = new Promise((resolve) => { settle = resolve; });
+    request.exited = new Promise((resolve) => child.once('close', resolve));
+    child.stdin.on('error', () => {});
+    child.stdout.once('data', () => {
+      if (pending !== request) return;
+      pending = undefined;
+      held = request;
+      fresh = true;
+      step();
+      settle();
+    });
+    child.on('error', (e) => warn(e.message));
+    child.on('close', (code) => {
+      if (pending === request) {
+        pending = undefined;
+        if (probe && code === 75) take(false);
+        else if (code !== null) warn(`flock exited ${code}`);
+      }
+      if (held === request) { held = undefined; step(); }
+      if (releasing === request) { releasing = undefined; step(); }
+      settle();
+    });
+  };
+  return {
+    get held() { return !!held; },
+    ready(running, waiting) {
+      if (closed) return false;
+      if (!running && !waiting) { cancel(); unlock(); return false; }
+      if (!held && !pending && !releasing) take(true);
+      if (!held) return false;
+      if (!fresh && waiting) {
+        const users = flockUsers(path);
+        if (users.some((u) => u.wait && u.pid !== pending?.child.pid)) {
+          if (!running) {
+            // Join the kernel's wait list behind fallback before releasing our current lock.
+            if (!pending) take(false);
+            else if (users.some((u) => u.wait && u.pid === pending.child.pid)) unlock();
+          }
+          return false;
+        }
+        cancel();
+      }
+      fresh = false;
+      return true;
+    },
+    async checked() {
+      while (releasing && !pending) await releasing.exited;
+      if (pending?.probe) await pending.checked;
+    },
+    fallback() {
+      if (held) return null;
+      const holder = flockUsers(path).find((u) => !u.wait && u.pid !== pending?.child.pid && u.pid !== releasing?.child.pid);
+      return holder ? { pid: holder.pid > 0 ? holder.pid : null } : null;
+    },
+    close() { closed = true; cancel(); unlock(); },
+  };
+}
+
+export function startServer({ scan = procScan, renice = reniceProc, sweepMs = process.env.HEAVY_SWEEP_MS === undefined ? 20000 : Number(process.env.HEAVY_SWEEP_MS), log = join(process.env.HEAVY_HOME || join(homedir(), '.local/share/heavy-queue'), 'bypass.log'), port = defaultPort(), lock = defaultLock(), slots = Number(process.env.HEAVY_SLOTS) || 1, cores = Number(process.env.HEAVY_CORES) || availableParallelism(), ttl = Number(process.env.HEAVY_TTL) || 30000, readCache = cachedGB, runDrop = sudoDrop, dropGb = process.env.HEAVY_DROP_CACHE_GB === undefined ? 6 : Number(process.env.HEAVY_DROP_CACHE_GB), dropEveryMs = process.env.HEAVY_DROP_EVERY_MS === undefined ? 600000 : Number(process.env.HEAVY_DROP_EVERY_MS), say = (m) => console.log(m), tick = 1000, age = Number(process.env.HEAVY_AGE_MS) || 600000 } = {}) {
   const workers = Math.max(1, Math.floor(cores / slots));
   const hi = (x) => x.priority === 'high' || Date.now() - x.queuedAt >= age;
   const leases = new Map();
@@ -91,13 +180,18 @@ export function startServer({ scan = procScan, renice = reniceProc, sweepMs = pr
       else if (l.pid && !alive(l.pid)) end(l, null, 'pid gone');
     }
     const all = [...leases.values()];
-    let free = slots - all.filter((l) => l.startedAt).reduce((n, l) => n + l.need, 0);
-    for (const l of all.filter((x) => !x.startedAt).sort((a, b) => (hi(a) ? 0 : 1) - (hi(b) ? 0 : 1) || a.seq - b.seq)) {
+    const running = all.filter((l) => l.startedAt);
+    const waiting = all.filter((l) => !l.startedAt);
+    if (gate && !gate.ready(running.length, waiting.length)) return;
+    let free = slots - running.reduce((n, l) => n + l.need, 0);
+    for (const l of waiting.filter((l) => l.resume)) { l.startedAt = now; free -= l.need; }
+    for (const l of waiting.filter((l) => !l.resume).sort((a, b) => (hi(a) ? 0 : 1) - (hi(b) ? 0 : 1) || a.seq - b.seq)) {
       if (l.need > free) break; // first in line waits for its slots (K474): a many-slot job is not starved
       free -= l.need;
       l.startedAt = now;
     }
   };
+  const gate = process.platform === 'linux' ? queueLock(lock, step, say) : null;
   const unqueued = new Map();
   const sweep = () => {
     let found;
@@ -121,7 +215,7 @@ export function startServer({ scan = procScan, renice = reniceProc, sweepMs = pr
   const status = () => {
     const now = Date.now();
     const ls = [...leases.values()].map((l) => ({ id: l.id, label: l.label, priority: l.priority, pid: l.pid, need: l.need, queuedAt: l.queuedAt, startedAt: l.startedAt, waitedMs: (l.startedAt ?? now) - l.queuedAt, runningMs: l.startedAt ? now - l.startedAt : null }));
-    return { slots, cores, workers, load1: loadavg()[0], cacheGB: readCache(), lastDrop, running: ls.filter((l) => l.startedAt), waiting: ls.filter((l) => !l.startedAt), history, unqueued: [...unqueued.values()] };
+    return { slots, cores, workers, load1: loadavg()[0], cacheGB: readCache(), lastDrop, fallback: gate?.fallback() ?? null, running: ls.filter((l) => l.startedAt), waiting: ls.filter((l) => !l.startedAt), history, unqueued: [...unqueued.values()] };
   };
   const page = () => {
     const s = status();
@@ -129,7 +223,7 @@ export function startServer({ scan = procScan, renice = reniceProc, sweepMs = pr
     const t = (h, rows) => `<table border=1 cellpadding=4><tr>${h.map((x) => `<th>${x}</th>`).join('')}</tr>${rows.join('')}</table>`;
     const when = (ms) => ms ? new Date(ms).toLocaleTimeString() : '';
     return `<!doctype html><meta charset=utf-8><meta http-equiv=refresh content=5><meta name=viewport content="width=device-width,initial-scale=1"><title>heavy-queue</title><link rel=icon href=/logo.svg><link rel=apple-touch-icon href=/icon.png><link rel=manifest href=/manifest.json><meta name=apple-mobile-web-app-title content="Heavy queue"><meta name=theme-color content="#111718"><body style="font-family:sans-serif">
-<h2>Running (${s.running.reduce((n, l) => n + l.need, 0)}/${s.slots}) - ${s.workers} workers per job on ${s.cores} cores</h2>${t(['Label', 'Priority', 'Started', 'Running', 'Waited'], s.running.map((l) => row([l.label, l.priority, when(l.startedAt), dur(l.runningMs), dur(l.waitedMs)])))}
+<h2>Running (${s.fallback ? s.slots : s.running.reduce((n, l) => n + l.need, 0)}/${s.slots}) - ${s.workers} workers per job on ${s.cores} cores</h2>${s.fallback ? `<p>fallback: held${s.fallback.pid ? ` (PID ${s.fallback.pid})` : ''}</p>` : ''}${t(['Label', 'Priority', 'Started', 'Running', 'Waited'], s.running.map((l) => row([l.label, l.priority, when(l.startedAt), dur(l.runningMs), dur(l.waitedMs)])))}
 ${s.cacheGB == null ? '' : `<p>File cache ${s.cacheGB.toFixed(1)} GB${s.lastDrop ? `; last drop ${when(s.lastDrop.at)}: ${s.lastDrop.beforeGB} -> ${s.lastDrop.afterGB} GB` : ''}</p>`}
 <h2>Waiting (${s.waiting.length})</h2>${t(['Label', 'Priority', 'Queued', 'Waiting'], s.waiting.map((l) => row([l.label, l.priority, when(l.queuedAt), dur(l.waitedMs)])))}
 ${s.unqueued.length ? `<h2 style="color:#c00">Unqueued (${s.unqueued.length})</h2>${t(['PID', 'Command', 'Folder', 'First seen'], s.unqueued.map((u) => row([u.pid, u.cmd, u.cwd, when(u.firstSeen)]))).replace('<table', '<table style="border-color:#c00;color:#c00"')}` : ''}
@@ -151,16 +245,20 @@ ${s.unqueued.length ? `<h2 style="color:#c00">Unqueued (${s.unqueued.length})</h
       if (req.method !== 'POST') return send(404, { error: 'not found' });
       if (path === '/acquire') {
         const l = { id: `${Date.now().toString(36)}-${++seq}`, seq, label: String(b.label ?? 'heavy'), priority: b.priority === 'high' ? 'high' : 'normal', pid: Number(b.pid) || 0, run: !!b.run, need: b.slots === 'all' ? slots : Math.min(slots, Math.max(1, Math.floor(Number(b.slots)) || 1)), queuedAt: Date.now(), lastBeat: performance.now() };
-        if (b.resume) l.startedAt = Date.now();
+        if (b.resume) {
+          l.resume = true;
+          if (!gate || gate.held) l.startedAt = Date.now();
+        }
         leases.set(l.id, l);
         step();
+        if (gate) return void gate.checked().then(() => send(200, view(l)));
         return send(200, view(l));
       }
       const l = leases.get(b.id);
       if (!l) return history.some((h) => h.id === b.id) ? send(410, { error: 'lease ended' }) : send(404, { error: 'unknown lease' });
       if (path === '/beat') { l.lastBeat = performance.now(); step(); return send(200, view(l)); }
       if (path === '/cancel') {
-        if (!l.startedAt) { end(l, null, 'cancelled'); step(); return send(200, { ok: true, was: 'waiting' }); }
+        if (!l.startedAt && !l.resume) { end(l, null, 'cancelled'); step(); return send(200, { ok: true, was: 'waiting' }); }
         if (!l.run) return send(409, { error: 'not started by heavy run' });
         l.cancelled = true;
         return send(200, { ok: true, was: 'running' });
@@ -171,7 +269,7 @@ ${s.unqueued.length ? `<h2 style="color:#c00">Unqueued (${s.unqueued.length})</h
   });
   const timer = setInterval(step, tick);
   const sw = sweepMs > 0 ? setInterval(sweep, sweepMs) : null;
-  server.on('close', () => { clearInterval(timer); if (sw) clearInterval(sw); });
+  server.on('close', () => { clearInterval(timer); if (sw) clearInterval(sw); gate?.close(); });
   server.listen(port, '127.0.0.1');
   return server;
 }

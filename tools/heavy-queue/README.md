@@ -16,16 +16,19 @@ One machine-wide queue for heavy runs (`kit.mjs finish`, e2e suites, full gates,
 7. Take `HEAVY_WORKERS` for test worker counts (vitest `maxWorkers`, Playwright `workers`); never hard-code them.
 8. The server gives WSL's file cache back (K495): after a job ends, at most every `HEAVY_DROP_EVERY_MS` (default 600000), when `Cached` exceeds `HEAVY_DROP_CACHE_GB` (default 6, 0 = off) it runs `sudo -n sh -c 'sync; echo 1 > /proc/sys/vm/drop_caches'` and logs the GB before and after. It needs passwordless sudo; if that fails it warns once and never retries (restart the service to try again). `/status`, `heavy load` and the page show the cache size, the page the last drop. Never run the real drop in a test: inject `readCache` and `runDrop`.
 9. Use `heavy cancel` (K571) only on your own stuck or duplicate job (a job you started, or a second copy of the same run); never end another session's running job unless you were told to. A waiting job may be dropped the same way.
+10. Use the same `HEAVY_LOCK` for the Linux server and every fallback client (K847). The server holds it while leases run. A fallback holder uses all slots and appears in `heavy status`, `heavy load` and the status page.
 
 **Common mistakes:**
 - A `heavy run` inside a job that already holds a slot runs at once (`HEAVY_HELD=1`): not a second queue.
-- No server answering: it falls back to a `flock` lock, or runs at once with a warning; heavy runs may then collide.
+- No server answering: `heavy` reports that it is waiting for the shared `flock` lock, then reports when it holds the lock. If flock fails, it warns and runs without a slot.
 - Killing the job by hand and expecting the slot to stay: a lease is freed when its `heavy` process dies.
 
 ## Install (WSL)
 `bash tools/heavy-queue/install-wsl.sh` (from a WSL path of a game-kit checkout; `HEAVY_SLOTS=2 bash ...` for two slots). A normal run that has waited `HEAVY_AGE_MS` (default 10 min) ranks with high ones, so a stream of CI jobs cannot starve `finish` runs. It copies the tool to `~/.local/share/heavy-queue` (`HEAVY_HOME`), writes the always-on systemd unit `heavy-queue.service` (runs that copy as you, restarts on failure) and links `heavy` into `~/.local/bin`; nothing points at a checkout. Run it again to update the copy or change the slots; it is idempotent. A restarted queue forgets its leases: running clients and runner watchers take theirs again at their next heartbeat, waiting ones queue again.
 
 Status page: `http://127.0.0.1:<port>/` (port: `tools.heavy-queue` in `ports.json`, 6005), from WSL or Windows: running, waiting, recent runs with waits, durations and exit codes. `heavy status` prints the same as JSON.
+
+Run the queue tests on Linux with `npx vitest run tools/heavy-queue/heavy.test.mjs`.
 
 ## heavy run
 ```
@@ -35,7 +38,9 @@ heavy run [--priority high|normal] [--label <text>] [--slots <n|all>] [--mem <Gi
 
 Waits for a slot (`high` - CI jobs, full gates, landings - goes before `normal` - worker runs; first come first served within one), runs the command with the terminal's stdio, heartbeats while it runs, releases, and exits with the command's exit code (Ctrl-C, SIGTERM and SIGHUP reach the command, which runs in its own process group and is killed if `heavy` itself is killed; a wait is cancelled). The command gets `HEAVY_HELD=1`, so a `heavy run` inside it runs at once. A lease whose heartbeats stop for 30 s (`HEAVY_TTL` ms on the server) or whose process dies is freed, so a crashed holder never jams the queue.
 
-No server answering (at the start, or for 60 s while waiting, `HEAVY_GIVEUP` ms): it holds `/tmp/heavy-queue.lock` with `flock` (through `wsl -e flock` on Windows) while the command runs; with neither it runs at once with a warning. `HEAVY_URL` points the client at another server.
+No server answering (at the start, or for 60 s while waiting, `HEAVY_GIVEUP` ms): it holds `HEAVY_LOCK` (default `/tmp/heavy-queue.lock`) with `flock` (through `wsl -e flock` on Windows) while the command runs. If flock fails, it warns and runs without a slot. `HEAVY_URL` points the client at another server.
+
+The Linux server tries the shared lock before granting the first lease. If the lock is busy, it issues a blocking request so later fallback waiters queue behind it. The server reads `/proc/locks` because it shows both the holder and blocked requests. When fallback is waiting, the server lets active leases finish and pauses new grants. If leases are queued, the server places its next request behind the existing fallback waiters before releasing the lock. When the server gets the lock again, it fills available slots in the usual priority order. An idle server releases the lock, and its holder exits when the server's pipe closes. `/status` reports `fallback: null` or a holder with its PID when available.
 
 Already wired in: `node kit.mjs finish` runs its check through `heavy` (normal) and `ci-templates/gate-slot.sh` (the heavy steps of `local-ci.sh`) through `heavy` (`HEAVY_PRIORITY`, default high) when `heavy` is on PATH or in `~/.local/bin`; without it both work as before.
 
