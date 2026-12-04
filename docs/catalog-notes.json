@@ -340,7 +340,6 @@
     "not": "Crash screens (app-frame) or analytics.",
     "title": "In-game bug report with screenshot",
     "tags": [
-      "bug report saves replay version",
       "bug",
       "report",
       "screenshot",
@@ -1324,7 +1323,7 @@
     "not": "Engine event design (engine-core).",
     "title": "Readable game log from events",
     "tags": [
-      "rebuild game log from saved actions",
+      "rebuild log from recorded moves",
       "log",
       "history",
       "events",
@@ -2468,7 +2467,7 @@
     "not": "Any look, layout or game text; the log data itself (game-log); the opponent's decisions (opponent).",
     "title": "Log, turn banner and game-over panels",
     "tags": [
-      "game over extra action after home",
+      "add results panel button after home",
       "log",
       "banner",
       "turn",
@@ -2689,7 +2688,7 @@
   },
   "traceability/assertions": {
     "title": "Executable rule evidence",
-    "tags": ["executable", "arbiter", "rule", "evidence", "fixture", "assertion", "refusal", "control", "inventory"],
+    "tags": ["executable", "arbiter", "rule", "evidence", "fixture", "assertion", "refusal", "control", "inventory", "rejection"],
     "use": "Run arbiter fixtures and check that every due rule has passing setup or action evidence.",
     "guide": "rule-evidence.md"
   },
@@ -2698,7 +2697,6 @@
     "not": "Any rule, look, colour or word; turn banners (table-panels); the number itself (counter).",
     "title": "Track with a moving marker",
     "tags": [
-      "executable arbiter rule assertion with rejection",
       "track",
       "marker",
       "row",

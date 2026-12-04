@@ -1142,7 +1142,7 @@
   { "q": "bug report saves replay version", "first": "bug-reporter", "row": "K736" },
   { "q": "random debug edit during fuzz runs", "first": "sim-pool", "row": "K737" },
   { "q": "skip model call for single option", "first": "llm-playtester", "row": "K741" },
-  { "q": "rebuild game log from saved actions", "first": "game-log", "row": "K742" },
+  { "q": "rebuild log from recorded moves", "first": "game-log", "row": "K742" },
   { "q": "executable arbiter rule assertion with rejection", "first": "traceability/assertions", "row": "K744" },
   { "q": "resolve game spec and exact kit pin", "first": "scaffold", "row": "K748" },
   { "q": "validate saved actions for visual replay", "first": "visual-replay", "row": "K749" },

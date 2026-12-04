@@ -13,7 +13,7 @@ Pieces built in code, no model file: a rounded d6 and a ten-sided die (WebGL), a
 4. Pass colours, fonts and tilts from the game's tokens (`look`); set `--piece-tilt` per game.
 5. Import the animation verbs (`shake`, `flip`, `move`, `settle`) from `pieces-3d-verbs`, not from here.
 6. Only simple code-built shapes; never add a modelled or generated mesh.
-7. A transparent round or irregular token in a `<Chip>` needs `dieCut`; without it a dark rectangle shows behind the picture.
+7. (K711) A transparent round or irregular token in a `<Chip>` needs `dieCut`; without it a dark rectangle shows behind the picture.
 8. (K718) A token that should be a true 3D piece (thickness, a back, turned over): `<Token src back? mm pxPerMm />` from `ui.ts`, with `startTokenLayer(look?)` started once and its `stop()` kept, as for the dice. `mm` is its real size, `pxPerMm` the game's one px-per-mm scale; never set its width or height another way. The scan must be readable by a canvas (same origin or CORS), or no outline can be traced and the flat chip stays.
 9. A round hollow in a token's front face (K720): pass `recess={{ d, depth, x?, y? }}` in mm to `<Token>` (`data-recess` in px for plain markup); never draw the hollow over the scan another way. Every size is yours to pass; a recess not wholly inside the outline, or not shallower than the token, is refused and the token is drawn without it (`extrude` sets `refused`).
 

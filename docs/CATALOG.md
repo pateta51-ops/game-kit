@@ -313,7 +313,7 @@ A bug report dialog: screenshot (scrolled areas, game fonts embedded), markup ed
 
 - **Also called:** In-game bug report with screenshot
 - **Looks like:** A dialog with a screenshot you can draw on, a text box and a send button.
-- **Words:** bug report saves replay version, bug, report, screenshot, markup, issue, feedback, offline
+- **Words:** bug, report, screenshot, markup, issue, feedback, offline
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The filing target, game fonts and its own words.
 - **Use it when:** An in-game bug report with screenshot, markup, offline queue and a filed GitHub issue.
@@ -1018,7 +1018,7 @@ Play an answer one event at a time, revealing its log and projected board in ord
 The game's log, derived from engine events by one table. Cards and rules write nothing: a new game has a complete log by listing its event types once. Pure data and functions, no look. Reuses engine-core's `KernelEvent` (a game's events add `type`).
 
 - **Also called:** Readable game log from events
-- **Words:** rebuild game log from saved actions, log, history, events, text, readable, table, rows, adapter, replay, rebuild
+- **Words:** rebuild log from recorded moves, log, history, events, text, readable, table, rows, adapter, replay, rebuild
 - **Release:** 1.0; not seen
 - **The game supplies:** The table of event types and their words.
 - **Use it when:** A readable game log derived from engine events through one table; rebuilt from the saved actions on load (replayLog, logKeeper), never saved as text.
@@ -1858,7 +1858,7 @@ The panels every game writes around its table, as logic plus unstyled slots: log
 
 - **Also called:** Log, turn banner and game-over panels
 - **Looks like:** The log, the turn banner, the opponent-turn notice and the game-over panel.
-- **Words:** game over extra action after home, log, banner, turn, game, over, opponent, panel, table, log newest first, game log whole lines no cut line, log panel order, final score breakdown, end game bonus points, game over summary screen, score breakdown
+- **Words:** add results panel button after home, log, banner, turn, game, over, opponent, panel, table, log newest first, game log whole lines no cut line, log panel order, final score breakdown, end game bonus points, game over summary screen, score breakdown
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The words, layout and look.
 - **Use it when:** The panels around the table, unstyled: log (event words with slots, by turn, seat filter), banner (turn, seat, phase, fires on change), game over (result, breakdown slot, rematch, review log, home), opponent turn (paced-view steps, what the viewer may see, skip to end).
@@ -1985,7 +1985,7 @@ Rule-citation gate. The game passes a `trace.config.json` (any subset of the opt
 ### traceability/assertions
 
 - **Also called:** Executable rule evidence
-- **Words:** executable, arbiter, rule, evidence, fixture, assertion, refusal, control, inventory
+- **Words:** executable, arbiter, rule, evidence, fixture, assertion, refusal, control, inventory, rejection
 - **Use it when:** Run arbiter fixtures and check that every due rule has passing setup or action evidence.
 - **Guide:** [rule-evidence.md](../components/traceability/rule-evidence.md)
 
@@ -1995,7 +1995,7 @@ A row of spaces with a marker that glides, on a drawn row or on spots of a mat i
 
 - **Also called:** Track with a moving marker
 - **Looks like:** A row of spaces with a marker that glides along it.
-- **Words:** executable arbiter rule assertion with rejection, track, marker, row, steps, score, bar, progress
+- **Words:** track, marker, row, steps, score, bar, progress
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The spaces, marker position and look.
 - **Use it when:** A row of spaces with a marker that glides (drawn row or spots on a mat image), per-space marks, labels from the game's words; a hop-and-fill bar with a badge pop; a step list with one lit step; unstyled.

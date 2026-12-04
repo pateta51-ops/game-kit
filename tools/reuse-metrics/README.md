@@ -17,7 +17,7 @@ Local, read-only measurement of locked kit availability, static references and e
 ## Use it in 10 lines
 
 ```sh
-node tools/reuse-metrics/report.mjs <game-dir>
+node tools/reuse-metrics/report.mjs ../my-game
 ```
 
 ## Measurement input
