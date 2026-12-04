@@ -16,6 +16,8 @@ Links glossary terms and icon codes to a lookup, shows a searchable glossary pag
 7. Set `--glo-*` variables for the look.
 8. To link card names (K843), pass the cards named in that line to `GlossaryText` and set `onCard(id, anchor, el)` on `GlossaryProvider` to open the game's card view.
 
+**Optional screen**
+
 9. For a full-page glossary (K845), put `GlossaryScreen` inside the provider and the game's screen frame. Pass the kinds in display order and, for a rules or lookup link, pass the entry id from the route as `initial`.
 
 **Optional (off by default):** to link only a term's first occurrence, pass `once` to one `GlossaryText`, or draw a block's lines with `GlossaryOnce lines`; for lines you match yourself, pass each line's `matchText` segments through `firstTermOccurrences(segments, seen)` and carry `seen` to the next line. The lookup's own text: `LookupHost once` (or `EntryBody once`) links each entry only at its first occurrence across the summary and body, and never links the entry's own term (icon links stay). `card-zoom` and `rules-screen` link every occurrence.

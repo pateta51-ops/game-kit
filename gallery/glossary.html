@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glossary screen demo</title>
+<style>
+  :root { font: 16px/1.5 system-ui, sans-serif; color: #1b2c38; background: #f4f3ec; }
+  main { width: min(42rem, calc(100% - 2rem)); margin: 0 auto; padding: 2rem 0 3rem; }
+  header { display: flex; align-items: baseline; gap: .5rem 1rem; justify-content: space-between; flex-wrap: wrap; margin-bottom: 1.5rem; }
+  h1 { font: 700 clamp(2.4rem, 8vw, 3.5rem)/1 Georgia, serif; margin: 0; }
+  a, .kit-glo-screen { --glo-link: #146153; --glo-focus: #146153; color: inherit; }
+  a { color: #146153; }
+  :focus-visible { outline: 2px solid #146153; outline-offset: 3px; }
+  .kit-glo-screen-search { padding: 1rem 1.25rem; border: 1px solid #becfc6; border-radius: .5rem; background: #e6eee8; }
+  .kit-glo-screen-search label { display: block; font-weight: 700; margin-bottom: .35rem; }
+  .kit-glo-screen-search input { box-sizing: border-box; width: 100%; padding: .6rem .75rem; font: inherit; color: inherit; background: #fff; border: 1px solid #748a80; border-radius: .25rem; }
+  .kit-glo-screen-search p { margin: .5rem 0 0; color: #445952; font-size: .875rem; }
+  .kit-glo-screen-search [role=status] { font-weight: 650; }
+  .kit-glo-screen-group h2 { font: 700 1.35rem/1.2 Georgia, serif; margin: 1.4rem 0 .55rem; }
+  .kit-glo-screen-list { padding-left: 0; margin: 0; list-style: none; border: 1px solid #cbd2cc; border-radius: .5rem; background: #fff; }
+  .kit-glo-screen-entry + .kit-glo-screen-entry { border-top: 1px solid #dce1dc; }
+  .kit-glo-screen-toggle { display: flex; align-items: center; gap: .65rem; width: 100%; min-height: 2.75rem; padding: .55rem .9rem; border: 0; border-radius: .35rem; color: inherit; background: transparent; font: 650 1rem/1.4 system-ui, sans-serif; cursor: pointer; text-align: left; }
+  .kit-glo-screen-toggle::after { content: ''; margin-left: auto; width: .4rem; height: .4rem; border: solid #45665c; border-width: 0 2px 2px 0; rotate: 45deg; }
+  .kit-glo-screen-toggle[aria-expanded=true]::after { rotate: 225deg; }
+  .kit-glo-screen-toggle:hover, .kit-glo-screen-toggle[aria-expanded=true] { background: #eef4ef; }
+  .kit-glo-screen-icon { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: .25rem; background: #d9e9de; color: #146153; }
+  .kit-glo-screen-body { padding: .15rem 1rem .7rem; }
+  .kit-glo-screen-back { margin-top: .65rem; padding: .4rem .7rem; font: inherit; color: #146153; background: #fff; border: 1px solid #748a80; border-radius: .25rem; cursor: pointer; }
+  .kit-glo-screen-body p { margin: .6rem 0; }
+</style>
+<div id="root"></div>
+<script type="module" src="./glossary.mjs"></script>
+</html>

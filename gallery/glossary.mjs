@@ -1,0 +1,30 @@
+import { createElement as h, useState } from 'react';
+import { startApp, useRoute } from '../components/app-frame/ui.ts';
+import { GlossaryProvider, GlossaryScreen } from '../components/glossary/ui.ts';
+
+const routes = ['glossary'];
+const kinds = [{ id: 'piece', title: 'Pieces' }, { id: 'action', title: 'Actions' }, { id: 'place', title: 'Places' }];
+const entries = [
+  { id: 'marker', term: 'Marker', kind: 'piece', icon: 'mark', summary: 'A wooden counter used to mark a space.' },
+  { id: 'tile', term: 'Tile', kind: 'piece', icon: 'tile', summary: 'A square piece that can hold a Marker.' },
+  { id: 'place', term: 'Place', kind: 'action', summary: 'Move a Marker from the Reserve to an empty Tile.' },
+  { id: 'collect', term: 'Collect', kind: 'action', aliases: ['Retrieve'], summary: 'Return a Marker to the Reserve.' },
+  { id: 'reserve', term: 'Reserve', kind: 'place', aliases: ['Supply'], summary: 'Holds the Markers available to Place.', body: 'Check the Sample Tile to see where pieces can go.', see: ['collect'] },
+  { id: 'row', term: 'Row', kind: 'place', summary: 'A horizontal line of adjacent Tiles.' },
+];
+const cards = [{ name: 'Sample Tile', id: 'sample' }];
+const renderIcon = (code) => code === 'mark' ? '●' : '■';
+
+function Demo() {
+  const route = useRoute(routes, 'glossary');
+  const [card, setCard] = useState('');
+  return h('main', null,
+    h('header', null, h('h1', null, 'Glossary'), h('a', { href: '#/glossary/reserve' }, 'Open Reserve')),
+    h(GlossaryProvider, { entries, renderIcon },
+      h(GlossaryScreen, { kinds, cards, initial: route.parts[0], onCard: setCard }),
+    ),
+    card && h('p', { role: 'status' }, 'Opened Sample Tile.'),
+  );
+}
+
+startApp(h(Demo));
