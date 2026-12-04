@@ -12,7 +12,6 @@ Rounds, turns per seat and phases and steps inside a turn as one data table; the
 - `skip`: skip a turn or a phase
 - `roundEnds` + `over`: end the round and end the game
 - `LimitTable` + `limitOption` + `markLimit`: once per turn, once per round or once per game
-- `expireEffects`: drop effects that ended at the end of a turn, phase or round
 <!-- /hooks -->
 
 **What it does:** Rounds, turns per seat and phases or steps inside a turn as one data table; a runner walks it and calls engine-core `boundary()` so turn, phase and round durations end without manual calls.
@@ -25,7 +24,7 @@ Rounds, turns per seat and phases and steps inside a turn as one data table; the
 5. Read the position with `flowOf(s)` and `whoseTurn(s)` (undefined once `done`); the runner state lives in `state.flow`.
 5a. (K729) Return `{ by, why? }` from `skip` to emit a `skipped` event with the supplied cause.
 6. Expect boundaries in this order: `turnBegin`, `phaseEnd`, `turnEnd`, `roundEnd`; steps get none, and a skipped turn or phase gets none.
-7. Run `expireEffects` at the game's checkpoint; ended effects stay in state until then (they count nothing).
+7. Engine-core's configured timing checkpoint calls `expireEffects` to remove ended effects. Until then those effects stay in state and count nothing. Use [clock](../clock/README.md) when a separate rules marker steps through spaces and fires thresholds.
 8. With `roundEnds`, expect a round with no turn played to end anyway; `over(s)` stops before the next position.
 9. Once-per limits (K589): declare every key in one `LimitTable`; build the option with `limitOption` (never a hand-made disabled option) and call `markLimit` when the action resolves; pass `card` for a `perCard` key (it throws without one). Never clear turn, phase or round limits yourself while the runner runs: it clears them at `turnEnd`, `phaseEnd` and `roundEnd`; `game` limits are never cleared; a scope the game names itself (`combat`) is cleared only by the game's `clearLimits(ctx, 'combat')`. Mark end-of-turn work in the turn's last phase: a mark made after the runner's `turnEnd` counts for the next turn. Pass the id of the copy in play as `card` (a new id when a returning card counts as new).
 
@@ -36,7 +35,7 @@ Rounds, turns per seat and phases and steps inside a turn as one data table; the
 - Wire: `handlers: { ...flowHandlers(cfg), ...mine }`, start it with `startFlow(ctx)` in `setup` (pushes the `flow.next` task).
 - Pass: `endTurn(ctx)` inside the turn's work: the current phase ends, the rest of the turn's phases are skipped, and the next advance fires `turnEnd` (and `roundEnd` after the last seat).
 - Read: `flowOf(s)` is `state.flow` (`round`, `turn` index, `seat`, `phase`, `step`, `done` when it stopped); `whoseTurn(s)` the seat (undefined once done).
-- Boundaries: `turnBegin` (player = seat), `phaseEnd` (phase = id), `turnEnd` (player = seat), `roundEnd`, in that order. Steps get none: engine-core has no step duration. Ended effects stay in state until the game's checkpoint runs `expireEffects` (they count nothing).
+- Boundaries: `turnBegin` (player = seat), `phaseEnd` (phase = id), `turnEnd` (player = seat), `roundEnd`, in that order. Steps get none: engine-core has no step duration. Ended effects stay in state until the engine-core timing checkpoint runs `expireEffects` (they count nothing).
 - Not here: what a step does, interrupts or reactions out of turn order.
 
 ## Once-per limits

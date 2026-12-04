@@ -1,4 +1,6 @@
 [
+  { "q": "opponent turn panel with storyboard", "first": "table-panels", "row": "K851" },
+  { "q": "forced answers storyboard", "first": "prompt-host", "row": "K851" },
   { "q": "event storyboard", "first": "event-storyboard" },
   { "q": "play next animation when previous finishes", "first": "event-storyboard" },
   { "q": "show the board as it stood at each event", "first": "event-storyboard" },

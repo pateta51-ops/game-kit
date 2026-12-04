@@ -35,6 +35,7 @@ Focused context for `preview` retains all rules in this section, the complete de
 
 **Common mistakes:**
 - Using the old `ctx.then` then `ctx.ask` form in new code: it is deprecated.
+- Removing ended duration effects during a turn transition. The configured timing checkpoint calls `expireEffects(ctx)`; import it from engine-core for a game-owned checkpoint.
 - A prompt nobody can answer (fewer enabled options than `min`): `EngineBugError`; give a legal option or skip the prompt.
 - A derived value that keeps changing in the checkpoint: `EngineBugError` after the recompute cap.
 - A modifier whose operation has no step in the `NumberOrder`, a default floor or cap without its step, a `min` on anything but a reduction, or `decreases: 'highestMin'` without split `increase`, `decrease` steps: `EngineBugError`.

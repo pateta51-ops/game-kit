@@ -7,7 +7,7 @@ Component: `card-zones` (README). Cards and their places are data in engine stat
 3. **Faces.** `card-parts` and `card-zoom` ([card-face-zoom.md](card-face-zoom.md)); the game owns the layout.
 4. **Choosing a card** is an engine prompt answered by option id ([prompts.md](prompts.md)); `look.label(o, p)` returns the card face for the option's card id.
 5. **Hand** is [card-hand](../../components/card-hand/README.md): `<CardHand view={viewOf(...)[zone]} face pick drag speed />` (a `null` card is a back; the same part draws an opponent's hand). Set the size tokens, style the `data-part` hooks (shadow, glow, badges). Drag: [drag-drop](../../components/drag-drop/README.md). Piles: [card-pile](../../components/card-pile/README.md) (below).
-6. **Panels around the table** (`table-panels`, unstyled): `LogPanel` over `logLines(events, words)` (the game writes the words; `wholeLines` never half cuts an entry, also inside a scaled stage), `TurnBanner` over its phase list, `OpponentTurnPanel` over `opponentTurn(steps, ...)` with paced-view `skip`, `GameOver` over `gameResult(scores)`. The game owns layout and look.
+6. **Panels around the table** (`table-panels`, unstyled): `LogPanel` over `logLines(events, words)` (the game writes the words; `wholeLines` never half cuts an entry, also inside a scaled stage), `TurnBanner` over its phase list, `GameOver` over `gameResult(scores)`. For `OpponentTurnPanel` use `opponentTurn(steps, ...)` with paced-view `skip`, or build the panel's `OpponentTurn` from [event-storyboard](../../components/event-storyboard/README.md) commits and bind skipping with motion-frame. Follow [table-panels' rules](../../components/table-panels/README.md#rules-for-agents) for viewer-safe descriptions. The game owns layout and look.
 
 Proof: a test that moves every card through every zone with `zoneProblems` clean, and a `viewLeaks` test.
 
@@ -31,10 +31,10 @@ A mat of named zones whose cards fit (two rows, a fan below the readable minimum
 Cards tucked under or fanned past a host, with a pure `footprint` for the row layout, and tokens on a card (a row, ×N past 5, number boxes): `card-attachments` (`HostStack`, `TokenRow`, `NumberBox`; README). The game passes its own token render.
 
 ## Market (K243)
-Offer slots refilled from decks, buy and cycle options, slide refill and the deal animation: `market-row` (slots are card-zones zones; payment and rules stay the game's; README).
+Offer slots refilled from decks, buy and cycle options, slide refill and the deal animation: `market-row` (slots are card-zones zones; payment and rules stay the game's; README). By default, `MarketRow` flips its own refill cards as it deals them from a face-down deck.
 
 For a face-up row that checks triggers after each addition or pays icon costs by discarding cards, use [discard-row](../../components/discard-row/README.md).
-Cards dealt from a pile to places, refill turn-over, deck cycle and the riffle shuffle: `deck-motions` (piles by `data-pile`; the game says which cards move; README).
+For separately choreographed flights, flips, deck cycles and riffles, use `deck-motions` (piles by `data-pile`; the game says which cards move; README).
 
 - Remember which cards a player peeked at and show those faces on demand. [`looked-at`](../../components/looked-at/README.md)
 - Use a two-tap control when the first tap should open a guard and the second should commit. [`guarded-button`](../../components/guarded-button/README.md)

@@ -9,7 +9,7 @@ A console line for the engine-core debug edits (K100). Needs `engine-core`. Test
 **You must:**
 1. Mount it only in dev builds (or behind a key); the game decides where.
 2. The game opts in: `GameRules.debug` must exist (`{}` gives the kernel verbs) and the action type is `AnswerAction | DebugAction`.
-3. Pass `verbs={debugVerbs(rules)}`; with a game-store use `send={store.debug}` (its own undo step, saved and replayed, then settled and autosaved).
+3. Pass `verbs={debugVerbs(rules)}`; with a game-store use `send={store.debug}` (its own undo step, saved and replayed, then settled and autosaved). For declared edits that run automatically at setup or the start of each round, use [cheat-options](../cheat-options/README.md).
 4. `send` must return the refusal words or nothing; the console marks refusals.
 5. Name positional tokens per verb with `params` (`{ summon: ['card'] }`); quote text with spaces (`to="hand zone"`).
 6. Set the `--dbg-*` variables for the look; `debug.css` is imported by the component.
