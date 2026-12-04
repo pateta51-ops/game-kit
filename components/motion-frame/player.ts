@@ -543,6 +543,7 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
     };
     if (!redraw) {
       commit(item);
+      if (!live.has(me)) return;
       item.afterCommit?.(me);
       if (live.has(me)) schedule();
       return;
@@ -557,6 +558,7 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
     try {
       const before = swap && measureBoard(swap, swap.leave !== 'none');
       commit(item);
+      if (!live.has(me)) return;
       item.afterCommit?.(me);
       if (!live.has(me)) return;
       const cancel = waitForRects(spec, stage, () => {
@@ -588,6 +590,7 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
           return;
         }
       }
+      if (!queue[0]?.skipped && [...holds.keys()].some((item) => item.holdAfter)) return;
       const index = holds.size === 0 || queue[0]?.skipped ? 0 : queue.findIndex(({ spec }) =>
         spec.id !== 'press' && [...holds.keys()].some((i) => !i.holdAfter && i.spec.holdUntil === spec.id));
       const item = queue[index];
@@ -756,9 +759,9 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
     snapping.push(waiting);
     try {
       for (const item of [...holds.keys(), ...[...live].map((c) => c.item), ...waiting, ...kept]) {
-        if (snap(item)) markSkipped(item);
+        if (item.onSkip && snap(item)) markSkipped(item);
       }
-      if (starting && snap(starting)) markSkipped(starting);
+      if (starting?.onSkip && snap(starting)) markSkipped(starting);
       endHolds(snap);
       for (const [, cancel] of drawingItems) cancel();
       closePan();
@@ -793,12 +796,13 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
     play(beat, opts) {
       const end = ender(opts);
       const commit = opts?.commit;
-      const spec = typeof beat === 'string' && commit ? o.specs[beat] : lookup(beat, end);
-      if (spec === undefined && !commit) return;
+      const holdAfter = opts?.holdAfter;
+      const spec = typeof beat === 'string' && (commit || holdAfter) ? o.specs[beat] : lookup(beat, end);
+      if (spec === undefined && !commit && !holdAfter) return;
       const item: Item = {
         spec: spec ?? { id: beat as string, steps: [] },
         onEnd: end, gate: opts?.gate, commit, data: opts?.data, ...(opts?.keepUntilReleased && { keep: true }),
-        onSkip: opts?.onSkip, holdAfter: opts?.holdAfter,
+        onSkip: opts?.onSkip, holdAfter,
         ...(!spec && { problem: `motion-frame: no spec named ${beat as string}` }),
       };
       if (opts?.parallel === true && !item.commit && (opts.parallelPan === true || !o.pan || item.spec.pan === undefined)) {
@@ -836,7 +840,14 @@ export function createMotionPlayer<C = undefined>(o: PlayerOptions<C>): MotionPl
       emit();
     },
     hurry(opts) {
-      skip((i) => i.spec.hurry !== 'keep', opts);
+      const decisions = new Map<Item, boolean>();
+      skip((item) => {
+        const decided = decisions.get(item);
+        if (decided !== undefined) return decided;
+        const snap = item.spec.hurry !== 'keep';
+        decisions.set(item, snap);
+        return snap;
+      }, opts);
     },
     gate,
     afterGate(f) {

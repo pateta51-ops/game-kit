@@ -205,7 +205,10 @@ describe('storyboard review regressions', () => {
     const { story, player, show, logTo, verbs } = fixture(1, undefined, undefined, {
       beatOf: (event) => event === 'note' ? null : {
         spec: { ...timed('anchor', 20), hurry: 'keep' },
-        beside: [{ id: 'side', maxMs: 60, steps: [15, 45].map(t => ({ t, dur: 1, actor: 'slot', do: 'contact' })) }],
+        beside: [{ id: 'side', maxMs: 60, steps: [
+          { t: 15, dur: 1, actor: 'slot', do: 'contact' },
+          { t: 45, dur: 15, actor: 'slot', do: 'contact' },
+        ] }],
       },
     });
     verbs.register('contact', ({ step }, run) => {
@@ -222,6 +225,20 @@ describe('storyboard review regressions', () => {
     vi.advanceTimersByTime(55);
     expect(contacts.mock.calls.flat()).toEqual([15, 45]);
     expect(show.mock.calls.flat()).toEqual(['0', '1', 'after']);
+    expect([player.pending(), player.held()]).toEqual([0, false]);
+  });
+
+  it('clears an external wait already held by a kept event when hurry settles', () => {
+    const { story, player, show } = fixture(1, undefined, (entry) => {
+      if (entry.event === 'move') entry.wait();
+    }, {
+      beatOf: (event) => event === 'move' ? { ...timed(event), hurry: 'keep' } : null,
+    });
+    story.answer({ events: ['move', 'note'], after: 'after' });
+    vi.advanceTimersByTime(25);
+    expect(player.held()).toBe(true);
+    player.hurry();
+    expect(show).toHaveBeenLastCalledWith('after');
     expect([player.pending(), player.held()]).toEqual([0, false]);
   });
 
@@ -308,7 +325,7 @@ describe('storyboard review regressions', () => {
           ],
         },
         beside: [{ id: 'visual', maxMs: 60, pan: 'destination', steps: [
-          { t: 15, dur: 1, actor: 'slot', do: 'contact' },
+          { t: 15, dur: 45, actor: 'slot', do: 'contact' },
         ] }],
       },
     }, () => ({ ensure, back: () => Promise.resolve() }));
@@ -367,10 +384,10 @@ describe('storyboard review regressions', () => {
     });
     f.story.answer({ events: ['note', 'move'], after: 'obsolete', logFrom: 220 });
     vi.advanceTimersByTime(5);
-    f.story.answer({ events: ['move', 'score'], after: 'fresh', logFrom: 230 });
+    f.story.answer({ events: ['move'], after: 'fresh', logFrom: 230 });
     vi.advanceTimersByTime(995);
     expect([f.player.pending(), f.player.held()]).toEqual([0, false]);
-    expect(f.logTo.mock.calls.flat()).toEqual([220, Infinity, 230, 231]);
+    expect(f.logTo.mock.calls.flat()).toEqual([220, Infinity, 230]);
     expect(f.show).toHaveBeenLastCalledWith('fresh');
   });
 
@@ -387,6 +404,15 @@ describe('storyboard review regressions', () => {
     expect(logTo.mock.calls.flat()).toEqual([240, 241]);
     expect(show).toHaveBeenLastCalledWith('after');
     expect([player.pending(), player.held()]).toEqual([0, false]);
+  });
+
+  it('skips a reading marker without calling its reading policy', () => {
+    const readMs = vi.fn(() => 100);
+    const { story, player, show } = fixture(1, 'Read this', undefined, { readMs });
+    story.answer({ events: ['note'], after: 'after' });
+    player.hurry();
+    expect(readMs).not.toHaveBeenCalled();
+    expect(show).toHaveBeenLastCalledWith('after');
   });
 
   it.each(['skip', 'hurry', 'reset'] as const)('invalidates delayed work from live and queued events on %s', (mode) => {

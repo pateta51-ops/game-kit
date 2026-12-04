@@ -40,6 +40,7 @@ Plays motion specs in the director's format (one JSON per beat: `actors`, `steps
 
 13. (K329) Use the run's `onActorStart` subscription for work that must follow actual takeoff. It reports each actor once, immediately before its first registered verb is called; cancelled steps and missing verbs report nothing. Keep the returned unsubscribe. Effect-library uses this automatically for per-actor source visibility.
 14. (K849) Use `batch` when the group must be fully queued before its first commit. With `holdAfter`, advance using the supplied release. Use `onSkip` to invalidate work before skipped beat callbacks run.
+15. (K849) Use `parallelPan: true` with `parallel: true` to let a side beat pan alongside the serial beat. Panned sides share the player's camera session. The game owns arbitration when their `ensure()` calls overlap.
 
 **Common mistakes:**
 - A `holdUntil` beat holds the queue until `release()`, `skipAll()` or `autoContinueMs`: wire a release or the board freezes.
@@ -92,7 +93,7 @@ Player-created runs also provide `run.onActorStart(listener)` before `onBeatStar
 - `play(beat, { onEnd? })`: a beat name, or a spec the game built from a template. Beats play in order, one at a time; with `parallel: true` a beat starts at once beside the one playing, outside the queue (for `constant` beats of one answer that overlap). `skipAll`, `pending()` and `busy()` count it.
 - Add `parallelPan: true` to let a parallel beat pan concurrently using the player's pan session.
 - `batch(enqueue)` defers serial playback and notifications until the synchronous enqueue callback returns. Use it to queue a group of beats before any of their commits can enqueue another group or skip the queue.
-- `play(beat, { holdAfter, onSkip })` supports scoped playback controls. When supplied, `holdAfter(release)` replaces the spec's hold and receives a release for this beat after its end hooks, including on failure or at instant speed. Call it once the game is ready to advance. `onSkip()` runs once before skipping or snapping the beat, including a skip that lets the current step finish.
+- `play(beat, { holdAfter, onSkip })` supports scoped playback controls. `holdAfter(release)` replaces the spec's hold and receives a release for this beat after its end hooks, including at instant speed or on failure, such as an unknown beat name with or without `commit`. The scoped hold gates serial starts, including targets named by another beat's `holdUntil`. Call the supplied release when the game is ready to advance. If `holdAfter` throws, the player releases the hold and reports the error to `onProblem`. Skipping the beat cancels its hold. `onSkip()` runs once before skipping or snapping the beat, including a skip that lets the current step finish.
 - `play(beat, { commit?, data? })`: commit applies the game's next state once, in queue order.
   `onBeatStart` sees `run.data` before commit, including when a queued commit is snapped.
 - `swap: { select?, stagger?, dur?, ease?, enter?, leave?, maxStagger? }` measures before commit
@@ -104,7 +105,7 @@ Player-created runs also provide `run.onActorStart(listener)` before `onBeatStar
   Arrivals carry `data-motion-landing` until they land. Skip, hurry and instant speed snap commits and clear flights.
 - A spec's `pan` is the target passed to the optional `pan(scale, signal)` session factory's
   `ensure(target)` method. It runs before rect polling, the start hook and commit.
-  Panned beats use the ordered queue. One session spans the queue, and its async
+  Panned beats use the ordered queue unless they opt into `parallelPan`. One session spans the queue, and its async
   `back()` returns the view when the queue drains. A factory may return null off phone.
   Pointer, touch, wheel and key input abort the signal and leave the view where it is.
   A held beat keeps the session open. `hurry()` and `skipAll()` cancel it.

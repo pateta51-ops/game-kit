@@ -45,16 +45,18 @@ type Reading = { pressed: boolean; holding: boolean };
 export function createStoryboard<E, V>(options: StoryboardOptions<E, V>) {
   const { player, beatOf, show, logTo, read, showRead } = options;
   const speed = options.speed ?? (() => 1);
+  let resetting = 0;
   const isOff = () => {
     const factor = speed();
     return factor === 'instant' || !(factor > 0);
   };
   const drainIfOff = () => {
-    if (!isOff()) return;
+    if (resetting > 0 || !isOff()) return;
     nextWaits = { count: 0 };
     if (player.pending() > 0) player.skipAll();
   };
   let generation = 0;
+  let invalidateEvent = noop;
   let reading: Reading | undefined;
   let nextWaits: Waits = { count: 0 };
   let scope: Waits | undefined;
@@ -94,6 +96,7 @@ export function createStoryboard<E, V>(options: StoryboardOptions<E, V>) {
           let motionStarted = 0;
           let motionMs = 0;
           const isCurrent = () => current && sameGeneration();
+          const invalidate = () => { current = false; };
           const data: StoryboardEvent<E> = {
             event, index, logIndex: logFrom + index, generation: run, isCurrent,
             wait: () => isCurrent() && !isOff() ? hold(waits, isCurrent) : noop,
@@ -104,8 +107,9 @@ export function createStoryboard<E, V>(options: StoryboardOptions<E, V>) {
             },
           };
           const releaseIfReady = () => {
-            if (!release || (isCurrent() && !isOff() && (remaining > 0 || waits.count > 0 || (reserved?.count ?? 0) > 0))) return;
-            current = false;
+            if (!release || (sameGeneration() && !isOff() &&
+              (remaining > 0 || (current && (waits.count > 0 || (reserved?.count ?? 0) > 0))))) return;
+            invalidate();
             const done = release;
             release = undefined;
             done();
@@ -120,13 +124,15 @@ export function createStoryboard<E, V>(options: StoryboardOptions<E, V>) {
           const auto = typeof message === 'string' || message?.auto !== false;
           player.play(beat, {
             data,
-            onSkip: () => { current = false; },
+            onSkip: invalidate,
             holdAfter: (done) => {
               release = done;
               motionEnded();
             },
             commit: () => {
               if (!sameGeneration() || reserved) return;
+              invalidateEvent();
+              invalidateEvent = invalidate;
               reserved = nextWaits;
               nextWaits = { count: 0 };
               reserved.changed = releaseIfReady;
@@ -163,17 +169,24 @@ export function createStoryboard<E, V>(options: StoryboardOptions<E, V>) {
           });
           if (messageState) {
             let delay = 0;
+            let factor = 1;
+            let skipped = false;
             const readBeat: MotionSpec = {
               ...controls, id: 'storyboard-read', holdUntil: 'press',
-              get autoContinueMs() {
-                const factor = speed();
-                if (!auto || factor === 'instant' || !(factor > 0)) return 0;
-                const slot = options.readMs?.(factor) ?? 1500 * factor;
-                delay = Math.max(0, slot - (options.readCountsMotion ? motionMs : 0));
-                return delay / factor;
-              },
+              get autoContinueMs() { return delay / factor; },
             };
             player.play(readBeat, {
+              onSkip: () => { skipped = true; },
+              commit: () => {
+                if (skipped || !sameGeneration() || reading !== messageState || !auto) return;
+                const scale = speed();
+                if (scale === 'instant' || !(scale > 0)) return;
+                factor = scale;
+                const elapsed = options.readCountsMotion ? motionMs : 0;
+                const fallback = 1500 * factor;
+                delay = Math.max(0, fallback - elapsed);
+                delay = Math.max(0, (options.readMs?.(factor) ?? fallback) - elapsed);
+              },
               onEnded: (how) => {
                 if (!sameGeneration() || reading !== messageState || how === 'skipped') return;
                 messageState.holding = true;
@@ -186,6 +199,8 @@ export function createStoryboard<E, V>(options: StoryboardOptions<E, V>) {
         player.play(controls, {
           commit: () => {
             if (!sameGeneration()) return;
+            invalidateEvent();
+            invalidateEvent = noop;
             clearRead();
             if (sameGeneration()) show(after);
           },
@@ -210,13 +225,22 @@ export function createStoryboard<E, V>(options: StoryboardOptions<E, V>) {
 
     reset(view: V) {
       const run = ++generation;
+      invalidateEvent = noop;
       nextWaits = { count: 0 };
       scope = undefined;
-      player.skipAll();
-      if (run !== generation) return;
-      clearRead();
-      if (run === generation) show(view);
-      if (run === generation) logTo(Infinity);
+      resetting += 1;
+      try {
+        player.batch(() => {
+          player.skipAll();
+          if (run !== generation) return;
+          clearRead();
+          if (run === generation) show(view);
+          if (run === generation) logTo(Infinity);
+        });
+      } finally {
+        resetting -= 1;
+      }
+      if (player.pending() > 0) drainIfOff();
     },
   };
 }

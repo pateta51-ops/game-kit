@@ -65,10 +65,10 @@ describe('K452 panAt', () => {
       back: () => { log.push('back'); return Promise.resolve(); },
     }));
     const player = createMotionPlayer({
-      specs: {}, stages: { default: () => undefined }, verbs: createVerbs(), speed: () => 1, context: undefined, pan: camera,
+      specs: {}, stages: { default: () => [0, 0, 1, 1] }, verbs: createVerbs(), speed: () => 1, context: undefined, pan: camera,
       onBeatStart: ({ timeline }) => log.push(`start ${timeline.id}`),
     });
-    player.play({ id: 'anchor', steps: [], maxMs: 100 });
+    player.play({ id: 'anchor', steps: [{ t: 0, dur: 100, actor: 'slot', do: 'draw' }] });
     for (const id of ['left', 'right']) {
       player.play({ id, steps: [], maxMs: 20, pan: id }, { parallel: true, parallelPan: true });
     }

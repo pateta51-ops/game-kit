@@ -4,7 +4,7 @@ import { createMotionPlayer, createVerbs } from './player.ts';
 afterEach(() => vi.useRealTimers());
 
 const setup = (onProblem?: (message: string) => void) => createMotionPlayer({
-  specs: {}, stages: { default: () => undefined }, verbs: createVerbs(), speed: () => 1, context: undefined,
+  specs: {}, stages: { default: () => [0, 0, 1, 1] }, verbs: createVerbs(), speed: () => 1, context: undefined,
   ...(onProblem && { onProblem }),
 });
 
@@ -13,7 +13,7 @@ it('reads a plain hurry decision once and skips according to that decision', () 
   const player = setup();
   const onEnded = vi.fn();
   let reads = 0;
-  player.play({ id: 'beat', steps: [], maxMs: 30, get hurry() { return ++reads === 1 ? 'snap' : 'keep'; } }, { onEnded });
+  player.play({ id: 'beat', steps: [{ t: 0, dur: 30, actor: 'slot', do: 'draw' }], get hurry() { return ++reads === 1 ? 'snap' : 'keep'; } }, { onEnded });
   vi.advanceTimersByTime(5);
   player.hurry();
   expect(onEnded).toHaveBeenCalledExactlyOnceWith('skipped');
@@ -26,8 +26,8 @@ it('keeps a named target behind a scoped hold', () => {
   const player = setup();
   const commit = vi.fn();
   let release: (() => void) | undefined;
-  player.play({ id: 'anchor', steps: [], maxMs: 20 }, { holdAfter: (done) => { release = done; } });
-  player.play({ id: 'side', steps: [], maxMs: 10, holdUntil: 'target' }, { parallel: true });
+  player.play({ id: 'anchor', steps: [{ t: 0, dur: 20, actor: 'slot', do: 'draw' }] }, { holdAfter: (done) => { release = done; } });
+  player.play({ id: 'side', steps: [{ t: 0, dur: 10, actor: 'slot', do: 'draw' }], holdUntil: 'target' }, { parallel: true });
   player.play({ id: 'target', steps: [], maxMs: 0 }, { commit });
   vi.advanceTimersByTime(35);
   expect(commit).not.toHaveBeenCalled();
