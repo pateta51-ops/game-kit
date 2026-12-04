@@ -2263,7 +2263,10 @@
       "screen",
       "browser",
       "storage",
-      "save game slots"
+      "save game slots",
+      "autosave only saves screen",
+      "hide named saves",
+      "continue and import only save screen"
     ],
     "looks": "A list of saved games to load, rename or delete.",
     "visible": true,

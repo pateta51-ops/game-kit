@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createGame, newHistory, recordAction, type History } from '../engine-core/index.ts';
 import { CONTENT, COUNTER, randomAnswer, RULES, type Counter } from '../engine-core/fake/counter.ts';
@@ -24,6 +24,57 @@ function played(seed: string, n: number): History<Counter> {
 const summary = (s: { counter: number }) => `Counter ${String(s.counter)}`;
 
 describe('SavesScreen', () => {
+  it('K855: defaults to the current list, named-save form and list, and file import', async () => {
+    const saves = mk();
+    await saves.writeAutosave(played('a', 1), 'Autosave');
+    await saves.saveNamed('Checkpoint', played('a', 2));
+    const { container } = render(<SavesScreen saves={saves} history={null} summary={summary} onLoad={vi.fn()} />);
+    await screen.findByText('Checkpoint');
+    const sections = [...container.querySelectorAll('.kit-sav-section')];
+    expect(sections.map((section) => [...section.children].map((child) => child.tagName))).toEqual([
+      ['H2', 'P', 'UL', 'H2', 'FORM', 'P'], ['H2', 'UL', 'H2', 'P', 'INPUT'],
+    ]);
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual([
+      'Current game', 'Save the game you are playing', 'Saved games', 'Import',
+    ]);
+    expect(within(screen.getAllByRole('list')[0]).getByText('Autosave')).toBeVisible();
+    expect(within(screen.getAllByRole('list')[1]).getByText('Checkpoint')).toBeVisible();
+    expect(screen.getByTestId('save-import')).toBeVisible();
+  });
+
+  it('K855: named=false removes the named-save UI and keeps the current list and import slot', async () => {
+    const saves = mk();
+    await saves.writeAutosave(played('a', 1), 'Autosave');
+    await saves.saveNamed('Checkpoint', played('a', 2));
+    const { container } = render(
+      <SavesScreen saves={saves} history={null} named={false} summary={summary} onLoad={vi.fn()}
+        renderImport={(open, label) => <button type="button" onClick={open}>{label}</button>} />,
+    );
+    await screen.findByText('Autosave');
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Current game', 'Import']);
+    expect(container.querySelector('form')).toBeNull();
+    expect(screen.queryByText('Start or continue a game to save it here.')).toBeNull();
+    expect(screen.queryByText('Checkpoint')).toBeNull();
+    expect(within(screen.getByRole('list')).getByText('Autosave')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Import' })).toBeVisible();
+  });
+
+  it('K855: named=false keeps Continue and the import slot in keyboard order', async () => {
+    const saves = mk();
+    await saves.writeAutosave(played('a', 1), 'Autosave');
+    const { container } = render(
+      <SavesScreen saves={saves} history={null} named={false} summary={summary} onLoad={vi.fn()}
+        renderImport={(open, label) => <button type="button" onClick={open}>{label}</button>} />,
+    );
+    await screen.findByRole('button', { name: 'Continue' });
+    expect([...container.querySelectorAll('button, input')].filter((control) => control.tabIndex >= 0 && !control.hidden && !control.disabled)).toEqual([
+      screen.getByRole('button', { name: 'Continue' }),
+      screen.getByRole('button', { name: 'Export' }),
+      screen.getByRole('button', { name: 'Delete' }),
+      screen.getByRole('button', { name: 'Import' }),
+    ]);
+  });
+
   it('shows the autosave with the game summary line; Continue loads it; Export downloads under the export name', async () => {
     const saves = mk();
     await saves.writeAutosave(played('a', 3), 'Current game');

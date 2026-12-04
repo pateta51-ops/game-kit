@@ -24,6 +24,8 @@ export interface SavesScreenProps<G extends PortTypes> {
   /** The game being played; null or `canSave` false disables Save. */
   readonly history: HistoryOf<G> | null;
   readonly canSave?: boolean;
+  /** Show the named-save form and list (default true). */
+  readonly named?: boolean;
   /** The game's line for a save that loads ("Game 4, 5 Season Points"). */
   readonly summary: (state: G['state'], save: SaveOf<G>) => string;
   /** Load a save; a string is the reason it failed, shown on the status line. */
@@ -165,37 +167,41 @@ export function SavesScreen<G extends PortTypes>(p: SavesScreenProps<G>) {
             auto.map((a, i) => row(a, i === 0))
           )}
         </ul>
-        <h2>{w.saveHeading}</h2>
-        <form
-          className="kit-sav-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (p.history === null || !canSave) return;
-            void saves
-              .saveNamed(name.trim() || w.unnamed, p.history)
-              .then(() => {
-                setName('');
-                setNote(w.saved);
-                refresh();
-              })
-              .catch(() => {
-                setNote(w.saveFailed);
-              });
-          }}
-        >
-          <input
-            type="text"
-            value={name}
-            placeholder={w.namePlaceholder}
-            aria-label={w.namePlaceholder}
-            data-testid="save-name"
-            onChange={(e) => {
-              setName(e.target.value);
-            }}
-          />
-          {btn('save', w.save, 'save-new', { primary: true, submit: true, disabled: !canSave })}
-        </form>
-        {!canSave && <p className="kit-sav-muted">{w.cannotSave}</p>}
+        {p.named !== false && (
+          <>
+            <h2>{w.saveHeading}</h2>
+            <form
+              className="kit-sav-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (p.history === null || !canSave) return;
+                void saves
+                  .saveNamed(name.trim() || w.unnamed, p.history)
+                  .then(() => {
+                    setName('');
+                    setNote(w.saved);
+                    refresh();
+                  })
+                  .catch(() => {
+                    setNote(w.saveFailed);
+                  });
+              }}
+            >
+              <input
+                type="text"
+                value={name}
+                placeholder={w.namePlaceholder}
+                aria-label={w.namePlaceholder}
+                data-testid="save-name"
+                onChange={(e) => {
+                  setName(e.target.value);
+                }}
+              />
+              {btn('save', w.save, 'save-new', { primary: true, submit: true, disabled: !canSave })}
+            </form>
+            {!canSave && <p className="kit-sav-muted">{w.cannotSave}</p>}
+          </>
+        )}
         {note !== null && (
           <p role="status" data-testid="save-note">
             {note}
@@ -203,11 +209,15 @@ export function SavesScreen<G extends PortTypes>(p: SavesScreenProps<G>) {
         )}
       </section>
       <section className="kit-sav-section">
-        <h2>{w.named}</h2>
-        <ul className="kit-sav-list">
-          {named.length === 0 && <li className="kit-sav-muted">{w.noNamed}</li>}
-          {named.map((n) => row(n, false, true))}
-        </ul>
+        {p.named !== false && (
+          <>
+            <h2>{w.named}</h2>
+            <ul className="kit-sav-list">
+              {named.length === 0 && <li className="kit-sav-muted">{w.noNamed}</li>}
+              {named.map((n) => row(n, false, true))}
+            </ul>
+          </>
+        )}
         <h2>{w.import}</h2>
         <p className="kit-sav-muted">{w.importLine}</p>
         {p.renderImport?.(openFile, w.import)}
