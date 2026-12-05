@@ -718,7 +718,7 @@ x
       expect(r.code).toBe(0);
     });
     it.each([
-      ['planned tag', 'v0.227.2', 'planned-part'],
+      ['planned pull tag', 'v0.227.2', 'planned-part'],
       ['pin tag', 'v0.227.1', 'engine-core'],
       ['pin tag', 'v0.227.1', 'board-model'],
     ])('handles a missing local %s %s for %s', (label, tag, part) => {
@@ -730,7 +730,7 @@ x
       try {
         const r = exec(text);
         expect(r.code).toBe(0);
-        expect(r.out).not.toContain("rows requiring a planned tag: 'Map'");
+        expect(r.out).not.toContain('rows requiring a planned tag:');
         expect(r.out).toContain(`${label} ${tag} not in`);
         expect(r.out).toContain('could not be checked');
       } finally {
