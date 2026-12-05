@@ -45,7 +45,7 @@ Plays motion specs in the director's format (one JSON per beat: `actors`, `steps
 
     `retargetSpec(spec: MotionSpec, from: string | Point, to: string | Point, options?: { label?: string }): MotionSpec` returns a new spec. It matches actor `at`, step `actor` and positional step `to` fields, including variant steps. A `Point` is compared by its two coordinates and can replace `at` or `to`. Step actor references take string replacements. Custom verb options and numeric `to` values pass through. Actor labels default to their original values. Pass `{ label }` to set every actor's label.
 
-17. (K866) Bind a Skip button directly with `skipOnInput` and keep the returned unbind. Both input helpers handle `pointerdown`, `keydown` and click-only activations, including those from assistive technology or `button.click()`. A click that follows a pointer press, Enter or Space handled by the same binding leaves playback alone. With `consume: true`, only the event that skipped is consumed. Use `pointerOnly: true` on `hurryOnInput` for a pointerdown-only binding.
+17. (K866) Bind a Skip button directly with `skipOnInput` and keep the returned unbind. Both input helpers handle `pointerdown`, `keydown` and click-only activations, including those from assistive technology or `button.click()`. After a handled press, follow-up clicks leave playback alone through the release and its event turn. This includes clicks forwarded by a label and clicks scripted by a key handler. A blur clears held keys, and a synthetic press without a release expires after 200 ms. A delayed touch click can still pair with its press for 400 ms after release. With `consume: true`, only the event that skipped is consumed. Use `pointerOnly: true` on `hurryOnInput` for a pointerdown-only binding.
 
 **Common mistakes:**
 - A `holdUntil` beat holds the queue until `release()`, `skipAll()` or `autoContinueMs`: wire a release or the board freezes.
@@ -206,7 +206,8 @@ declare const player: MotionPlayer
 declare const skipButton: HTMLButtonElement
 const off = skipOnInput(player, skipButton, { consume: true }) // works with skipButton.click() too
 const pan = scrollPan({ scroller: () => document.body, tabs: () => null, tabWaitMs: 70, panMs: 200 }) // STCC-style fast tab press
-off(); void pan
+off() // on teardown
+void pan
 ```
 
 ```ts
@@ -221,7 +222,7 @@ import { hurryOnInput, type MotionPlayer } from '../kit/motion-frame/index'
 declare const player: MotionPlayer // made with readFollowsSpeed: true, so read holds halve at Fast
 player.play('bot-reveal', { keepUntilReleased: true }) // its row light stays lit through the beat's hold
 const unbind = hurryOnInput(player, window, { pointerOnly: true, finishStep: true }) // a tap lets the step in progress finish
-unbind()
+unbind() // on teardown
 ```
 
 ```tsx

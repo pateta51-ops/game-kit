@@ -8180,50 +8180,94 @@ var MOTION = (() => {
     };
   }
   function bindMotionInput(player, target, act, pointerOnly = false) {
+    const syntheticPressMs = 200;
+    const touchClickMs = 400;
     let pointer;
-    let key;
+    let pointerTimer;
+    let waitingForTouchClick = false;
+    const keys = /* @__PURE__ */ new Map();
+    const clearPointer = () => {
+      clearTimeout(pointerTimer);
+      pointer = void 0;
+      waitingForTouchClick = false;
+    };
+    const clearKeys = () => {
+      for (const timer of keys.values()) clearTimeout(timer);
+      keys.clear();
+    };
     const press = (event) => {
       const playing = player.pending() > 0;
       if (!pointerOnly) {
         if (event.type === "pointerdown") {
           const down = event;
-          if (down.isPrimary !== false && !down.button) pointer = playing ? { event, path: event.composedPath() } : void 0;
+          if (down.isPrimary !== false && !down.button) {
+            clearPointer();
+            if (playing) {
+              pointer = down;
+              if (!down.isTrusted) pointerTimer = setTimeout(clearPointer, syntheticPressMs);
+            }
+          }
         } else {
-          const name = event.key;
-          if (name === "Enter" || name === " ") key = playing ? { event, path: event.composedPath() } : void 0;
+          const { key, repeat } = event;
+          if (typeof key === "string" && (playing || !repeat)) {
+            clearTimeout(keys.get(key));
+            if (playing) keys.set(key, event.isTrusted ? void 0 : setTimeout(() => keys.delete(key), syntheticPressMs));
+            else keys.delete(key);
+          }
         }
       }
       if (playing) act(event);
     };
     const click = (event) => {
-      const mouse = event;
-      const fromPointer = mouse.detail > 0;
-      const down = fromPointer ? pointer : key;
-      const pointerDown = pointer?.event;
-      if (down && down.event.isTrusted === event.isTrusted && event.target && down.path.includes(event.target) && (!fromPointer || mouse.pointerId === void 0 || mouse.pointerId === pointerDown?.pointerId || pointerDown?.pointerType === "touch" && mouse.pointerType === "mouse")) {
-        if (fromPointer) pointer = void 0;
-        else key = void 0;
+      if (pointer && !waitingForTouchClick) return;
+      const { detail, pointerId, pointerType } = event;
+      if (pointer && detail > 0 && (pointerId === void 0 || pointerId === pointer.pointerId || pointerType === "mouse")) {
+        waitingForTouchClick = false;
+        clearTimeout(pointerTimer);
+        pointerTimer = setTimeout(clearPointer, 0);
         return;
       }
+      if (keys.size > 0) return;
       if (player.pending() > 0) act(event);
     };
     const releaseKey = (event) => {
-      const down = key;
-      if (down && event.key === down.event.key) {
-        setTimeout(() => {
-          if (key === down) key = void 0;
-        }, 0);
-      }
+      const { key } = event;
+      if (!keys.has(key)) return;
+      clearTimeout(keys.get(key));
+      keys.set(key, setTimeout(() => keys.delete(key), 0));
+    };
+    const releasePointer = (event) => {
+      if (!pointer || event.pointerId !== pointer.pointerId) return;
+      clearTimeout(pointerTimer);
+      const touch = pointer.pointerType === "touch";
+      pointerTimer = setTimeout(() => {
+        if (!touch) clearPointer();
+        else {
+          waitingForTouchClick = true;
+          pointerTimer = setTimeout(clearPointer, touchClickMs);
+        }
+      }, 0);
     };
     const cancelPointer = (event) => {
-      if (pointer && event.pointerId === pointer.event.pointerId) pointer = void 0;
+      if (pointer && event.pointerId === pointer.pointerId) clearPointer();
     };
     const listeners = [["pointerdown", press]];
-    if (!pointerOnly) listeners.push(["keydown", press], ["click", click], ["keyup", releaseKey], ["pointercancel", cancelPointer]);
-    for (const [type, listener] of listeners) target.addEventListener(type, listener, { capture: true });
+    if (!pointerOnly) {
+      const releaseTarget = target.ownerDocument ?? target;
+      listeners.push(
+        ["keydown", press],
+        ["click", click],
+        ["keyup", releaseKey],
+        ["blur", clearKeys],
+        ["pointerup", releasePointer, releaseTarget],
+        ["pointercancel", cancelPointer, releaseTarget]
+      );
+    }
+    for (const [type, listener, listenOn = target] of listeners) listenOn.addEventListener(type, listener, { capture: true });
     return () => {
-      for (const [type, listener] of listeners) target.removeEventListener(type, listener, { capture: true });
-      pointer = key = void 0;
+      for (const [type, listener, listenOn = target] of listeners) listenOn.removeEventListener(type, listener, { capture: true });
+      clearPointer();
+      clearKeys();
     };
   }
   function hurryOnInput(player, target, opts) {

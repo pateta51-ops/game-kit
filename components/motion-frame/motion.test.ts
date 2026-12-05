@@ -439,13 +439,54 @@ describe('player', () => {
       player.play('gain');
       target.dispatchEvent(press);
       player.play('gain');
+      if (_name === 'pointer') target.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 1 }));
       if (_name === 'Space') target.dispatchEvent(Object.assign(new Event('keyup'), { key: ' ' }));
       target.dispatchEvent(Object.assign(new Event('click'), click));
       expect(action).toHaveBeenCalledTimes(1);
       expect(player.pending()).toBe(1);
+      if (_name === 'Enter') target.dispatchEvent(Object.assign(new Event('keyup'), { key: 'Enter' }));
+      vi.advanceTimersByTime(1);
       target.dispatchEvent(new Event('click'));
       expect(action).toHaveBeenCalledTimes(2);
     }
+  });
+
+  it.each([1, 0])('suppresses a forwarded click with detail %i after a handled pointer press', (detail) => {
+    const { player } = setup();
+    const target = new EventTarget();
+    skipOnInput(player, target);
+    player.play('gain');
+    target.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 1 }));
+    target.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 1 }));
+    player.play('gain');
+    target.dispatchEvent(Object.assign(new Event('click'), { detail: 1, pointerId: 1 }));
+    target.dispatchEvent(Object.assign(new Event('click'), { detail, pointerId: 1 }));
+    expect(player.pending()).toBe(1);
+  });
+
+  it('suppresses scripted clicks while a handled key is still down', () => {
+    const { player } = setup();
+    const target = new EventTarget();
+    hurryOnInput(player, target);
+    player.play('gain');
+    target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Enter' }));
+    player.play('gain');
+    target.dispatchEvent(new Event('click'));
+    target.dispatchEvent(new Event('click'));
+    expect(player.pending()).toBe(1);
+  });
+
+  it.each(['blur', 'timeout'])('accepts a click after clearing an unreleased key by %s', (clear) => {
+    const { player } = setup();
+    const target = new EventTarget();
+    skipOnInput(player, target);
+    player.play('gain');
+    target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Enter' }));
+    if (clear === 'blur') target.dispatchEvent(new Event('blur'));
+    else vi.advanceTimersByTime(250);
+    player.play('gain');
+    target.dispatchEvent(Object.assign(new Event('click'), { detail: 0 }));
+    expect(player.pending()).toBe(0);
   });
 
   it.each([
@@ -479,8 +520,10 @@ describe('player', () => {
     expect(click()).toEqual([true, 0]);
     player.play('gain');
     target.dispatchEvent(new Event('pointerdown', { cancelable: true }));
+    target.dispatchEvent(new Event('pointerup'));
     player.play('gain');
     expect(click(1)).toEqual([true, 0]);
+    vi.advanceTimersByTime(1);
     expect(click()).toEqual([false, 1]);
     expect(player.pending()).toBe(0);
   });
@@ -520,6 +563,7 @@ describe('player', () => {
     target.dispatchEvent(new Event('pointerdown'));
     expect(hurry.mock.calls).toEqual([[{ finishStep: true }]]);
     off();
+    player.play('gain');
     target.dispatchEvent(new Event('pointerdown'));
     expect(hurry).toHaveBeenCalledTimes(1);
   });

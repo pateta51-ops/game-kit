@@ -949,53 +949,91 @@ function bindMotionInput(
   act: (event: Event) => void,
   pointerOnly = false,
 ): () => void {
-  type Press = { event: Event; path: EventTarget[] };
-  let pointer: Press | undefined;
-  let key: Press | undefined;
+  const syntheticPressMs = 200;
+  const touchClickMs = 400;
+  let pointer: PointerEvent | undefined;
+  let pointerTimer: ReturnType<typeof setTimeout> | undefined;
+  let waitingForTouchClick = false;
+  const keys = new Map<string, ReturnType<typeof setTimeout> | undefined>();
+  const clearPointer = (): void => {
+    clearTimeout(pointerTimer);
+    pointer = undefined;
+    waitingForTouchClick = false;
+  };
+  const clearKeys = (): void => {
+    for (const timer of keys.values()) clearTimeout(timer);
+    keys.clear();
+  };
   const press = (event: Event): void => {
     const playing = player.pending() > 0;
     if (!pointerOnly) {
       if (event.type === 'pointerdown') {
         const down = event as PointerEvent;
-        if (down.isPrimary !== false && !down.button) pointer = playing ? { event, path: event.composedPath() } : undefined;
+        if (down.isPrimary !== false && !down.button) {
+          clearPointer();
+          if (playing) {
+            pointer = down;
+            if (!down.isTrusted) pointerTimer = setTimeout(clearPointer, syntheticPressMs);
+          }
+        }
       } else {
-        const name = (event as KeyboardEvent).key;
-        if (name === 'Enter' || name === ' ') key = playing ? { event, path: event.composedPath() } : undefined;
+        const { key, repeat } = event as KeyboardEvent;
+        if (typeof key === 'string' && (playing || !repeat)) {
+          clearTimeout(keys.get(key));
+          if (playing) keys.set(key, event.isTrusted ? undefined : setTimeout(() => keys.delete(key), syntheticPressMs));
+          else keys.delete(key);
+        }
       }
     }
     if (playing) act(event);
   };
   const click = (event: Event): void => {
-    const mouse = event as PointerEvent;
-    const fromPointer = mouse.detail > 0;
-    const down = fromPointer ? pointer : key;
-    const pointerDown = pointer?.event as PointerEvent | undefined;
-    if (down && down.event.isTrusted === event.isTrusted && event.target && down.path.includes(event.target) &&
-        (!fromPointer || mouse.pointerId === undefined || mouse.pointerId === pointerDown?.pointerId ||
-          (pointerDown?.pointerType === 'touch' && mouse.pointerType === 'mouse'))) {
-      if (fromPointer) pointer = undefined;
-      else key = undefined;
+    if (pointer && !waitingForTouchClick) return;
+    const { detail, pointerId, pointerType } = event as PointerEvent;
+    if (pointer && detail > 0 && (pointerId === undefined || pointerId === pointer.pointerId || pointerType === 'mouse')) {
+      // The delayed touch click can forward another click to a label's control.
+      waitingForTouchClick = false;
+      clearTimeout(pointerTimer);
+      pointerTimer = setTimeout(clearPointer, 0);
       return;
     }
+    if (keys.size > 0) return;
     if (player.pending() > 0) act(event);
   };
   const releaseKey = (event: Event): void => {
-    const down = key;
-    if (down && (event as KeyboardEvent).key === (down.event as KeyboardEvent).key) {
-      // Space activates on keyup, before the next task.
-      setTimeout(() => { if (key === down) key = undefined; }, 0);
-    }
+    const { key } = event as KeyboardEvent;
+    if (!keys.has(key)) return;
+    // Space activates on keyup, before the next task.
+    clearTimeout(keys.get(key));
+    keys.set(key, setTimeout(() => keys.delete(key), 0));
+  };
+  const releasePointer = (event: Event): void => {
+    if (!pointer || (event as PointerEvent).pointerId !== pointer.pointerId) return;
+    clearTimeout(pointerTimer);
+    const touch = pointer.pointerType === 'touch';
+    pointerTimer = setTimeout(() => {
+      if (!touch) clearPointer();
+      else {
+        waitingForTouchClick = true;
+        pointerTimer = setTimeout(clearPointer, touchClickMs);
+      }
+    }, 0);
   };
   const cancelPointer = (event: Event): void => {
-    // A touch click can arrive in a later task than pointerup.
-    if (pointer && (event as PointerEvent).pointerId === (pointer.event as PointerEvent).pointerId) pointer = undefined;
+    if (pointer && (event as PointerEvent).pointerId === pointer.pointerId) clearPointer();
   };
-  const listeners: [string, EventListener][] = [['pointerdown', press]];
-  if (!pointerOnly) listeners.push(['keydown', press], ['click', click], ['keyup', releaseKey], ['pointercancel', cancelPointer]);
-  for (const [type, listener] of listeners) target.addEventListener(type, listener, { capture: true });
+  const listeners: [string, EventListener, typeof target?][] = [['pointerdown', press]];
+  if (!pointerOnly) {
+    // An element's pointer can be released outside that element.
+    const releaseTarget = (target as Node).ownerDocument ?? target;
+    listeners.push(['keydown', press], ['click', click], ['keyup', releaseKey], ['blur', clearKeys],
+      ['pointerup', releasePointer, releaseTarget], ['pointercancel', cancelPointer, releaseTarget]);
+  }
+  for (const [type, listener, listenOn = target] of listeners) listenOn.addEventListener(type, listener, { capture: true });
   return () => {
-    for (const [type, listener] of listeners) target.removeEventListener(type, listener, { capture: true });
-    pointer = key = undefined;
+    for (const [type, listener, listenOn = target] of listeners) listenOn.removeEventListener(type, listener, { capture: true });
+    clearPointer();
+    clearKeys();
   };
 }
 
