@@ -95,8 +95,8 @@ export interface GameStore<G extends GameTypes, V> {
   readonly fresh: (seed: string) => void;
   /** The player's answer; a stale `promptId` (not the open prompt) is dropped. False when dropped or refused. */
   readonly answer: (picks: readonly string[], promptId: number) => boolean;
-  /** The last accepted answer or debug dispatch, cleared on successful history changes. */
-  readonly actionTrail: () => readonly ActionTrailEntry<G, V>[];
+  /** With `trail: true`, the last accepted answer or debug dispatch, cleared on successful history changes. */
+  readonly actionTrail?: () => readonly ActionTrailEntry<G, V>[];
   /** K302: an engine-core debug edit (`GameRules.debug`): its own undo step, recorded and saved like an answer, then settled, paced and autosaved. The refusal words, or undefined when applied (debug-console's `send`). */
   readonly debug: (action: DebugAction) => string | undefined;
   readonly undo: () => boolean;
@@ -112,6 +112,8 @@ export interface GameStore<G extends GameTypes, V> {
   readonly autosaved: () => Promise<unknown>;
 }
 
+export function createGameStore<G extends GameTypes, V, S extends SeatId>(def: GameDef<G, V, S>, o: StoreOptions<S> & { readonly trail: true }): GameStore<G, V> & Required<Pick<GameStore<G, V>, 'actionTrail'>>;
+export function createGameStore<G extends GameTypes, V, S extends SeatId>(def: GameDef<G, V, S>, o: StoreOptions<S>): GameStore<G, V>;
 export function createGameStore<G extends GameTypes, V, S extends SeatId>(def: GameDef<G, V, S>, o: StoreOptions<S>): GameStore<G, V> {
   const me = (): S => (typeof o.seat === 'function' ? (o.seat)() : o.seat);
   const forced: Forced<G['prompt']> = def.forced ?? (() => null);
@@ -146,7 +148,7 @@ export function createGameStore<G extends GameTypes, V, S extends SeatId>(def: G
       const picks = forced(p);
       if (picks === null) break;
       if (i >= cap) return { ok: true, history: h, events, capped: true, error: `Forced answers did not stop after ${String(cap)}.` };
-      const action = { kind: 'answer' as const, promptId: p.id, picks };
+      const action = answerOf(p.id, picks);
       const r = extendStep(def.rules, h, action, def.content);
       if (!r.ok) break;
       record(h, action, r);
@@ -249,7 +251,7 @@ export function createGameStore<G extends GameTypes, V, S extends SeatId>(def: G
       return () => subs.delete(fn);
     },
     fresh,
-    actionTrail: () => lastTrail,
+    ...(o.trail === true ? { actionTrail: () => lastTrail } : {}),
     answer(picks, promptId) {
       const p = snap.state.prompt;
       if (p === null || p.id !== promptId) return false;
