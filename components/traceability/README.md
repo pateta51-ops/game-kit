@@ -17,6 +17,9 @@ Rule-citation gate. The game passes a `trace.config.json` (any subset of the opt
 
 8. (K744) For [executable arbiter fixtures](rule-evidence.md), set `executableSuite`, configure rule discovery, and declare the intended inventory in `executableRuleIds` to catch partial discovery. Bind every case rule to a setup or action assertion. Have the arbiter validate each mapping and require a rejection control for rules that forbid an action.
 9. (K831) If the catalogue distinguishes `SC-10` and `SC-10b`, set `scenarioSuffix: '[a-z]?'` and cite the full id in test titles. Set `scenarioDigits: '2,3'` for mixed two- and three-digit ids.
+10. (K860) To require a passing asserting test for each scenario, compare the catalogue against a fresh [`card-harness` scenario run log](../card-harness/README.md#rules-for-agents). Clear that log before Vitest runs, and fail the game check for either nonempty result after a successful run. The existing CLI still checks titles statically.
+
+- `compareScenarioRuns(catalogueIds: readonly string[], records: readonly { readonly ids: readonly string[] }[]): { missing: string[]; unknown: string[] }` is a pure function in `check-traceability.ts`. Pass all applicable IDs, for example from `extractScenarioIds(plan, cfg)`. `missing` keeps catalogue order and `unknown` is sorted. Repeated IDs are counted once.
 
 **Common mistakes:**
 - Citing an id in a `.skip`, `.todo` or `.fails` test: it counts for none unless `countSkipped` is set.
@@ -64,6 +67,14 @@ Not covered:
 - The report wording differs from every game's.
 
 ## Use it in 10 lines
+
+```ts
+import { compareScenarioRuns, extractScenarioIds } from '../kit/traceability/check-traceability.ts'
+
+const catalogue = extractScenarioIds('| SC-001 | Setup |\n| SC-002 | Resolve |')
+const records = [{ ids: ['SC-001', 'SC-009'] }] // from readScenarioLog(log)
+console.log(compareScenarioRuns(catalogue, records)) // { missing: ['SC-002'], unknown: ['SC-009'] }
+```
 
 ```sh
 node kit/traceability/check-traceability.ts --config trace.config.json   # test titles must cite rule ids

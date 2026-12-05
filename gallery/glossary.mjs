@@ -1,6 +1,8 @@
-import { createElement as h, useState } from 'react';
+import { createElement as h, useRef, useState } from 'react';
 import { startApp, useRoute } from '../components/app-frame/ui.ts';
-import { GlossaryProvider, GlossaryScreen } from '../components/glossary/ui.ts';
+import { anchorOf } from '../components/glossary/lookupStore.ts';
+import { GlossaryLink, GlossaryProvider, GlossaryScreen, GlossaryText, LookupHost } from '../components/glossary/ui.ts';
+import { useViewport } from '../components/phone-mode/index.ts';
 
 const routes = ['glossary'];
 const kinds = [{ id: 'piece', title: 'Pieces' }, { id: 'action', title: 'Actions' }, { id: 'place', title: 'Places' }];
@@ -14,17 +16,26 @@ const entries = [
 ];
 const cards = [{ name: 'Sample Tile', id: 'sample' }];
 const renderIcon = (code) => code === 'mark' ? '●' : '■';
+const renderExtra = (entry) => entry.id === 'marker'
+  ? h('p', null, 'Related term: ', h(GlossaryLink, { id: 'reserve' }, 'Reserve'))
+  : null;
 
 function Demo() {
   const route = useRoute(routes, 'glossary');
   const [card, setCard] = useState('');
+  const keepClear = useRef(null);
   return h('main', null,
     h('header', null, h('h1', null, 'Glossary'), h('a', { href: '#/glossary/reserve' }, 'Open Reserve')),
     h(GlossaryProvider, { entries, renderIcon },
-      h(GlossaryScreen, { kinds, cards, initial: route.parts[0], onCard: setCard }),
+      h('p', { className: 'lookup-example' },
+        h(GlossaryText, { text: 'Marker' }),
+        h('span', { ref: keepClear, className: 'lookup-keep-clear' }, 'Keep clear'),
+      ),
+      h(LookupHost, { prefer: ['right', 'below', 'above', 'left'], avoid: () => keepClear.current === null ? [] : [anchorOf(keepClear.current)], renderExtra }),
+      h(GlossaryScreen, { kinds, cards, initial: route.parts[0], onCard: setCard, renderExtra }),
     ),
     card && h('p', { role: 'status' }, 'Opened Sample Tile.'),
   );
 }
 
-startApp(h(Demo));
+startApp(h(Demo), { before: (root) => useViewport.getState().start(root, { fit: false }) });

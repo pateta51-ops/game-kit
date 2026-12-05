@@ -943,34 +943,115 @@ export function bindMotionSpeed(
   };
 }
 
-/** Any press or key on `target` hurries what plays (`hurry()`); never swallows the input. Returns the unbind. K437: `pointerOnly` ignores keys; `finishStep` is passed to `hurry`. */
-export function hurryOnInput(player: MotionPlayer, target: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>, opts?: SkipOptions & { pointerOnly?: boolean }): () => void {
-  const f = (): void => {
-    if (player.pending() > 0) player.hurry(opts?.finishStep ? { finishStep: true } : undefined);
+function bindMotionInput(
+  player: MotionPlayer,
+  target: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>,
+  act: (event: Event) => void,
+  pointerOnly = false,
+): () => void {
+  const syntheticPressMs = 200;
+  const touchClickMs = 400;
+  let pointer: PointerEvent | undefined;
+  let pointerTimer: ReturnType<typeof setTimeout> | undefined;
+  let waitingForTouchClick = false;
+  const keys = new Map<string, ReturnType<typeof setTimeout> | undefined>();
+  const clearPointer = (): void => {
+    clearTimeout(pointerTimer);
+    pointer = undefined;
+    waitingForTouchClick = false;
   };
-  target.addEventListener('pointerdown', f, { capture: true });
-  if (!opts?.pointerOnly) target.addEventListener('keydown', f, { capture: true });
+  const clearKeys = (): void => {
+    for (const timer of keys.values()) clearTimeout(timer);
+    keys.clear();
+  };
+  const press = (event: Event): void => {
+    const playing = player.pending() > 0;
+    if (!pointerOnly) {
+      if (event.type === 'pointerdown') {
+        const down = event as PointerEvent;
+        if (down.isPrimary !== false && !down.button) {
+          clearPointer();
+          if (playing) {
+            pointer = down;
+            if (!down.isTrusted) pointerTimer = setTimeout(clearPointer, syntheticPressMs);
+          }
+        }
+      } else {
+        const { key, repeat } = event as KeyboardEvent;
+        if (typeof key === 'string' && (playing || !repeat)) {
+          clearTimeout(keys.get(key));
+          if (playing) keys.set(key, event.isTrusted ? undefined : setTimeout(() => keys.delete(key), syntheticPressMs));
+          else keys.delete(key);
+        }
+      }
+    }
+    if (playing) act(event);
+  };
+  const click = (event: Event): void => {
+    if (pointer && !waitingForTouchClick) return;
+    const { detail, pointerId, pointerType } = event as PointerEvent;
+    if (pointer && detail > 0 && (pointerId === undefined || pointerId === pointer.pointerId || pointerType === 'mouse')) {
+      // The delayed touch click can forward another click to a label's control.
+      waitingForTouchClick = false;
+      clearTimeout(pointerTimer);
+      pointerTimer = setTimeout(clearPointer, 0);
+      return;
+    }
+    if (keys.size > 0) return;
+    if (player.pending() > 0) act(event);
+  };
+  const releaseKey = (event: Event): void => {
+    const { key } = event as KeyboardEvent;
+    if (!keys.has(key)) return;
+    // Space activates on keyup, before the next task.
+    clearTimeout(keys.get(key));
+    keys.set(key, setTimeout(() => keys.delete(key), 0));
+  };
+  const releasePointer = (event: Event): void => {
+    if (!pointer || (event as PointerEvent).pointerId !== pointer.pointerId) return;
+    clearTimeout(pointerTimer);
+    const touch = pointer.pointerType === 'touch';
+    pointerTimer = setTimeout(() => {
+      if (!touch) clearPointer();
+      else {
+        waitingForTouchClick = true;
+        pointerTimer = setTimeout(clearPointer, touchClickMs);
+      }
+    }, 0);
+  };
+  const cancelPointer = (event: Event): void => {
+    if (pointer && (event as PointerEvent).pointerId === pointer.pointerId) clearPointer();
+  };
+  const listeners: [string, EventListener, typeof target?][] = [['pointerdown', press]];
+  if (!pointerOnly) {
+    // An element's pointer can be released outside that element.
+    const releaseTarget = (target as Node).ownerDocument ?? target;
+    listeners.push(['keydown', press], ['click', click], ['keyup', releaseKey], ['blur', clearKeys],
+      ['pointerup', releasePointer, releaseTarget], ['pointercancel', cancelPointer, releaseTarget]);
+  }
+  for (const [type, listener, listenOn = target] of listeners) listenOn.addEventListener(type, listener, { capture: true });
   return () => {
-    target.removeEventListener('pointerdown', f, { capture: true });
-    target.removeEventListener('keydown', f, { capture: true });
+    for (const [type, listener, listenOn = target] of listeners) listenOn.removeEventListener(type, listener, { capture: true });
+    clearPointer();
+    clearKeys();
   };
 }
-/** Any press or key on `target` skips what plays; never swallows the input unless `consume` (K444: then the skipping input gets preventDefault and stopPropagation). Returns the unbind. */
+
+/** Presses, keys and click-only activations hurry what plays. Returns the unbind. `pointerOnly` handles pointerdown only. `finishStep` is passed to `hurry`. */
+export function hurryOnInput(player: MotionPlayer, target: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>, opts?: SkipOptions & { pointerOnly?: boolean }): () => void {
+  return bindMotionInput(player, target, () => {
+    player.hurry(opts?.finishStep ? { finishStep: true } : undefined);
+  }, opts?.pointerOnly);
+}
+/** Presses, keys and click-only activations skip what plays. `consume` prevents the default and stops propagation of the input that skipped. Returns the unbind. */
 export function skipOnInput(player: MotionPlayer, target: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>, options: { consume?: boolean } = {}): () => void {
-  const skip = (e: Event): void => {
-    if (player.pending() <= 0) return;
+  return bindMotionInput(player, target, (e) => {
     player.skipAll();
     if (options.consume) {
       e.preventDefault();
       e.stopPropagation();
     }
-  };
-  target.addEventListener('pointerdown', skip, { capture: true });
-  target.addEventListener('keydown', skip, { capture: true });
-  return () => {
-    target.removeEventListener('pointerdown', skip, { capture: true });
-    target.removeEventListener('keydown', skip, { capture: true });
-  };
+  });
 }
 
 export function releaseOnInput(player: MotionPlayer, target: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>): () => void {

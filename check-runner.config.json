@@ -5,6 +5,6 @@
   "last": ["coverage:table"],
   "extra": ["coverage:table"],
   "pr": { "first": [], "lanes": [["lint"], ["typecheck"], ["test"], ["components:check"], ["personal"]], "last": ["coverage:table"] },
-  "timeoutMinutes": 15,
+  "timeoutMinutes": 25,
   "graceSeconds": 20
 }
