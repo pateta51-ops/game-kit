@@ -154,7 +154,7 @@
   },
   "board-model/movement": {
     "title": "Weighted movement and displacement",
-    "tags": ["weighted", "movement", "displacement", "push", "chain", "atomic", "zero-cost", "paths"],
+    "tags": ["weighted", "movement", "displacement", "push", "chain", "atomic", "zero-cost", "paths", "graph edge travel cost"],
     "use": "Enumerate legal weighted destinations and plan atomic forced movement for an occupied board.",
     "guide": "movement.md"
   },
@@ -287,6 +287,8 @@
     "not": "Phone app layout (phone-mode) or scrolling a target into view during a beat (motion-frame).",
     "title": "Zoom and drag a big board",
     "tags": [
+      "hold and release queued scripted camera moves",
+      "hold scripted board camera moves during animation",
       "keep pointer anchored while zooming",
       "set minimum board zoom",
       "keep queued camera move on player input",
@@ -472,6 +474,7 @@
     "not": "The card face, shadows, glow, badges, colours (the game's, on data-part hooks); reordering a hand.",
     "title": "Fan of cards in hand",
     "tags": [
+      "style hand fan spacing with structural CSS",
       "hand card lift",
       "stop hand cards lifting during drag",
       "card hand lift off while prompt open",
@@ -798,7 +801,9 @@
     "not": "A hand, dragging, card faces.",
     "title": "Draw pile, discard pile and fan view",
     "tags": [
+      "show the deck and discard pile count with card backs",
       "browse landscape card pile",
+      "draw the face on the visible card stack edge",
       "keep decision panel clickable",
       "pile",
       "deck",
@@ -1739,6 +1744,7 @@
     "not": "An opponent that plays by player rules with advice and scores (opponent) or a trained one (learned-opponent).",
     "title": "Solo opponent run by cards",
     "tags": [
+      "settle tied automa priorities among legal answers",
       "resolve tied automa priorities",
       "solo",
       "automa",
@@ -2488,6 +2494,7 @@
     "not": "Strategy beyond one nested public choice (the game or opponent supplies it).",
     "title": "Bulk game simulator",
     "tags": [
+      "tune simulation driver weight settings",
       "measure steps and view sizes",
       "seeded choice among tied moves",
       "track tuning generation progress",
@@ -2945,6 +2952,10 @@
     "not": "Choice boxes anchored to clicked cards or pieces (anchored-prompt); rules text or free-play hints.",
     "title": "Scripted tutorial on a fixed game",
     "tags": [
+      "generate a tutorial walkthrough document",
+      "wire a game adapter for scripted tutorial playback",
+      "style the tutorial panel with skin variables",
+      "resume a saved tutorial session step",
       "choose event kind in script",
       "place guide clear of highlights",
       "replay tutorial from earlier step",

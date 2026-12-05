@@ -215,7 +215,7 @@ Sounds, music and voice lines for a game, made with free local models in WSL and
 An official solo automa that does not play by player rules: a seeded card deck kept as plain state data, a priority table of rules over the legal answers with fallbacks and declared tie-breaks, difficulty tiers as data, and an adapter to sim-pool's `Bot` (K272).
 
 - **Also called:** Solo opponent run by cards
-- **Words:** resolve tied automa priorities, solo, automa, opponent, cards, priority, table, bot, enemy deck, script, enemy driven by deck, card driven, enemy ai movement
+- **Words:** settle tied automa priorities among legal answers, resolve tied automa priorities, solo, automa, opponent, cards, priority, table, bot, enemy deck, script, enemy driven by deck, card driven, enemy ai movement
 - **Release:** 1.0; not seen
 - **The game supplies:** The card deck, priority table and handlers.
 - **Use it when:** An official solo automa that does not play by player rules: seeded card deck as plain state data, an ordered priority table over the legal answers with fallbacks and declared tie-breaks, difficulty tiers as data, a sim-pool Bot.
@@ -258,7 +258,7 @@ Spaces as data, adjacency computed once, named placement kinds resolved by the b
 ### board-model/movement
 
 - **Also called:** Weighted movement and displacement
-- **Words:** weighted, movement, displacement, push, chain, atomic, zero-cost, paths
+- **Words:** weighted, movement, displacement, push, chain, atomic, zero-cost, paths, graph edge travel cost
 - **Use it when:** Enumerate legal weighted destinations and plan atomic forced movement for an occupied board.
 - **Guide:** [movement.md](../components/board-model/movement.md)
 
@@ -283,7 +283,7 @@ Fit, zoom and pan a large SVG or DOM board, and move the camera to a game-suppli
 
 - **Also called:** Zoom and drag a big board
 - **Looks like:** A large board that zooms toward the pointer, drags to move and can fly to a spot.
-- **Words:** keep pointer anchored while zooming, set minimum board zoom, keep queued camera move on player input, hold the view still for a scripted shot, await focus finished, zoom, pan, drag, camera, fit, board, scroll, wheel, pans, await, focus, finished, done, callback, follows, action, hold, cutscene, during, still, keep, keepOnInput, move, input, scripted, shot, ignores, player, through, rotate, view, read, upright, rotates, turn, text
+- **Words:** hold and release queued scripted camera moves, hold scripted board camera moves during animation, keep pointer anchored while zooming, set minimum board zoom, keep queued camera move on player input, hold the view still for a scripted shot, await focus finished, zoom, pan, drag, camera, fit, board, scroll, wheel, pans, await, focus, finished, done, callback, follows, action, hold, cutscene, during, still, keep, keepOnInput, move, input, scripted, shot, ignores, player, through, rotate, view, read, upright, rotates, turn, text
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The board element and the rectangle to move to.
 - **Use it when:** Fit a large SVG or DOM board, zoom about a pointer, drag to pan, scroll a tall board with the mouse wheel (wheel pan mode), or focus and turn the board so sideways print reads upright.
@@ -379,7 +379,7 @@ A hand of cards as a fan that fits any number of cards in a width, lifts the car
 
 - **Also called:** Fan of cards in hand
 - **Looks like:** A row of cards fanned to fit the width; the one under the pointer lifts.
-- **Words:** hand card lift, stop hand cards lifting during drag, card hand lift off while prompt open, ignore second click on card, bring hand card forward, locked card darken, dim unavailable card filter, darken locked cards, unplayable card greyed out, hand, fan, cards, lift, hover, drag, opponent, face-down
+- **Words:** style hand fan spacing with structural CSS, hand card lift, stop hand cards lifting during drag, card hand lift off while prompt open, ignore second click on card, bring hand card forward, locked card darken, dim unavailable card filter, darken locked cards, unplayable card greyed out, hand, fan, cards, lift, hover, drag, opponent, face-down
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The cards, their face view and the look.
 - **Use it when:** Showing a hand of cards (or an opponent's face-down hand) as a fan that fits any width, lifts on pointer or focus, marks legal, picked and barred cards from the prompt, reports taps, is a drag source, and animates draw-in and play glide; or, with layout=grid, the phone hand: whole cards in rows with a header slot.
@@ -515,7 +515,7 @@ A pile on the table: a stack at rest (top card, edges of the cards beneath, empt
 
 - **Also called:** Draw pile, discard pile and fan view
 - **Looks like:** A stack showing its top card and edges, which fans out to look through.
-- **Words:** browse landscape card pile, keep decision panel clickable, pile, deck, discard, stack, fan, look-through, grid, stack of cards per pile
+- **Words:** show the deck and discard pile count with card backs, browse landscape card pile, draw the face on the visible card stack edge, keep decision panel clickable, pile, deck, discard, stack, fan, look-through, grid, stack of cards per pile
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The pile contents, card views and the look.
 - **Use it when:** A pile on the table: stack at rest, an animated fan to look through it, picks from it, a grid in the phone sheet.
@@ -1761,7 +1761,7 @@ Settings declared as data, a persisted store of their values and a screen drawn 
 Plays N whole games of a `GameRules<G>` or a game's own `EnginePort<G>` with a driver, in this thread or on worker threads, with crash-safe records and a resume file. Needs `engine-core`.
 
 - **Also called:** Bulk game simulator
-- **Words:** measure steps and view sizes, seeded choice among tied moves, track tuning generation progress, random debug edit during fuzz runs, browser safe simulation helpers, simulate, many, games, bots, balance, fuzz, tune, threads, unreached, clauses, whole game, coverage, replay seed, failing seed, findings, prove clause, game log, static clause applied, trace input, invariants, simulation runner, coverage rounds, no new clause, legal move driver, drivers, simulation module, rounds until no new clause, play whole games, by script, e2e, bounded public greedy, public nested preview, test pilot bot random greedy, consumed policy view checks, simulation completion
+- **Words:** tune simulation driver weight settings, measure steps and view sizes, seeded choice among tied moves, track tuning generation progress, random debug edit during fuzz runs, browser safe simulation helpers, simulate, many, games, bots, balance, fuzz, tune, threads, unreached, clauses, whole game, coverage, replay seed, failing seed, findings, prove clause, game log, static clause applied, trace input, invariants, simulation runner, coverage rounds, no new clause, legal move driver, drivers, simulation module, rounds until no new clause, play whole games, by script, e2e, bounded public greedy, public nested preview, test pilot bot random greedy, consumed policy view checks, simulation completion
 - **Release:** 1.0; not seen
 - **The game supplies:** GameRules or a full-game EnginePort factory, explicit legal answers for a port, and a driver.
 - **Use it when:** Playing many whole games with drivers on worker threads, fuzzing, sanity bands, sweeps, the K200 weight tuner and paired validation; the whole-game check of unreached clauses (proof from counted full-resolve tests, with a trace input built from the game's own log so a static clause applied with an effect counts as proven), coverage rounds and a findings file to replay a failing seed; K737 random debug edits (randomDebug hook, debug N) applied every N actions in a fuzz run, and a driver or hasten returning a debug action. Validate public seat views as JSON, detect hidden information leaks, and check registered driver names before a batch runs. Opt-in EnginePort factories let games with their own engines use fuzzing and whole-game reports with explicit legal answers and completion rules.
@@ -2055,7 +2055,7 @@ Rounds, turns per seat and phases and steps inside a turn as one data table; the
 The tutorial engine for any `GameRules<G>` game: a script format, headless play of a script on a seed, the lock that allows only the scripted answer, the phase table and session, the check, the readable script document, a seed search; and, in `ui.ts` (React), the narration panel and the highlight. Needs `engine-core`, `state-machines` and the packages `zod` and `react`. `index.ts` draws nothing and loads in node.
 
 - **Also called:** Scripted tutorial on a fixed game
-- **Words:** choose event kind in script, place guide clear of highlights, replay tutorial from earlier step, heading size, heading font, look variable types, tutorial, script, lesson, guide, teach, locked, answers
+- **Words:** generate a tutorial walkthrough document, wire a game adapter for scripted tutorial playback, style the tutorial panel with skin variables, resume a saved tutorial session step, choose event kind in script, place guide clear of highlights, replay tutorial from earlier step, heading size, heading font, look variable types, tutorial, script, lesson, guide, teach, locked, answers
 - **Release:** 1.0; not seen
 - **The game supplies:** The script, the seed and the phase table.
 - **Use it when:** A scripted tutorial on a seed with the lock that allows only the scripted answer. Look variable types: each --tut-* variable and its value type (colour, font shorthand, length).
