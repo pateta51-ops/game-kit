@@ -18,7 +18,6 @@ const log = document.querySelector('ol')!;
 const play = document.querySelector<HTMLButtonElement>('#play')!;
 const skip = document.querySelector<HTMLButtonElement>('#skip')!;
 const next = document.querySelector<HTMLButtonElement>('#continue')!;
-const motionInput = new EventTarget();
 let visibleLog: readonly DemoEvent[] = [];
 let release: (() => void) | undefined;
 
@@ -75,7 +74,7 @@ const reset = () => {
   visibleLog = [];
   story.reset(initial);
 };
-const unbindSkip = skipOnInput(player, motionInput);
+const unbindSkip = skipOnInput(player, skip);
 const unsubscribe = player.subscribe(() => {
   play.disabled = player.pending() > 0;
   skip.disabled = !play.disabled;
@@ -93,7 +92,6 @@ next.addEventListener('click', () => {
   release = undefined;
   finish?.();
 });
-skip.addEventListener('click', () => motionInput.dispatchEvent(new Event('pointerdown')));
 document.querySelector('#reset')?.addEventListener('click', reset);
 window.addEventListener('pagehide', () => {
   reset();
