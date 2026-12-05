@@ -49,3 +49,5 @@ export const CardMenu = ({ card, stage, close }: { card: HTMLElement | null; sta
 7. (K809) You must pass a prompt that belongs to several zones as a list (`target` returns `[a, b]` and can contain nulls; `anchorAt([ra, rb], ...)`), never one hidden element covering their union: a union leaves no free place and the box goes outside the area. A press on any target is not an outside press.
 8. (K811) You must pass `track` (or call `replaceRef.current()` after each move) when the board moves by a CSS transform; scroll and resize alone do not see it. Pass the other valid targets in `keepClear`; never hand-move the box. Pass `sides` for a preferred side order. Placement tries to clear the entire `keepClear` list when a side fits.
 9. (K818) You must use `onCovers` to learn that the box still covers a `keepClear` element (no side kept clear); never measure the overlap yourself or move the box. The callback reports a changed list, including an empty list after the obstruction clears.
+
+For definitions opened from a word or icon, use [`LookupHost`](../glossary/README.md#ui-uits) with `prefer` and `avoid` to use the same side placement in viewport units (K857).

@@ -49,6 +49,34 @@ export function load(args: readonly string[], bools: readonly string[] = []): { 
 
 const isPng = (b: Uint8Array): boolean => Buffer.from(b.buffer, b.byteOffset, b.length).subarray(1, 4).toString('latin1') === 'PNG';
 
+function isAnimatedPng(src: Uint8Array): boolean {
+  const buf = Buffer.from(src.buffer, src.byteOffset, src.byteLength);
+  if (buf.length < 8 || buf.readBigUInt64BE(0) !== 0x89504e470d0a1a0an) return false;
+  for (let at = 8; at + 12 <= buf.length;) {
+    const length = buf.readUInt32BE(at), next = at + length + 12;
+    if (next > buf.length) return false;
+    const type = buf.toString('latin1', at + 4, at + 8);
+    if (type === 'IDAT' || type === 'IEND') return false;
+    if (type === 'acTL' && length === 8) return true;
+    at = next;
+  }
+  return false;
+}
+
+function isAnimatedWebp(src: Uint8Array): boolean {
+  const buf = Buffer.from(src.buffer, src.byteOffset, src.byteLength);
+  if (buf.length < 12 || buf.toString('latin1', 0, 4) !== 'RIFF' || buf.toString('latin1', 8, 12) !== 'WEBP') return false;
+  const end = buf.readUInt32LE(4) + 8;
+  if (end > buf.length) return false;
+  for (let at = 12; at + 8 <= end;) {
+    const length = buf.readUInt32LE(at + 4), next = at + 8 + length + (length % 2);
+    if (next > end) return false;
+    if (buf.toString('latin1', at, at + 4) === 'ANIM') return true;
+    at = next;
+  }
+  return false;
+}
+
 export function imageSize(b: Uint8Array): [number, number] | null {
   const buf = Buffer.from(b.buffer, b.byteOffset, b.length);
   if (isPng(b)) return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
@@ -159,9 +187,10 @@ export function encodePng(r: Raster): Buffer {
 /** Crops and converts pictures; `ext` is the output's extension without the dot, `box` omitted means the whole picture. */
 export interface Codec {
   out(src: Uint8Array, ext: string, box?: Box, quality?: number): Promise<Uint8Array>;
+  fit?(src: Uint8Array, maxPixels: { width: number; height: number }, reencode?: boolean): Promise<{ size: [number, number]; resized?: Uint8Array }>;
 }
 
-/** Encodes at the highest quality (from `max`, default 100, down to `min`) whose output fits `cap` bytes; throws naming the face when even `min` does not fit. */
+/** Tries `max` (default 100), then `min`, then uses binary search to find a quality within `cap` bytes. */
 export async function encodeWithin(c: Codec, src: Uint8Array, ext: string, face: string, q: { min: number; max?: number }, cap: number | undefined): Promise<Uint8Array> {
   if ((q.max ?? 100) < q.min) throw new Error(`${face}: quality max ${String(q.max ?? 100)} is under min ${String(q.min)}`);
   const at = (n: number): Promise<Uint8Array> => c.out(src, ext, undefined, n);
@@ -179,10 +208,26 @@ export async function encodeWithin(c: Codec, src: Uint8Array, ext: string, face:
   }
   return best;
 }
+interface SharpMetadata {
+  width?: number;
+  height?: number;
+  orientation?: number;
+  pages?: number;
+  pagePrimary?: number;
+}
+
 interface SharpImg {
   extract(o: { left: number; top: number; width: number; height: number }): SharpImg;
+  metadata(): Promise<SharpMetadata>;
+  resize(o: { width: number; height: number; fit: 'inside'; withoutEnlargement: true }): SharpImg;
+  rotate(): SharpImg;
   toFormat(f: string, o?: { quality: number }): SharpImg;
   toBuffer(): Promise<Uint8Array>;
+}
+
+function sharpDimensions({ width, height, orientation = 1 }: SharpMetadata): { size: [number, number]; displayed: [number, number] } {
+  if (!width || !height) throw new Error('cannot read source dimensions');
+  return { size: [width, height], displayed: orientation >= 5 && orientation <= 8 ? [height, width] : [width, height] };
 }
 
 /** The built-in codec reads and writes PNG only; a `sharp` module (the game's package, by name or path) handles the rest. */
@@ -199,12 +244,33 @@ export async function codec(sharpModule?: string): Promise<Codec> {
         return Promise.resolve(encodePng({ width: box.w, height: box.h, data: o }));
       },
     };
-  const m = (await import(/^\.|^[A-Za-z]:|^\//.test(sharpModule) ? pathToFileURL(resolve(sharpModule)).href : sharpModule)) as { default: (i: Uint8Array) => SharpImg };
+  const m = (await import(/^\.|^[A-Za-z]:|^\//.test(sharpModule) ? pathToFileURL(resolve(sharpModule)).href : sharpModule)) as { default: (i: Uint8Array, options?: { page: number }) => SharpImg };
   return {
     out: (src, ext, box, quality) => {
       let s = m.default(src);
       if (box) s = s.extract({ left: box.x, top: box.y, width: box.w, height: box.h });
       return s.toFormat(ext === 'jpg' ? 'jpeg' : ext, ...(quality === undefined ? [] : [{ quality }])).toBuffer();
+    },
+    fit: async (src, maxPixels, reencode) => {
+      const image = m.default(src);
+      const metadata = await image.metadata();
+      const { orientation = 1, pages = 1, pagePrimary = 0 } = metadata;
+      const { size, displayed } = sharpDimensions(metadata);
+      const exceedsBox = ([width, height]: [number, number]): boolean => width > maxPixels.width || height > maxPixels.height;
+      if (pages > 1 || isAnimatedWebp(src) || isAnimatedPng(src)) {
+        if (reencode) throw new Error('maxPixels requires a same-format copy for multi-image sources');
+        for (let page = 0; page < pages; page += 1) {
+          const dimensions = page === pagePrimary ? displayed : sharpDimensions(await m.default(src, { page }).metadata()).displayed;
+          if (exceedsBox(dimensions)) throw new Error(`maxPixels cannot resize multi-image sources: page ${String(page + 1)} (${dimensions.join('x')}) exceeds the box`);
+        }
+        return { size };
+      }
+      const needsResize = exceedsBox(displayed);
+      if (!needsResize && !(reencode && orientation > 1 && orientation <= 8)) return { size };
+      const [displayWidth, displayHeight] = displayed;
+      let fitted = image.rotate();
+      if (needsResize) fitted = fitted.resize({ width: Math.min(maxPixels.width, displayWidth), height: Math.min(maxPixels.height, displayHeight), fit: 'inside', withoutEnlargement: true });
+      return { size, resized: await fitted.toFormat('png').toBuffer() };
     },
   };
 }
