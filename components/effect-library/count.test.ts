@@ -113,4 +113,52 @@ describe('count-up', () => {
     for (let i = 0; i < 5; i++) c.step(50);
     expect(shown).toEqual([5, 4, 3, 2, 1]);
   });
+  it.each([
+    { from: 0, value: NaN },
+    { from: NaN, value: 1 },
+    { from: 0, value: Infinity },
+    { from: Infinity, value: 1 },
+  ])('shows $value at once with no frame from $from', ({ from, value }) => {
+    const c = clock();
+    const shown: number[] = [];
+    countUp({ value, from, speed: () => 1, show: (n) => shown.push(n), ...c });
+    expect([shown, c.waiting()]).toEqual([[value], 0]);
+  });
+  it.each([
+    [9007199254740992, [9007199254740992]],
+    [9007199254740990, [9007199254740990, 9007199254740991, 9007199254740992]],
+  ] as const)('finishes after the duration if a step from %s cannot advance', (from, beforeFinish) => {
+    const c = clock();
+    const shown: number[] = [];
+    const value = 9007199254740994;
+    countUp({ value, from, ms: 100, speed: () => 1, show: (n) => shown.push(n), ...c });
+    c.step(50);
+    expect(c.waiting()).toBe(1);
+    for (let i = 0; i < 3; i++) c.step(50);
+    expect([shown, c.waiting()]).toEqual([[...beforeFinish, value], 0]);
+  });
+  it('ends exactly on a fractional destination', () => {
+    const c = clock();
+    const shown: number[] = [];
+    countUp({ value: 2.4, from: 2.25, ms: 100, speed: () => 1, show: (n) => shown.push(n), ...c });
+    c.step(50);
+    expect(shown).toEqual([2.25]);
+    c.step(50);
+    expect([shown, c.waiting()]).toEqual([[2.25, 2.4], 0]);
+  });
+  it('steps from a fractional start to the next whole number', () => {
+    const c = clock();
+    const shown: number[] = [];
+    countUp({ value: 5, from: 2.8, ms: 100, speed: () => 1, show: (n) => shown.push(n), ...c });
+    for (let i = 0; i < 3; i++) c.step(100);
+    expect([shown, c.waiting()]).toEqual([[2.8, 3, 4, 5], 0]);
+  });
+  it('writes nothing when stopped after natural completion', () => {
+    const c = clock();
+    const shown: number[] = [];
+    const stop = countUp({ value: 1, ms: 100, speed: () => 1, show: (n) => shown.push(n), ...c });
+    c.step(100);
+    stop();
+    expect([shown, c.waiting()]).toEqual([[0, 1], 0]);
+  });
 });

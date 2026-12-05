@@ -97,10 +97,9 @@ it('K870 count steps each frame, jumps at the step end and stops writing', () =>
   expect(actor.textContent).toBe(shown.at(-1));
   vi.advanceTimersByTime(1);
   expect(actor.textContent).toBe('100');
-  write.mockClear();
   vi.advanceTimersByTime(800);
-  expect(write).not.toHaveBeenCalled();
   expect(shown).toEqual(Array.from({ length: 13 }, (_, i) => String(i)));
+  expect(write.mock.calls).toEqual([...shown.slice(1), '100'].map((n) => [n]));
 });
 
 it('K870 a held final count shows the destination at the boundary, during the hold and on release', () => {

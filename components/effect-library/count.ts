@@ -23,7 +23,7 @@ export function countUp(o: CountOptions): () => void {
   const s = o.speed();
   const frame = o.frame ?? (typeof requestAnimationFrame === 'function' ? (f: (now: number) => void): number => requestAnimationFrame(f) : undefined);
   const ms = (o.ms ?? 700) * (typeof s === 'number' ? s : 0);
-  if (!frame || !(ms > 0) || from === o.value) {
+  if (!frame || !(ms > 0) || from === o.value || !Number.isFinite(from) || !Number.isFinite(o.value)) {
     o.show(o.value);
     return () => undefined;
   }
@@ -48,10 +48,9 @@ export function countUp(o: CountOptions): () => void {
     }
     const k = (t - start) / ms;
     const target = k >= 1 ? o.value : countAt(o.value, k, from);
-    const next = up
-      ? Math.min(Math.floor(shown) + 1, target, o.value)
-      : Math.max(Math.ceil(shown) - 1, target, o.value);
-    if (next === o.value) {
+    const limit = up ? Math.floor(shown) + 1 : Math.ceil(shown) - 1;
+    const next = up ? Math.min(limit, target, o.value) : Math.max(limit, target, o.value);
+    if (next === o.value || (k >= 1 && limit === shown)) {
       finish();
       return;
     }
