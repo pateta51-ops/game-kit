@@ -1040,12 +1040,12 @@ The game's log, derived from engine events by one table. Cards and rules write n
 One game store and one game object (K234): `defineGame` is what the game writes once; `createGameStore` joins engine-core step undo, prompt-host forced answers, paced-view steps, autosave and the opponent seat. Needs engine-core, prompt-host, paced-view (and sim-pool, replay-cli for `sim.ts`). Recipe: [game-store](recipes/game-store.md).
 
 - **Also called:** One store tying the game together
-- **Words:** validate seat snapshots simulation, reject stale prompt answers, mount game store with prompt host, undo used flag carried in view, store, state, game, undo, prompt, view, screen, GameDef opponent bot views
+- **Words:** validate seat snapshots simulation, reject stale prompt answers, mount game store with prompt host, undo used flag carried in view, game store actions for storyboard, per action views after answer, action trail redacted views, store per action events for storyboard, accepted action views after an answer, store, state, game, undo, prompt, view, screen, GameDef opponent bot views
 - **Release:** 1.0; not seen
 - **The game supplies:** One defineGame object: rules, content, seats, start.
 - **Use it when:** Every game with a screen: one store over the game's one `defineGame` object (rules, content, seats, start, view, forced, opponent, words): an answer, the forced answers and the opponent's turn after it are one undo step and one paced step; step undo and redo, autosave, load with the undo steps rebuilt; `sim.ts` makes the same object sim-pool's game module, the opponent driver and replay-cli's engine. It validates the spec's named registrations and adapts GameDef into per-seat observations with game-owned secrecy assertions. Recipe: docs/recipes/game-store.md.
 - **Not for:** A per-action undo (engine-core undo.ts); hot-seat play with no opponent (prompt-host answerWithForced with seat 'all' in the game's own store). Coordinating projected board and log commits from accepted events (event-storyboard).
-- **Key exports:** `defineGame`, `botOpponent`, `answerOf`, `createGameStore`, `SeatId`, `GameDef`, `GameSnap`, `StoreOptions`, `GameStore`
+- **Key exports:** `defineGame`, `botOpponent`, `answerOf`, `createGameStore`, `SeatId`, `GameDef`, `ActionTrailEntry`, `GameSnap`, `StoreOptions`, `GameStore`
 - **Needs:** [`engine-core`](#engine-core), [`prompt-host`](#prompt-host), [`paced-view`](#paced-view), [`sim-pool`](#sim-pool), [`replay-cli`](#replay-cli), [`cheat-options`](#cheat-options)
 - **Came from:** imperium
 - **Docs:** [README](../components/game-store/README.md) ([rules for agents](../components/game-store/README.md#rules-for-agents))

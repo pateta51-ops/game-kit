@@ -14,13 +14,14 @@ Focused context for `defineGame` retains this README and gives explicit same-pin
 3. Answer only through `store.answer(picks, promptId)`. From a prompt-host callback, forward only answers with a supplied prompt ID so the store can reject stale clicks. A click, the forced answers and the opponent's answers are one undo step.
 4. The opponent decides from the view only: `opponent(view, prompt, rng)`; use `botOpponent(bot)` so the store and the sim share one bot.
 5. Mount debug edits with `store.debug`, load with `store.load(save)`, undo with `undo()` / `redo()` (mode `safe` unless `undo` says otherwise).
-6. Set `openingSteps: true` to pace the setup events as steps; the default is off. These steps belong to the built-in paced-view path. If the game drives [event-storyboard](../event-storyboard/README.md), let it own playback and supply accepted events and projected views from the dispatch path. `store.answer` returns a boolean and `snap.steps` represents paced-view state.
+6. Set `openingSteps: true` to pace the setup events as steps. The default is off. These steps belong to the built-in paced-view path.
 7. Use `sim.ts` (`simGameOf`, `botDriverOf`) in node only.
 8. With `simGameOf`, pass `view: true` to validate seat snapshots after setup and each action and the actual views passed to opponent and bot adapters. Supply `viewValidation.secrets(state, seat)` and `leakKeys(state, seat)` for game-owned secrecy assertions. A view must satisfy sim-pool's JSON data contract.
 9. Use `random`, the provided `opponent`, a key in `drivers`, or an explicit `aliases` entry. K750 (breaking): change unintended driver names to `random` or register the intended policy. A misspelling or unavailable opponent is a preflight error.
 10. K738: declare dev cheats with `defineGame({ cheats: { defs, choice?, round? } })` (cheat-options); the store plays them as debug edits; never apply a cheat in the game's own code. Read the mark from `get().cheated`.
 
 11. Read `store.get().triggerCap` to surface the first trigger-budget warning on the current history, even if the game has a terminal result. A successful answer/load or null store error does not clear it. Replaying a save reconstructs the warning. Undo removes it only if the capped action is undone.
+12. (K865) For [event-storyboard](../event-storyboard/README.md), set `trail: true` and read `store.actionTrail()` after a successful `answer`. Keep raw `action` and `events` out of player-facing code. Project each event for the store's seat before giving it to the storyboard. Keep one display event per log position, using a safe placeholder for a private event, to preserve log offsets. Submit one `story.answer` per entry with the projected events, `after`, `logFrom` and the game's `viewAt(i, event)`, which folds from `before` within that action. For a single submission, flatten the projected events in order and use the first `logFrom`, the final `after` and a `viewAt` for the full stream. Use one playback queue to avoid playing events twice. Clear prompts from per-event and intermediate views, and show the actionable prompt in the final `after`. Reset the storyboard on undo, redo, load and new game.
 
 **Common mistakes:**
 - Reading `get().state` in the opponent or the screen: only the view is allowed.
@@ -28,9 +29,10 @@ Focused context for `defineGame` retains this README and gives explicit same-pin
 
 
 - `defineGame({ rules, content, seats, start(seed), view(state, seat), forced?, opponent?(view, prompt), isStep?, words?, format? })`: `view` is the seat's own view (build it from card-zones `viewOf`); the opponent and the screen read only it.
-- `createGameStore(def, { seat, seed?, undo?, afterGameOver?, instant?, openingSteps?, saves?, saveName? })`: `get()` gives `{ history, state, view, steps, options, rules, error }`; `subscribe(fn)` (React: `useSyncExternalStore(store.subscribe, store.get)`).
+- `createGameStore(def, { seat, seed?, undo?, afterGameOver?, instant?, openingSteps?, trail?, saves?, saveName? })`: `get()` gives `{ history, state, view, steps, options, rules, error }`; `subscribe(fn)` (React: `useSyncExternalStore(store.subscribe, store.get)`).
 - K271 one bot for both: `opponent(view, prompt, rng)` gets a `DriverRng` keyed `<options.seed>|opponent|<prompt id>` (sim-pool's key for driver `opponent`); `botOpponent(bot)` turns a sim-pool `Bot` (opponent's `opponentBot`) into it, `botDriverOf(def, bot)` into the sim's driver: same seed, same answers.
-- `answer(picks, promptId)`: a stale id is dropped; the click and the forced answers after it (`answerWithForced`, the store's seat), then the opponent's answers (`opponent(view(state, prompt.seat), prompt)`), are one undo step and one `pushSteps`; then `saves.writeAutosave` (`autosaved()` is the write).
+- `answer(picks, promptId)` returns `false` for a stale prompt ID or a refused answer. The click, the forced answers for the store's seat and the opponent's answers are one undo step and one `pushSteps`, followed by `saves.writeAutosave` (`autosaved()` is the write). The store uses `answerWithForced` for the initial click and forced answers when trail recording is off and the game supplies no cheat configuration.
+- `trail?: boolean` defaults to `false`. `GameStore.actionTrail?: () => readonly ActionTrailEntry<G, V>[]` is present only with `trail: true`. It gives the last accepted `answer` or `debug` dispatch, with entries for the initiating action, forced and opponent answers, and any round edits played during that dispatch. Each entry has readonly `action: G['action']`, `events: readonly G['event'][]`, `before: V`, `after: V` and `logFrom: number`. `before` and `after` come from `def.view` for the store's seat. `action` and `events` are raw engine payloads. Picks and event payloads can reveal hidden information, and debug arguments can carry raw state. Answer picks are copied when the action is created. `logFrom` counts all prior log events from zero, even past the retained log limit. An eventless action still has an entry at the next log position. The trail starts empty and clears after successful undo, redo, load and `fresh`. Read it only after a successful dispatch to avoid replaying a previous trail after a refusal.
 - K297 `openingSteps: true`: `fresh(seed)` and the store's first game pace setup's events and the opening opponent answers as one `pushSteps` (base: the view of `rules.blank`, before setup; `instant` honoured). Default off: no opening steps.
 - K302 `debug(action)`: an engine-core `DebugAction` (the game sets `GameRules.debug`) as its own undo step, recorded and saved like an answer (a loaded save starts a step at each one), then settled, paced (`pushSteps`) and autosaved; returns the refusal words or undefined, so debug-console mounts with `send={store.debug}`.
 - `undo()`, `redo()`, `canUndo()` (engine-core `undoStep`, mode `safe` by default), `advance()`, `skip()` (paced-view), `fresh(seed)`.
@@ -46,13 +48,14 @@ Snapshots call `def.view(state, seat, { undoUsed: false, cheated })` and default
 
 ```ts
 import { createGameStore, defineGame } from '../kit/game-store/index'
-import { CONTENT, COUNTER, type Counter, type CounterState } from '../kit/engine-core/fake/counter'
+import { CONTENT, COUNTER, type Counter } from '../kit/engine-core/fake/counter'
 
-const def = defineGame<Counter, CounterState, string>({ rules: COUNTER, content: CONTENT, seats: ['me'], start: (seed) => ({ options: { seed }, rules: { target: 12 } }), view: (s) => s })
-const store = createGameStore(def, { seat: 'me', seed: 'demo', undo: 'free' })
-const p = store.get().state.prompt
-if (p !== null) store.answer(['add'], p.id) // one click: one undo step, its events paced once
-console.log(store.get().history.steps.length, store.undo())
+const def = defineGame<Counter, { count: number; promptId: number | undefined }, string>({ rules: COUNTER, content: CONTENT, seats: ['me'], start: (seed) => ({ options: { seed }, rules: { target: 12 } }), view: (s) => ({ count: s.counter, promptId: s.prompt?.id }) })
+const store = createGameStore(def, { seat: 'me', seed: 'demo', trail: true })
+const { promptId } = store.get().view
+if (promptId !== undefined && store.answer(['add'], promptId)) {
+  for (const { before, after, logFrom } of store.actionTrail()) console.log({ before, after, logFrom })
+}
 ```
 
 ```tsx
