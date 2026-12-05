@@ -9,6 +9,7 @@
    Use `GlossaryText once` for first-occurrence links in a single text or `GlossaryOnce` across an ordered block of lines; `LookupHost once` does the same for the lookup's own summary and body and never links the entry's own term (`GlossaryOnce skip`).
    For a log line, pass game-log's `cardNames(row.parts, resolve)` as `GlossaryText`'s `cards` and use the provider's `onCard(id, anchor, el)` to open the game's card view.
    For a full-page glossary, mount `GlossaryScreen` in the game's screen frame under `GlossaryProvider` and pass the kind order and any entry id from the route as `initial`.
+   For related links or other content after the entry text, pass `renderExtra(entry)` to `LookupHost` and `GlossaryScreen`. Return `null` for entries without extras.
 6. **Show it:** `card-zoom` shows the full transcription ([card-face-zoom.md](card-face-zoom.md)); effects are tested on real cards ([card-effect.md](card-effect.md)).
 
 Proof: the pack loads (`loadOrThrow` in a test), `transcriptionCheck` clean, `checkGlossary` clean, patch log in the PR.

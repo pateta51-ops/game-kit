@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useGlossary, type OnCard } from './context.ts';
-import { EntryBody } from './LookupHost.tsx';
+import { EntryBody, type RenderExtra } from './LookupHost.tsx';
 import type { CardName } from './GlossaryText.tsx';
 import type { GlossaryEntry } from './match.ts';
 
@@ -12,6 +12,7 @@ interface GlossaryScreenProps {
   once?: boolean;
   cards?: readonly CardName[];
   onCard?: OnCard;
+  renderExtra?: RenderExtra | undefined;
   words?: Partial<typeof WORDS>;
 }
 
@@ -30,7 +31,7 @@ export function GlossaryScreen(props: GlossaryScreenProps) {
 
 type Visit = { id: string | undefined; query: string };
 
-function EntryList({ kinds, initial, className, speed = 0, once, cards, onCard, words }: GlossaryScreenProps) {
+function EntryList({ kinds, initial, className, speed = 0, once, cards, onCard, renderExtra, words }: GlossaryScreenProps) {
   const { index, renderIcon } = useGlossary();
   const [{ visit, trail }, setPage] = useState<{ visit: Visit; trail: Visit[] }>({ visit: { id: initial, query: '' }, trail: [] });
   const uid = useId();
@@ -130,6 +131,7 @@ function EntryList({ kinds, initial, className, speed = 0, once, cards, onCard, 
                           id={id}
                           onTerm={follow}
                           hideRules
+                          renderExtra={renderExtra}
                           {...(once === undefined ? {} : { once })}
                           {...(cards === undefined ? {} : { cards })}
                           {...(onCard === undefined ? {} : { onCard })}
