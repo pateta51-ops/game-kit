@@ -2,14 +2,13 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { clearScenarioLog, readScenarioLog } from './scenarioLog.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'scenario-ran-'));
 const log = join(dir, 'scenario.jsonl');
 const callbackLog = join(dir, 'callback.jsonl');
-const root = fileURLToPath(new URL('../../', import.meta.url));
+const root = process.cwd();
 const file = 'components/card-harness/fixtures/scenarioRan.fixture.ts';
 let result: ReturnType<typeof runFixture>;
 
