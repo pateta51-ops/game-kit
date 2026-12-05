@@ -54,16 +54,12 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
   height: calc(var(--_w) * var(--_ratio));
 }
 :where([data-part='hand'] [data-part='fan']) {
-  --_spread-factor: 1;
   position: absolute;
   inset: 0;
   container-type: inline-size;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-:where([data-part='hand']:is([data-no-neighbour-slide], [data-suppress-lift]) > [data-part='fan']) {
-  --_spread-factor: 0;
 }
 /* the strip: where the pointer finds a card, the part of it shown at rest (the whole card for the last one). It never moves. */
 [data-part='card'] {
@@ -74,7 +70,7 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
   --grow: 1;
   --shift: clamp(
     calc(var(--_w) / 2 - var(--k) * var(--step) - 50cqw + 0.3rem),
-    calc(var(--spread) * var(--step) * var(--_spread-factor, 1)),
+    calc(var(--spread) * var(--step)),
     calc(50cqw - var(--_w) / 2 - var(--k) * var(--step) - 0.3rem)
   );
   --slide: rotate(calc(var(--rot) * -1)) translateX(var(--shift)) rotate(var(--rot));
@@ -88,6 +84,13 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
   transform: translateY(calc(var(--drop) * var(--_w))) rotate(var(--rot));
   transform-origin: 50% 100%;
   pointer-events: none;
+}
+:where([data-part='hand']:is([data-no-neighbour-slide], [data-suppress-lift]) > [data-part='fan']) > [data-part='card'] {
+  --shift: clamp(
+    calc(var(--_w) / 2 - var(--k) * var(--step) - 50cqw + 0.3rem),
+    0px,
+    calc(50cqw - var(--_w) / 2 - var(--k) * var(--step) - 0.3rem)
+  );
 }
 [data-part='strip'] {
   position: absolute;
@@ -108,7 +111,10 @@ span[data-part='strip'] {
 [data-part='strip']:focus {
   outline: none;
 }
-[data-part='hand'][data-suppress-lift] > [data-part='fan'] > [data-part='card'] > [data-part='strip']:focus {
+[data-part='hand'][data-suppress-lift] > [data-part='fan'] > [data-part='card']:has(> [data-part='strip']:focus) {
+  z-index: 50;
+}
+[data-part='hand'][data-suppress-lift] > [data-part='fan'] > [data-part='card'] > [data-part='strip']:focus + [data-part='face'] {
   outline: 2px solid Highlight;
   outline-offset: -2px;
 }

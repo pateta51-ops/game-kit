@@ -30,7 +30,7 @@ export interface CardHandProps {
   readonly hoverTilt?: HoverTilt;
   /** K854: keep neighbouring cards still when a card lifts in the fan. */
   readonly disableNeighbourSlide?: boolean;
-  /** K854: suspend fan lift during hover and focus. The focused strip keeps an outline. */
+  /** K854: suspend fan lift during hover and focus. The focused card face gets an outline. */
   readonly suppressLift?: boolean;
   /** The game's words: the fan's name and a card's button name. */
   readonly label?: string;

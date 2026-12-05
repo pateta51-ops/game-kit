@@ -70,16 +70,17 @@ describe('card-hand (K218)', () => {
     rerender(<CardHand {...props} disableNeighbourSlide={false} suppressLift={false} />);
     expect(container.innerHTML).toBe(html);
   });
-  it('K854 outlines only the focused strip while lift is suppressed', () => {
+  it('K854 outlines only the focused card face while lift is suppressed', () => {
     const style = document.createElement('style');
     style.textContent = readFileSync(`${import.meta.dirname}/card-hand.css`, 'utf8');
     document.head.appendChild(style);
     try {
       const { container } = render(<CardHand view={{ cards: ['a', 'b'] }} face={(id) => id} suppressLift />);
-      const [focused, other] = container.querySelectorAll('button');
+      const focused = container.querySelector('button');
+      const [face, other] = container.querySelectorAll('[data-part="face"]');
       focused!.focus();
       expect(focused).toHaveFocus();
-      expect(getComputedStyle(focused!).outline.toLowerCase()).toBe('2px solid highlight');
+      expect(getComputedStyle(face!).outline.toLowerCase()).toBe('2px solid highlight');
       expect(getComputedStyle(other!).outline.toLowerCase()).not.toBe('2px solid highlight');
     } finally {
       style.remove();
