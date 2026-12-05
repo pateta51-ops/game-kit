@@ -63,6 +63,20 @@ function isAnimatedPng(src: Uint8Array): boolean {
   return false;
 }
 
+function isAnimatedWebp(src: Uint8Array): boolean {
+  const buf = Buffer.from(src.buffer, src.byteOffset, src.byteLength);
+  if (buf.length < 12 || buf.toString('latin1', 0, 4) !== 'RIFF' || buf.toString('latin1', 8, 12) !== 'WEBP') return false;
+  const end = buf.readUInt32LE(4) + 8;
+  if (end > buf.length) return false;
+  for (let at = 12; at + 8 <= end;) {
+    const length = buf.readUInt32LE(at + 4), next = at + 8 + length + (length % 2);
+    if (next > end) return false;
+    if (buf.toString('latin1', at, at + 4) === 'ANIM') return true;
+    at = next;
+  }
+  return false;
+}
+
 export function imageSize(b: Uint8Array): [number, number] | null {
   const buf = Buffer.from(b.buffer, b.byteOffset, b.length);
   if (isPng(b)) return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
@@ -200,8 +214,6 @@ interface SharpMetadata {
   orientation?: number;
   pages?: number;
   pagePrimary?: number;
-  delay?: number[];
-  loop?: number;
 }
 
 interface SharpImg {
@@ -242,10 +254,10 @@ export async function codec(sharpModule?: string): Promise<Codec> {
     fit: async (src, maxPixels, reencode) => {
       const image = m.default(src);
       const metadata = await image.metadata();
-      const { orientation = 1, pages = 1, pagePrimary = 0, delay, loop } = metadata;
+      const { orientation = 1, pages = 1, pagePrimary = 0 } = metadata;
       const { size, displayed } = sharpDimensions(metadata);
       const exceedsBox = ([width, height]: [number, number]): boolean => width > maxPixels.width || height > maxPixels.height;
-      if (pages > 1 || delay !== undefined || loop !== undefined || isAnimatedPng(src)) {
+      if (pages > 1 || isAnimatedWebp(src) || isAnimatedPng(src)) {
         if (reencode) throw new Error('maxPixels requires a same-format copy for multi-image sources');
         for (let page = 0; page < pages; page += 1) {
           const dimensions = page === pagePrimary ? displayed : sharpDimensions(await m.default(src, { page }).metadata()).displayed;

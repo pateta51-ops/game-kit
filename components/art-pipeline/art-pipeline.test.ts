@@ -63,6 +63,17 @@ describe('K853 publish pixel cap', () => {
     expect(hash(bytes(`chosen/face.${ext}`))).toBe(hash(source));
   });
 
+  it.skipIf(!sharp)('fits an oversized single-frame GIF without changing its aspect ratio', async () => {
+    // Generated 100x60 still GIF without timing or loop extensions.
+    const source = Buffer.from('R0lGODdhZAA8AIEAAP8AAAAAAAAAAAAAACwAAAAAZAA8AEAIfgABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatzIsaPHjyBDihxJsqTJkyhTqlzJsqXLlzBjypxJs6bNmzhz6tzJs6fPn0CDCh1KtKjRo0iTKl3KtKnTp1CjSp1KtarVq1izat3KtavXr2DDih1LtqzZs2jTql3Ltm3BgAA7', 'base64');
+    const o = io();
+    expect(await publish(setup('gif', source, { sharp, maxPixels: { width: 50, height: 50 } }), o), o.lines.join('\n')).toBe(0);
+    const made = bytes('public/face.gif');
+    expect(made.toString('ascii', 0, 6)).toMatch(/^GIF8[79]a$/);
+    expect([made.readUInt16LE(6), made.readUInt16LE(8)]).toEqual([50, 30]);
+    expect(bytes('chosen/face.gif')).toEqual(source);
+  });
+
   it.skipIf(!sharp).each([
     { ext: 'jpg', maxPixels: { width: 120, height: 60 }, expected: [30, 60] },
     { ext: 'jpg', maxPixels: { width: 60, height: 60 }, expected: [30, 60] },
