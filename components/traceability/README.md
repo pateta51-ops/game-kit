@@ -27,20 +27,20 @@ Rule-citation gate. The game passes a `trace.config.json` (any subset of the opt
 - Enabling an executable suite with a section or pattern that finds no rule IDs. Fix discovery, or set `allowEmptyExecutableReason` to a nonblank justification for an intentionally empty scope.
 - Assuming the report wording matches a game's old script: it differs.
 
-| Option (default) | What it does | Games that set it |
-|---|---|---|
-| `families`, `idTail` (`\d{2,3}`) | An id is a family (a regexp piece), a dash and the tail. `\d{2}` for two digits; `[A-Z0-9]+(?:-[A-Z0-9]+)*` with family `[A-Z][A-Z0-9]*` for word suffixes and one digit (`KW-FAST`, `SET-7`). A sub-letter in a title (`LVL-01a`) always names its id. | Unstoppable, EBR (generic); Imperium, STCC, Warp's (`\d{2}`) |
-| `idsAtLineStart` (false) | Only the bold id that opens a list item, or the first cell of a table row, defines a rule. | Unstoppable, EBR |
-| `deferredPrefixes` ([]), `deferred` ({}) | Ids never required. | Unstoppable `P2-`, EBR `CPN-`; Imperium's list |
-| `extraRuleHeadings` ([]) | Headings outside the rules section whose ids are rules too. | EBR (`#### 4.4.8 Invariants`) |
-| `countDescribe` (false) | `describe` titles count. | Unstoppable, Imperium, STCC, Warp's, Rome |
-| `countSkipped` (false) | `.skip`, `.todo`, `.fails` titles count. | the same five |
-| `hollowTitlePrefixes` ([]) | Titles starting with one of these count for none. | EBR (`TODAY`) |
-| `maxIdsPerTitle` (6) | Titles with more ids count for none; 0 is no cap. | 0: the same five |
-| `requireComment` (true) | false: a test title alone covers an id. | Unstoppable, Imperium, STCC, EBR |
-| `reportUnknown` (true) | false: an undefined id in a title is not a finding. | Unstoppable, Imperium, STCC, Warp's, EBR |
-| `scenarioPrefix` (`SC`), `scenarioDigits` (`3`) | `''` turns the scenario check off; digits is the `\d{…}` count (`2`, `1,`). | off: Unstoppable, Imperium, STCC, Warp's, Rome; `2,3`: EBR |
-| `scenarioSuffix` (`''`) | Regex fragment after the digits. With `scenarioDigits: '2,3'` and an empty suffix, a title naming `SC-10b` covers `SC-10` and the catalogue skips the `SC-10b` row. With `[a-z]?`, rows and titles distinguish the two ids. The id must end before a non-alphanumeric character or at the end of the title, so `SC-10beta` matches neither. | |
+| Option (default) | What it does |
+|---|---|
+| `families`, `idTail` (`\d{2,3}`) | An id is a family (a regexp piece), a dash and the tail. `\d{2}` for two digits; `[A-Z0-9]+(?:-[A-Z0-9]+)*` with family `[A-Z][A-Z0-9]*` for word suffixes and one digit (`KW-FAST`, `SET-7`). A sub-letter in a title (`LVL-01a`) always names its id. |
+| `idsAtLineStart` (false) | Only the bold id that opens a list item, or the first cell of a table row, defines a rule. |
+| `deferredPrefixes` ([]), `deferred` ({}) | Ids never required (for example a prefix such as `P2-`, or a list). |
+| `extraRuleHeadings` ([]) | Headings outside the rules section whose ids are rules too. |
+| `countDescribe` (false) | `describe` titles count. |
+| `countSkipped` (false) | `.skip`, `.todo`, `.fails` titles count. |
+| `hollowTitlePrefixes` ([]) | Titles starting with one of these count for none. |
+| `maxIdsPerTitle` (6) | Titles with more ids count for none; 0 is no cap. |
+| `requireComment` (true) | false: a test title alone covers an id. |
+| `reportUnknown` (true) | false: an undefined id in a title is not a finding. |
+| `scenarioPrefix` (`SC`), `scenarioDigits` (`3`) | `''` turns the scenario check off; digits is the `\d{…}` count (`2`, `1,`). |
+| `scenarioSuffix` (`''`) | Regex fragment after the digits. With `scenarioDigits: '2,3'` and an empty suffix, a title naming `SC-10b` covers `SC-10` and the catalogue skips the `SC-10b` row. With `[a-z]?`, rows and titles distinguish the two ids. The id must end before a non-alphanumeric character or at the end of the title, so `SC-10beta` matches neither. |
 | `scenarios` (`once`) | `once`: at most one title per scenario, missing ones are fine. `required`: at least one title each, unless its row (or a `pending: <phase>` line under its heading) waits for a phase not yet merged. | EBR |
 | `pending` | The pending file (id to batch); `--release` fails while it is not empty. | STCC, Warp's, Rome, Jarl |
 | `phaseTable` (`''`), `progress`, `phaseDone`, `strictFromPhase` | Phase mode: a family is due once the phase listing it in the table under this heading (phase in column 1, families in column 3) matches `phaseDone` in the progress file; a rule line with `pending: <phase>` waits for that phase; a family in no row is a finding; strict once `strictFromPhase` is merged. | EBR |
