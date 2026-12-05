@@ -6,11 +6,14 @@
 <style>
   :root { font: 16px/1.5 system-ui, sans-serif; color: #1b2c38; background: #f4f3ec; }
   main { width: min(42rem, calc(100% - 2rem)); margin: 0 auto; padding: 2rem 0 3rem; }
-  header { display: flex; align-items: baseline; gap: .5rem 1rem; justify-content: space-between; flex-wrap: wrap; margin-bottom: 1.5rem; }
+  main > header { display: flex; align-items: baseline; gap: .5rem 1rem; justify-content: space-between; flex-wrap: wrap; margin-bottom: 1.5rem; }
   h1 { font: 700 clamp(2.4rem, 8vw, 3.5rem)/1 Georgia, serif; margin: 0; }
   a, .kit-glo-screen { --glo-link: #146153; --glo-focus: #146153; color: inherit; }
   a { color: #146153; }
   :focus-visible { outline: 2px solid #146153; outline-offset: 3px; }
+  .lookup-example { display: flex; align-items: center; gap: .25rem; --glo-link: #146153; }
+  .lookup-keep-clear { padding: .2rem .6rem; border: 1px solid #748a80; border-radius: .25rem; }
+  .kit-glo-pop { box-sizing: border-box; --glo-pop-width: 19rem; }
   .kit-glo-screen-search { padding: 1rem 1.25rem; border: 1px solid #becfc6; border-radius: .5rem; background: #e6eee8; }
   .kit-glo-screen-search label { display: block; font-weight: 700; margin-bottom: .35rem; }
   .kit-glo-screen-search input { box-sizing: border-box; width: 100%; padding: .6rem .75rem; font: inherit; color: inherit; background: #fff; border: 1px solid #748a80; border-radius: .25rem; }

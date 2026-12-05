@@ -12,6 +12,7 @@ Components: [`screens`](../../components/screens/README.md), [`saves`](../../com
 3. **No old-save fixing** until the game is complete (owner rule): a save from another build restores as `OLDER_BUILD`, never migrated by hand.
 4. Crash screens: `<CrashScreen getSave>` from `app-frame` offers the save for download.
 5. Set `named={false}` on `SavesScreen` to show the current saves and import without the named-save form and list.
+6. To keep local records on `importAllData`, give them a named store whose `write` validates and merges by ID. [Merge records on import](../../components/saves/README.md#merge-records-on-import)
 
 **Frame**
 1. Route names in a `defineMachine` table; `parseHash`, `routeHref`, `follow` (a move checked against the machine).
