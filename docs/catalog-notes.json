@@ -123,7 +123,6 @@
     "not": "Square-grid walls, distance and sight (grid-map); overlapping piece footprints (layered-grid); seeded expansion at open edges (growing-map); drawing or hit areas (board-layout, board-registry).",
     "title": "Board spaces and neighbours as data",
     "tags": [
-      "weighted board movement cost",
       "board",
       "spaces",
       "neighbours",
@@ -473,13 +472,14 @@
     "not": "The card face, shadows, glow, badges, colours (the game's, on data-part hooks); reordering a hand.",
     "title": "Fan of cards in hand",
     "tags": [
-      "scale fan animation duration",
       "hand card lift",
       "stop hand cards lifting during drag",
       "card hand lift off while prompt open",
       "ignore second click on card",
       "bring hand card forward",
+      "locked card darken",
       "dim unavailable card filter",
+      "darken locked cards",
       "unplayable card greyed out",
       "hand",
       "fan",
@@ -1880,7 +1880,6 @@
     "not": "Modelled or generated meshes; the owner does no 3D model work.",
     "title": "Dice, balls and chips in 3D",
     "tags": [
-      "extrude a cardboard cutout",
       "extrude scanned outline into token",
       "rotate rolling ball around axis",
       "add recessed well to token",

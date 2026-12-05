@@ -245,7 +245,7 @@ Draw the map once over the board picture in Inkscape; get the click areas (space
 Spaces as data, adjacency computed once, named placement kinds resolved by the board. Cards never filter spaces: card data names a kind (`'land'`, `'isolated'`), the board answers with the legal spaces. Pure functions, no packages. Idea from Terraforming Mars (GPL, written new).
 
 - **Also called:** Board spaces and neighbours as data
-- **Words:** weighted board movement cost, board, spaces, neighbours, adjacency, placement, map, data, graph, nodes, edges, route map, stations, network, train, movement, move along edges, placement enumeration, legal placements, placement legality, tokens placed, move token to space, move a piece along edges, legal placements on a grid
+- **Words:** board, spaces, neighbours, adjacency, placement, map, data, graph, nodes, edges, route map, stations, network, train, movement, move along edges, placement enumeration, legal placements, placement legality, tokens placed, move token to space, move a piece along edges, legal placements on a grid
 - **Release:** 1.0; not seen
 - **The game supplies:** The spaces, their neighbours and the placement kinds.
 - **Use it when:** Spaces and adjacency as data, with named placement kinds the board resolves.
@@ -379,7 +379,7 @@ A hand of cards as a fan that fits any number of cards in a width, lifts the car
 
 - **Also called:** Fan of cards in hand
 - **Looks like:** A row of cards fanned to fit the width; the one under the pointer lifts.
-- **Words:** scale fan animation duration, hand card lift, stop hand cards lifting during drag, card hand lift off while prompt open, ignore second click on card, bring hand card forward, dim unavailable card filter, unplayable card greyed out, hand, fan, cards, lift, hover, drag, opponent, face-down
+- **Words:** hand card lift, stop hand cards lifting during drag, card hand lift off while prompt open, ignore second click on card, bring hand card forward, locked card darken, dim unavailable card filter, darken locked cards, unplayable card greyed out, hand, fan, cards, lift, hover, drag, opponent, face-down
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The cards, their face view and the look.
 - **Use it when:** Showing a hand of cards (or an opponent's face-down hand) as a fan that fits any width, lifts on pointer or focus, marks legal, picked and barred cards from the prompt, reports taps, is a drag source, and animates draw-in and play glide; or, with layout=grid, the phone hand: whole cards in rows with a header slot.
@@ -1415,7 +1415,7 @@ Pieces built in code, no model file: a rounded d6 and a ten-sided die (WebGL), a
 
 - **Also called:** Dice, balls and chips in 3D
 - **Looks like:** Rounded dice, a rolling ball, a thick chip and an extruded die-cut token with a cast shadow.
-- **Words:** extrude a cardboard cutout, extrude scanned outline into token, rotate rolling ball around axis, add recessed well to token, round recess in an extruded token, extruded die cut token with back, dice, ball, chip, recess, hollow, crevice, 3d, roll, piece, token, round, d20, die, die cut, transparent, outline, shadow, extruded, thickness
+- **Words:** extrude scanned outline into token, rotate rolling ball around axis, add recessed well to token, round recess in an extruded token, extruded die cut token with back, dice, ball, chip, recess, hollow, crevice, 3d, roll, piece, token, round, d20, die, die cut, transparent, outline, shadow, extruded, thickness
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The look: colours, faces and sizes.
 - **Use it when:** Dice, balls and chips built in code with WebGL or CSS (no model files); a round transparent token chip with die cut edge, no rectangle behind it, its shadow follows the outline; a die-cut token as a true extruded 3D solid (outline traced from the scan alpha, real mm size, back face, side walls, tilt and turn); a round hollow (recess, crevice) sunk into a disc token's front face, with its own wall and floor.
