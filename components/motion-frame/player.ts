@@ -969,31 +969,29 @@ function bindMotionInput(
     const mouse = event as PointerEvent;
     const fromPointer = mouse.detail > 0;
     const down = fromPointer ? pointer : key;
+    const pointerDown = pointer?.event as PointerEvent | undefined;
     if (down && down.event.isTrusted === event.isTrusted && event.target && down.path.includes(event.target) &&
-        (!fromPointer || mouse.pointerId === undefined || mouse.pointerId === (down.event as PointerEvent).pointerId)) {
+        (!fromPointer || mouse.pointerId === undefined || mouse.pointerId === pointerDown?.pointerId ||
+          (pointerDown?.pointerType === 'touch' && mouse.pointerType === 'mouse'))) {
       if (fromPointer) pointer = undefined;
       else key = undefined;
       return;
     }
     if (player.pending() > 0) act(event);
   };
-  const release = (event: Event): void => {
-    if (event.type === 'keyup') {
-      const down = key;
-      if (down && (event as KeyboardEvent).key === (down.event as KeyboardEvent).key) {
-        // Space activates on keyup, before the next task.
-        setTimeout(() => { if (key === down) key = undefined; }, 0);
-      }
-    } else {
-      const down = pointer;
-      if (down && (event as PointerEvent).pointerId === (down.event as PointerEvent).pointerId) {
-        if (event.type === 'pointercancel') pointer = undefined;
-        else setTimeout(() => { if (pointer === down) pointer = undefined; }, 0);
-      }
+  const releaseKey = (event: Event): void => {
+    const down = key;
+    if (down && (event as KeyboardEvent).key === (down.event as KeyboardEvent).key) {
+      // Space activates on keyup, before the next task.
+      setTimeout(() => { if (key === down) key = undefined; }, 0);
     }
   };
+  const cancelPointer = (event: Event): void => {
+    // A touch click can arrive in a later task than pointerup.
+    if (pointer && (event as PointerEvent).pointerId === (pointer.event as PointerEvent).pointerId) pointer = undefined;
+  };
   const listeners: [string, EventListener][] = [['pointerdown', press]];
-  if (!pointerOnly) listeners.push(['keydown', press], ['click', click], ['keyup', release], ['pointerup', release], ['pointercancel', release]);
+  if (!pointerOnly) listeners.push(['keydown', press], ['click', click], ['keyup', releaseKey], ['pointercancel', cancelPointer]);
   for (const [type, listener] of listeners) target.addEventListener(type, listener, { capture: true });
   return () => {
     for (const [type, listener] of listeners) target.removeEventListener(type, listener, { capture: true });
@@ -1001,7 +999,7 @@ function bindMotionInput(
   };
 }
 
-/** Presses, keys and click-only activations hurry what plays. Returns the unbind. `pointerOnly` handles pointerdown only; `finishStep` is passed to `hurry`. */
+/** Presses, keys and click-only activations hurry what plays. Returns the unbind. `pointerOnly` handles pointerdown only. `finishStep` is passed to `hurry`. */
 export function hurryOnInput(player: MotionPlayer, target: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>, opts?: SkipOptions & { pointerOnly?: boolean }): () => void {
   return bindMotionInput(player, target, () => {
     player.hurry(opts?.finishStep ? { finishStep: true } : undefined);

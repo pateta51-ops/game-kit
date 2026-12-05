@@ -448,6 +448,24 @@ describe('player', () => {
     }
   });
 
+  it.each([
+    ['touch', 2],
+    ['mouse', 1],
+  ] as const)('pairs a touch press with a delayed %s click', (pointerType, pointerId) => {
+    const { player } = setup();
+    const target = new EventTarget();
+    const skip = vi.spyOn(player, 'skipAll');
+    skipOnInput(player, target);
+    player.play('gain');
+    const touch = { pointerType: 'touch', pointerId: 2 };
+    target.dispatchEvent(Object.assign(new Event('pointerdown'), touch));
+    target.dispatchEvent(Object.assign(new Event('pointerup'), touch));
+    vi.advanceTimersByTime(1);
+    player.play('gain');
+    target.dispatchEvent(Object.assign(new Event('click'), { detail: 1, pointerType, pointerId }));
+    expect(skip).toHaveBeenCalledTimes(1);
+  });
+
   it('consumes a click-only skip, leaving idle clicks and follow-up clicks alone', () => {
     const { player } = setup();
     const target = new EventTarget();

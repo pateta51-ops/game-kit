@@ -8788,33 +8788,27 @@ var MOTION = (() => {
       const mouse = event;
       const fromPointer = mouse.detail > 0;
       const down = fromPointer ? pointer : key;
-      if (down && down.event.isTrusted === event.isTrusted && event.target && down.path.includes(event.target) && (!fromPointer || mouse.pointerId === void 0 || mouse.pointerId === down.event.pointerId)) {
+      const pointerDown = pointer?.event;
+      if (down && down.event.isTrusted === event.isTrusted && event.target && down.path.includes(event.target) && (!fromPointer || mouse.pointerId === void 0 || mouse.pointerId === pointerDown?.pointerId || pointerDown?.pointerType === "touch" && mouse.pointerType === "mouse")) {
         if (fromPointer) pointer = void 0;
         else key = void 0;
         return;
       }
       if (player.pending() > 0) act(event);
     };
-    const release = (event) => {
-      if (event.type === "keyup") {
-        const down = key;
-        if (down && event.key === down.event.key) {
-          setTimeout(() => {
-            if (key === down) key = void 0;
-          }, 0);
-        }
-      } else {
-        const down = pointer;
-        if (down && event.pointerId === down.event.pointerId) {
-          if (event.type === "pointercancel") pointer = void 0;
-          else setTimeout(() => {
-            if (pointer === down) pointer = void 0;
-          }, 0);
-        }
+    const releaseKey = (event) => {
+      const down = key;
+      if (down && event.key === down.event.key) {
+        setTimeout(() => {
+          if (key === down) key = void 0;
+        }, 0);
       }
     };
+    const cancelPointer = (event) => {
+      if (pointer && event.pointerId === pointer.event.pointerId) pointer = void 0;
+    };
     const listeners = [["pointerdown", press]];
-    if (!pointerOnly) listeners.push(["keydown", press], ["click", click], ["keyup", release], ["pointerup", release], ["pointercancel", release]);
+    if (!pointerOnly) listeners.push(["keydown", press], ["click", click], ["keyup", releaseKey], ["pointercancel", cancelPointer]);
     for (const [type, listener] of listeners) target.addEventListener(type, listener, { capture: true });
     return () => {
       for (const [type, listener] of listeners) target.removeEventListener(type, listener, { capture: true });
