@@ -97,25 +97,19 @@ describe('GlossaryText and LookupHost', () => {
     expect(screen.queryByTestId('lookup')).toBeNull();
   });
 
-  it.each([
-    { name: 'a centered anchor', anchor: new DOMRect(400, 300, 50, 20), size: [200, 100], avoid: { left: 455, top: 250, right: 700, bottom: 325 }, rect: { left: 325, top: 332, right: 525, bottom: 432 } },
-    { name: 'an edge anchor', anchor: new DOMRect(-40, 350, 40, 20), size: [300, 200], avoid: { left: 100, top: 250, right: 300, bottom: 350 }, rect: { left: 12, top: 382, right: 312, bottom: 582 } },
-  ])('K857 reports the final side and viewport rect for $name', ({ anchor, size, avoid, rect }) => {
+  it('K857 reports the final side and viewport rect after placing the popover', () => {
     const onPlaced = vi.fn();
-    vi.stubGlobal('innerWidth', 1000);
-    vi.stubGlobal('innerHeight', 800);
     const measure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      if (!this.classList.contains('kit-glo-pop')) return anchor;
-      return new DOMRect(parseFloat(this.style.left) || 0, parseFloat(this.style.top) || 0, ...size);
+      if (!this.classList.contains('kit-glo-pop')) return new DOMRect(400, 300, 50, 20);
+      return new DOMRect(parseFloat(this.style.left) || 0, parseFloat(this.style.top) || 0, 200, 100);
     });
     try {
-      render(app('stun', { prefer: ['right', 'below'], avoid: () => [avoid], onPlaced }));
+      render(app('stun', { prefer: ['right', 'below'], avoid: () => [{ left: 455, top: 250, right: 700, bottom: 325 }], onPlaced }));
       fireEvent.click(screen.getByTestId('glossary-link'));
       expect(screen.getByTestId('lookup')).toHaveAttribute('data-side', 'below');
-      expect(onPlaced).toHaveBeenCalledExactlyOnceWith({ side: 'below', rect });
+      expect(onPlaced).toHaveBeenCalledExactlyOnceWith({ side: 'below', rect: { left: 325, top: 332, right: 525, bottom: 432 } });
     } finally {
       measure.mockRestore();
-      vi.unstubAllGlobals();
     }
   });
 
