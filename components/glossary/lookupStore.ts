@@ -77,14 +77,22 @@ export function lookupPosition(
     const keepClear = avoid.map(toRect);
     const at = anchorAt(target, panel, area, gap, { sides: prefer, keepClear });
     const { x, y } = at;
-    // anchorAt can fall back to a corner or leave the area. Accept only a clear placement at a side.
-    const matches = {
-      above: y === target.y - gap - panel.h,
-      below: y === target.y + target.h + gap,
-      right: x === target.x + target.w + gap,
-      left: x === target.x - gap - panel.w,
+    // Match anchorAt's target union and clamped side candidates.
+    const { x: tx, y: ty } = target;
+    const w = tx + target.w - tx;
+    const h = ty + target.h - ty;
+    const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(v, Math.max(lo, hi)));
+    const cx = clamp(tx + w / 2 - panel.w / 2, area.x, area.x + area.w - panel.w);
+    const cy = clamp(ty + h / 2 - panel.h / 2, area.y, area.y + area.h - panel.h);
+    const candidates = {
+      above: { x: cx, y: ty - gap - panel.h },
+      below: { x: cx, y: ty + h + gap },
+      right: { x: tx + w + gap, y: cy },
+      left: { x: tx - gap - panel.w, y: cy },
     };
-    const side = [...prefer, ...(['above', 'below', 'right', 'left'] as const)].find((s) => matches[s]);
+    const side = [...prefer, ...(['above', 'below', 'right', 'left'] as const)]
+      .find((s) => candidates[s]?.x === x && candidates[s].y === y);
+    // anchorAt can fall back to a corner or leave the area. Accept only a clear placement at a side.
     if (side !== undefined && x >= area.x && y >= area.y && x + panel.w <= area.x + area.w && y + panel.h <= area.y + area.h
       && coveredBy(at, panel, [target, ...keepClear]).length === 0) return { left: x, top: y, side };
   }

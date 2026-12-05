@@ -12,6 +12,7 @@ import {
   runGlossaryCheck,
   searchEntries,
   besideAnchor,
+  lookupPosition,
   type GlossaryEntry,
 } from './index.ts';
 
@@ -119,6 +120,12 @@ describe('matcher', () => {
   it('K857 tries above when below is off-screen', () => {
     const nearBottom = { ...word, top: 700, bottom: 720 };
     expect(besideAnchor(nearBottom, popover, viewport, 12, { prefer: ['below', 'above'] })).toEqual({ left: 275, top: 488 });
+  });
+
+  it('K857 reports the first preferred side when both candidates have the same rectangle', () => {
+    const corner = { left: -40, top: -20, right: 0, bottom: 0 };
+    expect(lookupPosition(corner, popover, viewport, 12, { prefer: ['right', 'below'] })).toEqual({ left: 12, top: 12, side: 'right' });
+    expect(lookupPosition(corner, popover, viewport, 12, { prefer: ['below', 'right'] })).toEqual({ left: 12, top: 12, side: 'below' });
   });
 
   it('K857 keeps the horizontal fallback when no side is clear', () => {

@@ -23,7 +23,7 @@ Links glossary terms and icon codes to a lookup, shows a searchable glossary pag
 **Optional (off by default):** to link only a term's first occurrence, pass `once` to one `GlossaryText`, or draw a block's lines with `GlossaryOnce lines`; for lines you match yourself, pass each line's `matchText` segments through `firstTermOccurrences(segments, seen)` and carry `seen` to the next line. The lookup's own text: `LookupHost once` (or `EntryBody once`) links each entry only at its first occurrence across the summary and body, and never links the entry's own term (icon links stay). `card-zoom` and `rules-screen` link every occurrence.
 10. (K820) Use `GlossaryText once` for a single line or `GlossaryOnce` for an ordered block when only the first occurrence of each term should link.
 11. (K822, K824) Use `LookupHost once` to share the first-occurrence tracking across the entry summary and body. `EntryBody once` skips the current entry ID. Supply `skip` to `GlossaryOnce` to keep specified entry IDs as plain text.
-12. (K857) Give `LookupHost prefer` vertical sides and return the current control rectangles from `avoid` when a lookup needs room above or below the word. Use `onPlaced` to draw a connector from the final rectangle. Measuring and moving `.kit-glo-pop` yourself can leave the reported side and rectangle out of sync with the popover.
+12. (K857) Give `LookupHost prefer` vertical sides and return the current control rectangles from `avoid` when a lookup needs room above or below the word. Use `onPlaced` to draw a connector from the final rectangle. When two sides produce exactly the same rectangle, placement reports the first side in preference order. Measuring and moving `.kit-glo-pop` yourself can leave the reported side and rectangle out of sync with the popover.
 
 **Common mistakes:**
 - Showing rule ids on screen: use `hideRules`.
@@ -64,7 +64,7 @@ Printed words (`printed.ts`, node only, not in `index.ts`): `node kit/glossary/p
 
 The screen supplies no page styles. Style `kit-glo-screen` (plus `className`) and the `kit-glo-screen-` parts `search`, `group`, `list`, `entry`, `toggle`, `icon`, `body` and `back`. Use the glossary link variables for the entry text. The game supplies the page heading and navigation, for example with `ScreenFrame`. See the [demo](../../gallery/glossary.html) through Vite.
 
-Tests: `glossary.test.ts`, `printed.test.ts` (node), `ui.test.tsx`, `GlossaryScreen.test.tsx` (jsdom), `GlossaryScreen.e2e.test.ts` (Chromium).
+Tests: `glossary.test.ts`, `printed.test.ts` (node), `ui.test.tsx`, `GlossaryScreen.test.tsx` (jsdom), `GlossaryScreen.e2e.test.ts` (Chromium), `LookupHost.e2e.test.ts` (Chromium and WebKit).
 
 ## Additional API
 
