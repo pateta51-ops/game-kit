@@ -38,6 +38,7 @@
     ]
   },
   "needs": [
+    "anchored-prompt",
     "phone-mode",
     "state-machines"
   ],
