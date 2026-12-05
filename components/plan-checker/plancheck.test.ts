@@ -570,8 +570,9 @@ describe('plancheck kit checks (K525)', () => {
   mkdirSync(join(kit, 'docs'));
   writeFileSync(join(kit, 'docs', 'PLAN.md'), '| # | Batch | Size | State |\n|---|---|---|---|\n');
   writeFileSync(join(kit, 'kit.mjs'), '');
-  for (const c of ['engine-core', 'card-language', 'board-model', 'player-board', 'automa', 'opponent', 'old-part']) component(c);
   git('init');
+  tagKit('v0.227.4');
+  for (const c of ['engine-core', 'card-language', 'board-model', 'player-board', 'automa', 'opponent', 'old-part']) component(c);
   tagKit('v0.227.0');
   rmSync(join(kit, 'components', 'old-part'), { recursive: true });
   tagKit('v0.227.1');
@@ -716,11 +717,51 @@ x
       expect(r.out).toContain('NOTE kit: Pull rows checked against v0.227.1');
       expect(r.code).toBe(0);
     });
+    it.each([
+      ['planned tag', 'v0.227.2', 'planned-part'],
+      ['pin tag', 'v0.227.1', 'engine-core'],
+      ['pin tag', 'v0.227.1', 'board-model'],
+    ])('handles a missing local %s %s for %s', (label, tag, part) => {
+      const text = plan(part, 'S01 pulls v0.227.2')
+        .replace('`engine-core` (`timing.md`, `layered`)', '`board-model`');
+      expect(exec(text).code).toBe(0);
+      git('tag', 'saved-tag', tag);
+      git('tag', '-d', tag);
+      try {
+        const r = exec(text);
+        expect(r.code).toBe(0);
+        expect(r.out).not.toContain("rows requiring a planned tag: 'Map'");
+        expect(r.out).toContain(`${label} ${tag} not in`);
+        expect(r.out).toContain('could not be checked');
+      } finally {
+        git('tag', tag, 'saved-tag');
+        git('tag', '-d', 'saved-tag');
+      }
+    });
     it('ignores declarations inside a fenced example', () => {
-      const r = exec(plan('planned-part', '```md\nS01 pulls v0.227.2\n```'));
+      const r = exec(plan('planned-part', '```md\nS01 pulls tag `v0.227.2`.\n```'));
       expect(r.out).toContain("PROBLEM kit: reuse map: `planned-part` (row 'Map') is no kit part at v0.227.1");
       expect(r.out).not.toContain('planned pull tag');
       expect(r.code).toBe(1);
+    });
+    it('distinguishes an existing tag with no components tree from a missing tag', () => {
+      const r = exec(plan('board-model', 'S01 pulls v0.227.4'));
+      expect(r.out).not.toContain('planned pull tag v0.227.4 not in');
+      expect(r.out).toContain('planned pull tag v0.227.4 has no components tree');
+      expect(r.code).toBe(0);
+    });
+    it('documents Pull names that the checker actually matches', () => {
+      const r = exec(plan('board-model', 'S01 pulls v0.227.2')
+        .replace('`board-model` | spaces', '`board-model`, `noSuchType`, `missing.ts` | spaces'));
+      expect(r.code).toBe(0);
+      const readme = readFileSync(new URL('./README.md', import.meta.url), 'utf-8');
+      expect(readme).toContain('`[a-z0-9]+(?:-[a-z0-9]+)*`');
+      expect(readme).not.toContain('Each backticked name outside parentheses must resolve.');
+    });
+    it('shows planned pull syntax in the CLI usage', () => {
+      const r = spawnSync(py[0] ?? 'python', [...py.slice(1), '-X', 'utf8', fileURLToPath(new URL('./plancheck.py', import.meta.url)), '--help'], { encoding: 'utf-8' });
+      expect(r.status).toBe(2);
+      expect(r.stdout).toContain('S01 pulls v0.227.2');
     });
     it('keeps the output from the reviewed base when no pull is declared', () => {
       const r = exec(GOOD);
