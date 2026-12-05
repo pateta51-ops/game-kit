@@ -151,7 +151,7 @@ export function createGameStore<G extends GameTypes, V, S extends SeatId>(def: G
       if (!r.ok) break;
       record(h, action, r);
       h = r.history;
-      events.push(...r.events);
+      for (const event of r.events) events.push(event);
     }
     return { ok: true, history: h, events, capped: false, error: null };
   }
@@ -205,7 +205,9 @@ export function createGameStore<G extends GameTypes, V, S extends SeatId>(def: G
   };
   function publish(s: ReturnType<typeof settle>, entries?: ActionTrailEntry<G, V>[]): void {
     const next = make(s.h, pushSteps(snap.steps, snap.view, s.evs, isStep, o.instant?.() ?? false), snap.options, snap.rules, s.error);
-    if (entries !== undefined) entries.length = s.h.actions.length - snap.history.actions.length;
+    // A refused round edit can discard the earlier edits in the same round batch.
+    const committed = s.h.actions.length - snap.history.actions.length;
+    if (entries !== undefined && entries.length > committed) entries.length = committed;
     set(next, entries === undefined ? EMPTY_TRAIL : Object.freeze(entries));
     autosave();
   }
