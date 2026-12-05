@@ -501,6 +501,7 @@
     "not": "Card rules themselves; those stay in the game.",
     "title": "Test card effects on real cards",
     "tags": [
+      "scenario passed with assertions",
       "clause covered by its own test",
       "card test dispatches the wrong clause",
       "own test clause evidence",
@@ -633,7 +634,8 @@
       "recordReadings: refuse a review that certifies a changed record",
       "screenMain: the screen text matches the engine",
       "recordPrompt + recordOpened: record each prompt shown in e2e or a simulation",
-      "createProbe + recordRan + readRanLog: record the pieces each card test ran; count a piece only when a full-resolve test ran it"
+      "createProbe + recordRan + readRanLog: record the pieces each card test ran; count a piece only when a full-resolve test ran it",
+      "recordScenarioRuns: record scenario IDs from passing tests"
     ]
   },
   "card-language": {
@@ -1948,6 +1950,9 @@
     "tags": [
       "check plan imports",
       "compile TypeScript examples in a plan",
+      "compile plan contract against kit types",
+      "plan type assertions file",
+      "plan stand-in imports compile",
       "batch includes parent subsection lead",
       "opt in non card plan applicability",
       "plan",
@@ -2339,13 +2344,16 @@
   },
   "scan-ingest": {
     "mechanics": "none: content tooling (art, scans, card data)",
-    "use": "Turning flatbed scans into one cropped upright image per item; a printed board scan with live state drawn into its boxes, die-cut pieces at true size, playmat box detection, tone profile; which built card image a crop shows, and whether a paired back belongs to its front; zone rects traced from a scan into board-layout ZoneLayout JSON.",
+    "use": "Turning flatbed scans into one cropped upright image per item; a printed board scan with live state drawn into its boxes, die-cut pieces at true size, playmat box detection, tone profile; which built card image a crop shows, whether a paired back belongs to its front, or proposing front and back pairs across scans; zone rects traced from a scan into board-layout ZoneLayout JSON.",
     "not": "Scanning crew boards. Offline scan tools prepare assets. ScanBoard and Piece are available in-game.",
     "title": "Turn scans into cropped pictures",
     "tags": [
       "recognize rows from board scan",
       "explain missing scan image",
       "trace coloured vector corners",
+      "pair card backs scanned on another sheet",
+      "match fronts and backs across scans",
+      "rescanned backs assign to fronts",
       "remove cast shadow on straight sides",
       "rescan same name replaces earlier image",
       "cast shadow fit for notched cards",
@@ -2835,6 +2843,7 @@
     "not": "Showing ids on screen (plain-text forbids it).",
     "title": "Tests must cite rule ids",
     "tags": [
+      "check scenario catalogue against test run",
       "scenario rule id suffix in test titles",
       "rule",
       "ids",

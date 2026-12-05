@@ -94,6 +94,9 @@ Checks, continued:
   from the heading for B up to the heading for C. --tsc-stub TEXT adds TEXT as a last line (a type the plan leaves
   to the code). --tsc-at DIR compiles the blocks as a file inside DIR (a folder of the game checkout, such as
   src/engine/types) instead of a temp folder, so relative imports like ../../kit/engine-core/index.ts resolve.
+  --tsc-prelude FILE prepends TypeScript and removes an optional // stand-in:start ... // stand-in:end block.
+  --tsc-assert FILE type-checks a companion file that can import the contract as 'plancheck-contract'. Both files'
+  imports resolve from the compile folder; pass their filenames relative to the command's working directory.
 
 Sections are found by heading keywords (case-insensitive); override them if your plan names them differently:
   --scenarios "Scenario catalogue"  --phases "Implementation phases"  --types "Type definitions"
@@ -106,7 +109,7 @@ docs/PLAN.md marks done.
 
 Usage: python plancheck.py docs/BUILD_PLAN.md [--tsc] [--scenarios TEXT] [--phases TEXT] [--types TEXT] [--tsc-stub TEXT]
        [--sessions TEXT] [--sessions-optional] [--scenarios-end TEXT] [--cover TEXT] [--cover-rows A,B]
-       [--cover-skip A,B] [--tsc-at DIR] [--cards TEXT] [--done TEXT] [--layers TEXT] [--depth-optional]
+       [--cover-skip A,B] [--tsc-at DIR] [--tsc-prelude FILE] [--tsc-assert FILE] [--cards TEXT] [--done TEXT] [--layers TEXT] [--depth-optional]
        [--cards-optional] [--catalogue PATH] [--max-clauses N] [--max-patterns N] [--kit-optional] [--reuse TEXT] [--kit PATH]
        [--map PATH] [--sheet-optional] [--applicability PATH]
 Exit code 0 when no problems were found.
@@ -914,12 +917,54 @@ def kit_warnings(path: Path, lines: list[str]) -> set[str]:
     return out
 
 
+TSC_INPUTS = ("--tsc-prelude", "--tsc-assert")
+
+
+def tsc_input(flag: str) -> tuple[str, str] | None:
+    if flag not in sys.argv:
+        return None
+    name = opt(flag, "")
+    if not name or name.startswith("--"):
+        raise ValueError(f"{flag}: expected a filename")
+    try:
+        return name, Path(name).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError) as error:
+        raise ValueError(f"{flag}: cannot read {name}: {error}") from error
+
+
+def with_tsc_prelude(code: str, prelude: str) -> str:
+    markers = list(re.finditer(r"^[ \t]*// stand-in:(start|end)[ \t]*$", code, re.M))
+    if markers:
+        if [m[1] for m in markers] != ["start", "end"]:
+            raise ValueError("--tsc-prelude: expected one ordered // stand-in:start and // stand-in:end pair")
+        code = code[:markers[0].start()] + code[markers[1].end():]
+    return prelude + "\n" + code
+
+
+def tsc_input_output(output: str, sources: dict[Path, str], problems: list[str]) -> str:
+    # Resolution traces still name missing imports when @ts-expect-error suppresses their diagnostics.
+    missing = set()
+    for module, importer in re.findall(r"^=+ Resolving module '(.*?)' from '(.*)'\. =+$", output, re.M):
+        source = sources.get(Path(importer))
+        module = module.replace("\\", "/")
+        if not source or not module.startswith(("./", "../")):
+            continue
+        target = Path(os.path.abspath(Path(importer).parent / module))
+        part = next((p for p in (target, *target.parents) if p.parent.name == "kit"), None)
+        if part and re.fullmatch(r"[a-z][a-z0-9-]*", part.name) and not part.is_dir():
+            missing.add((source, part.name))
+    for source, part in sorted(missing):
+        problems.append(f"{source}: kit part {part} is not installed")
+    diagnostic = re.search(r"^(?:.*\(\d+,\d+\): )?(?:error|warning) TS\d+:", output, re.M)
+    return output[diagnostic.start():] if diagnostic else ""
+
+
 def main() -> int:
     safe_console()
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     for flag in ("--scenarios", "--phases", "--types", "--sessions", "--section", "--batch", "--scenarios-end", "--cover",
                  "--cover-rows", "--cover-skip", "--tsc-stub", "--kit", "--tsc-at", "--cards", "--done", "--layers",
-                 "--catalogue", "--max-clauses", "--max-patterns", "--reuse", "--map", "--applicability"):
+                 "--catalogue", "--max-clauses", "--max-patterns", "--reuse", "--map", "--applicability", *TSC_INPUTS):
         if flag in sys.argv:
             v = opt(flag, "")
             if v in args:
@@ -927,6 +972,11 @@ def main() -> int:
     if not args:
         print(__doc__)
         return 2
+    if any(flag in sys.argv for flag in TSC_INPUTS) and (
+        "--tsc" not in sys.argv or "--section" in sys.argv or "--batch" in sys.argv
+    ):
+        print("PROBLEM --tsc-prelude and --tsc-assert require --tsc validation")
+        return 1
     path = Path(args[0])
     try:
         profile = applicability()
@@ -1506,9 +1556,17 @@ def main() -> int:
                 blocks += re.findall(r"```ts\n(.*?)```", "\n".join(lines[start:end]), re.S) if profile is None else [
                     block for i, lang, block in fences if start <= i < end and lang == "ts"]
         code = "\n".join(blocks)
-        if not code:
+        try:
+            prelude = tsc_input("--tsc-prelude")
+            assertions = tsc_input("--tsc-assert")
+            if code and prelude:
+                code = with_tsc_prelude(code, prelude[1])
+        except ValueError as error:
+            problems.append(str(error))
+            code = None
+        if code == "":
             problems.append("--tsc: no ```ts blocks found in the type-definitions section")
-        else:
+        elif code is not None:
             if "--tsc-stub" in sys.argv:
                 code += "\n" + opt("--tsc-stub", "") + "\n"
             local = Path("node_modules") / ".bin" / ("tsc.cmd" if sys.platform == "win32" else "tsc")
@@ -1522,19 +1580,41 @@ def main() -> int:
                     at = None
                 with (contextlib.nullcontext(at) if at else tempfile.TemporaryDirectory()) as tmp:
                     f = Path(tmp) / f"plancheck-contract-{os.getpid()}.ts"
-                    f.write_text(code, encoding="utf-8")
                     cfg = Path(tmp) / f"plancheck-tsconfig-{os.getpid()}.json"
+                    staged = Path(tmp) / f"plancheck-assertions-{os.getpid()}.ts"
+                    options = {"noEmit": True, "strict": True, "exactOptionalPropertyTypes": True,
+                        "noUncheckedIndexedAccess": True, "noImplicitOverride": True, "target": "es2023", "lib": ["es2023", "dom", "dom.iterable"], "jsx": "react-jsx", "module": "esnext",
+                        "moduleResolution": "bundler", "allowImportingTsExtensions": True, "skipLibCheck": True}
+                    files = [f, cfg]
                     try:
-                        cfg.write_text(json.dumps({"compilerOptions": {"noEmit": True, "strict": True, "exactOptionalPropertyTypes": True,
-                            "noUncheckedIndexedAccess": True, "noImplicitOverride": True, "target": "es2023", "lib": ["es2023", "dom", "dom.iterable"], "jsx": "react-jsx", "module": "esnext",
-                            "moduleResolution": "bundler", "allowImportingTsExtensions": True, "skipLibCheck": True},
-                            "files": [f.name]}), encoding="utf-8")  # a config of its own: TS 6 refuses command-line files beside a tsconfig.json
+                        f.write_text(code, encoding="utf-8")
+                        roots = [f.name]
+                        sources = {}
+                        if prelude:
+                            sources[f.resolve()] = f"--tsc-prelude: contract with {prelude[0]}"
+                        if assertions:
+                            files.append(staged)
+                            staged.write_text(assertions[1], encoding="utf-8")
+                            roots.append(staged.name)
+                            sources[staged.resolve()] = f"--tsc-assert: {assertions[0]}"
+                            options["paths"] = {"plancheck-contract": ["./" + f.name]}
+                        if sources:
+                            options["traceResolution"] = True
+                        cfg.write_text(json.dumps({"compilerOptions": options, "files": roots}), encoding="utf-8")  # TS 6 refuses command-line files beside a tsconfig.json
                         r = subprocess.run([tsc, "-p", cfg.name], cwd=tmp, capture_output=True, text=True, encoding="utf-8")
+                        output = tsc_input_output(r.stdout, sources, problems) if sources else r.stdout
+                        if assertions:
+                            count = len(assertions[1].splitlines())
+                            span = f"lines 1–{count}" if count else "empty file"
+                            notes.add(f"--tsc-assert: {assertions[0]} {span} compiled")
+                            output = output.replace(staged.name + "(", assertions[0] + "(")
+                        output += r.stderr
                     finally:
-                        for x in (f, cfg):
+                        for x in files:
                             x.unlink(missing_ok=True)
                     if r.returncode != 0:
-                        problems.append("type contract does not compile:\n" + re.sub(r"\((\d+),(\d+)\): (error|warning) TS", r" line \1:\2 \3 TS", r.stdout + r.stderr)[:3000])  # no "file(1,2): error TS" form: CI's tsc matcher would annotate it as a build error
+                        diagnostics = re.sub(r"\((\d+),(\d+)\): (error|warning) TS", r" line \1:\2 \3 TS", output)  # CI's tsc matcher would annotate the original format
+                        problems.append("type contract does not compile:\n" + (diagnostics if assertions else diagnostics[:3000]))
 
     notes |= kit_warnings(path, lines)
 
