@@ -501,6 +501,9 @@
     "not": "Card rules themselves; those stay in the game.",
     "title": "Test card effects on real cards",
     "tags": [
+      "clause covered by its own test",
+      "card test dispatches the wrong clause",
+      "own test clause evidence",
       "rank printed clause restrictions",
       "reject stale known finding",
       "trace ability actually resolved",
@@ -2278,7 +2281,11 @@
       "save game slots",
       "autosave only saves screen",
       "hide named saves",
-      "continue and import only save screen"
+      "continue and import only save screen",
+      "merge imported records with local",
+      "import save file without losing local records",
+      "import all data merge by id",
+      "play stats merge by id"
     ],
     "looks": "A list of saved games to load, rename or delete.",
     "visible": true,
