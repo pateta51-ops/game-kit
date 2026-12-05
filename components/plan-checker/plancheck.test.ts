@@ -712,16 +712,33 @@ x
       expect(r.code).toBe(1);
     });
     it('notes a missing planned tag and still checks the pin', () => {
-      const r = exec(plan('board-model', 'S01 pulls v0.227.3'));
-      expect(r.out).toContain('NOTE kit: Pull rows: planned pull tag v0.227.3 not in');
+      const r = exec(plan('board-model', 'S01 pulls v9.9.9'));
+      expect(r.out).toContain('NOTE kit: Pull rows: planned pull tag v9.9.9 not in');
       expect(r.out).toContain('NOTE kit: Pull rows checked against v0.227.1');
       expect(r.code).toBe(0);
     });
+    it('rejects an unknown part even when a planned tag cannot be read', () => {
+      const r = exec(plan('unknown-part', 'S01 pulls v9.9.9'));
+      expect(r.code).toBe(1);
+      expect(r.out).toContain('NOTE kit: Pull rows: planned pull tag v9.9.9 not in');
+      expect(r.out).toContain("PROBLEM kit: reuse map: `unknown-part` (row 'Map') is no kit part at v0.227.1 (v9.9.9 could not be checked. Run git fetch --tags or correct the tag)");
+    });
+    it('still accepts parts from a readable planned tag alongside a missing one', () => {
+      const r = exec(plan('planned-part', 'S01 pulls v9.9.9\nS02 pulls v0.227.2'));
+      expect(r.code).toBe(0);
+      expect(r.out).toContain('NOTE kit: Pull rows checked against pin v0.227.1 and planned pull tag v0.227.2');
+      expect(r.out).toContain("rows requiring a planned tag: 'Map'");
+    });
+    it('rejects an unresolved part when neither the pin nor the planned tag can be read', () => {
+      const r = exec(plan('unknown-part', 'S01 pulls v9.9.9').replace('tag v0.227.1.', 'tag v9.9.8.'));
+      expect(r.code).toBe(1);
+      expect(r.out).toContain("PROBLEM kit: reuse map: `unknown-part` (row 'Map') is no kit part at any checked tag (v9.9.8, v9.9.9 could not be checked");
+    });
     it.each([
-      ['planned pull tag', 'v0.227.2', 'planned-part'],
-      ['pin tag', 'v0.227.1', 'engine-core'],
-      ['pin tag', 'v0.227.1', 'board-model'],
-    ])('handles a missing local %s %s for %s', (label, tag, part) => {
+      ['planned pull tag', 'v0.227.2', 'planned-part', 1],
+      ['pin tag', 'v0.227.1', 'engine-core', 1],
+      ['pin tag', 'v0.227.1', 'board-model', 0],
+    ])('handles a missing local %s %s for %s', (label, tag, part, code) => {
       const text = plan(part, 'S01 pulls v0.227.2')
         .replace('`engine-core` (`timing.md`, `layered`)', '`board-model`');
       expect(exec(text).code).toBe(0);
@@ -729,20 +746,31 @@ x
       git('tag', '-d', tag);
       try {
         const r = exec(text);
-        expect(r.code).toBe(0);
+        expect(r.code).toBe(code);
         expect(r.out).not.toContain('rows requiring a planned tag:');
         expect(r.out).toContain(`${label} ${tag} not in`);
         expect(r.out).toContain('could not be checked');
+        if (code === 1) {
+          const checked = label === 'pin tag' ? 'planned pull tag v0.227.2' : 'v0.227.1';
+          expect(r.out).toContain(`PROBLEM kit: reuse map: \`${part}\` (row 'Map') is no kit part at ${checked} (${tag} could not be checked. Run git fetch --tags or correct the tag)`);
+        }
       } finally {
         git('tag', tag, 'saved-tag');
         git('tag', '-d', 'saved-tag');
       }
     });
     it('ignores declarations inside a fenced example', () => {
-      const r = exec(plan('planned-part', '```md\nS01 pulls tag `v0.227.2`.\n```'));
+      const r = exec(plan('planned-part', '```md\nS01 pulls v0.227.2\n```'));
       expect(r.out).toContain("PROBLEM kit: reuse map: `planned-part` (row 'Map') is no kit part at v0.227.1");
       expect(r.out).not.toContain('planned pull tag');
       expect(r.code).toBe(1);
+    });
+    it('keeps legacy pin selection when the only declaration is a fenced example', () => {
+      const r = exec(plan('planned-part', '```md\nS01 pulls tag `v0.227.2`.\n```')
+        .replace('`engine-core` (`timing.md`, `layered`)', '`board-model`'));
+      expect(r.out).toContain('NOTE kit: Pull rows checked against v0.227.2');
+      expect(r.out).not.toContain('planned pull tag');
+      expect(r.code).toBe(0);
     });
     it('distinguishes an existing tag with no components tree from a missing tag', () => {
       const r = exec(plan('board-model', 'S01 pulls v0.227.4'));

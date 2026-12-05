@@ -1401,7 +1401,7 @@ def main() -> int:
     if any(pull_line.fullmatch(l) for l in lines):
         prose = lines if profile is not None else visible_markdown(lines)[0]
         planned = {m[2] for l in prose if (m := pull_line.fullmatch(l))}
-    vs = [(m.group(0), l) for l in ru.split("\n") if not pull_line.fullmatch(l.lstrip())
+    vs = [(m.group(0), l) for l in ru.split("\n") if not planned or not pull_line.fullmatch(l.lstrip())
           for m in [re.search(r"v\d+\.\d+\.\d+", l)] if m]
     tag = next((v for v, l in vs if re.search(r"\b(pin|pinned|tag)\b", l, re.I)), None)
     if not tag:
@@ -1410,10 +1410,9 @@ def main() -> int:
     tag = tag or (vs[0][0] if vs else None)
     if not tag and any(norm(r[1]).startswith("pull") for r in maprows):
         kd.append("the reuse map names no kit pin (a line that says pin or tag, with vX.Y.Z)")
-    planned_tags, planned_parts = [], set()
-    pin_checked, pin_issue, planned_unchecked = False, None, False
+    eligible, planned_tags, unchecked_tags = [], [], []
+    planned_parts, pin_checked = set(), False
     if kit and tag:
-        eligible = []
         if planned and re.fullmatch(r"v\d+\.\d+\.\d+", tag):
             eligible = sorted((t for t in planned - {tag} if kit_version(t) >= kit_version(tag)), key=kit_version)
         pin_ref = "refs/tags/" + tag if eligible else tag
@@ -1422,14 +1421,15 @@ def main() -> int:
         pin_checked = pin_parts is not None if eligible else bool(comps)
         if eligible:
             if not pin_checked:
-                pin_issue = kit_unchecked_tag(kit, pin_ref, f"pin tag {tag}")
+                unchecked_tags.append(tag)
+                notes.add(f"kit: Pull rows: {kit_unchecked_tag(kit, pin_ref, f'pin tag {tag}')}")
             for t in eligible:
                 ref = "refs/tags/" + t
                 if (parts := kit_components(kit, ref)) is not None:
                     planned_tags.append(t)
                     planned_parts.update(parts)
                 else:
-                    planned_unchecked = True
+                    unchecked_tags.append(t)
                     notes.add(f"kit: Pull rows: {kit_unchecked_tag(kit, ref, f'planned pull tag {t}')}")
     locked = None if kit else next((d for d in (path.resolve().parent.parent / "kit", Path(__file__).resolve().parents[1]) if (d / "kit.lock.json").is_file()), None)
     if locked and tag:
@@ -1441,35 +1441,33 @@ def main() -> int:
                 notes.add(f"kit: the plan pins {tag} but {locked / 'kit.lock.json'} holds {lk['ref']}: Pull rows checked against the locked copy")
             tag = lk.get("ref") or tag
         notes.add(f"kit: Pull rows checked against the locked copy {locked} at {tag} (no kit checkout; candidate rows not checked: --kit PATH or $KIT_DIR)" if comps else f"kit: Pull rows NOT checked (no kit checkout; the locked copy {locked} names no component)")
-    elif not planned_tags:
+    elif not planned_tags and (not eligible or pin_checked):
         notes.add(f"kit: Pull rows checked against {tag} in {kit}" if pin_checked else "kit: Pull rows NOT checked ("
-              + (pin_issue or ("no kit checkout" if not kit else "no kit pin in the reuse map" if not tag else f"tag {tag} not in {kit}: git fetch --tags")) + ")")
+              + ("no kit checkout" if not kit else "no kit pin in the reuse map" if not tag else f"tag {tag} not in {kit}: git fetch --tags") + ")")
     ownset = {norm(o[0]) for o in own}
     phased = {n for r in maprows if norm(r[1]).startswith("kit phase") for n in re.findall(slug, r[2])}
     at_pin = comps | phased
     allowed = at_pin | planned_parts
     planned_rows = []
-    checked_at = tag
+    checked_at = tag if not eligible or pin_checked else "any checked tag"
+    pull_hint = f" ({', '.join(unchecked_tags)} could not be checked. Run git fetch --tags or correct the tag)" if unchecked_tags else ""
     if planned_tags:
         pull_tags = f"planned pull {'tag' if len(planned_tags) == 1 else 'tags'} {', '.join(planned_tags)}"
         checked_at = f"{tag} or {pull_tags}" if pin_checked else pull_tags
-        if pin_issue:
-            notes.add(f"kit: Pull rows: {pin_issue}")
     for layer, kindc, srcc, whole in maprows:
         kind, bare = norm(kindc), srcc
         if not kind.startswith(("pull", "kit phase", "pattern", "port", "new")):
             kd.append(f"reuse map: row {layer!r} has Kind {kindc!r} (use Pull, Kit phase, Pattern, Port or New)")
-        if kind.startswith("pull") and (comps or pin_checked or planned_tags):
+        if kind.startswith("pull") and (comps or eligible):
             while (b2 := re.sub(r"\([^()]*\)", "", bare)) != bare:
                 bare = b2
             names, bare_names = set(re.findall(slug, srcc)), re.findall(slug, bare)
             missing = [n for n in bare_names if n not in allowed]
             if pin_checked and names & allowed and not missing and (not names & at_pin or any(n not in at_pin for n in bare_names)):
                 planned_rows.append(repr(layer))
-            if not pin_issue and not planned_unchecked:
-                if not names & allowed:
-                    kd.append(f"reuse map: Pull row {layer!r} names no kit part of {checked_at}")
-                kd += [f"reuse map: `{n}` (row {layer!r}) is no kit part at {checked_at}" for n in missing]
+            if not names & allowed:
+                kd.append(f"reuse map: Pull row {layer!r} names no kit part of {checked_at}{pull_hint}")
+            kd += [f"reuse map: `{n}` (row {layer!r}) is no kit part at {checked_at}{pull_hint}" for n in missing]
         if kind.startswith("kit phase") and not any(re.match(rf"Phase {re.escape(g)}\b", t) for g in re.findall(r"\bGK\w+", whole) for _, _, t in heads):
             kd.append(f"reuse map: Kit phase row {layer!r} names no GK phase of this plan (GK<n> in the row, 'Phase GK<n>' as a heading)")
         if (kind.startswith(("new", "port", "pattern")) or (kind.startswith("kit phase") and "new" in kind)) and norm(layer) not in ownset:
