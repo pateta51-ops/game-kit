@@ -135,6 +135,13 @@ describe('matcher', () => {
     ];
     expect(JSON.stringify(positions)).toBe('[{"left":462,"top":350},{"left":88,"top":350},{"left":150,"top":350}]');
   });
+
+  it.each([[1000, 462], [500, 88]])('K857 keeps legacy sparse horizontal placement at width %i', (width, left) => {
+    const prefer = new Array<'right' | 'left'>(3);
+    prefer[0] = 'right';
+    prefer[2] = 'left';
+    expect(besideAnchor(word, popover, { ...viewport, width }, 12, { prefer })).toEqual({ left, top: 350 });
+  });
 });
 
 describe('check', () => {

@@ -69,7 +69,7 @@ export function lookupPosition(
   { prefer = horizontalSides, avoid = [] }: { prefer?: readonly LookupSide[]; avoid?: readonly LookupAnchor[] } = {},
 ): { left: number; top: number; side: LookupPlacement['side'] } {
   const horizontal = prefer.filter((side) => side === 'right' || side === 'left');
-  const vertical = horizontal.length !== prefer.length;
+  const vertical = prefer.some((side) => side === 'below' || side === 'above');
   if (vertical) {
     const target = toRect(a);
     const panel = { w: size.width, h: size.height };
