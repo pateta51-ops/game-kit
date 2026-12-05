@@ -550,19 +550,33 @@ describe('plancheck --batch parent lead text (K788)', () => {
 });
 
 describe('plancheck kit checks (K525)', () => {
-  const git = (cwd: string, ...a: string[]): void => void spawnSync('git', ['-C', cwd, ...a]);
   const kit = tmp('kit525-');
+  const git = (...args: string[]): void => {
+    const run = spawnSync('git', ['-C', kit, ...args], { encoding: 'utf-8' });
+    expect(run.status, run.stderr).toBe(0);
+  };
+  const component = (name: string): void => {
+    mkdirSync(join(kit, 'components', name), { recursive: true });
+    writeFileSync(join(kit, 'components', name, 'README.md'), name);
+  };
+  const tagKit = (tag: string): void => {
+    git('add', '-A');
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', tag);
+    git('tag', tag);
+  };
   mkdirSync(join(kit, 'docs'));
   writeFileSync(join(kit, 'docs', 'PLAN.md'), '| # | Batch | Size | State |\n|---|---|---|---|\n');
   writeFileSync(join(kit, 'kit.mjs'), '');
-  for (const c of ['engine-core', 'card-language', 'board-model', 'player-board', 'automa', 'opponent']) {
-    mkdirSync(join(kit, 'components', c), { recursive: true });
-    writeFileSync(join(kit, 'components', c, 'README.md'), c);
-  }
-  git(kit, 'init');
-  git(kit, 'add', '-A');
-  git(kit, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-m', 'x');
-  git(kit, 'tag', 'v0.227.1');
+  for (const c of ['engine-core', 'card-language', 'board-model', 'player-board', 'automa', 'opponent', 'old-part']) component(c);
+  git('init');
+  tagKit('v0.227.0');
+  rmSync(join(kit, 'components', 'old-part'), { recursive: true });
+  tagKit('v0.227.1');
+  component('planned-part');
+  tagKit('v0.227.2');
+  rmSync(join(kit, 'components', 'planned-part'), { recursive: true });
+  component('later-part');
+  tagKit('v0.227.10');
   const L = ['Who the player controls', 'What can run out', 'Clocks and tracks', 'The phase list', 'Where the opposition comes from', 'Dice', 'Positions', 'Numbers several cards change', 'Costs and payment', 'May an effect be offered', 'Lasting effects and status', 'Triggers and windows', 'Cards as data', 'Hidden information', 'Objectives and scoring', 'Set-up picks', 'Between games', 'Loading the content', 'Attacks and damage', 'Tokens and markers', 'Levels and upgrades', 'Markets and rows'];
   const SHEET = '| Game sheet line | Answer | Kit part or build-own row |\n|---|---|---|\n' + L.map((t, i) => `| ${t} | ${i % 4 === 3 ? 'not in this game' : 'one hero'} | ${i % 4 === 3 ? '' : '`player-board`'} |\n`).join('');
   const REPLY = "**Kit steward's reply (21 Nov 2026):**";
@@ -661,6 +675,75 @@ x
     expect(r.out).toContain('NOTE kit: Pull rows checked against v0.227.1');
     expect(r.code).toBe(0);
     expect(main(['--plan', r.f, ...r.args])).toBe(0);
+  });
+  describe('K867 planned pull tags', () => {
+    const plan = (part: string, declarations: string): string => GOOD
+      .replace('## 4.11 Reuse map', `## 4.11 Reuse map\n\n${declarations}`)
+      .replace('| `board-model`, `grid-map` |', `| \`${part}\` |`);
+    it('accepts a part from a newer tag and reports just the row that needed it', () => {
+      const r = exec(plan('planned-part', 'S01 pulls v0.227.2'));
+      expect(r.out).toContain("rows requiring a planned tag: 'Map'");
+      expect(r.out).toContain('NOTE kit: Pull rows checked against pin v0.227.1 and planned pull tag v0.227.2');
+      expect(r.code).toBe(0);
+    });
+    it('checks all declared tags, including a newer patch with a two-digit version', () => {
+      const r = exec(plan('planned-part', 'S02 pulls tag `v0.227.10`.\nS01 pulls v0.227.2')
+        .replace('| `card-language` (', '| `later-part` ('));
+      expect(r.out).toContain('planned pull tags v0.227.2, v0.227.10');
+      expect(r.out).toContain("rows requiring a planned tag: 'Effect language', 'Map'");
+      expect(r.code).toBe(0);
+    });
+    it('rejects a part present at neither tag', () => {
+      const r = exec(plan('unknown-part', 'S01 pulls v0.227.2'));
+      expect(r.out).toContain('planned pull tag v0.227.2');
+      expect(r.out).toContain("PROBLEM kit: reuse map: `unknown-part` (row 'Map') is no kit part");
+      expect(r.code).toBe(1);
+    });
+    it('ignores an older tag even when one of the rows could pass there', () => {
+      const r = exec(plan('planned-part', 'S01 pulls v0.227.0\nS02 pulls v0.227.2')
+        .replace('| `card-language` (', '| `old-part` ('));
+      expect(r.out).not.toContain("`planned-part` (row 'Map') is no kit part");
+      expect(r.out).toContain("PROBLEM kit: reuse map: `old-part` (row 'Effect language') is no kit part");
+      expect(r.code).toBe(1);
+    });
+    it('notes a missing planned tag and still checks the pin', () => {
+      const r = exec(plan('board-model', 'S01 pulls v0.227.3'));
+      expect(r.out).toContain('NOTE kit: Pull rows: planned pull tag v0.227.3 not in');
+      expect(r.out).toContain('NOTE kit: Pull rows checked against v0.227.1');
+      expect(r.code).toBe(0);
+    });
+    it('ignores declarations inside a fenced example', () => {
+      const r = exec(plan('planned-part', '```md\nS01 pulls v0.227.2\n```'));
+      expect(r.out).toContain("PROBLEM kit: reuse map: `planned-part` (row 'Map') is no kit part at v0.227.1");
+      expect(r.out).not.toContain('planned pull tag');
+      expect(r.code).toBe(1);
+    });
+    it('keeps the output from the reviewed base when no pull is declared', () => {
+      const r = exec(GOOD);
+      expect(r.code).toBe(0);
+      expect(r.out.replaceAll(dirname(dirname(r.f)), '<game>').replaceAll(kit, '<kit>').replaceAll('\\', '/').replaceAll('\r\n', '\n')).toMatchInlineSnapshot(`
+        "<game>/docs/P.md: 93 lines, 4 defined IDs, 2 scenarios
+        NOTE cards: no catalogue (<game>/docs/cards/catalogue.json): stage 5b
+        NOTE cards: no heading contains 'Screen-text scan'
+        NOTE cards: no phase names cards:whole-game
+        NOTE cards: the Definition of Done lacks cards:check
+        NOTE cards: the Definition of Done lacks cards:screen
+        NOTE cards: the Definition of Done lacks cards:whole-game
+        NOTE cards: the card-test section does not name cardCase and 'interaction'
+        NOTE cards: the plan does not name ar-map.md
+        NOTE cards: the session table has no Clauses column
+        NOTE cards: the session table has no Patterns column
+        NOTE depth: no heading contains 'Card-language test programme' (use --cards)
+        NOTE depth: no heading contains 'Definition of Done' (use --done)
+        NOTE depth: no heading contains 'Shared preamble'
+        NOTE depth: no phase builds the LLM playtest (the kit's llm-playtester)
+        NOTE depth: the test layers ('Layers', use --layers) do not name the LLM playtest
+        NOTE kit: Pull rows checked against v0.227.1 in <kit>
+        NOTE kit: game sheet NOT checked against the mechanics map (no <game>/kit/recipes/mechanics.md; --map PATH)
+        OK
+        "
+      `);
+    });
   });
   for (const [name, change, want] of cases)
     it(`${name}: ${want ?? 'no kit problem'}`, () => {
@@ -768,6 +851,15 @@ x
       expect(r.out).toContain('NOTE kit: the plan pins v0.227.1 but');
       expect(r.out).toContain('holds v0.230.0: Pull rows checked against the locked copy');
       expect(kp(r.out)).toEqual(["PROBLEM kit: reuse map: `dice-oddz` (row 'Kernel') is no kit part at v0.230.0"]);
+      expect(r.code).toBe(1);
+    });
+    it('K867 a planned pull does not extend the locked copy', () => {
+      const t = GOOD.replace('**Kit pin:**', 'S01 pulls v0.227.2.\n\n**Kit pin:**')
+        .replace('| `board-model`, `grid-map` |', '| `planned-part` |');
+      const r = withLock(locked('v0.227.1', true), t, ...none);
+      expect(r.out).toContain('NOTE kit: Pull rows checked against the locked copy');
+      expect(r.out).not.toContain('planned pull tag');
+      expect(kp(r.out)).toContain("PROBLEM kit: reuse map: `planned-part` (row 'Map') is no kit part at v0.227.1");
       expect(r.code).toBe(1);
     });
     it("K568 a kit/ without kit.lock.json and no checkout: today's NOTE; no drive path in the script", () => {

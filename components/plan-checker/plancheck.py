@@ -871,6 +871,17 @@ def kit_dir() -> Path | None:
     return None
 
 
+def kit_version(tag: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in tag[1:].split("."))
+
+
+def kit_components(kit: Path, ref: str) -> set[str]:
+    with contextlib.suppress(OSError):
+        return set(subprocess.run(["git", "-C", str(kit), "ls-tree", "-d", "--name-only", ref + ":components"],
+                                  capture_output=True, text=True, encoding="utf-8").stdout.split())
+    return set()
+
+
 def kit_warnings(path: Path, lines: list[str]) -> set[str]:
     out: set[str] = set()
     kit = kit_dir()
@@ -880,17 +891,16 @@ def kit_warnings(path: Path, lines: list[str]) -> set[str]:
         tags = subprocess.run(["git", "-C", str(kit), "tag"], capture_output=True, text=True, encoding="utf-8").stdout.split()
     except OSError:
         return out
-    ver = lambda t: tuple(int(x) for x in re.findall(r"\d+", t)[:3])
     tags = [t for t in tags if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
     if tags:
-        latest = max(tags, key=ver)
+        latest = max(tags, key=kit_version)
         pin = None
         lock = path.resolve().parent.parent / "kit" / "kit.lock.json"
         if lock.is_file():
             try:
                 lk = json.loads(lock.read_text(encoding="utf-8")); refs = [lk["ref"]] if lk.get("ref") else [c.get("ref", "") for c in lk.get("components", {}).values()]
                 refs = [r for r in refs if re.fullmatch(r"v\d+\.\d+\.\d+", r)]
-                pin = min(refs, key=ver) if refs else None
+                pin = min(refs, key=kit_version) if refs else None
             except (ValueError, AttributeError):
                 pass
         if pin is None:
@@ -898,7 +908,7 @@ def kit_warnings(path: Path, lines: list[str]) -> set[str]:
                 if re.search(r"kit.*pin|pin.*kit", l, re.I) and (m := re.search(r"v\d+\.\d+\.\d+", l)):
                     pin = m.group(0)
                     break
-        if pin and (ver(latest)[0] > ver(pin)[0] or (ver(latest)[0] == ver(pin)[0] and ver(latest)[1] - ver(pin)[1] >= 5)):
+        if pin and (kit_version(latest)[0] > kit_version(pin)[0] or (kit_version(latest)[0] == kit_version(pin)[0] and kit_version(latest)[1] - kit_version(pin)[1] >= 5)):
             out.add(f"WARN kit pin {pin} is far behind the latest kit tag {latest}")
     done = {}
     for l in (kit / "docs" / "PLAN.md").read_text(encoding="utf-8").split("\n"):
@@ -1332,7 +1342,7 @@ def main() -> int:
         else:
             problems += [f"cards: {d}" for d in cd]
 
-    # --- game-kit reuse: pulls at the pin, the game sheet, the build-own table, the kit-fit review ---
+    # --- game-kit reuse: Pull rows, the game sheet, the build-own table, the kit-fit review ---
     kd: list[str] = []
     norm = lambda c: re.sub(r"\s+", " ", re.sub(r"[*`]", "", c)).strip().lower()
     slug = r"`([a-z0-9]+(?:-[a-z0-9]+)*)`"
@@ -1371,7 +1381,13 @@ def main() -> int:
     if ru and "map" not in seen:
         kd.append("the reuse map has no table with Layer, Kind and Source columns")
     kit, comps = kit_dir(), set()
-    vs = [(m.group(0), l) for l in ru.split("\n") for m in [re.search(r"v\d+\.\d+\.\d+", l)] if m]
+    pull_line = re.compile(r" {0,3}(?:Batch[ \t]+)?[A-Z][A-Z0-9-]*[ \t]+pulls[ \t]+(?:tag[ \t]+)?(`?)(v\d+\.\d+\.\d+)\1\.?[ \t]*")
+    planned = set()
+    if kit and any(pull_line.fullmatch(l) for l in lines):
+        prose = lines if profile is not None else visible_markdown(lines)[0]
+        planned = {m[2] for l in prose if (m := pull_line.fullmatch(l))}
+    vs = [(m.group(0), l) for l in ru.split("\n") if not (planned and pull_line.fullmatch(l))
+          for m in [re.search(r"v\d+\.\d+\.\d+", l)] if m]
     tag = next((v for v, l in vs if re.search(r"\b(pin|pinned|tag)\b", l, re.I)), None)
     if not tag:
         with contextlib.suppress(Exception):
@@ -1379,10 +1395,18 @@ def main() -> int:
     tag = tag or (vs[0][0] if vs else None)
     if not tag and any(norm(r[1]).startswith("pull") for r in maprows):
         kd.append("the reuse map names no kit pin (a line that says pin or tag, with vX.Y.Z)")
+    planned_tags, planned_parts = [], set()
     if kit and tag:
-        with contextlib.suppress(OSError):
-            comps = set(subprocess.run(["git", "-C", str(kit), "ls-tree", "-d", "--name-only", tag + ":components"],
-                                       capture_output=True, text=True, encoding="utf-8").stdout.split())
+        comps = kit_components(kit, tag)
+        if planned and re.fullmatch(r"v\d+\.\d+\.\d+", tag):
+            for t in sorted(planned - {tag}, key=kit_version):
+                if kit_version(t) < kit_version(tag):
+                    continue
+                if parts := kit_components(kit, "refs/tags/" + t):
+                    planned_tags.append(t)
+                    planned_parts.update(parts)
+                else:
+                    notes.add(f"kit: Pull rows: planned pull tag {t} not in {kit}: git fetch --tags")
     locked = None if kit else next((d for d in (path.resolve().parent.parent / "kit", Path(__file__).resolve().parents[1]) if (d / "kit.lock.json").is_file()), None)
     if locked and tag:
         with contextlib.suppress(Exception):
@@ -1393,25 +1417,42 @@ def main() -> int:
                 notes.add(f"kit: the plan pins {tag} but {locked / 'kit.lock.json'} holds {lk['ref']}: Pull rows checked against the locked copy")
             tag = lk.get("ref") or tag
         notes.add(f"kit: Pull rows checked against the locked copy {locked} at {tag} (no kit checkout; candidate rows not checked: --kit PATH or $KIT_DIR)" if comps else f"kit: Pull rows NOT checked (no kit checkout; the locked copy {locked} names no component)")
-    else:
+    elif not planned_tags:
         notes.add(f"kit: Pull rows checked against {tag} in {kit}" if comps else "kit: Pull rows NOT checked ("
               + ("no kit checkout" if not kit else "no kit pin in the reuse map" if not tag else f"tag {tag} not in {kit}: git fetch --tags") + ")")
     ownset = {norm(o[0]) for o in own}
     phased = {n for r in maprows if norm(r[1]).startswith("kit phase") for n in re.findall(slug, r[2])}
+    at_pin = comps | phased
+    allowed = at_pin | planned_parts
+    planned_rows = []
+    checked_at = tag
+    if planned_tags:
+        pull_tags = f"planned pull {'tag' if len(planned_tags) == 1 else 'tags'} {', '.join(planned_tags)}"
+        checked_at = f"{tag} or {pull_tags}" if comps else pull_tags
+        if not comps:
+            notes.add(f"kit: Pull rows: pin tag {tag} not in {kit}: git fetch --tags")
     for layer, kindc, srcc, whole in maprows:
         kind, bare = norm(kindc), srcc
         if not kind.startswith(("pull", "kit phase", "pattern", "port", "new")):
             kd.append(f"reuse map: row {layer!r} has Kind {kindc!r} (use Pull, Kit phase, Pattern, Port or New)")
-        if kind.startswith("pull") and comps:
+        if kind.startswith("pull") and (comps or planned_parts):
             while (b2 := re.sub(r"\([^()]*\)", "", bare)) != bare:
                 bare = b2
-            if not set(re.findall(slug, srcc)) & (comps | phased):
-                kd.append(f"reuse map: Pull row {layer!r} names no kit part of {tag}")
-            kd += [f"reuse map: `{n}` (row {layer!r}) is no kit part at {tag}" for n in re.findall(slug, bare) if n not in comps and n not in phased]
+            names, bare_names = set(re.findall(slug, srcc)), re.findall(slug, bare)
+            missing = [n for n in bare_names if n not in allowed]
+            if not names & allowed:
+                kd.append(f"reuse map: Pull row {layer!r} names no kit part of {checked_at}")
+            elif not missing and (not names & at_pin or any(n not in at_pin for n in bare_names)):
+                planned_rows.append(repr(layer))
+            kd += [f"reuse map: `{n}` (row {layer!r}) is no kit part at {checked_at}" for n in missing]
         if kind.startswith("kit phase") and not any(re.match(rf"Phase {re.escape(g)}\b", t) for g in re.findall(r"\bGK\w+", whole) for _, _, t in heads):
             kd.append(f"reuse map: Kit phase row {layer!r} names no GK phase of this plan (GK<n> in the row, 'Phase GK<n>' as a heading)")
         if (kind.startswith(("new", "port", "pattern")) or (kind.startswith("kit phase") and "new" in kind)) and norm(layer) not in ownset:
             kd.append(f"reuse map: {'Kit phase' if kind.startswith('kit') else kind.split()[0].capitalize()} row {layer!r} is not in the build-own table")
+    if planned_tags:
+        pin_label = f"pin {tag} and " if comps else ""
+        rows_label = ", ".join(dict.fromkeys(planned_rows)) or "none"
+        notes.add(f"kit: Pull rows checked against {pin_label}{pull_tags} in {kit}; rows requiring a planned tag: {rows_label}")
     mp = Path(opt("--map", "")) if "--map" in sys.argv else path.resolve().parent.parent / "kit" / "recipes" / "mechanics.md"
     if "sheet" not in seen:
         kd.append("the reuse map has no game sheet table (a header cell names 'Game sheet'): stage 5")

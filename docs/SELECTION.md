@@ -200,6 +200,7 @@ Components with no row above. Each starts from the game and commit in its `compo
 | [`guarded-button`](../components/guarded-button/component.json) | A hinged two-tap control generalized with game-owned wording and style. | [K726](plan/K726.md) |
 | [`llm-playtester`](../components/llm-playtester/component.json) | A numbered-choice playtest loop generalized behind a game-supplied adapter. | [K382](plan/K382.md) |
 | [`plan-checker`](../components/plan-checker/component.json) | Contract compilation from a game generalized to replace stand-ins with kit imports and check a companion assertions file. | [K861](plan/K861.md) |
+| [`plan-checker`](../components/plan-checker/component.json) | A game's floor pin and later batch pull generalized to check reuse-map Pull rows across declared kit tags. | [K867](plan/K867.md) |
 | [`play-stats`](../components/play-stats/component.json) | Finished-game records, summaries and a playing-time clock extracted. | [K62](plan/K62.md) |
 | [`saves`](../components/saves/component.json) | A game’s autosave-and-import screen became an opt-in screen prop. | [K855](plan/K855.md) |
 | [`test-setup`](../components/test-setup/component.json) | DOM stubs and UI fixtures combined with real-data suite setup. | [K377](plan/K377.md) |

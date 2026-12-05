@@ -55,6 +55,8 @@ In a game made by `kit.mjs new`, `npm run check` runs `scripts/check-runner.conf
 
 For a plan's TypeScript contract, put the stand-ins in the plan and the assertions in a companion file. Compile both against the installed kit with [plan-checker](../../components/plan-checker/README.md#what-it-checks-how-to-run-it) using `--tsc`, `--tsc-at`, `--tsc-prelude` and `--tsc-assert`.
 
+When a batch will pull a newer kit tag, keep the floor pin in the Reuse map and add a standalone line such as `S01 pulls v0.227.2`. Run [plan-checker](../../components/plan-checker/README.md#rules-for-agents) with a kit checkout and read its Pull rows note for the tags checked and the rows that needed the upgrade.
+
 ## Brief a worker
 A bounded generator turns explicit task decisions into a pinned brief:
 

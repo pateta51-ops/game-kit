@@ -1929,6 +1929,9 @@
     "not": "Anything but the plan file format.",
     "title": "Check a build plan document",
     "tags": [
+      "plan pull row newer kit tag",
+      "plan checker planned pull",
+      "pull part not yet in lock",
       "check plan imports",
       "compile TypeScript examples in a plan",
       "compile plan contract against kit types",
