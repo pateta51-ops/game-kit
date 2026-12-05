@@ -199,6 +199,7 @@ Components with no row above. Each starts from the game and commit in its `compo
 | [`dev-autoplay`](../components/dev-autoplay/component.json) | Development-only autoplay generalized to stop at a named prompt kind. | [K372](plan/K372.md) |
 | [`guarded-button`](../components/guarded-button/component.json) | A hinged two-tap control generalized with game-owned wording and style. | [K726](plan/K726.md) |
 | [`glossary`](../components/glossary/component.json) | Vertical lookup placement and final geometry for a connector, harvested from a game. | [K857](plan/K857.md) |
+| [`glossary`](../components/glossary/component.json) | Extra content inside glossary entries, harvested from a game as a shared render callback. | [K858](plan/K858.md) |
 | [`llm-playtester`](../components/llm-playtester/component.json) | A numbered-choice playtest loop generalized behind a game-supplied adapter. | [K382](plan/K382.md) |
 | [`play-stats`](../components/play-stats/component.json) | Finished-game records, summaries and a playing-time clock extracted. | [K62](plan/K62.md) |
 | [`test-setup`](../components/test-setup/component.json) | DOM stubs and UI fixtures combined with real-data suite setup. | [K377](plan/K377.md) |

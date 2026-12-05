@@ -128,3 +128,15 @@ it('K845 pins the EntryBody markup with the card option omitted', () => {
   );
   expect(container.innerHTML).toBe('<p class="kit-glo-summary" data-testid="lookup-summary">Stores each <span class="kit-glo-link" role="link" tabindex="0" data-glossary="marker" data-testid="glossary-link" title="A wooden counter.">Marker</span>.</p><p class="kit-glo-para">Set the Sample Tile beside it.</p><p class="kit-glo-para">Keep it visible.</p>');
 });
+
+it('K858 appends entry-specific content in the expanded glossary row', () => {
+  render(page({ initial: 'reserve', renderExtra: (entry: GlossaryEntry) => (
+    entry.id === 'reserve' ? <a href="#tiles">Tile index</a> : null
+  ) }));
+  const link = screen.getByRole('link', { name: 'Tile index' });
+  const row = toggle('Reserve').closest('li');
+  expect(row?.querySelector('.kit-glo-screen-body')?.lastElementChild).toBe(link);
+  expect(link.previousElementSibling).toHaveTextContent('Keep it visible.');
+  fireEvent.click(toggle('Marker'));
+  expect(screen.queryByRole('link', { name: 'Tile index' })).toBeNull();
+});

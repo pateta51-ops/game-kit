@@ -42,6 +42,13 @@
     "phone-mode",
     "state-machines"
   ],
+  "bypass": [
+    {
+      "id": "glossary-body-query",
+      "match": "\\bquerySelector(?:All)?\\s*(?:<[^>\\n]+>)?\\(\\s*['\"`][^'\"`\\n]*\\.kit-glo-body\\b(?!-)",
+      "hook": "Pass renderExtra to LookupHost, GlossaryScreen or EntryBody to add entry content."
+    }
+  ],
   "packages": [
     "react",
     "zustand"

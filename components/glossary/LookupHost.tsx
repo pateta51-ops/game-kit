@@ -22,6 +22,8 @@ export interface LookupWords {
 }
 const WORDS: LookupWords = { back: 'Back', close: 'Close', glossary: 'Glossary', rule: 'Rule', rules: 'Rules', seeAlso: 'See also:' };
 
+export type RenderExtra = (entry: GlossaryEntry) => ReactNode;
+
 /** An entry's words: summary, body, rules and "See also", every term a link. */
 export function EntryBody({
   id,
@@ -31,6 +33,7 @@ export function EntryBody({
   once,
   cards,
   onCard,
+  renderExtra,
   words = WORDS,
 }: {
   id: string;
@@ -41,6 +44,7 @@ export function EntryBody({
   onTerm?: OnTerm;
   cards?: readonly CardName[];
   onCard?: OnCard;
+  renderExtra?: RenderExtra | undefined;
   ruleHref?: (rule: string) => string;
   words?: LookupWords;
 }) {
@@ -105,6 +109,7 @@ export function EntryBody({
           ))}
         </p>
       )}
+      {renderExtra?.(entry)}
     </>
   );
 }
@@ -123,10 +128,12 @@ export function LookupHost({
   onPlaced,
   closeOn,
   once,
+  renderExtra,
 }: {
   hideRules?: boolean;
   /** Link each entry only at its first occurrence across the entry's summary and body. */
   once?: boolean;
+  renderExtra?: RenderExtra | undefined;
   /** Close the lookup when this value changes (a route, a path); popstate and hashchange always close it. */
   closeOn?: unknown;
   /** The game's own wrapper for the popover's content (the head, body and buttons). */
@@ -228,7 +235,7 @@ export function LookupHost({
   );
   const body = (
     <div className="kit-glo-body" data-lookup={id} data-testid="lookup-body">
-      <EntryBody id={id} words={words} {...(hideRules === true ? { hideRules } : {})} {...(once === true ? { once } : {})} {...(ruleHref === undefined ? {} : { ruleHref })} />
+      <EntryBody id={id} words={words} renderExtra={renderExtra} {...(hideRules === true ? { hideRules } : {})} {...(once === true ? { once } : {})} {...(ruleHref === undefined ? {} : { ruleHref })} />
     </div>
   );
   if (sheet)
