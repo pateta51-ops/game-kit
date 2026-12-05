@@ -29,9 +29,9 @@ content pack. Real scans never enter the kit; the tests draw their own sheets.
 11. To say which card a crop shows, give the plug-in `identify_refs` (the game's built card images) or run `python -m scanpipe identify CROPS --refs REFS`; trust `identity.card` only when `held` is empty (the item is flagged otherwise; the CLI exits 1).
 12. Trace a map's zone rects with `scripts/trace_zones.py` (marker colours, names and hand rects from the game's config) and merge the JSON with board-layout's `withZones` at content build; never hand-copy rects into code. Pass `--name` so a missed or extra blob exits 1.
 13. For a thick piece that came out wrong, read `thickCuts` and `thickPlainMm` in the manifest before changing a size or a mode: they show which cut was nearest and why it was refused.
-14. (K862) Identify each crop independently, propose the pairs, then review and apply them in the game. Always review shared designs, including `positional` pairs. Matching artwork and a nearby position cannot establish which physical card a back belongs to.
+14. (K862) Identify each crop independently, propose the pairs, then review and apply them in the game. Resolve the `ambiguous` list by reviewing all candidates for each front. Always review shared designs, including `positional` pairs, because matching artwork and a nearby position cannot establish which physical card a back belongs to.
 
-**Cross-sheet API:** `scanpipe.identify.propose_back_pairs(fronts: Iterable[dict], backs: Iterable[dict], refs: Refs) -> dict[str, list[dict]]`. The three arguments are required. Each record carries `file` (a crop path), `sheet` (a shared ID for scans of the same physical sheet), `position` (an `(x, y)` centre in comparable sheet coordinates) and `identity` (the result of `identify` with the same `refs`).
+The cross-sheet API is `scanpipe.identify.propose_back_pairs(fronts: Iterable[dict], backs: Iterable[dict], refs: Refs, *, max_positional_distance: float | None = None) -> dict[str, list[dict]]`. Each record carries `file` (a crop path), `sheet` (a shared ID for scans of the same physical sheet), `position` (an `(x, y)` centre in comparable sheet coordinates) and `identity` (the result of `identify` with the same `refs`).
 
 **Common mistakes:**
 - A `--plugin` class that is not a `Plugin` subclass: refused.
@@ -180,10 +180,10 @@ hash of each kind (fronts, own backs, generic backs); SIFT features of the refer
 
 ## Propose pairs across sheets (K862)
 
-Give the proposal independently identified card fronts and back crops from any number of sheets. Pass the card-to-design map as `back_map` and the design images as `generic` when building `Refs`.
+Give the proposal independently identified card fronts and back crops from any number of sheets. As in `check_pair`, a card's own image in `backs` takes precedence over the shared design in `back_map`. Supply shared design images as `generic` when building `Refs`.
 
-- `pairs` contains `front`, `back`, `basis` and `confidence`. An `identity` pair has two confident identities for the same card and one candidate on each side. Its confidence is the smaller face confidence. A shared design with one clear candidate on each side and the same sheet yields a `positional` pair with confidence `0.0`.
-- `ambiguous` contains `front` and candidate `backs` for each unresolved front. Same-sheet candidates appear first, then nearer candidates within each group. A candidate can appear for several fronts. A held back with sufficient match evidence can supply candidates for review.
+- `pairs` contains `front`, `back`, `basis` and `confidence`. An `identity` pair has two confident identities for the same card and one candidate on each side. Its confidence is the smaller face confidence. A shared design with one clear candidate on each side yields a `positional` pair with confidence `0.0` only when both centres are on the same sheet and their straight-line distance is at most `max_positional_distance`. The default (`None`) is one quarter of the back crop's shorter side in pixels. Use sheet coordinates at the crop's pixel scale for the default, or pass a limit in your coordinate units.
+- `ambiguous` contains `front` and candidate `backs` for each unresolved front. Same-sheet candidates appear first, then nearer candidates within each group. A candidate can appear for several fronts. A shared back beyond the distance limit stays in review. Review also includes conflicting generic hash and SIFT evidence, own backs with indistinguishable artwork when no confident silhouette resolves the variant, and plausible SIFT candidates that meet `other_face_inliers` (40 by default) but lack enough evidence for a confident identity (`min_inliers` is 120 by default).
 - `unmatched_fronts` and `unmatched_backs` contain crops with no eligible candidate. A crop listed in `ambiguous` already has candidates for review.
 
 All entries return the original crop records with their sheet and position. The proposal only reads crop and reference images as needed. Review it before the game changes any file or transcript.
