@@ -15,6 +15,7 @@
 Proof: the pack loads (`loadOrThrow` in a test), `transcriptionCheck` clean, `checkGlossary` clean, patch log in the PR.
 
 - Stage, verify and publish a complete art set with its manifest. [`art-pipeline`](../../components/art-pipeline/README.md)
+- Set `maxPixels` in the publish config for oversized scans or exports so they fit the screen's pixel needs before the byte-cap search. [`art-pipeline`](../../components/art-pipeline/README.md#rules-for-agents)
 - Enlarge source art offline before publishing assets that need more resolution. [`picture-upscale`](../../components/picture-upscale/README.md)
 - Review a pack’s faces alongside transcribed fields and generated text. [`proof-sheet`](../../components/proof-sheet/README.md)
 - Parse card filter expressions against the game’s declared field table. [`card-query`](../../components/card-query/README.md)
