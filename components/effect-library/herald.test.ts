@@ -82,6 +82,24 @@ it('K449 count with no time (speed 0) ends on the final number', () => {
   expect(el.textContent).toBe('9');
 });
 
+it('K870 count steps each frame, jumps at the step end and stops writing', () => {
+  const { actor } = play({ actor: 'a', t: 0, dur: 200, do: 'count', to: 100 });
+  const write = vi.spyOn(actor, 'textContent', 'set');
+  const shown = [actor.textContent];
+  for (let i = 0; i < 12; i++) {
+    vi.advanceTimersToNextFrame();
+    shown.push(actor.textContent);
+  }
+  vi.advanceTimersByTime(7);
+  expect(actor.textContent).toBe(shown.at(-1));
+  vi.advanceTimersByTime(1);
+  expect(actor.textContent).toBe('100');
+  write.mockClear();
+  vi.advanceTimersByTime(800);
+  expect(write).not.toHaveBeenCalled();
+  expect(shown).toEqual(Array.from({ length: 13 }, (_, i) => String(i)));
+});
+
 it('K449 banner unrolls, shows its text and fades out', () => {
   const { actor } = play({ actor: 'a', t: 0, dur: 1000, do: 'banner', text: 'ACT II', unrollMs: 200, fadeMs: 300 });
   const f = frames();
