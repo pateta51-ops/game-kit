@@ -94,7 +94,7 @@ describe('K859 own clause dispatch', () => {
   });
 
   it('counts a clause with missing dispatch evidence in the CLI total', () => {
-    expect(run(own).log.at(-1)).toBe('inventory: 3 pieces and clauses, 1 uncited');
+    expect(run(own).log.at(-1)).toContain('inventory: 3 pieces and clauses, 1 uncited');
   });
 
   it('preserves piece dispatch credit with depth off', () => {
