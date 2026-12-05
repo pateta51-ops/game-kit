@@ -30,6 +30,8 @@ export function countUp(o: CountOptions): () => void {
   const cancel = o.cancel ?? (typeof cancelAnimationFrame === 'function' ? (id: number): void => cancelAnimationFrame(id) : undefined);
   const now = o.now ?? ((): number => performance.now());
   const start = now();
+  const up = from < o.value;
+  let shown = from;
   let id = 0;
   let stopped = false;
   const finish = (): void => {
@@ -40,13 +42,24 @@ export function countUp(o: CountOptions): () => void {
   };
   const tick = (t: number): void => {
     if (stopped) return;
-    const k = (t - start) / ms;
-    if (k >= 1 || o.speed() === 'instant') {
+    if (o.speed() === 'instant') {
       finish();
       return;
     }
-    o.show(countAt(o.value, k, from));
-    id = frame(tick);
+    const k = (t - start) / ms;
+    const target = k >= 1 ? o.value : countAt(o.value, k, from);
+    const next = up
+      ? Math.min(Math.floor(shown) + 1, target, o.value)
+      : Math.max(Math.ceil(shown) - 1, target, o.value);
+    if (next === o.value) {
+      finish();
+      return;
+    }
+    if (up ? next > shown : next < shown) {
+      shown = next;
+      o.show(shown);
+    }
+    if (!stopped) id = frame(tick);
   };
   o.show(from);
   id = frame(tick);
