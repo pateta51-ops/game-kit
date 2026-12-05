@@ -15,7 +15,11 @@ it('SC-004 retries with an assertion', { retry: 1 }, () => {
   retryWithAssertion = true;
   expect(ready).toBe(true);
 });
-it('SC-005 repeats', { repeats: 1 }, () => expect(1).toBe(1));
+let repeated = false;
+it('SC-005 repeats', { repeats: 1 }, () => {
+  if (!repeated) expect(1).toBe(1);
+  repeated = true;
+});
 it.skip('SC-006 skipped', () => expect(1).toBe(1));
 it.fails('SC-007 expected failure', () => expect(1).toBe(2));
 it('SC-008 fails', () => expect(1, 'ordinary failure').toBe(2));

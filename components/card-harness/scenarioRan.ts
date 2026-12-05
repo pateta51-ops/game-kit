@@ -20,18 +20,27 @@ export function recordScenarioRuns(log: string, extract: RegExp | ((title: strin
     const pattern = new RegExp(extract.source, extract.global ? extract.flags : `${extract.flags}g`);
     idsIn = (title) => title.match(pattern) ?? [];
   }
-  const asserting = new Map<TestContext['task'], boolean>();
+  const asserting = new Map<TestContext['task'], Set<number>>();
   beforeEach((ctx) => {
     const { task } = ctx;
     if (task.concurrent === true) throw new Error(`recordScenarioRuns: "${task.name}" is a concurrent test; scenario assertion counts require sequential tests`);
     const before = localAssertions(ctx);
     ctx.onTestFinished(() => {
-      asserting.set(task, expect.getState().assertionCalls > 0 || localAssertions(ctx) > before);
+      // Vitest appends the current attempt's final result after this hook.
+      const index = task.result?.attempts?.length ?? 0;
+      if (expect.getState().assertionCalls > 0 || localAssertions(ctx) > before) {
+        const attempts = asserting.get(task) ?? new Set<number>();
+        attempts.add(index);
+        asserting.set(task, attempts);
+      } else asserting.get(task)?.delete(index);
     });
   });
   afterAll(() => {
-    for (const [task, asserted] of asserting) {
-      if (!asserted || task.result?.state !== 'pass' || task.fails === true) continue;
+    for (const [task, attempts] of asserting) {
+      const { result } = task;
+      if (result?.state !== 'pass' || task.fails === true) continue;
+      const passedWithAssertions = result.attempts?.some((attempt, index) => attempt.state === 'pass' && attempts.has(index)) ?? attempts.size > 0;
+      if (!passedWithAssertions) continue;
       const test = fullTitle(task);
       const ids = [...new Set(idsIn(test))];
       if (ids.length === 0) continue;
