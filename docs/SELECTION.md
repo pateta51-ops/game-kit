@@ -175,6 +175,7 @@ Components with no row above. Each starts from the game and commit in its `compo
 | `scaffold` | 7th Inning Stretch `bb71c3fa` (K204; config files and scripts only) | M |
 | `reference-game` | none: written new for the kit (K205; a made-up game generated through `scaffold` as a contract test) | M |
 | `event-storyboard` | Written over motion-frame using an existing playback mechanism and a second game's design (K849) | M |
+| `motion-frame` (`retargetSpec`) | Motion spec position substitution from a game (K852) | S |
 | `token-bag` | Warp's Edge `6790200` (K246: bag3d timeline, mode, scene, exterior, Rest, Draw; BagDock, BagView, bagDraw; faces, print, speed became the game's; K373 supply: Unstoppable `e314b5f` supply.ts) | M |
 | `card-attachments` | Earthborne `b9b06107` (K245: table/geometry.ts tuck, Tokens.tsx rows and boxes) and Imperium `22736b2f` (Garrison stack; the token shapes and fonts became the game's render); Unstoppable `70bf1a46` (K721: sleeve inserts from UpgradeLayers.tsx and scanned/geometry.ts; slot names, words and the notch button left in the game) | M |
 | `token-flights` | Unstoppable `e395a7c4` (K241: flights.ts, flightLedger.ts, TokenFlights.tsx; places, art, lookup and hold became the game's) | M |
@@ -200,4 +201,5 @@ Components with no row above. Each starts from the game and commit in its `compo
 | [`guarded-button`](../components/guarded-button/component.json) | A hinged two-tap control generalized with game-owned wording and style. | [K726](plan/K726.md) |
 | [`llm-playtester`](../components/llm-playtester/component.json) | A numbered-choice playtest loop generalized behind a game-supplied adapter. | [K382](plan/K382.md) |
 | [`play-stats`](../components/play-stats/component.json) | Finished-game records, summaries and a playing-time clock extracted. | [K62](plan/K62.md) |
+| [`saves`](../components/saves/component.json) | A game’s autosave-and-import screen became an opt-in screen prop. | [K855](plan/K855.md) |
 | [`test-setup`](../components/test-setup/component.json) | DOM stubs and UI fixtures combined with real-data suite setup. | [K377](plan/K377.md) |
