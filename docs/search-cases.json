@@ -1476,5 +1476,7 @@
   { "q": "text caption rising label", "first": "text", "row": "K868" },
   { "q": "browser scroll", "first": "test-setup", "row": "K868" },
   { "q": "state guard", "first": "guarded-button", "row": "K868" },
-  { "q": "floating card", "first": "drawDriftCloud", "row": "K868" }
+  { "q": "floating card", "first": "drawDriftCloud", "row": "K868" },
+  { "q": "required sound", "first": "none", "row": "K868" },
+  { "q": "unmount", "first": "none", "row": "K868" }
 ]

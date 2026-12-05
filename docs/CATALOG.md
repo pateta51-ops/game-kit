@@ -137,7 +137,7 @@ The catalogue as data, achievements as pure functions over finished-game summari
 A choice box that appears beside the card or piece the player clicked, never on top of it (a popover menu), placed with tutorial `placePanel`, in a fitted stage's own units when given one.
 
 - **Also called:** Choice box beside the clicked card or piece
-- **Words:** place menu on preferred edge, clamp choice popup to board, card action menu, options beside card, popover choice menu, choice next to clicked card, decision panel beside its target, choice box beside several targets, popover beside two zones, prompt preferred side, popup keep clear of targets, prompt follows panned board, prompt covers keep clear, choice box overlaps card, menu covers selectable, popover, anchor, menu, clicked
+- **Words:** hand, pan, place menu on preferred edge, clamp choice popup to board, card action menu, options beside card, popover choice menu, choice next to clicked card, decision panel beside its target, choice box beside several targets, popover beside two zones, prompt preferred side, popup keep clear of targets, prompt follows panned board, prompt covers keep clear, choice box overlaps card, menu covers selectable, popover, anchor, menu, clicked
 - **Release:** 1.0; not seen
 - **The game supplies:** The target element, the stage, the options (prompt-host) and the look.
 - **Use it when:** A choice box beside the card or piece the player clicked, never on it, in stage units on a fitted stage; on a phone the dock.
@@ -154,7 +154,7 @@ Hash routes, the screen of the address bar with an error boundary and lazy loadi
 
 - **Also called:** Game page shell and start-up
 - **Looks like:** The empty page every screen sits in, scaled to the window, with a crash screen on error.
-- **Words:** recover from rendering error, choose app default route, show crash recovery screen, page, routes, start-up, error, crash, screen, window, scale, shell
+- **Words:** startup, recover from rendering error, choose app default route, show crash recovery screen, page, routes, start-up, error, crash, screen, window, scale, shell
 - **Release:** 1.0; seen on screen
 - **The game supplies:** Its screens, route machine and crash screen.
 - **Use it when:** Every browser game: hash routes, error boundary, lazy screens, start-up, the stage that scales to the window.
@@ -215,7 +215,7 @@ Sounds, music and voice lines for a game, made with free local models in WSL and
 An official solo automa that does not play by player rules: a seeded card deck kept as plain state data, a priority table of rules over the legal answers with fallbacks and declared tie-breaks, difficulty tiers as data, and an adapter to sim-pool's `Bot` (K272).
 
 - **Also called:** Solo opponent run by cards
-- **Words:** resolve tied automa priorities, solo, automa, opponent, cards, priority, table, bot, enemy deck, script, enemy driven by deck, card driven, enemy ai movement
+- **Words:** settle, resolve tied automa priorities, solo, automa, opponent, cards, priority, table, bot, enemy deck, script, enemy driven by deck, card driven, enemy ai movement
 - **Release:** 1.0; not seen
 - **The game supplies:** The card deck, priority table and handlers.
 - **Use it when:** An official solo automa that does not play by player rules: seeded card deck as plain state data, an ordered priority table over the legal answers with fallbacks and declared tie-breaks, difficulty tiers as data, a sim-pool Bot.
@@ -245,7 +245,7 @@ Draw the map once over the board picture in Inkscape; get the click areas (space
 Spaces as data, adjacency computed once, named placement kinds resolved by the board. Cards never filter spaces: card data names a kind (`'land'`, `'isolated'`), the board answers with the legal spaces. Pure functions, no packages. Idea from Terraforming Mars (GPL, written new).
 
 - **Also called:** Board spaces and neighbours as data
-- **Words:** board, spaces, neighbours, adjacency, placement, map, data, graph, nodes, edges, route map, stations, network, train, movement, move along edges, placement enumeration, legal placements, placement legality, tokens placed, move token to space, move a piece along edges, legal placements on a grid
+- **Words:** cost, board, spaces, neighbours, adjacency, placement, map, data, graph, nodes, edges, route map, stations, network, train, movement, move along edges, placement enumeration, legal placements, placement legality, tokens placed, move token to space, move a piece along edges, legal placements on a grid
 - **Release:** 1.0; not seen
 - **The game supplies:** The spaces, their neighbours and the placement kinds.
 - **Use it when:** Spaces and adjacency as data, with named placement kinds the board resolves.
@@ -283,7 +283,7 @@ Fit, zoom and pan a large SVG or DOM board, and move the camera to a game-suppli
 
 - **Also called:** Zoom and drag a big board
 - **Looks like:** A large board that zooms toward the pointer, drags to move and can fly to a spot.
-- **Words:** keep pointer anchored while zooming, set minimum board zoom, keep queued camera move on player input, hold the view still for a scripted shot, await focus finished, zoom, pan, drag, camera, fit, board, scroll, wheel, pans, await, focus, finished, done, callback, follows, action, hold, cutscene, during, still, keep, keepOnInput, move, input, scripted, shot, ignores, player, through, rotate, view, read, upright, rotates, turn, text
+- **Words:** lock, animation, release, keep pointer anchored while zooming, set minimum board zoom, keep queued camera move on player input, hold the view still for a scripted shot, await focus finished, zoom, pan, drag, camera, fit, board, scroll, wheel, pans, await, focus, finished, done, callback, follows, action, hold, cutscene, during, still, keep, keepOnInput, move, input, scripted, shot, ignores, player, through, rotate, view, read, upright, rotates, turn, text
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The board element and the rectangle to move to.
 - **Use it when:** Fit a large SVG or DOM board, zoom about a pointer, drag to pan, scroll a tall board with the mouse wheel (wheel pan mode), or focus and turn the board so sideways print reads upright.
@@ -314,7 +314,7 @@ A bug report dialog: screenshot (scrolled areas, game fonts embedded), markup ed
 
 - **Also called:** In-game bug report with screenshot
 - **Looks like:** A dialog with a screenshot you can draw on, a text box and a send button.
-- **Words:** download portable report json, capture error with game state, bug, report, screenshot, markup, issue, feedback, offline
+- **Words:** malfunction, download portable report json, capture error with game state, bug, report, screenshot, markup, issue, feedback, offline
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The filing target, game fonts and its own words.
 - **Use it when:** An in-game bug report with screenshot, markup, offline queue and a filed GitHub issue.
@@ -363,7 +363,7 @@ Cards tucked under a host card (a visible L, slide out on hover) or fanned past 
 
 - **Also called:** Cards tucked under others, tokens on cards
 - **Looks like:** Cards peek out from beneath a host card; tokens sit on a card, shown as one each or a number.
-- **Words:** choose sleeve opening edge, space tabs on sleeved inserts, fan attached cards sideways, place insert over sleeve scan, tucked, under, attached, tokens, counters, card, stack, on-card, upgrade, sleeve, behind, insert, notch, die-cut, tab, composite, sleeved
+- **Words:** order, choose sleeve opening edge, space tabs on sleeved inserts, fan attached cards sideways, place insert over sleeve scan, tucked, under, attached, tokens, counters, card, stack, on-card, upgrade, sleeve, behind, insert, notch, die-cut, tab, composite, sleeved
 - **Release:** 1.0; seen on screen
 - **The game supplies:** Card views and the offsets and look.
 - **Use it when:** Cards tucked under or fanned past a host card with a pure footprint, and the tokens on a card: one per token, ×N past a cap, number boxes; or cards in one sleeve drawn as one composite per face: inserts under a die-cut host, each cut to its own die-cut, read through the host's notch, their tabs past the sleeve's open edge.
@@ -379,7 +379,7 @@ A hand of cards as a fan that fits any number of cards in a width, lifts the car
 
 - **Also called:** Fan of cards in hand
 - **Looks like:** A row of cards fanned to fit the width; the one under the pointer lifts.
-- **Words:** scale fan animation duration, hand card lift, stop hand cards lifting during drag, card hand lift off while prompt open, ignore second click on card, bring hand card forward, locked card darken, dim unavailable card filter, darken locked cards, unplayable card greyed out, hand, fan, cards, lift, hover, drag, opponent, face-down
+- **Words:** overlay, css, scale fan animation duration, hand card lift, stop hand cards lifting during drag, card hand lift off while prompt open, ignore second click on card, bring hand card forward, locked card darken, dim unavailable card filter, darken locked cards, unplayable card greyed out, hand, fan, cards, lift, hover, drag, opponent, face-down
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The cards, their face view and the look.
 - **Use it when:** Showing a hand of cards (or an opponent's face-down hand) as a fan that fits any width, lifts on pointer or focus, marks legal, picked and barred cards from the prompt, reports taps, is a drag source, and animates draw-in and play glide; or, with layout=grid, the phone hand: whole cards in rows with a header slot.
@@ -395,7 +395,7 @@ A hand of cards as a fan that fits any number of cards in a width, lifts the car
 Card tests on real cards. Test code only; the engine imports nothing here but `createProbe`, and card-language imports the pure `strictProblems` from `strict.ts`. Not here: `validateEffect` in card-language checks one effect at run time, `strictProblems` checks a whole grammar in a test.
 
 - **Also called:** Test card effects on real cards
-- **Words:** scenario passed with assertions, clause covered by its own test, card test dispatches the wrong clause, own test clause evidence, rank printed clause restrictions, reject stale known finding, trace ability actually resolved, test paid draw printed clause, clause restriction ruling excuses, compare recipe fixed values on records, print clause record hashes for verdict, runtime card cases from loaded pack, citation excuses one key, why excuses every restriction, ruling excuses key per clause, reading hash, recorded reading stale record, record review, pattern fixed values, shape compares values, recipe fixed keys, pattern subgroups shape, split pattern shape check, compare shapes within subgroup, pattern shape nested verbs, deep record shape, same pattern different nested verbs, runtime card tests, test loaded card pack, runtime card clauses, restriction phrase case sensitive, restriction word at start of text, restriction key not phrases, raw key in card reading, describe check accepted list, reading order verdict, card, prompt quotes printed clause, who pays shared cost prompt, record prompts in card tests, rule id in prompt text, card number reference amount, allow numbers pattern, screen amount card number, card case quote constant, cite clause by test title, quote check mixed mode, card case const, mixed mode, cite by title, pattern shapes wording, nested restriction, optional inside effect tree, restriction problems, same wording different shape, split pattern check, screen amount icon, counted amount shown, prompt shows wrong number, test, scenario, prompt, probe, inventory, effects, test depth, depth, poor test, poor, not offered, not fired, crash, refusal, crash counted as refusal, expectNotOffered, expectNotFired, clauseOf, map event to clause, not fired clause id, full resolve, prompt amount, screen check, no amount, amounts, prompt amount check, clause two prompts, screen text amounts, amounts per prompt, known findings, known findings list, pending findings owner, baseline of card check findings, pending list, baseline, owner, scan words on screen, screen text scan, poor setup, helper, reading judge, render records, renderer, snapshot, attribution, prompt recorder, vitest, test title, generated text, unprinted, scope, every card, clause splitter, stacked deck, put pieces on spaces, put tokens on map, scenario setup place pieces, scenario test fixture, scenario setup
+- **Words:** position, running, semantically, payer, scenario passed with assertions, clause covered by its own test, card test dispatches the wrong clause, own test clause evidence, rank printed clause restrictions, reject stale known finding, trace ability actually resolved, test paid draw printed clause, clause restriction ruling excuses, compare recipe fixed values on records, print clause record hashes for verdict, runtime card cases from loaded pack, citation excuses one key, why excuses every restriction, ruling excuses key per clause, reading hash, recorded reading stale record, record review, pattern fixed values, shape compares values, recipe fixed keys, pattern subgroups shape, split pattern shape check, compare shapes within subgroup, pattern shape nested verbs, deep record shape, same pattern different nested verbs, runtime card tests, test loaded card pack, runtime card clauses, restriction phrase case sensitive, restriction word at start of text, restriction key not phrases, raw key in card reading, describe check accepted list, reading order verdict, card, prompt quotes printed clause, who pays shared cost prompt, record prompts in card tests, rule id in prompt text, card number reference amount, allow numbers pattern, screen amount card number, card case quote constant, cite clause by test title, quote check mixed mode, card case const, mixed mode, cite by title, pattern shapes wording, nested restriction, optional inside effect tree, restriction problems, same wording different shape, split pattern check, screen amount icon, counted amount shown, prompt shows wrong number, test, scenario, prompt, probe, inventory, effects, test depth, depth, poor test, poor, not offered, not fired, crash, refusal, crash counted as refusal, expectNotOffered, expectNotFired, clauseOf, map event to clause, not fired clause id, full resolve, prompt amount, screen check, no amount, amounts, prompt amount check, clause two prompts, screen text amounts, amounts per prompt, known findings, known findings list, pending findings owner, baseline of card check findings, pending list, baseline, owner, scan words on screen, screen text scan, poor setup, helper, reading judge, render records, renderer, snapshot, attribution, prompt recorder, vitest, test title, generated text, unprinted, scope, every card, clause splitter, stacked deck, put pieces on spaces, put tokens on map, scenario setup place pieces, scenario test fixture, scenario setup
 - **Release:** 1.0; not seen
 - **The game supplies:** The game rules, real cards and scenarios.
 - **Use it when:** Testing card effects on real cards with the scenario builder, prompt delivery, choice probe and inventory with stale check; test depth: a full-resolve test per clause and a poor test (expectNotOffered, expectNotFired) per conditional clause. Check semantic mutation coverage across the clause inventory.
@@ -515,7 +515,7 @@ A pile on the table: a stack at rest (top card, edges of the cards beneath, empt
 
 - **Also called:** Draw pile, discard pile and fan view
 - **Looks like:** A stack showing its top card and edges, which fans out to look through.
-- **Words:** mount pile fan elsewhere, browse landscape card pile, keep decision panel clickable, pile, deck, discard, stack, fan, look-through, grid, stack of cards per pile
+- **Words:** count, face, silhouette, mount pile fan elsewhere, browse landscape card pile, keep decision panel clickable, pile, deck, discard, stack, fan, look-through, grid, stack of cards per pile
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The pile contents, card views and the look.
 - **Use it when:** A pile on the table: stack at rest, an animated fan to look through it, picks from it, a grid in the phone sheet.
@@ -571,7 +571,7 @@ A zoomed card as a full transcription: the printed text decoded with its icons, 
 
 - **Also called:** Big card view with full text
 - **Looks like:** A card shown large with its printed text decoded, icons, tokens and a legend.
-- **Words:** place enlarged card near anchor, copy printed card text, card hover text panel, zoom, big, card, text, icons, glossary, transcription, card zoom preview
+- **Words:** hand, place enlarged card near anchor, copy printed card text, card hover text panel, zoom, big, card, text, icons, glossary, transcription, card zoom preview
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The card data, its icons and glossary terms.
 - **Use it when:** The zoomed card as a full transcription: decoded printed text with icons, engine notes (errata, rulings), tokens, an icon legend and glossary links, rule ids stripped; unstyled sections with slots. Recipe: docs/recipes/card-face-zoom.md.
@@ -744,7 +744,7 @@ A resource number that counts up, bumps, shows a "+N" tag and warns when low; un
 
 - **Also called:** Number that counts up with a bump
 - **Looks like:** A resource number that rolls up, bumps and shows a small plus tag when it changes.
-- **Words:** pulse changed score number, reserve width for changing number, number, counter, count, up, bump, resource, low, warning
+- **Words:** look, pulse changed score number, reserve width for changing number, number, counter, count, up, bump, resource, low, warning
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The number, its label and the look.
 - **Use it when:** A resource number with count-up, bump, +N tag, low warning and a data-res anchor for flights; unstyled.
@@ -759,7 +759,7 @@ A resource number that counts up, bumps, shows a "+N" tag and warns when low; un
 Which card-language constructs (verbs, triggers, conditions: any string a card names) a game's pack uses and lacks, and which cards use one the game has no handler for: a pure function, a CLI and an unstyled page.
 
 - **Also called:** Which card words the game handles
-- **Words:** coverage, verbs, triggers, conditions, missing, handler, report, transcription
+- **Words:** inventory, coverage, verbs, triggers, conditions, missing, handler, report, transcription
 - **Release:** 1.0; not seen
 - **The game supplies:** The pack and the verbs, triggers and conditions the game handles.
 - **Use it when:** Which card-language constructs a pack uses, lacks, or has no handler for: function, CLI (--strict exit code) and unstyled page.
@@ -926,7 +926,7 @@ Director-spec DOM and canvas effects for the motion frame.
 
 - **Also called:** Visual effects for cards and pieces
 - **Looks like:** A set of motions and effects: moving, flipping, fading, sparks, glows and screen layers.
-- **Words:** fade departing card ghost, stagger notification banner lines, hold banner until dismissal, dim older particle cohorts, animate stacks across board spaces, looping light sweep until stopped, effect library glitch burst callback, effects, animation, particles, flip, move, fade, glow, screen, release-1.1, hideSourceUntil, looping light sweep, flicker loop until stopped, repeating shine effect, keep the real piece visible until takeoff, hide source when its actor starts, skipped animation leaves source visible
+- **Words:** sound, fade departing card ghost, stagger notification banner lines, hold banner until dismissal, dim older particle cohorts, animate stacks across board spaces, looping light sweep until stopped, effect library glitch burst callback, effects, animation, particles, flip, move, fade, glow, screen, release-1.1, hideSourceUntil, looping light sweep, flicker loop until stopped, repeating shine effect, keep the real piece visible until takeoff, hide source when its actor starts, skipped animation leaves source visible
 - **Release:** 1.1; seen on screen
 - **The game supplies:** The motion specs and the elements to move.
 - **Use it when:** Release 1.1 visual effects: registered effects listed in the component README, plus particles, ambience, canvas layers and an opt-in logo glitch. Per-actor source visibility follows actual playback.
@@ -942,7 +942,7 @@ Director-spec DOM and canvas effects for the motion frame.
 The kernel of a game engine: seeded random numbers, canonical JSON and hashes, the task runner with prompts, copy on write, replay, undo and the save format. A game passes one `GameTypes` bundle and a `GameRules<G>` (handlers, `blank`, `setup`, `contentHash`, optional `stamp`, `invariants`, `revealWords`); see `fake/counter.ts`. Import from one of the entry files below, never from an implementation module. Options legal but doing nothing (`idle`, K91): `idle.md`.
 
 - **Also called:** Game rules engine core
-- **Words:** format trigger budget message, defer trigger until effect ends, end batch after triggered abilities, allow undo after game over, stop preview at nested decision, locate object after zone change, queue tasks in resolution order, preserve unaffected number modifiers, bound checkpoint recalculations, select priority for triggered abilities, trigger window choose next ability, engine, rules, random, undo, replay, save, prompts, state, modifier, stat, cost, reduction, breakdown, floor, minimum, deterministic, until end of combat, duration named end point, lasts until event, named end point, task queue, seeded, cap, gain lost, derived value, additive, random override, override rolls, modifier per count, status, condition, stunned, status token, give a status, wound, objective, scenario objective progress, mission goal done or failed, objective with steps, mission progress, goal deadline, lose condition prompt, lose condition, engine invariant policy, duplicate card identities, card zone invariants
+- **Words:** satisfied, format trigger budget message, defer trigger until effect ends, end batch after triggered abilities, allow undo after game over, stop preview at nested decision, locate object after zone change, queue tasks in resolution order, preserve unaffected number modifiers, bound checkpoint recalculations, select priority for triggered abilities, trigger window choose next ability, engine, rules, random, undo, replay, save, prompts, state, modifier, stat, cost, reduction, breakdown, floor, minimum, deterministic, until end of combat, duration named end point, lasts until event, named end point, task queue, seeded, cap, gain lost, derived value, additive, random override, override rolls, modifier per count, status, condition, stunned, status token, give a status, wound, objective, scenario objective progress, mission goal done or failed, objective with steps, mission progress, goal deadline, lose condition prompt, lose condition, engine invariant policy, duplicate card identities, card zone invariants
 - **Release:** 1.0; not seen
 - **The game supplies:** The rules: state, actions, prompts and set-up.
 - **Use it when:** Every game's engine: seeded random, tasks and prompts, copy on write, state invariants, replay, undo, saves, timing windows and triggers.
@@ -1010,7 +1010,7 @@ Play an answer one event at a time, revealing its log and projected board in ord
 
 - **Also called:** Event storyboard
 - **Looks like:** The board and log advance through the answer one event at a time.
-- **Words:** show board before later event, count storyboard motion beats, hold next event until token flight lands, glide in external animation wait, wait for external animation, commit projected board and log per event, event storyboard, play next animation when previous finishes, show the board as it stood at each event, log line released at beat start
+- **Words:** timeline, snapshot, show board before later event, count storyboard motion beats, hold next event until token flight lands, glide in external animation wait, wait for external animation, commit projected board and log per event, event storyboard, play next animation when previous finishes, show the board as it stood at each event, log line released at beat start
 - **Release:** 1.1; seen on screen
 - **The game supplies:** The event list, motion specs, per-event board views and log renderer.
 - **Use it when:** Play next animation when previous finishes, show the board as it stood at each event, and release the log line at beat start.
@@ -1210,7 +1210,7 @@ ESLint flat-config blocks for a game's engine folder. Spread them after the game
 The game writes one adapter; Claude (or `--dummy`, the first option, no client built) picks one numbered option per step by a `choose` tool call (tool_choice auto, never forced: models that think refuse it; a reply without a tool call is re-asked once, then logged as a finding) `{option, reason}`. The system prompt is `rulesText()` plus `--docs` files, cached (`cache_control` ephemeral on the last block); each call sends only the current view, the options and the last 6 decisions, so cost per call stays flat.
 
 - **Also called:** Whole-game playtests by Claude
-- **Words:** skip model call for single option, playtest, llm, claude, ai, testing, bugs, game, adapter, language model, player
+- **Words:** names, skip model call for single option, playtest, llm, claude, ai, testing, bugs, game, adapter, language model, player
 - **Release:** 1.0; not seen
 - **The game supplies:** An adapter: view, numbered options and choose.
 - **Use it when:** Headless whole-game playtests by Claude through a small game adapter (view, numbered options, choose): finds rules and screen bugs the model flags, adapter throws and illegal option lists, and saves each run's replay for a replay test; capped in dollars per run; --dummy plays the first option for free. Cheap by default: prompt caching, a single option taken without a call, multi-select and split-points questions answered in one call, --effort low, and a cached reference() lookup table of card texts.
@@ -1275,7 +1275,7 @@ Plays motion specs in the director's format (one JSON per beat: `actors`, `steps
 
 - **Also called:** Motion player
 - **Looks like:** Plays a director motion file on the screen, step by step.
-- **Words:** camera pan on beat commit, start verb at timeline offset, wait for play completion callback, respect reduced motion preference, inject animation frame scheduler, commit board after animation beat, motion, play, animation, spec, beats, director, timeline, sound cue timing, check game uses kit hooks, no bypass, game bypasses the kit, beat from engine events, events, sound cue, cue sound from events, event order, after the animation step, timer hold, hold until, auto continue, animation queue, event queue for animations, observe actual animation actor start, actor start notification on soft skip, custom motion controller actor lifecycle, retarget motion spec to the hit zone, point a motion at another zone, swap destination in an animation spec, skip animation with screen reader, skip button click only, assistive technology skip motion
+- **Words:** effects, camera pan on beat commit, start verb at timeline offset, wait for play completion callback, respect reduced motion preference, inject animation frame scheduler, commit board after animation beat, motion, play, animation, spec, beats, director, timeline, sound cue timing, check game uses kit hooks, no bypass, game bypasses the kit, beat from engine events, events, sound cue, cue sound from events, event order, after the animation step, timer hold, hold until, auto continue, animation queue, event queue for animations, observe actual animation actor start, actor start notification on soft skip, custom motion controller actor lifecycle, retarget motion spec to the hit zone, point a motion at another zone, swap destination in an animation spec, skip animation with screen reader, skip button click only, assistive technology skip motion
 - **Release:** 1.1; seen on screen
 - **The game supplies:** The motion spec files and the elements they name.
 - **Use it when:** Playing the director's motion specs (JSON beats) on the screen.
@@ -1415,7 +1415,7 @@ Pieces built in code, no model file: a rounded d6 and a ten-sided die (WebGL), a
 
 - **Also called:** Dice, balls and chips in 3D
 - **Looks like:** Rounded dice, a rolling ball, a thick chip and an extruded die-cut token with a cast shadow.
-- **Words:** extrude scanned outline into token, rotate rolling ball around axis, add recessed well to token, round recess in an extruded token, extruded die cut token with back, dice, ball, chip, recess, hollow, crevice, 3d, roll, piece, token, round, d20, die, die cut, transparent, outline, shadow, extruded, thickness
+- **Words:** cardboard, extrude scanned outline into token, rotate rolling ball around axis, add recessed well to token, round recess in an extruded token, extruded die cut token with back, dice, ball, chip, recess, hollow, crevice, 3d, roll, piece, token, round, d20, die, die cut, transparent, outline, shadow, extruded, thickness
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The look: colours, faces and sizes.
 - **Use it when:** Dice, balls and chips built in code with WebGL or CSS (no model files); a round transparent token chip with die cut edge, no rectangle behind it, its shadow follows the outline; a die-cut token as a true extruded 3D solid (outline traced from the scan alpha, real mm size, back face, side walls, tilt and turn); a round hollow (recess, crevice) sunk into a disc token's front face, with its own wall and floor.
@@ -1515,7 +1515,7 @@ One game state per prompt kind and per ending, a check that fails when a kind ha
 
 - **Also called:** Gallery of every question and ending
 - **Looks like:** A developer page showing one example screen for every kind of question.
-- **Words:** timeout loading prompt fixture, gallery, prompts, kinds, endings, screens, review, dev, page
+- **Words:** stored, timeout loading prompt fixture, gallery, prompts, kinds, endings, screens, review, dev, page
 - **Release:** 1.0; seen on screen
 - **The game supplies:** One state per prompt kind and per ending.
 - **Use it when:** Showing one state per prompt kind and ending, with a check that no kind lacks one.
@@ -1708,7 +1708,7 @@ Generate an empty starter or a supported, explicitly configured game slice from 
 Flatbed scans of a game's components to one upright, tightly cropped image per item, plus a review overlay and a
 
 - **Also called:** Turn scans into cropped pictures
-- **Words:** recognize rows from board scan, explain missing scan image, trace coloured vector corners, pair card backs scanned on another sheet, match fronts and backs across scans, rescanned backs assign to fronts, remove cast shadow on straight sides, rescan same name replaces earlier image, cast shadow fit for notched cards, match a crop against built card images, scan, scanner, crop, rescan a card under the same name, straighten, image, flatbed, ingest, ingestion, cards, cast shadow, cast shadow fit, notched card scan, die-cut card scan, wooden piece shadow, printed edge shadow kept, mark on the backing touching a piece, identify, recognise, zone rects, zone rectangles
+- **Words:** millimetre, scale, recognize rows from board scan, explain missing scan image, trace coloured vector corners, pair card backs scanned on another sheet, match fronts and backs across scans, rescanned backs assign to fronts, remove cast shadow on straight sides, rescan same name replaces earlier image, cast shadow fit for notched cards, match a crop against built card images, scan, scanner, crop, rescan a card under the same name, straighten, image, flatbed, ingest, ingestion, cards, cast shadow, cast shadow fit, notched card scan, die-cut card scan, wooden piece shadow, printed edge shadow kept, mark on the backing touching a piece, identify, recognise, zone rects, zone rectangles
 - **Release:** 1.0; not seen
 - **The game supplies:** The scan files and the crop settings.
 - **Use it when:** Turning flatbed scans into one cropped upright image per item; a printed board scan with live state drawn into its boxes, die-cut pieces at true size, playmat box detection, tone profile; which built card image a crop shows, whether a paired back belongs to its front, or proposing front and back pairs across scans; zone rects traced from a scan into board-layout ZoneLayout JSON.
@@ -1761,7 +1761,7 @@ Settings declared as data, a persisted store of their values and a screen drawn 
 Plays N whole games of a `GameRules<G>` or a game's own `EnginePort<G>` with a driver, in this thread or on worker threads, with crash-safe records and a resume file. Needs `engine-core`.
 
 - **Also called:** Bulk game simulator
-- **Words:** measure steps and view sizes, seeded choice among tied moves, track tuning generation progress, random debug edit during fuzz runs, browser safe simulation helpers, simulate, many, games, bots, balance, fuzz, tune, threads, unreached, clauses, whole game, coverage, replay seed, failing seed, findings, prove clause, game log, static clause applied, trace input, invariants, simulation runner, coverage rounds, no new clause, legal move driver, drivers, simulation module, rounds until no new clause, play whole games, by script, e2e, bounded public greedy, public nested preview, test pilot bot random greedy, consumed policy view checks, simulation completion
+- **Words:** settings, measure steps and view sizes, seeded choice among tied moves, track tuning generation progress, random debug edit during fuzz runs, browser safe simulation helpers, simulate, many, games, bots, balance, fuzz, tune, threads, unreached, clauses, whole game, coverage, replay seed, failing seed, findings, prove clause, game log, static clause applied, trace input, invariants, simulation runner, coverage rounds, no new clause, legal move driver, drivers, simulation module, rounds until no new clause, play whole games, by script, e2e, bounded public greedy, public nested preview, test pilot bot random greedy, consumed policy view checks, simulation completion
 - **Release:** 1.0; not seen
 - **The game supplies:** GameRules or a full-game EnginePort factory, explicit legal answers for a port, and a driver.
 - **Use it when:** Playing many whole games with drivers on worker threads, fuzzing, sanity bands, sweeps, the K200 weight tuner and paired validation; the whole-game check of unreached clauses (proof from counted full-resolve tests, with a trace input built from the game's own log so a static clause applied with an effect counts as proven), coverage rounds and a findings file to replay a failing seed; K737 random debug edits (randomDebug hook, debug N) applied every N actions in a fuzz run, and a driver or hasten returning a debug action. Validate public seat views as JSON, detect hidden information leaks, and check registered driver names before a batch runs. Opt-in EnginePort factories let games with their own engines use fuzzing and whole-game reports with explicit legal answers and completion rules.
@@ -1810,7 +1810,7 @@ Small pure helpers from the outside harvest (K109). No packages; import from `in
 A Web Audio player driven by one table of data. It knows no game. No packages.
 
 - **Also called:** Sound and music player
-- **Words:** duck music under voice, sound, music, audio, play, volume, buses, effects, music state, intensity layers, adaptive music, game state, music state machine, music state minimum hold, hold music per state, music state skips hold, stinger skips hold
+- **Words:** equal, duck music under voice, sound, music, audio, play, volume, buses, effects, music state, intensity layers, adaptive music, game state, music state machine, music state minimum hold, hold music per state, music state skips hold, stinger skips hold
 - **Release:** 1.2; not seen
 - **The game supplies:** The table of sounds and the audio files.
 - **Use it when:** Release 1.2 sound and music from one data table on Web Audio.
@@ -1912,7 +1912,7 @@ Game-free helpers for a game's vitest runs: jsdom stubs, UI fixtures (fake pack 
 Static check that a game's look lives in its token file. Lifted from Jarl's `scripts/theme-check.ts` (its file mode, made configurable).
 
 - **Also called:** Check that the look lives in tokens
-- **Words:** theme, tokens, look, colours, fonts, check, style, sheet, theme kit, theme skin components, styled component gallery, component gallery
+- **Words:** variables, theme, tokens, look, colours, fonts, check, style, sheet, theme kit, theme skin components, styled component gallery, component gallery
 - **Release:** 1.0; not seen
 - **The game supplies:** The token file, fonts and layout.
 - **Use it when:** Checking that the game's look lives in its token file, fonts and layout, and one dev page (Sheet) showing every registered component or view with its states and a hash filter.
@@ -2055,7 +2055,7 @@ Rounds, turns per seat and phases and steps inside a turn as one data table; the
 The tutorial engine for any `GameRules<G>` game: a script format, headless play of a script on a seed, the lock that allows only the scripted answer, the phase table and session, the check, the readable script document, a seed search; and, in `ui.ts` (React), the narration panel and the highlight. Needs `engine-core`, `state-machines` and the packages `zod` and `react`. `index.ts` draws nothing and loads in node.
 
 - **Also called:** Scripted tutorial on a fixed game
-- **Words:** choose event kind in script, place guide clear of highlights, replay tutorial from earlier step, heading size, heading font, look variable types, tutorial, script, lesson, guide, teach, locked, answers
+- **Words:** document, end, adapter, path, skin, mount, cli, resume, choose event kind in script, place guide clear of highlights, replay tutorial from earlier step, heading size, heading font, look variable types, tutorial, script, lesson, guide, teach, locked, answers
 - **Release:** 1.0; not seen
 - **The game supplies:** The script, the seed and the phase table.
 - **Use it when:** A scripted tutorial on a seed with the lock that allows only the scripted answer. Look variable types: each --tut-* variable and its value type (colour, font shorthand, length).
