@@ -193,6 +193,7 @@ Components with no row above. Each starts from the game and commit in its `compo
 
 | Component | Selection | Plan |
 |---|---|---|
+| [`card-harness`](../components/card-harness/component.json) | A game's clause dispatch check became an opt-in join between counted tests and run records. | [K859](plan/K859.md) |
 | [`cheat-options`](../components/cheat-options/component.json) | Game-declared setup and round edits generalized as recorded debug actions. | [K738](plan/K738.md) |
 | [`controls`](../components/controls/component.json) | Behavior of four form controls retained and the styling left to the consumer. | [K469](plan/K469.md) |
 | [`coverage-report`](../components/coverage-report/component.json) | Card-pack usage analysis retained as a pure report, CLI and view. | [K364](plan/K364.md) |

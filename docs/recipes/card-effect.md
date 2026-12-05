@@ -19,6 +19,7 @@ Pattern: [docs/patterns/card-language.md](../patterns/card-language.md). The car
    ```
    Title the test with the rule id (`traceability` fails otherwise). `sc.options()` / `sc.answer(...)` for prompts; `sc.cast('kind')` narrows the open prompt.
 6. **Coverage.** `runInventory` lists each piece of the language and fails when a piece or printed clause has no test citing it. `describeCheck` proves the generated reading equals the printed text word for word. `roundTripCards` proves every card state survives JSON.
+   Set `ownTest: true` in `runInventory` when a full-resolve test can dispatch several clauses. Record `clause:<id>` at dispatch so the inventory can match each clause to its own counted test. [Rule 39b](../../components/card-harness/README.md#rules-for-agents)
    Set `shape: deepShape` in `cardsCheckMain` to make the cards check compare nested verbs, keys and step order within patterns. For a pattern the AR map splits, give its row `groups` (clause id to subgroup) so shapes are compared within each subgroup instead of skipped.
    List recipe-fixed keys on the pattern’s AR-map row, for example `fixed: ['resource']`, to compare their values on records and nested steps.
    Use `excuses` in `cardsCheckMain` to list the rulings a citation can use for each clause and restriction key. Use `exceptions` for a one-record excuse.

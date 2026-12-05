@@ -66,6 +66,8 @@ export interface InventoryInput {
   readonly ran?: readonly RanRecord[];
   /** K707: the piece kinds `ran` judges (default every kind but `interaction`). */
   readonly ranKinds?: readonly string[];
+  /** K859: require a counted full-resolve test to log the clause's own `clause:<id>` dispatch (default false). */
+  readonly ownTest?: boolean;
 }
 /** K707: one passing test's run-probe notes (written by `recordRan` in ranLog.ts). */
 export interface RanRecord {
@@ -106,6 +108,8 @@ export interface Inventory {
   readonly notCounted: readonly string[];
   /** K650: the clause key (`clause:<id>` or `poor:<id>`) of each `notCounted` line. */
   readonly notCountedKey: Readonly<Record<string, string>>;
+  /** K859: with `ownTest`, clause IDs with counted tests but no matching dispatch, excluding the baseline. */
+  readonly notDispatched?: readonly string[];
   readonly depth: boolean;
   readonly report: string;
 }
@@ -221,22 +225,34 @@ export function inventory(input: InventoryInput): Inventory {
         .map((k) => `${t.path} › ${caseTitle(k)}`),
     );
   const quotes = (c: Clause): boolean => c.text !== undefined && (input.mixed !== true || tests.some((t) => cardCasesIn(t.text).some((k) => k.clause === c.id)));
-  const depth = input.depth === true || (input.clauses ?? []).some((c) => c.conditional !== undefined);
+  const depth = input.ownTest === true || input.depth === true || (input.clauses ?? []).some((c) => c.conditional !== undefined);
   const calls = depth ? tests.flatMap((t) => testCalls(t.text).filter((c) => !c.skipped).map((c) => ({ ...c, path: t.path }))) : [];
   const fullRe = (id: string): RegExp => new RegExp(`(?<![\\w-])${esc(id)}(?![\\w-])(?! poor\\b)`);
   const poorRe = (id: string): RegExp => new RegExp(`(?<![\\w-])${esc(id)} poor\\b`);
   const notCounted: string[] = [];
-  const fulls = new Map<string, string[]>();
-  const full = (c: Clause): string[] => {
+  const fulls = new Map<string, typeof calls>();
+  const full = (c: Clause): typeof calls => {
     if (!fulls.has(c.id)) fulls.set(c.id, fullOnce(c));
-    return fulls.get(c.id) as string[];
+    return fulls.get(c.id) as typeof calls;
   };
-  const fullOnce = (c: Clause): string[] => {
+  const fullOnce = (c: Clause): typeof calls => {
     const q = !quotes(c) ? undefined : new Set(quoted(c));
     return calls
       .filter((k) => fullRe(c.id).test(k.title) && (q === undefined || (k.card !== undefined && q.has(`${k.path} › ${k.title}`))))
-      .filter((k) => asserts(k) || void notCounted.push(`clause:${c.id}|${k.path} › ${k.title}: its body asserts nothing`))
-      .map((k) => `${k.path} › ${k.title}`);
+      .filter((k) => asserts(k) || void notCounted.push(`clause:${c.id}|${k.path} › ${k.title}: its body asserts nothing`));
+  };
+  const testLabel = (k: { path: string; title: string }): string => `${k.path} › ${k.title}`;
+  const missingDispatch = new Set<string>();
+  const dispatches = input.ownTest === true ? new Set((input.ran ?? []).flatMap((r) =>
+    r.ran.filter((key) => key.startsWith('clause:')).map((key) => JSON.stringify([r.file, r.test, key])),
+  )) : undefined;
+  const clauseTests = (c: Clause): string[] | undefined => {
+    if (!depth) return quotes(c) ? quoted(c) : undefined;
+    const counted = full(c);
+    if (dispatches === undefined) return counted.map(testLabel);
+    const dispatched = counted.filter((k) => dispatches.has(JSON.stringify([k.path, k.title, `clause:${c.id}`])));
+    if (counted.length > 0 && dispatched.length === 0) missingDispatch.add(c.id);
+    return dispatched.map(testLabel);
   };
   const poor = (c: Clause): string[] =>
     calls
@@ -257,13 +273,13 @@ export function inventory(input: InventoryInput): Inventory {
     };
   };
   const ranKinds = input.ran && new Set(input.ranKinds ?? [...new Set(input.pieces.map((p) => p.kind))].filter((k) => k !== 'interaction'));
-  const resolving = input.ran && depth ? new Set((input.clauses ?? []).flatMap((c) => full(c))) : undefined;
+  const resolving = input.ran && depth ? new Set((input.clauses ?? []).flatMap((c) => full(c).map(testLabel))) : undefined;
   const ranBy = (key: string): string[] => [
     ...new Set((input.ran ?? []).filter((r) => r.ran.includes(key) && (resolving ? resolving.has(`${r.file} › ${r.test}`) : !/ poor\b/.test(r.test))).map((r) => `${r.file} › ${r.test}`)),
   ];
   const rows = [
     ...input.pieces.map((p) => row(p.kind, p.id, (p.cite ?? []).map((c) => new RegExp(c)).concat(p.cite === undefined ? [word(p.id)] : []), p.cards ?? [], p.kind === 'interaction' || (input.titleOnly === true && p.cite === undefined), ranKinds?.has(p.kind) === true ? ranBy(`${p.kind}:${p.id}`) : undefined)),
-    ...(input.clauses ?? []).map((c) => row('clause', c.id, [word(c.id)], c.cards, input.titleOnly === true || (input.mixed === true && !quotes(c)), depth ? full(c) : !quotes(c) ? undefined : quoted(c))),
+    ...(input.clauses ?? []).map((c) => row('clause', c.id, [word(c.id)], c.cards, input.titleOnly === true || (input.mixed === true && !quotes(c)), clauseTests(c))),
     ...(input.clauses ?? []).filter((c) => depth && c.conditional === true).map((c) => row('poor', c.id, [], c.cards, true, poor(c))),
   ];
   const seen = new Set<string>();
@@ -273,7 +289,7 @@ export function inventory(input: InventoryInput): Inventory {
   }
   const base = new Set(input.baseline ?? []);
   const cited = (r: Row): boolean => r.direct.length + r.via.length > 0;
-  const uncited = rows.filter((r) => !cited(r) && !base.has(r.key)).map((r) => r.key);
+  const uncited = rows.filter((r) => !cited(r) && !base.has(r.key) && (r.kind !== 'clause' || !missingDispatch.has(r.id))).map((r) => r.key);
   const failing = [...new Set(notCounted.filter((n) => !base.has(n.split('|')[0] as string)).map((n) => n.slice(n.indexOf('|') + 1)))];
   const staleBaseline = [...base].filter((k) => !seen.has(k) || cited(rows.find((r) => r.key === k) as Row)).sort();
 
@@ -333,12 +349,14 @@ export function inventory(input: InventoryInput): Inventory {
     lines.push('');
   }
   const notCountedKey = Object.fromEntries(notCounted.map((n) => [n.slice(n.indexOf('|') + 1), n.split('|')[0] as string]));
-  return { rows, uncited, staleBaseline, unowned, staleOpen, unrouted, quoteDiffers, outOfRows, pendingRows, staleInteracting, notCounted: failing, notCountedKey, depth, report: lines.join('\n') };
+  return { rows, uncited, staleBaseline, unowned, staleOpen, unrouted, quoteDiffers, outOfRows, pendingRows, staleInteracting, notCounted: failing, notCountedKey, depth, report: lines.join('\n'),
+    ...(dispatches === undefined ? {} : { notDispatched: [...missingDispatch].filter((id) => !base.has(`clause:${id}`)) }),
+  };
 }
 
-/** K650: the inventory's findings as known-list lines: uncited `kind:id`, the key of a test not counted, an `interacting` id in no row, `line:<id>` unowned. */
+/** K650: findings as known-list lines, including K859 `not-dispatched:<id>` for missing own clause dispatches. */
 export const inventoryFindings = (inv: Inventory): string[] =>
-  [...new Set([...inv.uncited, ...inv.notCounted.map((t) => inv.notCountedKey[t] as string), ...inv.outOfRows, ...inv.unowned.map((l) => `line:${l}`)])];
+  [...new Set([...inv.uncited, ...inv.notCounted.map((t) => inv.notCountedKey[t] as string), ...inv.outOfRows, ...inv.unowned.map((l) => `line:${l}`), ...(inv.notDispatched ?? []).map((id) => `not-dispatched:${id}`)])];
 
 /** The test files under `dirs` of `root` whose names match `re`, with paths relative to `root`. */
 export function testFiles(root: string, dirs: readonly string[], re = /\.test\.tsx?$/): TestFile[] {
@@ -382,6 +400,8 @@ export function runInventory(input: InventoryInput, out: string, check: boolean,
             : `inventory: ${k} is cited by no test`,
     );
   for (const k of inv.notCounted.filter((t) => fresh(inv.notCountedKey[t] as string))) io.log(`inventory: ${k} (not counted)`);
+  for (const id of inv.notDispatched ?? [])
+    if (fresh(`not-dispatched:${id}`)) io.log(`inventory: clause:${id} has full-resolve tests but none dispatched it`);
   for (const k of inv.quoteDiffers) io.log(`inventory: ${k}`);
   for (const k of inv.outOfRows.filter(fresh)) io.log(`inventory: ${k} is in no interaction row`);
   for (const p of kr?.problems.slice(kr.fresh.length) ?? []) io.log(`inventory: ${p}`);
@@ -391,7 +411,7 @@ export function runInventory(input: InventoryInput, out: string, check: boolean,
   for (const k of inv.unowned.filter((l) => fresh(`line:${l}`))) io.log(`inventory: printed line ${k} is owned by no record and not listed open`);
   for (const k of inv.staleOpen) io.log(`inventory: open list has ${k}, which is owned or gone`);
   for (const k of inv.unrouted) io.log(`inventory: record ${k} has a verb the engine does not route`);
-  if (kr ? inv.unrouted.length + inv.quoteDiffers.length > 0 : inv.uncited.length + inv.staleBaseline.length + inv.unowned.length + inv.staleOpen.length + inv.unrouted.length + inv.quoteDiffers.length + inv.outOfRows.length + inv.staleInteracting.length + inv.notCounted.length > 0) code = 1;
+  if (kr ? inv.unrouted.length + inv.quoteDiffers.length > 0 : inv.uncited.length + inv.staleBaseline.length + inv.unowned.length + inv.staleOpen.length + inv.unrouted.length + inv.quoteDiffers.length + inv.outOfRows.length + inv.staleInteracting.length + inv.notCounted.length + (inv.notDispatched?.length ?? 0) > 0) code = 1;
   io.log(`inventory: ${String(inv.rows.length)} pieces and clauses, ${String(inv.uncited.length)} uncited${code === 0 ? '; ok' : ''}`);
   return code;
 }

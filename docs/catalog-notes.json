@@ -498,6 +498,9 @@
     "not": "Card rules themselves; those stay in the game.",
     "title": "Test card effects on real cards",
     "tags": [
+      "clause covered only by its own test",
+      "card test dispatches the wrong clause",
+      "own test ran clause evidence",
       "rank printed clause restrictions",
       "reject stale known finding",
       "trace ability actually resolved",

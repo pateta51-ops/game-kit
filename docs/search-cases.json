@@ -1327,5 +1327,8 @@
   { "q": "check plan imports", "first": "plan-checker" },
   { "q": "compile TypeScript examples in a plan", "first": "plan-checker" },
   { "q": "scale a card to phone width", "first": "phone-mode" },
+  { "q": "clause covered only by its own test", "first": "card-harness" },
+  { "q": "card test dispatches the wrong clause", "first": "card-harness" },
+  { "q": "own test ran clause evidence", "first": "card-harness" },
   { "q": "solo game over screen", "first": "table-panels" }
 ]
