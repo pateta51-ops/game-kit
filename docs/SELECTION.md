@@ -201,6 +201,7 @@ Components with no row above. Each starts from the game and commit in its `compo
 | [`controls`](../components/controls/component.json) | Behavior of four form controls retained and the styling left to the consumer. | [K469](plan/K469.md) |
 | [`coverage-report`](../components/coverage-report/component.json) | Card-pack usage analysis retained as a pure report, CLI and view. | [K364](plan/K364.md) |
 | [`dev-autoplay`](../components/dev-autoplay/component.json) | Development-only autoplay generalized to stop at a named prompt kind. | [K372](plan/K372.md) |
+| [`game-store`](../components/game-store/component.json) | Added an opt-in accepted-action trail with seat views and absolute log positions after a playback review. | [K865](plan/K865.md) |
 | [`guarded-button`](../components/guarded-button/component.json) | A hinged two-tap control generalized with game-owned wording and style. | [K726](plan/K726.md) |
 | [`glossary`](../components/glossary/component.json) | Vertical lookup placement and final geometry for a connector, harvested from a game. | [K857](plan/K857.md) |
 | [`glossary`](../components/glossary/component.json) | Extra content inside glossary entries, harvested from a game as a shared render callback. | [K858](plan/K858.md) |
