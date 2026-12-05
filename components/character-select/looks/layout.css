@@ -143,17 +143,17 @@
 }
 [data-part='character-select'] [data-part='entry'] {
   display: grid;
-  grid-template-columns: calc(var(--cs-u) * 5.6) 1fr;
+  grid-template-columns: var(--cs-entry-columns, calc(var(--cs-u) * 5.6) 1fr);
   gap: calc(var(--cs-u) * 1);
   align-items: center;
   width: 100%;
-  height: calc(var(--cs-u) * 4.25);
+  height: var(--cs-entry-height, calc(var(--cs-u) * 4.25));
   padding-right: calc(var(--cs-u) * 1);
   text-align: left;
   border-top: 1px solid var(--cs-edge);
 }
 [data-part='character-select'] [data-part='entry'] [data-part='portrait'] {
-  height: 100%;
+  height: var(--cs-entry-portrait-height, 100%);
   border-radius: 0;
 }
 [data-part='character-select'] [data-part='entry'][data-on='yes'] {
@@ -472,14 +472,14 @@
   display: none;
 }
 [data-layout='phone'] [data-part='set'] {
-  display: flex;
+  display: var(--cs-roster-set-display, flex);
   gap: 2vw;
 }
 [data-layout='phone'] [data-part='entry'] {
   flex: none;
   width: 34vw;
-  height: 13vw;
-  grid-template-columns: 11vw 1fr;
+  height: var(--cs-entry-height, 13vw);
+  grid-template-columns: var(--cs-entry-columns, 11vw 1fr);
   border: 1px solid var(--cs-edge);
   background: var(--cs-panel);
 }
@@ -576,4 +576,22 @@
 }
 [data-layout='phone'] [data-part='opponent-pick'] {
   font-size: 3vw;
+}
+
+@layer kit-roster-layout {
+  :where([data-part='character-select']:not([data-layout='phone']) [data-part='roster'] [data-part='set']) {
+    display: var(--cs-roster-set-display, revert-layer);
+  }
+  :where([data-part='character-select'] [data-part='roster'] [data-part='set']) {
+    grid-template-columns: var(--cs-roster-set-columns, revert-layer);
+  }
+  :where([data-part='character-select'] [data-part='roster'] [data-part='set-label']) {
+    grid-column: var(--cs-roster-label-column, revert-layer);
+  }
+  :where([data-part='character-select'] [data-part='entry'] > [data-part='portrait']) {
+    aspect-ratio: var(--cs-entry-portrait-ratio, revert-layer);
+  }
+  :where([data-part='character-select'] [data-part='deck'] [data-part='card']) {
+    max-width: var(--cs-card-max-width, revert-layer);
+  }
 }

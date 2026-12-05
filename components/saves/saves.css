@@ -56,11 +56,30 @@
   font: inherit;
   border: var(--sav-border);
   border-radius: var(--sav-radius);
-  padding: 0.25rem 0.75rem;
+  padding: var(--sav-control-padding, 0.25rem 0.75rem);
   background: transparent;
   color: inherit;
 }
 :where(.kit-sav-primary) {
   background: var(--sav-accent);
   color: var(--sav-accent-text);
+}
+
+@layer kit-saves-layout {
+  :where(.kit-sav[data-part='saves']) {
+    grid-template-columns: var(--sav-section-columns, revert-layer);
+  }
+  :where([data-part='saves'] > .kit-sav-section > h2) {
+    margin: var(--sav-heading-margin, revert-layer);
+  }
+  :where([data-part='saves'] > .kit-sav-section > p) {
+    margin: var(--sav-paragraph-margin, revert-layer);
+  }
+  :where([data-part='saves'] .kit-sav-row) {
+    min-height: var(--sav-row-min-height, revert-layer);
+  }
+  :where([data-part='saves'] :is(.kit-sav-form, .kit-sav-row) input[type='text']),
+  :where([data-part='saves'] > .kit-sav-section > input[type='file'])::file-selector-button {
+    padding: var(--sav-control-padding, revert-layer);
+  }
 }

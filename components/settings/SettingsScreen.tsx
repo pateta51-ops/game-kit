@@ -164,7 +164,7 @@ function Setting({ def, store, id, plates, onOff, showLine, onRelease }: { def: 
 export function SettingsScreen({ schema, store, dev = false, look, showLine = false, onOff = ['On', 'Off'], extra, children, className, plateClass, renderPlate, onRelease }: SettingsScreenProps) {
   const id = useId();
   return (
-    <div className={className === undefined ? 'kit-set' : `kit-set ${className}`}>
+    <div data-part="settings" className={className === undefined ? 'kit-set' : `kit-set ${className}`}>
       {schema.sections.map((sec) => {
         const shown = sec.settings.filter((d) => dev || d.dev !== true);
         const more = extra?.[sec.id];
