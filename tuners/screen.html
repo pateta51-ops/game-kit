@@ -15705,6 +15705,7 @@ var K = (() => {
 
   // components/glossary/context.ts
   var import_react7 = __toESM(require_react(), 1);
+  var EntryTermContext = (0, import_react7.createContext)(void 0);
   var GlossaryContext = (0, import_react7.createContext)({ index: buildIndex([]) });
   var useGlossary = () => (0, import_react7.useContext)(GlossaryContext);
 
@@ -15800,7 +15801,9 @@ var K = (() => {
       }
     };
   }
-  function GlossaryLink({ id, children, onTerm = openEntry, mode = "auto" }) {
+  function GlossaryLink({ id, children, onTerm: customOnTerm, mode = "auto" }) {
+    const entryOnTerm = (0, import_react9.useContext)(EntryTermContext);
+    const onTerm = customOnTerm ?? entryOnTerm ?? openEntry;
     const timer = (0, import_react9.useRef)(null);
     const held = (0, import_react9.useRef)(false);
     const [inCtl, setInCtl] = (0, import_react9.useState)(false);

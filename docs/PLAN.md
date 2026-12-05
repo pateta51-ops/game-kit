@@ -237,6 +237,7 @@ Seeded rng; motion off = no timers. Tests: angle in range on exactly one frame; 
 | K855 | `SavesScreen` can omit the named-save form and list while keeping the current saves and import controls. | S | the owner (harvested from a game) | done |
 | K856 | `saves` documents and tests merging imported records by ID through a named store’s `write`. | S | the owner (harvested from a game) | done |
 | K857 | `glossary` supports placing a lookup above or below its anchor to clear nearby controls and reports its final side and rectangle for connectors. | S | the owner (harvested from a game) | done |
+| K858 | `glossary` appends entry-specific content with `renderExtra` in the lookup popover, phone sheet and full-page glossary. | S | the owner (harvested from a game) | done |
 | K859 | `card-harness` can require each clause to dispatch in one of its own counted full-resolve tests and report missing tests separately from missing dispatch evidence. | S | the owner (harvested from a game) | done |
 | K860 | `card-harness` records scenario IDs from passing Vitest tests that asserted, and `traceability` compares a fresh run's IDs with the scenario catalogue. | S | the owner (harvested from a game) | done |
 | K569 | personal-check: new rule "local drive path" (a drive letter and `projects` folder other than game-kit, demo, x or a placeholder; the two registries and PORTS.md are exempt); the tracked files that held one now name the source in words. | S | kit steward (public repository check) | done |
