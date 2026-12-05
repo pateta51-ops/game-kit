@@ -11,10 +11,16 @@ beforeAll(async () => {
       import { createRoot } from 'react-dom/client';
       import { CardHand } from './ui.tsx';
       const root = document.getElementById('root');
-      const cards = Array.from({ length: 7 }, (_, i) => 'Card ' + (i + 1));
-      createRoot(root).render(<CardHand view={{ cards }} face={() => null} cardLabel={(id) => id}
+      const cards = Array.from({ length: root.hasAttribute('data-long') ? 42 : 7 }, (_, i) => 'Card ' + (i + 1));
+      const drag = root.hasAttribute('data-drag-active') ? {
+        dragging: { source: cards[0] },
+        sourceProps: (id) => ({ 'data-drag': id, onPointerDown() {} }),
+      } : undefined;
+      createRoot(root).render(<CardHand view={{ cards }} face={(id) => <b>{id}</b>} cardLabel={(id) => id}
         hint={() => 'Choose'} speed="instant" disableNeighbourSlide={root.hasAttribute('data-fixed')}
-        suppressLift={root.hasAttribute('data-suppressed')} />);
+        suppressLift={root.hasAttribute('data-suppressed')} drag={drag} faceEvents={root.hasAttribute('data-events')}
+        tilt={root.hasAttribute('data-flat') ? { step: 0, total: 0 } : undefined}
+        onTap={(id) => { root.dataset.tap = (root.dataset.tap ?? '') + id; }} />);
     ` } });
   script = bundle.outputFiles.find((file) => file.path.endsWith('.js'))!.text;
   css = bundle.outputFiles.find((file) => file.path.endsWith('.css'))!.text;
@@ -25,12 +31,24 @@ async function mount(page: Page, width: number, control = '') {
     [data-part=face]{background:#222}</style><main id="root" style="width:${String(width)}px" ${control}></main>`);
   await page.addStyleTag({ content: css });
   await page.addScriptTag({ content: script });
-  await page.getByRole('button', { name: 'Card 7' }).waitFor();
+  await page.getByRole('button', { name: 'Card 7', exact: true }).waitFor({ state: 'attached' });
 }
 
 const transforms = (page: Page) => page.locator('[data-part="face"]').evaluateAll((faces) =>
   faces.map((face) => getComputedStyle(face).transform));
 const neighbours = (faces: string[]) => faces.filter((_, i) => i !== 3);
+
+async function expectPaintedFocus(page: Page) {
+  const focused = await page.screenshot();
+  const hide = await page.addStyleTag({ content: `
+    [data-part="strip"], [data-part="face"], [data-part="fan"]::after {
+      outline-color: transparent !important;
+    }
+  ` });
+  const withoutOutline = await page.screenshot();
+  await hide.evaluate((style) => style.remove());
+  expect(focused.equals(withoutOutline), 'The focus outline must change the rendered pixels').toBe(false);
+}
 
 for (const engine of [chromium, webkit]) {
   describe.skipIf(!existsSync(engine.executablePath()) && (engine === webkit || !process.env['CI']))(`card-hand motion in ${engine.name()}`, () => {
@@ -78,10 +96,42 @@ for (const engine of [chromium, webkit]) {
         expect(await strip.evaluate((el) => parseFloat(getComputedStyle(el).width) === 0)).toBe(width === 144);
         await page.keyboard.press('Tab');
         expect(await strip.evaluate((el) => el === document.activeElement)).toBe(true);
-        const focused = await page.screenshot();
-        await page.addStyleTag({ content: '[data-part="strip"], [data-part="face"] { outline-color: transparent !important; }' });
-        const withoutOutline = await page.screenshot();
-        expect(focused.equals(withoutOutline), 'The focus outline must change the rendered pixels').toBe(false);
+        await expectPaintedFocus(page);
+      } finally { await page.close(); }
+    });
+
+    it.each([
+      { state: 'the focused card is being dragged', width: 420, control: 'data-drag-active', stripWidth: 46, visibility: 'hidden' },
+      { state: '42 flat cards overlap', width: 144, control: 'data-long data-flat', stripWidth: 0, visibility: 'visible' },
+    ])('paints suppressed keyboard focus when $state', async ({ width, control, stripWidth, visibility }) => {
+      const page = await browser.newPage();
+      try {
+        await mount(page, width, 'data-suppressed ' + control);
+        const strip = page.getByRole('button', { name: 'Card 1' });
+        expect(await strip.evaluate((el) => parseFloat(getComputedStyle(el).width))).toBe(stripWidth);
+        await page.keyboard.press('Tab');
+        expect(await strip.evaluate((el) => el === document.activeElement)).toBe(true);
+        expect(await page.locator('[data-part="face"]').first().evaluate((el) => getComputedStyle(el).visibility)).toBe(visibility);
+        await expectPaintedFocus(page);
+      } finally { await page.close(); }
+    });
+
+    it('paints suppressed focus with faceEvents and leaves the neighbour strip clickable', async () => {
+      const page = await browser.newPage();
+      try {
+        await mount(page, 420, 'data-suppressed data-events data-flat');
+        const strip = page.getByRole('button', { name: 'Card 1' });
+        const neighbour = page.getByRole('button', { name: 'Card 2' });
+        const box = (await neighbour.boundingBox())!;
+        const point = { x: box.x + 7, y: box.y + 30 };
+        const hitsNeighbour = () => neighbour.evaluate((el, { x, y }) => document.elementFromPoint(x, y) === el, point);
+        expect(await hitsNeighbour()).toBe(true);
+        await page.keyboard.press('Tab');
+        expect(await strip.evaluate((el) => el === document.activeElement)).toBe(true);
+        await expectPaintedFocus(page);
+        expect.soft(await hitsNeighbour()).toBe(true);
+        await page.mouse.click(point.x, point.y);
+        expect(await page.locator('#root').getAttribute('data-tap')).toBe('Card 2');
       } finally { await page.close(); }
     });
   });

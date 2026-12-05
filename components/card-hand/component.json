@@ -24,8 +24,7 @@
   "bypass": [
     {
       "id": "card-hand-motion-override",
-      "match": "(?<![\\w-])--(?:spread|turn|rise|grow)\\s*:[^;{}]*?!\\s*important\\b",
-      "flags": "i",
+      "match": "(?<=\\[data-part\\s*=\\s*(?:\"card\"|'card'|card)\\s*\\][^\\s>+~,{}]*\\s*(?:,[^{}]*)?\\{[^{}]*)(?<=[{;](?:\\s|/\\*[^{}]*?\\*/)*)--(?:spread|turn|rise|grow)\\s*:[^;{}]*?!\\s*[Ii][Mm][Pp][Oo][Rr][Tt][Aa][Nn][Tt]\\b",
       "hook": "Use CardHand's disableNeighbourSlide or suppressLift prop for fan motion controls."
     }
   ]
