@@ -1330,5 +1330,17 @@
   { "q": "check plan imports", "first": "plan-checker" },
   { "q": "compile TypeScript examples in a plan", "first": "plan-checker" },
   { "q": "scale a card to phone width", "first": "phone-mode" },
-  { "q": "solo game over screen", "first": "table-panels" }
+  { "q": "solo game over screen", "first": "table-panels" },
+  { "q": "menu button padding", "first": "screens", "row": "K863" },
+  { "q": "setup form column width", "first": "screens", "row": "K863" },
+  { "q": "setup menu layout variables", "first": "screens", "row": "K863" },
+  { "q": "settings screen grid columns", "first": "settings", "row": "K863" },
+  { "q": "settings native radio size", "first": "settings", "row": "K863" },
+  { "q": "settings checkbox hit area", "first": "settings", "row": "K863" },
+  { "q": "character select roster side by side", "first": "character-select", "row": "K863" },
+  { "q": "roster portrait aspect ratio", "first": "character-select", "row": "K863" },
+  { "q": "deck browser card width cap", "first": "character-select", "row": "K863" },
+  { "q": "saves screen single column", "first": "saves", "row": "K863" },
+  { "q": "saves section grid tracks", "first": "saves", "row": "K863" },
+  { "q": "save row height and control padding", "first": "saves", "row": "K863" }
 ]

@@ -78,7 +78,9 @@
   :where([data-part='saves'] .kit-sav-row) {
     min-height: var(--sav-row-min-height, revert-layer);
   }
-  :where([data-part='saves'] :is(.kit-sav-form, .kit-sav-row) input[type='text']),
+  :where([data-part='saves'] :is(.kit-sav-form, .kit-sav-row) input[type='text']) {
+    padding: var(--sav-control-padding, revert-layer);
+  }
   :where([data-part='saves'] > .kit-sav-section > input[type='file'])::file-selector-button {
     padding: var(--sav-control-padding, revert-layer);
   }

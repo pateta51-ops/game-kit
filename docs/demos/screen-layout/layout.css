@@ -1,0 +1,30 @@
+body { margin: 1rem; font-family: system-ui, sans-serif; }
+.example { max-inline-size: 64rem; margin-block-end: 2rem; }
+
+.layout-demo {
+  --scr-setup-column-width: min(100%, 18rem);
+  --scr-menu-button-padding: 0.4em 2.5em;
+  --set-section-columns: minmax(0, 1fr) minmax(0, 2fr);
+  --set-section-rows: minmax(6rem, auto);
+  --set-control-size: 1.4em;
+  --sav-section-columns: minmax(0, 1fr) minmax(0, 2fr);
+  --sav-heading-margin: 0.5em 0 0;
+  --sav-paragraph-margin: 0;
+  --sav-row-min-height: 3.5rem;
+  --sav-control-padding: 0.5em 0.75em;
+  --cs-roster-set-display: grid;
+  --cs-roster-set-columns: repeat(2, minmax(0, 1fr));
+  --cs-roster-label-column: 1 / -1;
+  --cs-entry-columns: minmax(0, 1fr);
+  --cs-entry-height: auto;
+  --cs-entry-portrait-height: auto;
+  --cs-entry-portrait-ratio: 4 / 3;
+  --cs-card-max-width: 7rem;
+}
+
+@media (max-width: 42rem) {
+  .layout-demo {
+    --sav-section-columns: minmax(0, 1fr);
+    --set-section-columns: minmax(0, 1fr);
+  }
+}

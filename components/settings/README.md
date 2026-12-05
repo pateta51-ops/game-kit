@@ -15,6 +15,9 @@ Settings declared as data, a persisted store of their values and a screen drawn 
 6. Put the game's own rows in `extra` (keyed by section id) or `children`; do not portal into the screen by heading text.
 7. For a layout setting use `layoutSetting(...)` and wire phone-mode's viewport with `setting: () => store.getState().values.layout` and `onSetting: (f) => store.subscribe(f)`; for a Resolution use `resolutionSetting(...)`.
 8. Use `onRelease(key, value)` on the screen to play a sample when a slider is let go.
+9. (K863) Set these variables on `[data-part="settings"]` or an ancestor instead of overriding the kit's classes or children. Use the native controls to size radios and checkboxes. Plate buttons, selects and sliders have their own sizing.
+   - `--set-section-columns` and `--set-section-rows` (CSS grid track lists) size the section grid. Both default to `none` (implicit tracks, sections stacked).
+   - `--set-control-size` (CSS length) sets native checkbox and radio width and height. The default keeps browser sizing.
 
 **Common mistakes:**
 - Changing a choice's option values: a stored value that is no longer one of the options falls back to the default.
@@ -58,6 +61,13 @@ const schema = {
 const useSettings = createSettingsStore(schema)
 useSettings.getState().set('music', false)
 console.log(defaults(schema).music, useSettings.getState().values.music)
+```
+
+```css
+[data-part="settings"] {
+  --set-section-columns: minmax(0, 1fr) minmax(0, 2fr);
+  --set-control-size: 1.4em;
+}
 ```
 
 ## Plate slots

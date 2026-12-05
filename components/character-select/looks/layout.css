@@ -579,7 +579,7 @@
 }
 
 @layer kit-roster-layout {
-  :where([data-part='character-select']:not([data-layout='phone']) [data-part='roster'] [data-part='set']) {
+  [data-part='character-select'][data-layout='wide'] [data-part='roster'] [data-part='set'] {
     display: var(--cs-roster-set-display, revert-layer);
   }
   :where([data-part='character-select'] [data-part='roster'] [data-part='set']) {
