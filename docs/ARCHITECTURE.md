@@ -92,6 +92,7 @@ graph LR
   game_store["game-store"] --> replay_cli["replay-cli"]
   game_store["game-store"] --> cheat_options["cheat-options"]
   ghost_card["ghost-card"]
+  glossary["glossary"] --> anchored_prompt["anchored-prompt"]
   glossary["glossary"] --> phone_mode["phone-mode"]
   glossary["glossary"] --> state_machines["state-machines"]
   grid_map["grid-map"]
@@ -183,7 +184,6 @@ graph LR
 ## Leaf parts nothing needs
 
 - `achievements`
-- `anchored-prompt`
 - `app-frame`
 - `app-icons`
 - `art-pipeline`

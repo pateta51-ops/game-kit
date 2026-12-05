@@ -917,6 +917,9 @@
   { "q": "repeated glossary term plain", "first": "glossary" },
   { "q": "glossary popover dark theme", "first": "glossary" },
   { "q": "glossary window placement beside panel", "first": "glossary" },
+  { "q": "glossary popover below the word", "first": "glossary", "row": "K857" },
+  { "q": "lookup popup flip above", "first": "glossary" },
+  { "q": "glossary popup covers the word", "first": "glossary" },
   { "q": "locked card darken", "first": "card-hand" },
   { "q": "dim unavailable card filter", "first": "card-hand" },
   { "q": "darken locked cards", "first": "card-hand" },
@@ -1208,6 +1211,9 @@
   { "q": "fan attached cards sideways", "first": "card-attachments" },
   { "q": "place insert over sleeve scan", "first": "card-attachments" },
   { "q": "scale fan animation duration", "first": "card-hand" },
+  { "q": "hand card lift without moving neighbours", "first": "card-hand" },
+  { "q": "stop hand cards lifting during drag", "first": "card-hand" },
+  { "q": "card hand lift off while prompt open", "first": "card-hand" },
   { "q": "ignore second click on card", "first": "card-hand" },
   { "q": "bring hand card forward", "first": "card-hand" },
   { "q": "rank printed clause restrictions", "first": "card-harness" },
@@ -1330,5 +1336,8 @@
   { "q": "check plan imports", "first": "plan-checker" },
   { "q": "compile TypeScript examples in a plan", "first": "plan-checker" },
   { "q": "scale a card to phone width", "first": "phone-mode" },
-  { "q": "solo game over screen", "first": "table-panels" }
+  { "q": "solo game over screen", "first": "table-panels" },
+  { "q": "limit art image size before publish", "first": "art-pipeline", "row": "K853" },
+  { "q": "resize card art to max pixels", "first": "art-pipeline", "row": "K853" },
+  { "q": "downscale oversized scans", "first": "art-pipeline", "row": "K853" }
 ]
