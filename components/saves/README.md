@@ -12,7 +12,7 @@ Saved games in IndexedDB over engine-core's `SaveFile`, and a screen for them. `
 3. Call `saves.writeAutosave(history, name)` after every action; the store prunes to the newest `autosaves` (default 1).
 4. Never mutate an action object after it is saved: the autosave cache matches actions by identity and applies only new ones.
 5. Load only through `saves.restore(stored)` or the screen's `onLoad`; a save from another build or an edited file gives a reason, never a throw. Return a string from `onLoad` to show an error.
-6. Give `<SavesScreen>` a `summary(state, save)` and the `history` it saves; a save that cannot load shows its reason and only Delete.
+6. Give `<SavesScreen>` a `summary(state, save)` and the `history` it saves; a save that cannot load shows its reason and Delete, plus Rename on a named row when `rename` is `true`.
 7. For export and import of all data, list raw localStorage keys (a prefix like `mygame.*` is allowed) and pass stores as `stores: { saves: saves.data }`; before `resetAllData`, put in-memory stores (settings `reset()`) back to defaults.
 8. For an engine-port game pass the `EnginePort` as `game`; the save then holds the seed, content hash and answers. Saving an invalid port history throws "Cannot save an invalid game."
 9. (K855) Use `named={false}` to hide named-save UI. Keep CSS selectors that hide children by position out of the screen, where they can hide the wrong controls after a markup change.
@@ -27,12 +27,12 @@ Saved games in IndexedDB over engine-core's `SaveFile`, and a screen for them. `
 
 **Common mistakes:**
 - Two games sharing one `database` name: they overwrite each other's slots.
-- Expecting a save to load after the rules or content changed: it shows the reason and can only be deleted.
+- Expecting a save to load after the rules or content changed: it shows the reason and offers Delete, plus Rename on a named row when `rename` is `true`.
 - Listing a key in `allData` that the game never writes as a string: only stored strings are exported.
 
 ## Store (`saves.ts`)
 
-`makeSaves({ game, content, format?, database, table?, autosaves?, filePrefix, now?, backend? })`. `database` is the game's own IndexedDB name; `filePrefix` starts an export's file name.
+`makeSaves({ game, content, contentHash?, format?, database, table?, autosaves?, filePrefix, now?, backend?, onError? })`. `database` is the game's own IndexedDB name. `filePrefix` starts an export's file name. `contentHash?: (content: G['content']) => string` supplies the hash for an engine-port save (default: `hashValue`). `onError?: (e: unknown) => void` receives a failed autosave write (default: one console warning).
 
 - `writeAutosave(history, name)`: call after every action. Writes a new slot stamped later than every earlier autosave, also after the machine clock stepped back or another tab wrote one (the last stamp is stored under `SAVE_CLOCK`, read at every autosave and written with the slot: one transaction in IndexedDB, clock first on a backend without `setMany`; one that is not a time or is over a day ahead is ignored; a failed write goes to `onError`, else one console warning), then deletes the slots past the newest `autosaves` (default 1). Writing does not replay: a history that extends the last one saved applies only its new actions (K266); after an undo or another game it replays once. The cache matches actions by identity, so never mutate an action object after it is saved. `readAutosave()` gives the newest `[key, stored]`; `listAutosaves()`, `clearAutosaves()`.
 - `saveNamed(name, history)`, `listNamed()` (newest first), `get(key)`, `remove(key)`, `rename(key, name)` (named saves only; false for an empty name or an unknown key).
@@ -40,11 +40,17 @@ Saved games in IndexedDB over engine-core's `SaveFile`, and a screen for them. `
 - `restore(stored)`: engine-core's `restoreSave` (replays; another build or an edited file gives the reason, never throws). `saveOf(history)` saves the actions up to the cursor; `historyOf(save)` gives the history back.
 - `keepStorage(storage?)`: asks `navigator.storage.persist()` unless the storage is already kept; false when refused or not offered.
 - `makeKv(database, table, backend?)`: the key-value table under it. When IndexedDB refuses, values last in memory for the page.
-- `allData(cfg)`, `exportAllData(cfg, download?)`, `resetAllData(cfg)` (`data.ts`) with `cfg = { format, keys, stores?, storage? }`: one JSON of every localStorage key the game lists, its string as stored (a whole key or a prefix `mygame.*`) and of each named store's `read()`, downloaded as `<format>-YYYY-MM-DD.json`; the reset removes those keys and calls each store's `clear()`. Pass `stores: { saves: saves.data }`. `importAllData(cfg, text)` reads such a file back: refuses (`unreadable`, `wrong-format`, `newer-version` = version above 1), writes only listed keys (as the stored strings; listed keys missing from the file are left alone) and calls `write(value)` of each store that has one and is in the file; a failing write is skipped. Before a reset, put the stores in memory (settings: `reset()`) back to their defaults.
+- `Kv<T>` has `all(): Promise<[string, T][]>`, `get(key: string): Promise<T | undefined>`, `put(key: string, value: T): Promise<void>`, `putMany(entries: [string, T][]): Promise<void>` and `remove(key: string): Promise<void>` for reading and writing the table from `makeKv`.
+- `KvBackend` has `entries(store: UseStore): Promise<[IDBValidKey, unknown][]>`, `get(key: string, store: UseStore): Promise<unknown>`, `set(key: string, value: unknown, store: UseStore): Promise<void>`, `del(key: string, store: UseStore): Promise<void>` and `setMany?: (entries: [string, unknown][], store: UseStore) => Promise<void>` for substituting IndexedDB calls in tests.
+- `OptionsOf<G extends PortTypes> = G extends { readonly options: infer O } ? O : { readonly seed: string }`, `RulesOf<G extends PortTypes> = G extends { readonly rules: infer R } ? R : unknown` and `ActionOf<G extends PortTypes> = G extends { readonly action: infer A } ? A : PortAnswer` resolve the field types for a game's saves and histories.
+- `RestoreOf<G extends PortTypes> = { readonly ok: true; readonly save: SaveOf<G>; readonly state: G['state'] } | { readonly ok: false; readonly error: string }` is the result to narrow before using a restored state.
+- `allData(cfg)`, `exportAllData(cfg, download?)`, `resetAllData(cfg)` (`data.ts`) with `cfg = { format, keys, stores?, storage? }`: one JSON of every localStorage key the game lists, its string as stored (a whole key or a prefix `mygame.*`) and of each named store's `read()`, downloaded as `<format>-YYYY-MM-DD.json`; the reset removes those keys and calls each store's `clear()`. Pass `stores: { saves: saves.data }`. `importAllData(cfg, text)` reads such a file back: refuses (`unreadable`, `wrong-format`, `newer-version` = missing or nonnumeric version, or version above 1), writes only listed keys (as the stored strings; listed keys missing from the file are left alone) and calls `write(value)` of each store that has one and is in the file; a failing write is skipped. Before a reset, put the stores in memory (settings: `reset()`) back to their defaults.
 
 ## Screen (`ui.ts`)
 
-`<SavesScreen saves history canSave? named? renderImport? summary onLoad words? className? download?>`: the autosave slots (the newest has Continue, others Load), a form that saves `history` under a name (empty: `words.unnamed`), the named saves, a JSON file import. Each row shows `summary(state, save)` from the game ("Game 4, 5 Season Points"), or the reason it cannot load with Delete only. `onLoad(save, key)` loads the game; a returned string is shown on the status line. `SAVES_WORDS` holds the default English words; `words` overrides any of them. Test ids: `save-row` (`data-slot` = key), `save-load`, `save-export`, `save-delete`, `save-name`, `save-new`, `save-note`, `save-import`, `no-autosave`. Customize the picker in either mode with [`renderImport`](#look).
+`<SavesScreen saves history canSave? named? renderImport? summary onLoad words? className? download?>`: the autosave slots (the newest has Continue, others Load), a form that saves `history` under a name (empty: `words.unnamed`), the named saves, a JSON file import. Each row shows `summary(state, save)` from the game ("Game 4, 5 Season Points"), or the reason it cannot load with Delete and, for named rows when `rename` is `true`, Rename. `onLoad(save, key)` loads the game; a returned string is shown on the status line. `SAVES_WORDS` holds the default English words; `words` overrides any of them. Test ids: `save-row` (`data-slot` = key), `save-load`, `save-export`, `save-delete`, `save-name`, `save-new`, `save-note`, `save-import`, `no-autosave`. Customize the picker in either mode with [`renderImport`](#look).
+
+`SavesWords = typeof SAVES_WORDS` gives the string fields available when typing a screen's `words?: Partial<SavesWords>` overrides.
 
 For the [autosave screen demo](example/index.html), serve the kit checkout with Vite on the assigned worktree port and open `/components/saves/example/`.
 
@@ -136,6 +142,8 @@ export const Mine = (p: { saves: Parameters<typeof SavesScreen<Counter>>[0]['sav
 ```
 
 `buttonClass` is added to every button; `renderButton({ label, onClick, disabled, kind, className, type, testId })` draws a button instead (kind: load, export, rename, delete, save). Without them the screen is unchanged.
+`SavesButtonProps` has `readonly label: string`, `readonly onClick: (() => void) | undefined`, `readonly disabled: boolean`, `readonly kind: SavesButtonKind`, `readonly className: string`, `readonly type: 'button' | 'submit'` and `readonly testId: string` for a custom `renderButton`. `SavesButtonKind = 'load' | 'export' | 'rename' | 'delete' | 'save'` lets that renderer style buttons by action.
+
 K391: `savedLine={false}` drops each row's "saved <date>" line, for a game whose summary already shows the date.
 
 ## Export and import all data
