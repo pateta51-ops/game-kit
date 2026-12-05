@@ -11,7 +11,7 @@ const input = {
   tests: [{ path, text: a + '\n' + b }],
   ran: [rec('CL-A resolves', ['clause:CL-A', 'clause:CL-B', 'op:gain'])],
 };
-const own = { ...input, ownTest: true };
+const own = { ...input, depth: true, ownTest: true };
 const findings = (given: InventoryInput): string[] => inventoryFindings(inventory(given));
 function run(given: InventoryInput, known?: string) {
   const log: string[] = [];
@@ -56,6 +56,59 @@ describe('K859 own clause dispatch', () => {
     expect(run(complete).code).toBe(0);
   });
 
+  it.each([
+    "it('CL-B resolves', () => { dispatch() })",
+    String.raw`it('CL-B resolve\x73', () => { dispatch() })`,
+    "const title = 'CL-B resolves'; it(title, () => { expect(dispatch()).toBe(1) })",
+  ])('rejects ambiguous dispatch evidence from a second suite: %s', (duplicate) => {
+    const given = {
+      ...own,
+      tests: [{ path, text: [a, `describe('first', () => { ${b} })`, `describe('second', () => { ${duplicate} })`].join('\n') }],
+      ran: [...input.ran, rec('CL-B resolves', ['clause:CL-B'])],
+    };
+    expect(inventory(given).rows.find((r) => r.key === 'clause:CL-A')?.direct).toEqual([`${path} › CL-A resolves`]);
+    expect(findings(given)).toContain('not-dispatched:CL-B');
+    expect(run(given).log.join('\n')).toContain('ambiguous test title');
+  });
+
+  it('withholds dispatch credit when a computed title prevents checking uniqueness', () => {
+    const given = { ...own, tests: [{ path, text: a + '\n' + b + '\nit(makeTitle(), () => { dispatch() })' }] };
+    expect(findings(given)).toEqual(['not-dispatched:CL-A', 'not-dispatched:CL-B']);
+    expect(run(given).log.join('\n')).toContain('a test title could not be read statically');
+  });
+
+  it('matches the JavaScript value of a test title with escapes', () => {
+    const given = {
+      ...own,
+      tests: [{ path, text: a + '\n' + String.raw`it('CL-B isn\'t idle \u{1F600} \x21', () => { expect(run()).toBe(1) })` }],
+      ran: [...input.ran, rec("CL-B isn't idle 😀 !", ['clause:CL-B'])],
+    };
+    expect(findings(given)).toEqual([]);
+    expect(inventory(given).rows.find((r) => r.key === 'clause:CL-B')?.direct).toEqual([`${path} › CL-B isn't idle 😀 !`]);
+    expect(run(given).code).toBe(0);
+  });
+
+  it('exits 1 when a missing dispatch is the only finding', () => {
+    expect(findings(own)).toEqual(['not-dispatched:CL-B']);
+    expect(run(own).code).toBe(1);
+  });
+
+  it('counts a clause with missing dispatch evidence in the CLI total', () => {
+    expect(run(own).log.at(-1)).toBe('inventory: 3 pieces and clauses, 1 uncited');
+  });
+
+  it('preserves piece dispatch credit with depth off', () => {
+    const given = {
+      ...own,
+      depth: false,
+      tests: [{ path, text: [a, b, "it('operation resolves', () => { expect(run()).toBe(1) })"].join('\n') }],
+      ran: [rec('CL-A resolves', ['clause:CL-A']), rec('CL-B resolves', ['clause:CL-B']), rec('operation resolves', ['op:gain'])],
+    };
+    const inv = inventory(given);
+    expect(inventoryFindings(inv)).toEqual([]);
+    expect(inv.depth).toBe(false);
+  });
+
   it('reports missing counted tests separately from missing own dispatches', () => {
     const neither = { ...own, tests: [{ path, text: b }] };
     expect(findings(neither)).toEqual(['op:gain', 'clause:CL-A', 'not-dispatched:CL-B']);
@@ -90,7 +143,7 @@ describe('K859 own clause dispatch', () => {
     const known = 'clause:CL-C\nnot-dispatched:CL-B\n';
     const waived = run(neither, known);
     expect(waived.code).toBe(0);
-    expect(waived.log).toEqual(['inventory: 4 pieces and clauses, 1 uncited; ok']);
+    expect(waived.log).toEqual(['inventory: 4 pieces and clauses, 2 uncited; ok']);
     expect(run({ ...neither, baseline: ['clause:CL-C', 'clause:CL-B'] }).code).toBe(0);
     const stale = 'inventory: baseline lists "not-dispatched:CL-B", which is gone: remove it from known.txt';
     const changed = run({ ...neither, tests: [{ path, text: a }] }, known);

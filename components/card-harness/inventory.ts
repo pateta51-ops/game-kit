@@ -5,7 +5,7 @@
 // piece or clause is uncited and not in the baseline, or when the baseline lists one that is cited or gone.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { asserts, callsHelper, testCalls } from './depth.ts';
+import { asserts, callsHelper, codeOnly, testCalls, type TestCall } from './depth.ts';
 import { knownCheck, refuseWrite, type KnownFindings } from './known.ts';
 
 export interface Piece {
@@ -110,6 +110,8 @@ export interface Inventory {
   readonly notCountedKey: Readonly<Record<string, string>>;
   /** K859: with `ownTest`, clause IDs with counted tests but no matching dispatch, excluding the baseline. */
   readonly notDispatched?: readonly string[];
+  /** Why a matching dispatch was ambiguous, by clause ID. */
+  readonly dispatchAmbiguity?: Readonly<Record<string, string>>;
   readonly depth: boolean;
   readonly report: string;
 }
@@ -170,6 +172,27 @@ export function cardCasesIn(text: string): Partial<CardCaseInfo>[] {
 }
 const caseTitle = (c: Partial<CardCaseInfo>): string => (c.title === undefined ? (c.clause ?? '') : `${c.clause ?? ''} ${c.title}`);
 const titlesOf = (text: string): string[] => [...[...text.matchAll(TITLE)].map((m) => m[2] ?? ''), ...cardCasesIn(text).map(caseTitle)];
+const runtimeTitle = (c: TestCall): string => c.card === undefined ? unescape(c.title) : c.title;
+const cited = (r: Row): boolean => r.direct.length + r.via.length > 0;
+
+function titleCounts(text: string, calls: readonly TestCall[], unresolved: readonly string[]): Map<string, number> | undefined {
+  const counts = new Map<string, number>();
+  const add = (title: string): void => void counts.set(title, (counts.get(title) ?? 0) + 1);
+  for (const call of calls) add(runtimeTitle(call));
+  if (unresolved.length === 0) return counts;
+
+  const code = codeOnly(text);
+  const literals = [...text.matchAll(CONST)].filter((m) => code.startsWith('const', m.index));
+  for (const body of unresolved) {
+    const name = /^\s*([A-Za-z_$][\w$]*)\s*,/.exec(body)?.[1];
+    if (name === undefined) return undefined;
+    const literal = literals.find((m) => m[1] === name);
+    const references = new RegExp(`(?<![\\w$])${esc(name)}(?![\\w$])`, 'g');
+    if (literal === undefined || [...code.matchAll(references)].length !== 2) return undefined;
+    add(unescape(literal[3] ?? literal[4] ?? ''));
+  }
+  return counts;
+}
 
 /** K487: the ids `interaction` rows must hold: every modifier and lasting record, and each card with several limited records. */
 export function interactionNeeds<R extends { readonly id: string; readonly card: string }>(
@@ -225,33 +248,54 @@ export function inventory(input: InventoryInput): Inventory {
         .map((k) => `${t.path} › ${caseTitle(k)}`),
     );
   const quotes = (c: Clause): boolean => c.text !== undefined && (input.mixed !== true || tests.some((t) => cardCasesIn(t.text).some((k) => k.clause === c.id)));
-  const depth = input.ownTest === true || input.depth === true || (input.clauses ?? []).some((c) => c.conditional !== undefined);
+  const ownTest = input.ownTest === true;
+  const depth = input.depth === true || (input.clauses ?? []).some((c) => c.conditional !== undefined);
   const calls = depth ? tests.flatMap((t) => testCalls(t.text).filter((c) => !c.skipped).map((c) => ({ ...c, path: t.path }))) : [];
+  const identities = new Map<string, Map<string, number> | undefined>();
+  const clauseCalls = ownTest ? tests.flatMap(({ path, text }) => {
+    const source = text.replace(/\r\n/g, '\n');
+    const unresolved: string[] = [];
+    const found = testCalls(source, (body) => unresolved.push(body));
+    identities.set(path, titleCounts(source, found, unresolved));
+    return found.filter((c) => !c.skipped).map((c) => ({ ...c, title: runtimeTitle(c), path }));
+  }) : calls;
   const fullRe = (id: string): RegExp => new RegExp(`(?<![\\w-])${esc(id)}(?![\\w-])(?! poor\\b)`);
   const poorRe = (id: string): RegExp => new RegExp(`(?<![\\w-])${esc(id)} poor\\b`);
   const notCounted: string[] = [];
   const fulls = new Map<string, typeof calls>();
+  const quotedTitles = new Map<Clause, Set<string>>();
   const full = (c: Clause): typeof calls => {
-    if (!fulls.has(c.id)) fulls.set(c.id, fullOnce(c));
+    if (!fulls.has(c.id)) fulls.set(c.id, fullOnce(c, calls));
     return fulls.get(c.id) as typeof calls;
   };
-  const fullOnce = (c: Clause): typeof calls => {
-    const q = !quotes(c) ? undefined : new Set(quoted(c));
-    return calls
+  const fullOnce = (c: Clause, candidates: typeof calls): typeof calls => {
+    if (!quotedTitles.has(c) && quotes(c)) quotedTitles.set(c, new Set(quoted(c)));
+    const q = quotedTitles.get(c);
+    return candidates
       .filter((k) => fullRe(c.id).test(k.title) && (q === undefined || (k.card !== undefined && q.has(`${k.path} › ${k.title}`))))
       .filter((k) => asserts(k) || void notCounted.push(`clause:${c.id}|${k.path} › ${k.title}: its body asserts nothing`));
   };
   const testLabel = (k: { path: string; title: string }): string => `${k.path} › ${k.title}`;
   const missingDispatch = new Set<string>();
-  const dispatches = input.ownTest === true ? new Set((input.ran ?? []).flatMap((r) =>
+  const dispatchAmbiguity = new Map<string, string>();
+  const dispatches = ownTest ? new Set((input.ran ?? []).flatMap((r) =>
     r.ran.filter((key) => key.startsWith('clause:')).map((key) => JSON.stringify([r.file, r.test, key])),
   )) : undefined;
   const clauseTests = (c: Clause): string[] | undefined => {
-    if (!depth) return quotes(c) ? quoted(c) : undefined;
-    const counted = full(c);
-    if (dispatches === undefined) return counted.map(testLabel);
-    const dispatched = counted.filter((k) => dispatches.has(JSON.stringify([k.path, k.title, `clause:${c.id}`])));
-    if (counted.length > 0 && dispatched.length === 0) missingDispatch.add(c.id);
+    if (dispatches === undefined) return depth ? full(c).map(testLabel) : quotes(c) ? quoted(c) : undefined;
+    const counted = fullOnce(c, clauseCalls);
+    const matched = counted.filter((k) => dispatches.has(JSON.stringify([k.path, k.title, `clause:${c.id}`])));
+    const dispatched = matched.filter((k) => identities.get(k.path)?.get(k.title) === 1);
+    if (counted.length > 0 && dispatched.length === 0) {
+      missingDispatch.add(c.id);
+      const test = matched[0];
+      if (test !== undefined) {
+        const title = JSON.stringify(test.title);
+        dispatchAmbiguity.set(c.id, identities.get(test.path) === undefined
+          ? `ambiguous test title ${title} in ${test.path}: a test title could not be read statically`
+          : `ambiguous test title ${title} in ${test.path}: more than one test has that title`);
+      }
+    }
     return dispatched.map(testLabel);
   };
   const poor = (c: Clause): string[] =>
@@ -288,7 +332,6 @@ export function inventory(input: InventoryInput): Inventory {
     seen.add(r.key);
   }
   const base = new Set(input.baseline ?? []);
-  const cited = (r: Row): boolean => r.direct.length + r.via.length > 0;
   const uncited = rows.filter((r) => !cited(r) && !base.has(r.key) && (r.kind !== 'clause' || !missingDispatch.has(r.id))).map((r) => r.key);
   const failing = [...new Set(notCounted.filter((n) => !base.has(n.split('|')[0] as string)).map((n) => n.slice(n.indexOf('|') + 1)))];
   const staleBaseline = [...base].filter((k) => !seen.has(k) || cited(rows.find((r) => r.key === k) as Row)).sort();
@@ -351,6 +394,7 @@ export function inventory(input: InventoryInput): Inventory {
   const notCountedKey = Object.fromEntries(notCounted.map((n) => [n.slice(n.indexOf('|') + 1), n.split('|')[0] as string]));
   return { rows, uncited, staleBaseline, unowned, staleOpen, unrouted, quoteDiffers, outOfRows, pendingRows, staleInteracting, notCounted: failing, notCountedKey, depth, report: lines.join('\n'),
     ...(dispatches === undefined ? {} : { notDispatched: [...missingDispatch].filter((id) => !base.has(`clause:${id}`)) }),
+    ...(dispatchAmbiguity.size === 0 ? {} : { dispatchAmbiguity: Object.fromEntries(dispatchAmbiguity) }),
   };
 }
 
@@ -393,15 +437,17 @@ export function runInventory(input: InventoryInput, out: string, check: boolean,
     io.log(
       k.startsWith('interaction:')
         ? `inventory: interaction ${k.slice(12)} has no test`
-        : inv.depth && k.startsWith('clause:')
+        : (inv.depth || input.ownTest === true) && k.startsWith('clause:')
           ? `inventory: ${k} has no full-resolve test (titled with its id, its body asserts)`
           : inv.depth && k.startsWith('poor:')
             ? `inventory: ${k} has no poor test (titled '${k.slice(5)} poor', calling expectNotOffered or expectNotFired)`
             : `inventory: ${k} is cited by no test`,
     );
   for (const k of inv.notCounted.filter((t) => fresh(inv.notCountedKey[t] as string))) io.log(`inventory: ${k} (not counted)`);
-  for (const id of inv.notDispatched ?? [])
-    if (fresh(`not-dispatched:${id}`)) io.log(`inventory: clause:${id} has full-resolve tests but none dispatched it`);
+  for (const id of inv.notDispatched ?? []) {
+    const why = inv.dispatchAmbiguity?.[id];
+    if (fresh(`not-dispatched:${id}`)) io.log(`inventory: clause:${id} has full-resolve tests but none dispatched it${why === undefined ? '' : `; ${why}`}`);
+  }
   for (const k of inv.quoteDiffers) io.log(`inventory: ${k}`);
   for (const k of inv.outOfRows.filter(fresh)) io.log(`inventory: ${k} is in no interaction row`);
   for (const p of kr?.problems.slice(kr.fresh.length) ?? []) io.log(`inventory: ${p}`);
@@ -412,6 +458,7 @@ export function runInventory(input: InventoryInput, out: string, check: boolean,
   for (const k of inv.staleOpen) io.log(`inventory: open list has ${k}, which is owned or gone`);
   for (const k of inv.unrouted) io.log(`inventory: record ${k} has a verb the engine does not route`);
   if (kr ? inv.unrouted.length + inv.quoteDiffers.length > 0 : inv.uncited.length + inv.staleBaseline.length + inv.unowned.length + inv.staleOpen.length + inv.unrouted.length + inv.quoteDiffers.length + inv.outOfRows.length + inv.staleInteracting.length + inv.notCounted.length + (inv.notDispatched?.length ?? 0) > 0) code = 1;
-  io.log(`inventory: ${String(inv.rows.length)} pieces and clauses, ${String(inv.uncited.length)} uncited${code === 0 ? '; ok' : ''}`);
+  const uncited = input.ownTest === true ? inv.rows.filter((r) => !cited(r)).length : inv.uncited.length;
+  io.log(`inventory: ${String(inv.rows.length)} pieces and clauses, ${String(uncited)} uncited${code === 0 ? '; ok' : ''}`);
   return code;
 }
