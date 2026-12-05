@@ -1335,7 +1335,7 @@
   { "q": "setup form column width", "first": "screens", "row": "K863" },
   { "q": "setup menu layout variables", "first": "screens", "row": "K863" },
   { "q": "settings screen grid columns", "first": "settings", "row": "K863" },
-  { "q": "settings native radio size", "first": "settings", "row": "K863" },
+  { "q": "enlarge settings radio controls", "first": "settings", "row": "K863" },
   { "q": "settings checkbox hit area", "first": "settings", "row": "K863" },
   { "q": "character select roster side by side", "first": "character-select", "row": "K863" },
   { "q": "roster portrait aspect ratio", "first": "character-select", "row": "K863" },

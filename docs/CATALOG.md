@@ -1745,7 +1745,7 @@ Settings declared as data, a persisted store of their values and a screen drawn 
 
 - **Also called:** Settings store and screen
 - **Looks like:** A settings page built from a list of options, remembered between visits.
-- **Words:** hide conditional settings choices, persist options between sessions, settings, options, preferences, screen, save, values, settings screen grid columns, settings native radio size, settings checkbox hit area
+- **Words:** hide conditional settings choices, persist options between sessions, settings, options, preferences, screen, save, values, settings screen grid columns, enlarge settings radio controls, settings checkbox hit area
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The setting definitions, words and sections.
 - **Use it when:** Settings declared as data, a persisted store and a screen drawn from them.

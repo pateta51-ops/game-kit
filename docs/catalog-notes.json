@@ -2416,7 +2416,7 @@
       "save",
       "values",
       "settings screen grid columns",
-      "settings native radio size",
+      "enlarge settings radio controls",
       "settings checkbox hit area"
     ],
     "looks": "A settings page built from a list of options, remembered between visits.",
