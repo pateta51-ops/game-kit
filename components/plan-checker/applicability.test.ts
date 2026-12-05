@@ -138,6 +138,13 @@ describe('explicit plan applicability', () => {
     expect(result.output).not.toContain('NOTE depth:');
   });
 
+  it('counts SC-10 and SC-10b separately with an applicability profile', () => {
+    const text = PLAN.replaceAll('SC-01', 'SC-10').replaceAll('SC-02', 'SC-10b');
+    const result = run({ text });
+    expect(result.code, result.output).toBe(0);
+    expect(result.output).toContain('2 scenarios');
+  });
+
   it('keeps default card behavior and supports an explicitly required card and LLM profile', () => {
     const normal = run({ text: CARD_PLAN, catalogue: CATALOGUE, noProfile: true });
     expect(normal.code, normal.output).toBe(0);

@@ -11,7 +11,8 @@ Checks:
   VERIFY V-nn, exceptions CARD-nnn...). An ID defined more than once is reported;
 - every ID a scenario cites (the second column of the scenario catalogue tables) is defined; ranges (`SET-01…11`,
   `SET-01–SET-11`), slash lists (`ACT-01/02/05`) and family wildcards (`RSH-*`) are expanded or matched;
-- every scenario (SC-...) is referenced by some phase in the implementation-phases section;
+- every scenario (SC-...) is referenced by some phase in the implementation-phases section. A numeric scenario ID
+  may end in one lowercase letter. SC-10 and SC-10b are separate IDs in rows and citations;
 - the session plan: every phase heading ("#### Phase N — ...") in the implementation-phases section appears in exactly
   one batch row of the session-plan summary table (first column the batch id, a "Phases" column with comma-separated
   phase ids, ranges like `2–4` allowed), every batch names a phase that exists, and every row has a non-empty "Model"
@@ -42,8 +43,9 @@ Checks:
     planned pull tag at or above the pin, or from a Kit phase row. With a kit checkout, declare a planned tag on a
     standalone prose line such as S01 pulls v0.227.2. Fenced examples are ignored. A backticked name matching
     [a-z0-9]+(?:-[a-z0-9]+)* outside parentheses must resolve when the tag inventories are available. The pin is
-    the first vX.Y.Z on a line of the section that says pin, pinned or tag as a word, excluding planned pull lines, else
-    kit/kit.lock.json's ref, else the first vX.Y.Z of the section; Pull rows with no pin at all are a problem. A NOTE
+    the first vX.Y.Z on a visible line of the section that says pin, pinned or tag as a word, excluding planned pull lines,
+    else kit/kit.lock.json's ref, else the first visible vX.Y.Z of the section. Fenced lines never supply the pin.
+    Pull rows with no pin at all are a problem. A NOTE
     always says whether the Pull rows were checked and against which tag. With no kit checkout (--kit PATH, $KIT_DIR,
     the checkout holding this script, ~/game-kit), the Pull rows are checked against the game's locked copy (K568):
     kit/ beside the plan's docs folder, or the folder holding this script, when it holds kit.lock.json; its parts are
@@ -132,6 +134,8 @@ from unicodedata import category
 # An ID: uppercase family segments, then a number. Examples: KW-ACQ-02, BOT-RES-10, SET-01, IR-07, INV-03, V-12,
 # CARD-001, L-05. Lowercase-free so prose words never match.
 ID = r"(?:[A-Z][A-Z0-9]*-)+\d{1,3}"
+LETTERED_SCENARIO_ID = r"SC-(?:[A-Z][A-Z0-9]*-)*[0-9]+[a-z]"
+SCENARIO_ROW_ID = rf"(?:SC-[A-Z0-9-]+|{LETTERED_SCENARIO_ID})"
 RANGE_CHARS = "…–-"
 # Source citations look like ids (FAQ #1, RB p.12) but are not; strip them before scanning a scenario's rules cell.
 CITATION = re.compile(r"\b[A-Z]{2,5}\s*#[\d–\-/, ]+|\b[A-Z]{2,4} pp?\.[\d–\-, ]+")
@@ -671,9 +675,13 @@ def phase_tokens(cell: str) -> list[str]:
 def expand_ids(text: str) -> list[str]:
     """Every id token in `text`, with `X-01…11`, `X-01…X-11`, `X-01–11` and `X-01/02/05` expanded."""
     out: list[str] = []
-    pat = re.compile(rf"\b((?:[A-Z][A-Z0-9]*-)+)(\d+)((?:/\d+)*)(?:\s*[{RANGE_CHARS}]\s*(?:\1)?(\d+))?(?![\w-])")
+    pat = re.compile(rf"\b(?:(?<!-)({LETTERED_SCENARIO_ID})|"
+                     rf"((?:[A-Z][A-Z0-9]*-)+)(\d+)((?:/\d+)*)(?:\s*[{RANGE_CHARS}]\s*(?:\2)?(\d+))?)(?![\w-])")
     for m in pat.finditer(text):
-        prefix, first, slashes, last = m.group(1), m.group(2), m.group(3), m.group(4)
+        scenario, prefix, first, slashes, last = m.groups()
+        if scenario:
+            out.append(scenario)
+            continue
         width = len(first)
         nums = [first] + [s for s in slashes.split("/") if s]
         if last is not None and int(last) >= int(first):
@@ -1112,9 +1120,9 @@ def main() -> int:
     # --- scenario citations ---
     scenario_cells = []
     if profile is None:
-        rows = re.findall(r"^\|\s*(SC-[A-Z0-9-]+)\s*\|([^|\n]*)\|", scen_sec, re.M)
+        rows = re.findall(rf"^\|\s*({SCENARIO_ROW_ID})\s*\|([^|\n]*)\|", scen_sec, re.M)
     else:
-        scenario_cells = [cells for i, cells in table_rows if i in scen_lines and re.fullmatch(r"SC-[A-Z0-9-]+", cells[0])]
+        scenario_cells = [cells for i, cells in table_rows if i in scen_lines and re.fullmatch(SCENARIO_ROW_ID, cells[0])]
         rows = [(cells[0], cells[1] if len(cells) > 1 else "") for cells in scenario_cells]
     scenarios = sorted({sc for sc, _ in rows})
     if not scen_sec:
@@ -1397,11 +1405,10 @@ def main() -> int:
         kd.append("the reuse map has no table with Layer, Kind and Source columns")
     kit, comps = kit_dir(), set()
     pull_line = re.compile(r" {0,3}(?:Batch[ \t]+)?[A-Z][A-Z0-9-]*[ \t]+pulls[ \t]+(?:tag[ \t]+)?(`?)(v\d+\.\d+\.\d+)\1\.?[ \t]*")
-    planned = set()
-    if any(pull_line.fullmatch(l) for l in lines):
-        prose = lines if profile is not None else visible_markdown(lines)[0]
-        planned = {m[2] for l in prose if (m := pull_line.fullmatch(l))}
-    vs = [(m.group(0), l) for l in ru.split("\n") if not planned or not pull_line.fullmatch(l.lstrip())
+    prose = lines if profile is not None else visible_markdown(lines)[0]
+    planned = {m[2] for l in prose if (m := pull_line.fullmatch(l))}
+    pin_section = ru if profile is not None else section(prose, headings(prose), opt("--reuse", "Reuse map"))
+    vs = [(m.group(0), l) for l in pin_section.split("\n") if not planned or not pull_line.fullmatch(l.lstrip())
           for m in [re.search(r"v\d+\.\d+\.\d+", l)] if m]
     tag = next((v for v, l in vs if re.search(r"\b(pin|pinned|tag)\b", l, re.I)), None)
     if not tag:
