@@ -23,6 +23,7 @@ A hand of cards as a fan that fits any number of cards in a width, lifts the car
 9. On a phone use `layout="grid"` (and `phone`, `phoneTap="all"`, `onSheet` for a card sheet); the grid has no fan, lift or hint.
 10. Word `label`, `cardLabel` and `hint` in the game; style on `data-part` hooks (hand, fan, card, strip, face, hint, back).
 11. (K854) Use `disableNeighbourSlide` and `suppressLift` for fan motion controls. Never override `--spread`, `--turn`, `--rise`, or `--grow`. Those overrides can leave the lift hint and enlarged pointer target active while the card stays down. Use `suppressLift` for short states such as a drag or an open prompt. When cards fully overlap, as in a flat fan with many cards, the focus ring cannot show which card is focused while lift is suppressed.
+12. (K872) In the fan and grid, `button[data-part='strip']` gets `cursor: pointer` for any mark other than `barred` and `cursor: default` for `barred`. Unmarked cards use the usual cascade. Set `cursor` on the button in game CSS to override the zero-specificity defaults.
 
 **Common mistakes:**
 - Expecting a theme's blanket `button` rule to leave the strips alone: every button carries `data-kit`, so write `:where(button:not([data-kit]))`.

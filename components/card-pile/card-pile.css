@@ -120,6 +120,10 @@
   padding: 0;
   border: 0;
   background: transparent;
+  cursor: default;
+}
+:where([data-part='grid-card'][data-mark]:not([data-mark='barred'])) {
+  cursor: pointer;
 }
 :where([data-part='grid-top']) {
   position: absolute;

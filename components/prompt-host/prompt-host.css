@@ -1,0 +1,2 @@
+:where(button[data-option]) { cursor: pointer }
+:where(button[data-option][aria-disabled='true']) { cursor: default }

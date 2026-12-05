@@ -23,6 +23,7 @@ A pile on the table: a stack at rest (top card, edges of the cards beneath, empt
 8. On a phone pass `phone`, and `onDetail(id)` for cards the prompt does not name.
 9. Replace the English `words` defaults; they are placeholders. Do not use `data-pile` / `data-pile-fan` for your own anchors (deck-motions reads them).
 10. With `onTap`, call `pick.tap` yourself; `markOf` marks other than `barred` stay selectable.
+11. (K872) In the fan and phone grid, `fan-hit` and `grid-card` buttons get `cursor: pointer` for any mark other than `barred` and `cursor: default` otherwise. Set `cursor` on the button in game CSS to override the zero-specificity defaults. For a card the game opens only on right-click, set its cursor in game CSS too.
 
 **Common mistakes:**
 - A theme rule on every `button`: the pile's buttons carry `data-kit`, so write `:where(button:not([data-kit]))`.
