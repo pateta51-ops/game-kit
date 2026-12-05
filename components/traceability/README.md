@@ -31,7 +31,7 @@ Rule-citation gate. The game passes a `trace.config.json` (any subset of the opt
 |---|---|
 | `families`, `idTail` (`\d{2,3}`) | An id is a family (a regexp piece), a dash and the tail. `\d{2}` for two digits; `[A-Z0-9]+(?:-[A-Z0-9]+)*` with family `[A-Z][A-Z0-9]*` for word suffixes and one digit (`KW-FAST`, `SET-7`). A sub-letter in a title (`LVL-01a`) always names its id. |
 | `idsAtLineStart` (false) | Only the bold id that opens a list item, or the first cell of a table row, defines a rule. |
-| `deferredPrefixes` ([]), `deferred` ({}) | Ids never required (for example a prefix such as `P2-`, or a list). |
+| `deferredPrefixes` ([]), `deferred` ({}) | Ids never required. |
 | `extraRuleHeadings` ([]) | Headings outside the rules section whose ids are rules too. |
 | `countDescribe` (false) | `describe` titles count. |
 | `countSkipped` (false) | `.skip`, `.todo`, `.fails` titles count. |
