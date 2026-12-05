@@ -213,4 +213,5 @@ Components with no row above. Each starts from the game and commit in its `compo
 | [`saves`](../components/saves/component.json) | A game’s autosave-and-import screen became an opt-in screen prop. | [K855](plan/K855.md) |
 | [`scan-ingest`](../components/scan-ingest/component.json) | A game’s cross-sheet pairing became a read-only proposal for unique and shared card backs. | [K862](plan/K862.md) |
 | [`saves`](../components/saves/component.json) | A game’s record import showed where to document merging by ID through a named store’s `write`. | [K856](plan/K856.md) |
+| `screens`, `settings`, `character-select`, `saves` | A game’s screen layout overrides became kit CSS variables with the existing defaults. | [K863](plan/K863.md) |
 | [`test-setup`](../components/test-setup/component.json) | DOM stubs and UI fixtures combined with real-data suite setup. | [K377](plan/K377.md) |

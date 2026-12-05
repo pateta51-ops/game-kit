@@ -602,7 +602,7 @@ A character select screen before a game: roster by set, hero, deck browser, trac
 
 - **Also called:** Pick-your-character screen
 - **Looks like:** A screen with a roster of heroes, portrait, deck browser and a Begin button.
-- **Words:** character, select, hero, roster, deck, start, screen
+- **Words:** character, select, hero, roster, deck, start, screen, character select roster side by side, roster portrait aspect ratio, deck browser card width cap
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The roster, decks, modes and slots.
 - **Use it when:** A pick-your-character screen before a game: roster by set, hero with portrait and summary, deck browser, opponent strip, modes, folded options and Begin; the game supplies data, slots and look.
@@ -1664,7 +1664,7 @@ Saved games in IndexedDB over engine-core's `SaveFile`, and a screen for them. `
 
 - **Also called:** Saved games and their screen
 - **Looks like:** A list of saved games to load, rename or delete.
-- **Words:** save, load, saved, games, list, screen, browser, storage, save game slots, autosave only saves screen, hide named saves, continue and import only save screen, merge imported records with local, import save file without losing local records, import all data merge by id, play stats merge by id
+- **Words:** save, load, saved, games, list, screen, browser, storage, save game slots, autosave only saves screen, hide named saves, continue and import only save screen, merge imported records with local, import save file without losing local records, import all data merge by id, play stats merge by id, saves screen single column, saves section grid tracks, save row height and control padding
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The game state type and the screen look.
 - **Use it when:** Saved games in IndexedDB over engine-core's save file and a saves screen.
@@ -1725,7 +1725,7 @@ Unstyled, data-driven main menu and new-game set-up form, with a pure default an
 
 - **Also called:** Main menu and new-game form
 - **Looks like:** A main menu and a set-up form with seats, scenario and difficulty.
-- **Words:** localize setup screen labels, fixed setup value overrides conflicting narrowing, menu, main, start, new, game, setup, form, seats, difficulty, setup field fixed by scenario, scenario narrows a setup choice, locked setup field with reason
+- **Words:** localize setup screen labels, fixed setup value overrides conflicting narrowing, menu, main, start, new, game, setup, form, seats, difficulty, setup field fixed by scenario, scenario narrows a setup choice, locked setup field with reason, menu button padding, setup form column width, setup menu layout variables
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The menu entries and the set-up fields.
 - **Use it when:** Main menu and new-game set-up form (seats, scenario, difficulty, extras) from data, unstyled, with a pure default and validate. Non-table screen frame, footer, disclaimer and persistent theme toggle.
@@ -1746,7 +1746,7 @@ Settings declared as data, a persisted store of their values and a screen drawn 
 
 - **Also called:** Settings store and screen
 - **Looks like:** A settings page built from a list of options, remembered between visits.
-- **Words:** hide conditional settings choices, persist options between sessions, settings, options, preferences, screen, save, values
+- **Words:** hide conditional settings choices, persist options between sessions, settings, options, preferences, screen, save, values, settings screen grid columns, enlarge settings radio controls, settings checkbox hit area
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The setting definitions, words and sections.
 - **Use it when:** Settings declared as data, a persisted store and a screen drawn from them.

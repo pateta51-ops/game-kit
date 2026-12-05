@@ -17,6 +17,11 @@ Saved games in IndexedDB over engine-core's `SaveFile`, and a screen for them. `
 8. For an engine-port game pass the `EnginePort` as `game`; the save then holds the seed, content hash and answers. Saving an invalid port history throws "Cannot save an invalid game."
 9. (K855) Use `named={false}` to hide named-save UI. Keep CSS selectors that hide children by position out of the screen, where they can hide the wrong controls after a markup change.
 10. (K856) To keep local records on import, register them in `stores` with a `write` that validates the incoming records, merges by ID and saves once. Keep the backing key out of `keys`, including any matching prefix. Raw keys are replaced during import, so patching records up afterward risks losing local data.
+11. (K863) Set these variables on `.kit-sav` or an ancestor. An unlayered game rule setting the same property wins over the kit's layered rule. For kit button padding, the default rule is unlayered with zero specificity, so an unlayered, more specific override still wins. To migrate an override, set the variable to its value and remove the old property declaration, including any `!important`. Use one track in a media query to stack the two sections when the screen narrows. Forcing rows to a fixed height can clip long save names or translated actions.
+    - `--sav-section-columns` (CSS grid track list) defaults to `none` (one implicit column). Use `minmax(0, 1fr)` for an explicit single column.
+    - `--sav-heading-margin` and `--sav-paragraph-margin` (CSS `margin` shorthands) default to the existing heading and paragraph margins from the game or browser.
+    - `--sav-row-min-height` (CSS length) defaults to `auto`. Rows can grow when their contents wrap.
+    - `--sav-control-padding` (CSS `padding` shorthand) defaults to `0.25rem 0.75rem` for kit buttons and keeps browser padding for the save and rename inputs and the native file selector button.
 
 `named?: boolean` (default `true`). `false` omits the named-save form and list with their headings and copy. The current saves and import controls still render. The built-in file picker still calls `saves.importNamed`. Use a custom `renderImport` control with its own picker to load a file directly.
 
@@ -72,6 +77,13 @@ export function Autosaves({ saves, onLoad }: Pick<SavesScreenProps<Counter>, 'sa
   return <SavesScreen<Counter> saves={saves} history={null} named={false} onLoad={onLoad}
     summary={(state) => String(state.counter)}
     renderImport={(open, label) => <button type="button" onClick={open}>{label}</button>} />
+}
+```
+
+```css
+.kit-sav { --sav-section-columns: minmax(0, 1fr) minmax(0, 2fr); }
+@media (max-width: 42rem) {
+  .kit-sav { --sav-section-columns: minmax(0, 1fr); }
 }
 ```
 

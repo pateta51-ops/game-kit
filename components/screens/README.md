@@ -15,7 +15,7 @@ Unstyled, data-driven main menu and new-game set-up form, with a pure default an
 
 **You must:**
 1. Import the model from `../kit/screens/index` (loads in Node) and the React parts from `../kit/screens/ui`; install `react`.
-2. Pass every word in (`words`, entry and field labels); English defaults exist, nothing else is drawn, and the menu and form load no CSS (style `data-part`, `data-field`, `data-entry`, `className`).
+2. Pass every word in (`words`, entry and field labels); English defaults exist, nothing else is drawn. The menu and form are unstyled by default.
 3. Start from `defaultSetup(spec)` and check with `validateSetup(spec, setup)`, which returns the failing field names (`seats`, `seat-kind`, `scenario`, `difficulty` or an extra key). `SetupForm` calls `onStart` only when the setup is valid.
 4. Leave `SetupSpec.seats` out for a solo game; `setup.seats` is then `[]`.
 5. For a Start button outside the form, pass `submit={false}` and `id`, and use `<button type="submit" form={id}>`.
@@ -24,11 +24,12 @@ Unstyled, data-driven main menu and new-game set-up form, with a pure default an
 8. Pass footer text, toggle labels and the back action from the game (`disclaimer(...)` gives neutral English); the back action has no default.
 
 9. (K808) For a set-up field a chosen scenario fixes or narrows, give `SetupSpec.locks(setup)` returning `SetupLock[]` (`{ field, value?, among?, reason }`: `value` fixes the field, `among` narrows it to a list). The game computes them from its own rules and passes the reason words in. `setupLocks(spec, setup)` returns them (`[]` without `locks`); a lock on `seats`, on a select-many (`many`) key, or with an empty `among` is ignored (lock scenario, difficulty and extra fields only; a lock on a `many` key also calls `console.warn` once per field). A `value` lock wins over an `among` lock on the same field: an `among` that excludes the fixed value is ignored, with a `console.warn` naming the field. `fitSetup(spec, setup)` gives a fixed field its value; a narrowed field keeps its value when on the list, else takes the first; it repeats (at most 8 passes) until nothing changes, so a lock may depend on another field, but locks that never settle stop at the cap. `validateSetup` also returns the key of a field that breaks a lock. `SetupForm` runs every change through `fitSetup` (controlled or not; a controlled `value` that breaks a lock is shown fitted and `onChange` gets the fitted setup once, in an effect), shows a fixed field as text with its reason in `data-lock="<field>"`, and offers only the `among` options of a narrowed one. A game drawing a field with `renderField` reads `setupLocks` itself (the field's options passed to it are already narrowed; a fixed field gets only its fixed option). Call `fitSetup` on a setup you build yourself (first game, saved choice).
+10. (K863) Import `looks/menu-setup.css` for menu and setup sizing. Set these variables on the corresponding `data-part` root or an ancestor instead of overriding the kit's classes or children. Remove existing overrides of the same properties so the variables can take effect. The optional stylesheet applies a property only when its variable is set.
+    - `--scr-setup-column-width` (CSS `width`) sizes the setup column only when `[data-part="setup"]` generates a form box. Default is the existing form width (normally `auto`). With `display: contents` on the form, the variable has no effect. Size the setup track on the caller's outer grid, for example `.setup-layout { grid-template-columns: 18rem minmax(0, 1fr); }` when setup is the first track.
+    - `--scr-menu-button-padding` (CSS `padding` shorthand) sizes the entry buttons of `[data-part="menu"]`. Default is the existing game or browser button padding. Use the wrapped menu for this variable. With `bare`, the game places and styles each button.
 
 **Common mistakes:**
 - Waiting for `onStart` on an invalid form: it never fires; show what `validateSetup` returns.
-
-Words are passed in (`words`, English defaults); the menu and setup form load no CSS: plain elements with `data-part`, `data-field`, `data-entry` and `className`.
 
 ## Use it in 10 lines
 
@@ -45,6 +46,12 @@ console.log(setup, validateSetup(spec, setup))
 ```
 
 UI (`ui.ts`): `<MainMenu entries={[{ id: 'continue', label: 'Continue', disabled: true }]} onSelect={id => ...} />` and `<SetupForm spec={spec} onStart={setup => ...} />`. `onStart` gets `{ seats: [{ kind, name? }], scenario, difficulty, ...extra }`, only when valid; `validateSetup` returns the failing field names (`seats`, `seat-kind`, `scenario`, `difficulty`, or an extra key).
+
+```css
+@import '../kit/screens/looks/menu-setup.css';
+[data-part="setup"] { --scr-setup-column-width: min(100%, 18rem); }
+[data-part="menu"] { --scr-menu-button-padding: 0.4em 2em; }
+```
 
 Seams: `MainMenu bare` renders the entry buttons with no wrapping `nav` (each keeps `data-entry`, `className` goes on every button), so a game places each one in its own layout zone. A `MenuEntry.label` may be any `ReactNode` (two-line entry with an icon). `SetupForm` takes `value` + `onChange` for controlled use (uncontrolled stays default), `submit={false}` to leave out its Start button and `id` so the game's own `<button type="submit" form={id}>` elsewhere starts the game, and `renderField(field, value, set)` to draw a scenario, difficulty, extra or select-many field yourself (return `undefined` for the default). `SetupSpec.seats` is optional: leave it out for a solo game (no seat count or names; `setup.seats` is `[]`). `SetupSpec.many` lists select-many fields `{ key, label, options, min?, max?, default? }`: a checkbox group that keeps min/max, value `string[]`; `validateSetup` returns the key when out of range.
 

@@ -2231,7 +2231,10 @@
       "roster",
       "deck",
       "start",
-      "screen"
+      "screen",
+      "character select roster side by side",
+      "roster portrait aspect ratio",
+      "deck browser card width cap"
     ],
     "looks": "A screen with a roster of heroes, portrait, deck browser and a Begin button.",
     "visible": true,
@@ -2301,7 +2304,10 @@
       "merge imported records with local",
       "import save file without losing local records",
       "import all data merge by id",
-      "play stats merge by id"
+      "play stats merge by id",
+      "saves screen single column",
+      "saves section grid tracks",
+      "save row height and control padding"
     ],
     "looks": "A list of saved games to load, rename or delete.",
     "visible": true,
@@ -2409,7 +2415,10 @@
       "difficulty",
       "setup field fixed by scenario",
       "scenario narrows a setup choice",
-      "locked setup field with reason"
+      "locked setup field with reason",
+      "menu button padding",
+      "setup form column width",
+      "setup menu layout variables"
     ],
     "looks": "A main menu and a set-up form with seats, scenario and difficulty.",
     "visible": true,
@@ -2436,7 +2445,10 @@
       "preferences",
       "screen",
       "save",
-      "values"
+      "values",
+      "settings screen grid columns",
+      "enlarge settings radio controls",
+      "settings checkbox hit area"
     ],
     "looks": "A settings page built from a list of options, remembered between visits.",
     "visible": true,

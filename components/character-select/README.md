@@ -12,6 +12,12 @@ A character select screen before a game: roster by set, hero, deck browser, trac
 5. Return reasons from `problems(choice)` to disable Begin; use `canPick` / `canOppose` for roster and opponent rules (the default only stops a character opposing itself).
 6. To use your own controls, return your part from `slots.control(kind, props)` (null keeps the built-in) and wire `onClick`/`onChange` from `props`. `slots.begin` wins over `control("begin")`.
 7. With `slots.renderText` the game draws its own text links; set `phone` for the phone layout.
+8. (K863) Set these variables on `[data-part="character-select"]` or an ancestor. An unlayered game rule setting the same property wins over a layered kit rule. The phone set display and entry track and height rules are unlayered, so competing unlayered rules follow specificity and source order. To migrate an override, set the variable to its value and remove the old property declaration, including any `!important`. For a full-front portrait, give the entry and portrait automatic height and set a ratio matching the art. A ratio alone leaves the default fixed entry height.
+   - `--cs-roster-set-display` (CSS `display`) defaults to block flow in the wide layout and `flex` on phones. Use `grid` with `--cs-roster-set-columns` (CSS grid tracks, default `none`) to put entries in the same row.
+   - `--cs-roster-label-column` (CSS `grid-column`, default `auto`). Set `1 / -1` to span the columns with a set label in wide mode. The phone layout hides set labels.
+   - `--cs-entry-columns` (CSS grid tracks) defaults to `calc(var(--cs-u) * 5.6) 1fr` in the wide layout and `11vw 1fr` on phones. Use one track to stack the portrait above the text.
+   - `--cs-entry-height` (CSS `height`) defaults to `calc(var(--cs-u) * 4.25)` in the wide layout and `13vw` on phones. `--cs-entry-portrait-height` (CSS `height`) defaults to `100%`.
+   - `--cs-entry-portrait-ratio` (CSS `aspect-ratio`, default `auto`) sizes roster portraits. `--cs-card-max-width` (CSS `max-width`, default `none`) caps each card in the deck browser.
 
 **Common mistakes:**
 - Expecting `renderText` to keep the kit links: it replaces `RichText` wholesale.
@@ -32,6 +38,19 @@ const roster: Character[] = [
 export const Select = () => (
   <CharacterSelect roster={roster} sets={[{ id: "core", label: "Core box" }]} opponents={roster} onBegin={(c) => console.log(c)} />
 );
+```
+
+```css
+[data-part="character-select"][data-layout="wide"] {
+  --cs-roster-set-display: grid;
+  --cs-roster-set-columns: repeat(2, minmax(0, 1fr));
+  --cs-roster-label-column: 1 / -1;
+  --cs-entry-columns: minmax(0, 1fr);
+  --cs-entry-height: auto;
+  --cs-entry-portrait-height: auto;
+  --cs-entry-portrait-ratio: 4 / 3;
+  --cs-card-max-width: 7rem;
+}
 ```
 
 ## Data

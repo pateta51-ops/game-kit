@@ -242,6 +242,7 @@ Seeded rng; motion off = no timers. Tests: angle in range on exactly one frame; 
 | K860 | `card-harness` records scenario IDs from passing Vitest tests that asserted, and `traceability` compares a fresh run's IDs with the scenario catalogue. | S | the owner (harvested from a game) | done |
 | K861 | `plan-checker` can replace a Markdown contract's stand-in types with a TypeScript prelude and compile a companion assertions file against the installed kit, reporting assertion lines and missing kit parts. | S | the owner (harvested from a game) | done |
 | K862 | `scan-ingest` proposes card front and back pairs across sheets and reports ambiguous candidates and unmatched crops for review. | M | the owner (harvested from a game) | done |
+| K863 | `screens`, `settings`, `character-select` and `saves` expose opt-in CSS layout variables for their forms, section tracks, controls, roster and deck. | M | the owner (harvested from a game) | done |
 | K865 | `game-store` exposes an opt-in `actionTrail()` for storyboard playback with accepted actions, events, redacted views at each action boundary and absolute log offsets. | M | the owner (playback review) | done |
 | K866 | `motion-frame` input bindings handle click-only activations and act once per pointer or keyboard activation. | S | the owner (harvested from a game) | done |
 | K867 | `plan-checker` checks reuse-map Pull rows at the pin and declared batch pull tags at or above it, and reports the rows that needed a planned tag. | S | the owner (harvested from a game) | done |

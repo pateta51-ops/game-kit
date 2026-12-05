@@ -24,6 +24,8 @@ Components: [`screens`](../../components/screens/README.md), [`saves`](../../com
 2. `<MainMenu entries onSelect>` and `<SetupForm spec onStart>`; `onStart` gets a valid set-up only. A field a scenario fixes or narrows: `SetupSpec.locks` (the form fits every change with `fitSetup` and shows the reason); call `fitSetup` on a set-up you build yourself. Start the game from it in the store (the reference game's `startGame`).
 3. A campaign keeps its log beside the save: [game-systems.md](game-systems.md#campaign).
 
+Set layout variables on the screen roots for menu and setup sizing, settings tracks and controls, character roster and deck sizing, or saves layout and single-column wrapping. The [screen layout demo](../demos/screen-layout/index.html) shows all four with defaults and with variables set.
+
 **Screen states** that are not engine state (dialogs, sheets) are explicit machines (`defineMachine`), not scattered flags.
 
 Proof: the component tests' pattern (`ui.test.tsx` with jsdom) in your game; `node kit/kit.mjs check`.
