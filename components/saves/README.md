@@ -93,6 +93,9 @@ export function recordsConfig(read: () => Promise<Records>, clear: () => Promise
 }
 ```
 
+- **Older raw-key exports are silently skipped after switching to a named store.** A version-1 file with `localStorage: {'db.records':'{"legacy":9}'}` and no `stores.records` returns `{ok:true}`, calls the writer zero times, and leaves `legacy` absent. Use this pattern for files carrying the named store.
+- **One save per call does not serialize overlapping writes.** Two imports carrying `{first:2}` and `{second:3}` can both read the same `{only:1}` snapshot and return `{ok:true}`, with storage ending at `{only:1,second:3}`. Callers sharing a backing store must serialize the full read–merge–write operation or provide equivalent transactional behavior.
+
 ## A game behind an engine port
 
 `game` also takes an engine-core `EnginePort` (K403; K419: any `PortTypes` game, its state no `KernelState`, needs no cast; `options`, `rules`, `action` default to `{ seed }`, `unknown`, `PortAnswer`; types `SaveOf`, `HistoryOf`): a save holds the seed (`options.seed`), the content hash (`contentHash` option, default engine-core's `hashValue` of the content) and the `PortAnswer`s in order. Restore is `start(seed)`, settle, then `portAnswer` for each; same slots, autosave, export/import and errors as with a `GameRules`. Tests: `port.test.ts`.
