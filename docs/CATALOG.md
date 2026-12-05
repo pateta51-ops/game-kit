@@ -1978,7 +1978,7 @@ Small repo scripts a game runs with `node kit/tooling-scripts/<script>.ts`. Each
 
 ## traceability
 
-Rule-citation gate. The game passes a `trace.config.json` (any subset of the options; `trace.config.example.json` shows the base ones) and runs `node kit/traceability/check-traceability.ts [--config path] [--strict] [--release] [--quiet] [--warn]`. Defaults are Jarl's check. Test titles are read with a TypeScript parse (the game's `typescript` package): the first argument of an `it`, `test` or `describe` call, so a call inside a string or a comment, or on another object (`helper.it(`), holds no title.
+Rule-citation gate. The game passes a `trace.config.json` (any subset of the options; `trace.config.example.json` shows the base ones) and runs `node kit/traceability/check-traceability.ts [--config path] [--strict] [--release] [--quiet] [--warn]`. Defaults are the first game's check. Test titles are read with a TypeScript parse (the game's `typescript` package): the first argument of an `it`, `test` or `describe` call, so a call inside a string or a comment, or on another object (`helper.it(`), holds no title.
 
 - **Also called:** Tests must cite rule ids
 - **Words:** check scenario catalogue against test run, scenario rule id suffix in test titles, rule, ids, tests, cite, trace, gate, citations, scenario id suffix, scenario id letter suffix, sub scenario id traceability
