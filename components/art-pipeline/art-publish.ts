@@ -107,13 +107,13 @@ function webpData(buf: Buffer, at: number, end: number, allowFrames: boolean): b
   return image && at === end;
 }
 
-function outputSize(bytes: Uint8Array, ext: string, id: string): [number, number] | null {
+function outputSize(bytes: Uint8Array, ext: string, id: string, copiedSize: [number, number] | null): [number, number] | null {
   const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let header: boolean;
   if (ext === 'png') header = buf.length >= 45 && buf.subarray(0, 16).equals(Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'));
   else if (ext === 'jpg' || ext === 'jpeg') header = jpegData(buf);
   else if (ext === 'webp') header = buf.length >= 30 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP' && buf.readUInt32LE(4) + 8 <= buf.length && webpData(buf, 12, buf.readUInt32LE(4) + 8, true);
-  else return imageSize(bytes);
+  else return copiedSize ?? imageSize(bytes);
   const size = header ? imageSize(bytes) : null;
   if (!size || size.some((n) => n <= 0) || (ext === 'png' && !pngData(buf, size))) throw new Error(`${id}: not a valid .${ext} image`);
   return size;
@@ -200,7 +200,7 @@ export async function run(args: readonly string[], io: Io = stdio, codecOverride
       const q = face?.quality ?? c.quality;
       const cap = face?.maxFileBytes ?? c.maxFileBytes;
       const made = passthrough ? bytes : await (q ? encodeWithin(cod, input, format, id, q, cap) : cod.out(input, format));
-      const size = passthrough || !codecOverride ? outputSize(made, format, id) : imageSize(made);
+      const size = passthrough || !codecOverride ? outputSize(made, format, id, passthrough ? from : null) : imageSize(made);
       if (cap !== undefined && (!Number.isSafeInteger(cap) || cap < 0 || made.length > cap)) throw new Error(`${id}: ${String(made.length)} bytes is over the file cap of ${String(cap)}`);
       writeFileSync(join(nextOut, `${name}.${c.ext}`), made);
       from ??= imageSize(bytes);

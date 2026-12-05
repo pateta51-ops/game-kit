@@ -116,6 +116,7 @@ describe('K853 publish pixel cap', () => {
     expect(targets.map(f => existsSync(join(dir, 'pixels', f)))).toEqual([false, false, false]);
     expect(await publish(args(fit), io())).toBe(0);
     expect(bytes(`${out}/face.${ext}`)).toEqual(source);
+    if (ext === 'tiff') expect(rd(`pixels/${manifest}`).face).toMatchObject({ width: 80, height: 40, sourceWidth: 80, sourceHeight: 40 });
     const previousManifest = bytes(manifest);
     for (const [box, format, message] of [
       [small, ext, tooLarge],
