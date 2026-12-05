@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { dirname, relative } from 'node:path';
-import { afterAll, beforeAll, expect, TestRunner, type RunnerTestSuite, type TestContext } from 'vitest';
+import { afterAll, expect, TestRunner, type RunnerTestSuite, type TestContext } from 'vitest';
 import type { ScenarioRunRecord } from './scenarioLog.ts';
 
 // Reading an unused context expect would change which assertion state Vitest validates.
@@ -71,7 +71,7 @@ export function recordScenarioRuns(log: string, extract: RegExp | ((title: strin
     idsIn = (title) => title.match(pattern) ?? [];
   }
   const asserting: AttemptEvidence = new Map();
-  beforeAll(({}, suite) => trackBodyAssertions(suite, asserting));
+  TestRunner.getCurrentSuite().on('beforeAll', (suite) => trackBodyAssertions(suite, asserting));
   afterAll(() => {
     for (const [task, attempts] of asserting) {
       const { result } = task;
