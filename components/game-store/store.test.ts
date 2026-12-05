@@ -60,6 +60,112 @@ const def = defineGame<G, { seat: Seat; mine: string; score: S['score']; prompt:
   opponent: (v, p) => [p.kind === 'note' ? 'ok' : v.mine === 'sb' ? '1' : '2'],
 });
 
+describe('K865 actionTrail', () => {
+  it('records a click and two forced answers with the store seat views and absolute offsets past the log cap', () => {
+    const game = { ...def, rules: { ...RULES,
+      blank: (options: G['options']) => ({ ...RULES.blank(options, {}, {}), seq: 0 }),
+      setup: (ctx: Ctx<G>) => {
+        for (let i = 0; i < 201; i += 1) ctx.emit({ type: 'setup' });
+        ctx.then({ kind: 'turn' });
+      },
+      handlers: { ...RULES.handlers,
+        next: (ctx: Ctx<G>) => {
+          ctx.emit({ type: 'noted' });
+          ctx.ask({ kind: 'confirm', seat: 'a', min: 1, max: 1, options: [opt('yes')] }, { kind: 'confirmed' });
+        },
+        confirmed: (ctx: Ctx<G>) => {
+          ctx.emit({ type: 'confirmed' });
+          ctx.emit({ type: 'ready' });
+          ctx.then({ kind: 'turn' });
+        },
+      },
+    } };
+    const store = createGameStore(game, { seat: 'a', trail: true });
+    const before = store.get().view;
+    expect(store.answer(['1'], before.prompt?.id ?? 0)).toBe(true);
+    const entries = store.actionTrail();
+    expect(entries.map((e) => [e.action, e.events.map((event) => event.type), e.logFrom])).toEqual([
+      [{ kind: 'answer', promptId: 1, picks: ['1'] }, ['added'], 201],
+      [{ kind: 'answer', promptId: 2, picks: ['ok'] }, ['noted'], 202],
+      [{ kind: 'answer', promptId: 3, picks: ['yes'] }, ['confirmed', 'ready'], 203],
+    ]);
+    expect(entries.map((e) => [e.before.prompt?.kind, e.after.prompt?.kind])).toEqual([['add', 'note'], ['note', 'confirm'], ['confirm', 'add']]);
+    expect(entries[0]?.before).toEqual(before);
+    expect(entries[2]?.after).toEqual(store.get().view);
+    expect(entries.flatMap((e) => [e.before, e.after]).map((v) => [v.seat, v.mine])).toEqual(Array.from({ length: 6 }, () => ['a', 'sa']));
+    expect(JSON.stringify(entries)).not.toContain('"sb"');
+    expect(store.get().history.steps).toHaveLength(1);
+    expect(store.get().steps.queue).toEqual(entries.flatMap((e) => e.events));
+  });
+
+  it('tracks opponent answers and replaces the trail only on an accepted dispatch or history change', () => {
+    const store = createGameStore(def, { seat: 'a', trail: true });
+    const click = () => store.answer(['1'], store.get().state.prompt?.id ?? 0);
+    expect(store.actionTrail()).toEqual([]);
+    expect(click()).toBe(true);
+    const first = store.actionTrail();
+    expect(first.map((e) => [e.action.picks, e.after.score, e.after.prompt?.seat, e.logFrom])).toEqual([
+      [['1'], { a: 1, b: 0 }, 'a', 0],
+      [['ok'], { a: 1, b: 0 }, undefined, 1],
+      [['1'], { a: 1, b: 1 }, undefined, 1],
+      [['ok'], { a: 1, b: 1 }, 'a', 2],
+    ]);
+    expect(store.answer(['1'], 0)).toBe(false);
+    expect(store.answer(['no'], store.get().state.prompt?.id ?? 0)).toBe(false);
+    expect(store.actionTrail()).toBe(first);
+    expect(click()).toBe(true);
+    expect(store.actionTrail().map((e) => e.logFrom)).toEqual([2, 3, 3, 4]);
+    const h = store.saved();
+    const save = createSave(RULES, { ...h, savedAt: '' }, {});
+    expect(store.undo()).toBe(true);
+    expect(store.actionTrail()).toEqual([]);
+    expect(store.redo()).toBe(true);
+    expect(store.actionTrail()).toEqual([]);
+    expect(click()).toBe(true);
+    expect(store.load(save)).toBeNull();
+    expect(store.actionTrail()).toEqual([]);
+    expect(click()).toBe(true);
+    expect(store.actionTrail()[0]?.logFrom).toBe(4);
+    store.fresh('another');
+    expect(store.actionTrail()).toEqual([]);
+    expect(click()).toBe(true);
+    expect(store.actionTrail()[0]?.logFrom).toBe(0);
+  });
+
+  it('tracks events emitted by an accepted debug edit and its view context', () => {
+    type DebugGame = Omit<G, 'action'> & { readonly action: AnswerAction | DebugAction };
+    const game = defineGame<DebugGame, ReturnType<typeof def.view> & { cheated: boolean }, Seat>({ ...def,
+      rules: { ...RULES, debug: { credit: (ctx) => {
+        const s = draftOf(ctx);
+        s.score = { ...s.score, a: s.score.a + 1 };
+        ctx.emit({ type: 'credit' });
+      } } },
+      view: (s, seat, ctx) => ({ ...def.view(s, seat), cheated: ctx?.cheated ?? false }),
+    });
+    const store = createGameStore(game, { seat: 'a', trail: true });
+    const action = { kind: 'debug', verb: 'credit' } as const;
+    expect(store.debug(action)).toBeUndefined();
+    expect(store.actionTrail()).toEqual([{
+      action, events: store.get().steps.queue, logFrom: 0,
+      before: { ...store.get().view, cheated: false, score: { a: 0, b: 0 } }, after: store.get().view,
+    }]);
+    expect(store.actionTrail()[0]?.events).toMatchObject([{ type: 'credit', debug: true }]);
+  });
+
+  it('pins the default snapshot, save and view calls to main', () => {
+    const calls: Seat[] = [];
+    const game = { ...def, view: (s: S, seat: Seat) => (calls.push(seat), def.view(s, seat)) };
+    const store = createGameStore(game, { seat: 'a', seed: 'k865' });
+    const outputs = [store.get()];
+    const answer = store.answer(['1'], store.get().state.prompt?.id ?? 0);
+    outputs.push(store.get());
+    store.advance();
+    outputs.push(store.get());
+    expect(hashValue(JSON.stringify({ answer, outputs, save: store.saved(), calls }))).toBe('a825bb9edc787a7d');
+    expect(store.actionTrail()).toEqual([]);
+  });
+});
+
 describe('game-store (K234)', () => {
   it('one click is one undo step: the forced note and the opponent turn join it; paced once', () => {
     const store = createGameStore(def, { seat: 'a', seed: 'x' });

@@ -87,6 +87,16 @@ describe('K738 cheat options through the store', () => {
     expect(st.get().history.actions.filter((a) => a.kind === 'debug' && a.args?.['cheat'] === 'extraActions').length).toBe(3);
     expect(st.get().history.steps.length).toBe(1);
   });
+  it('K865: round debug edits appear in the trail at their action boundary', () => {
+    const g = game({ two: true, allowCheats: true, cheats: { gold: 1, extraActions: 2 } });
+    const st = createGameStore(g, { seat: 0, trail: true });
+    expect(st.get().view.gold).toBe(2);
+    expect(go(st)).toBe(true);
+    expect(st.actionTrail().map((e) => [e.action.kind, e.before.actions, e.after.actions, e.events, e.logFrom])).toEqual([
+      ['answer', 5, 3, [], 0], ['debug', 3, 5, [], 0], ['answer', 5, 3, [], 0], ['debug', 3, 5, [], 0],
+    ]);
+    expect(st.get().steps.queue).toEqual([]);
+  });
   it('K738: undo and redo across a round change take back and bring back the round edits with the step', () => {
     const st = createGameStore(game({ allowCheats: true, cheats: { gold: 1, extraActions: 1 } }), { seat: 0, seed: 's' });
     const start = st.get().state;
