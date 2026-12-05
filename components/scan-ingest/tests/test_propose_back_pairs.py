@@ -58,6 +58,18 @@ def test_near_identical_own_backs_hold_all_plausible_fronts(tmp_path):
     assert proposal["unmatched_fronts"] == proposal["unmatched_backs"] == []
 
 
+def test_held_back_can_also_match_front_artwork(tmp_path):
+    a, ar = face(0), face(1)
+    refs = identify.Refs({"a": a, "other": ar.copy()}, {"a": ar})
+    front = crop(tmp_path, "a", a, refs, "one", (10, 20))
+    back = crop(tmp_path, "r", ar, refs, "two", (20, 30))
+    assert back["identity"]["face"] == "front" and back["identity"]["ambiguous"]
+
+    proposal = identify.propose_back_pairs([front], [back], refs)
+    assert proposal["pairs"] == []
+    assert proposal["ambiguous"] == [{"front": front, "backs": [back]}]
+
+
 def test_unmatched_crops_are_kept_on_both_sides(tmp_path):
     a, b, ar, br = (face(i) for i in range(4))
     refs = identify.Refs({"a": a, "b": b}, {"a": ar, "b": br})

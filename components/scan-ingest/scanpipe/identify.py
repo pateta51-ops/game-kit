@@ -213,12 +213,14 @@ def check_pair(a: np.ndarray, b: np.ndarray, refs, items=(None, None)) -> dict:
 def _back_candidates(back: dict, refs: Refs) -> tuple[list[tuple[str, str]], bool]:
     r, p = back["identity"], refs.p
     face = r.get("face")
-    if face not in ("back", "generic") or r["inliers"] < p["min_inliers"]:
+    if face is None or r["inliers"] < p["min_inliers"]:
         return [], False
     sure = not (r["ambiguous"] or r["held"])
-    if sure and face == "back":
-        return [(r["ref"], "back")], True
-    if sure and face == "generic":
+    if sure:
+        if face == "back":
+            return [(r["ref"], "back")], True
+        if face != "generic":
+            return [], False
         design = r["generic"]
         if design["margin"] is None or design["margin"] >= p["back_hash_margin"]:
             return [(design["design"], "generic")], True
@@ -227,7 +229,7 @@ def _back_candidates(back: dict, refs: Refs) -> tuple[list[tuple[str, str]], boo
     f = features(load(back["file"]), p)
     scores = {k: _inliers(f, refs.feat(k), p)[0] for k in refs.faces
               if k[1] == "generic" or (not sure and k[1] == "back")}
-    best = max(scores.values(), default=0)
+    best = max(r["inliers"], max(scores.values(), default=0))
     candidates = [k for k, n in scores.items() if n >= p["other_face_inliers"] and
                   (n == best or best < p["margin"] * max(n, 1))]
     return candidates, sure and len(candidates) == 1
