@@ -207,6 +207,7 @@ Components with no row above. Each starts from the game and commit in its `compo
 | [`glossary`](../components/glossary/component.json) | Extra content inside glossary entries, harvested from a game as a shared render callback. | [K858](plan/K858.md) |
 | [`llm-playtester`](../components/llm-playtester/component.json) | A numbered-choice playtest loop generalized behind a game-supplied adapter. | [K382](plan/K382.md) |
 | [`plan-checker`](../components/plan-checker/component.json) | Contract compilation from a game generalized to replace stand-ins with kit imports and check a companion assertions file. | [K861](plan/K861.md) |
+| [`plan-checker`](../components/plan-checker/component.json) | A game's floor pin and later batch pull generalized to check reuse-map Pull rows across declared kit tags. | [K867](plan/K867.md) |
 | [`play-stats`](../components/play-stats/component.json) | Finished-game records, summaries and a playing-time clock extracted. | [K62](plan/K62.md) |
 | [`saves`](../components/saves/component.json) | A game’s autosave-and-import screen became an opt-in screen prop. | [K855](plan/K855.md) |
 | [`scan-ingest`](../components/scan-ingest/component.json) | A game’s cross-sheet pairing became a read-only proposal for unique and shared card backs. | [K862](plan/K862.md) |
