@@ -69,10 +69,17 @@ span[data-part='strip'] {
 [data-part='strip']:focus {
   outline: none;
 }
-[data-part='hand'][data-suppress-lift] > [data-part='fan'] > [data-part='card']:has(> [data-part='strip']:focus) {
-  z-index: 50;
-}
 [data-part='hand'][data-suppress-lift] > [data-part='fan'] > [data-part='card'] > [data-part='strip']:focus + [data-part='face'] {
+  anchor-name: --card-hand-focus;
+}
+[data-part='hand'][data-suppress-lift] > [data-part='fan']:has(> [data-part='card'] > [data-part='strip']:focus)::after {
+  content: '';
+  position: absolute;
+  position-anchor: --card-hand-focus;
+  position-visibility: always; /* a dragged face still anchors the outline */
+  inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+  z-index: max(41, 10 + var(--n));
+  pointer-events: none;
   outline: 2px solid Highlight;
   outline-offset: -2px;
 }

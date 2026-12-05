@@ -70,18 +70,26 @@ describe('card-hand (K218)', () => {
     rerender(<CardHand {...props} disableNeighbourSlide={false} suppressLift={false} />);
     expect(container.innerHTML).toBe(html);
   });
-  it('K854 outlines only the focused card face while lift is suppressed', () => {
+  it('K854 outlines a card only while its strip has focus and lift is suppressed', () => {
     const style = document.createElement('style');
     style.textContent = readFileSync(`${import.meta.dirname}/card-hand.css`, 'utf8');
     document.head.appendChild(style);
     try {
-      const { container } = render(<CardHand view={{ cards: ['a', 'b'] }} face={(id) => id} suppressLift />);
-      const focused = container.querySelector('button');
-      const [face, other] = container.querySelectorAll('[data-part="face"]');
-      focused!.focus();
+      const props = { view: { cards: ['a', 'b'] }, face: (id: string) => id };
+      const { container, rerender } = render(<CardHand {...props} suppressLift />);
+      const focused = container.querySelector('button')!;
+      const fan = container.querySelector('[data-part="fan"]')!;
+      const rule = [...style.sheet!.cssRules].find((entry): entry is CSSStyleRule =>
+        entry instanceof CSSStyleRule && entry.selectorText.endsWith('::after'));
+      expect(rule?.style.outline.toLowerCase()).toBe('2px solid highlight');
+      const selector = rule!.selectorText.replace(/::after$/, '');
+      expect(fan.matches(selector)).toBe(false);
+      focused.focus();
       expect(focused).toHaveFocus();
-      expect(getComputedStyle(face!).outline.toLowerCase()).toBe('2px solid highlight');
-      expect(getComputedStyle(other!).outline.toLowerCase()).not.toBe('2px solid highlight');
+      expect(fan.matches(selector)).toBe(true);
+      rerender(<CardHand {...props} />);
+      expect(focused).toHaveFocus();
+      expect(fan.matches(selector)).toBe(false);
     } finally {
       style.remove();
     }

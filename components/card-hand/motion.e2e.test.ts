@@ -46,7 +46,7 @@ async function expectPaintedFocus(page: Page) {
     }
   ` });
   const withoutOutline = await page.screenshot();
-  await hide.evaluate((style) => style.remove());
+  await hide.evaluate((style) => { style.parentNode?.removeChild(style); });
   expect(focused.equals(withoutOutline), 'The focus outline must change the rendered pixels').toBe(false);
 }
 
@@ -92,7 +92,7 @@ for (const engine of [chromium, webkit]) {
       const page = await browser.newPage({ viewport: { width: 320, height: 340 } });
       try {
         await mount(page, width, 'data-suppressed');
-        const strip = page.getByRole('button', { name: 'Card 1' });
+        const strip = page.getByRole('button', { name: 'Card 1', exact: true });
         expect(await strip.evaluate((el) => parseFloat(getComputedStyle(el).width) === 0)).toBe(width === 144);
         await page.keyboard.press('Tab');
         expect(await strip.evaluate((el) => el === document.activeElement)).toBe(true);
@@ -107,7 +107,7 @@ for (const engine of [chromium, webkit]) {
       const page = await browser.newPage();
       try {
         await mount(page, width, 'data-suppressed ' + control);
-        const strip = page.getByRole('button', { name: 'Card 1' });
+        const strip = page.getByRole('button', { name: 'Card 1', exact: true });
         expect(await strip.evaluate((el) => parseFloat(getComputedStyle(el).width))).toBe(stripWidth);
         await page.keyboard.press('Tab');
         expect(await strip.evaluate((el) => el === document.activeElement)).toBe(true);
@@ -120,7 +120,7 @@ for (const engine of [chromium, webkit]) {
       const page = await browser.newPage();
       try {
         await mount(page, 420, 'data-suppressed data-events data-flat');
-        const strip = page.getByRole('button', { name: 'Card 1' });
+        const strip = page.getByRole('button', { name: 'Card 1', exact: true });
         const neighbour = page.getByRole('button', { name: 'Card 2' });
         const box = (await neighbour.boundingBox())!;
         const point = { x: box.x + 7, y: box.y + 30 };
@@ -130,6 +130,9 @@ for (const engine of [chromium, webkit]) {
         expect(await strip.evaluate((el) => el === document.activeElement)).toBe(true);
         await expectPaintedFocus(page);
         expect.soft(await hitsNeighbour()).toBe(true);
+        expect.soft(await neighbour.evaluate((el, { x, y }) => document.elementFromPoint(x, y) === el, {
+          x: point.x, y: box.y + 1,
+        })).toBe(true);
         await page.mouse.click(point.x, point.y);
         expect(await page.locator('#root').getAttribute('data-tap')).toBe('Card 2');
       } finally { await page.close(); }
