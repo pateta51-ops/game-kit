@@ -681,6 +681,28 @@ x
     expect(r.code).toBe(0);
     expect(main(['--plan', r.f, ...r.args])).toBe(0);
   });
+  describe('K871 scenario IDs', () => {
+    const lettered = GOOD.replaceAll('SC-01', 'SC-10').replaceAll('SC-02', 'SC-10b');
+
+    it('counts SC-10 and SC-10b separately when a phase names both', () => {
+      const r = exec(lettered);
+      expect(r.code).toBe(0);
+      expect(r.out).toContain('2 scenarios');
+    });
+    it('names SC-10b when no phase cites it', () => {
+      const r = exec(lettered.replace('\nSC-10, SC-10b\n', '\nSC-10\n'));
+      expect(r.code).toBe(1);
+      expect(r.out).toContain('PROBLEM SC-10b is not assigned to any phase');
+    });
+    it('does not read SC-10beta as a row or a reference to either scenario', () => {
+      const r = exec(lettered.replace('| SC-10b | SET-02, ICON-TRAIN | ok |', '| SC-10b | SET-02, ICON-TRAIN | ok |\n| SC-10beta | SET-02 | example |')
+        .replace('\nSC-10, SC-10b\n', '\nSC-10beta\n'));
+      expect(r.code).toBe(1);
+      expect(r.out).toContain('2 scenarios');
+      expect(r.out).toContain('PROBLEM SC-10 is not assigned to any phase');
+      expect(r.out).toContain('PROBLEM SC-10b is not assigned to any phase');
+    });
+  });
   describe('K867 planned pull tags', () => {
     const plan = (part: string, declarations: string): string => GOOD
       .replace('## 4.11 Reuse map', `## 4.11 Reuse map\n\n${declarations}`)
@@ -765,12 +787,18 @@ x
       expect(r.out).not.toContain('planned pull tag');
       expect(r.code).toBe(1);
     });
-    it('keeps legacy pin selection when the only declaration is a fenced example', () => {
+    it('uses the real kit pin below a fenced example', () => {
+      const r = exec(plan('board-model', '```md\nS01 pulls tag `v0.227.2`.\n```')
+        .replace('**Kit pin:** `kit/`, tag v0.227.1.', 'kit pin v0.227.1'));
+      expect(r.code).toBe(0);
+      expect(r.out).toContain('NOTE kit: Pull rows checked against v0.227.1');
+    });
+    it('rejects a part available only at the tag in a fenced example', () => {
       const r = exec(plan('planned-part', '```md\nS01 pulls tag `v0.227.2`.\n```')
         .replace('`engine-core` (`timing.md`, `layered`)', '`board-model`'));
-      expect(r.out).toContain('NOTE kit: Pull rows checked against v0.227.2');
+      expect(r.out).toContain("PROBLEM kit: reuse map: `planned-part` (row 'Map') is no kit part at v0.227.1");
       expect(r.out).not.toContain('planned pull tag');
-      expect(r.code).toBe(0);
+      expect(r.code).toBe(1);
     });
     it('distinguishes an existing tag with no components tree from a missing tag', () => {
       const r = exec(plan('board-model', 'S01 pulls v0.227.4'));
