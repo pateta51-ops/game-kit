@@ -571,7 +571,7 @@ A zoomed card as a full transcription: the printed text decoded with its icons, 
 
 - **Also called:** Big card view with full text
 - **Looks like:** A card shown large with its printed text decoded, icons, tokens and a legend.
-- **Words:** hand, place enlarged card near anchor, copy printed card text, card hover text panel, zoom, big, card, text, icons, glossary, transcription, card zoom preview
+- **Words:** mouseover, hand, place enlarged card near anchor, copy printed card text, card hover text panel, zoom, big, card, text, icons, glossary, transcription, card zoom preview
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The card data, its icons and glossary terms.
 - **Use it when:** The zoomed card as a full transcription: decoded printed text with icons, engine notes (errata, rulings), tokens, an icon legend and glossary links, rule ids stripped; unstyled sections with slots. Recipe: docs/recipes/card-face-zoom.md.

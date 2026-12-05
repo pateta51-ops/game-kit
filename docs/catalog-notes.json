@@ -907,6 +907,7 @@
     "not": "The card face (card-parts), the zoom's layout or look, or the glossary lookup itself (glossary).",
     "title": "Big card view with full text",
     "tags": [
+      "mouseover",
       "hand",
       "place enlarged card near anchor",
       "copy printed card text",
