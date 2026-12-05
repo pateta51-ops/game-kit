@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode, useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useLookup, type GlossaryEntry } from './index.ts';
-import { GlossaryOnce, GlossaryProvider, GlossaryText, HOLD_MS, LookupHost } from './ui.ts';
+import { GlossaryLink, GlossaryOnce, GlossaryProvider, GlossaryText, HOLD_MS, LookupHost } from './ui.ts';
 
 const E: GlossaryEntry[] = [
   { id: 'stun', term: 'stun', kind: 'term', summary: 'Stops an enemy.', body: 'One.\n\nTwo.', rules: ['R-1', 'R-2'], see: ['enemy'] },
@@ -36,6 +36,7 @@ describe('GlossaryText and LookupHost', () => {
     fireEvent.click(screen.getAllByTestId('glossary-link')[0]!);
     const pop = screen.getByTestId('lookup');
     expect(pop).toHaveAttribute('role', 'dialog');
+    expect(pop).not.toHaveAttribute('data-side');
     expect(pop.getAttribute('aria-labelledby')).toBe(screen.getByTestId('lookup-term').id);
     expect(screen.getByTestId('lookup-term').textContent).toBe('stun');
     expect(screen.getByText('Kind term')).toBeInTheDocument();
@@ -94,6 +95,74 @@ describe('GlossaryText and LookupHost', () => {
     expect(screen.getByTestId('lookup-term').textContent).toBe('enemy');
     fireEvent.click(screen.getByTestId('lookup-scrim'));
     expect(screen.queryByTestId('lookup')).toBeNull();
+  });
+
+  it.each([false, true])('K858 appends a focusable term link in the lookup (phone: %s)', (phone) => {
+    render(app('stun', { phone, slideMs: 0, renderExtra: (entry: GlossaryEntry) => (
+      entry.id === 'stun' ? <GlossaryLink id="energy">Related fuel</GlossaryLink> : null
+    ) }));
+    fireEvent.click(screen.getByTestId('glossary-link'));
+    const lookup = screen.getByTestId('lookup');
+    if (phone) expect(lookup).toHaveClass('kit-glo-sheet');
+    else expect(lookup).toHaveClass('kit-glo-pop');
+    const link = screen.getByRole('link', { name: 'Related fuel' });
+    expect(screen.getByTestId('lookup-body').lastElementChild).toBe(link);
+    expect(link.tabIndex).toBe(0);
+    link.focus();
+    expect(link).toHaveFocus();
+    fireEvent.keyDown(link, { key: 'Enter' });
+    expect(screen.getByTestId('lookup')).toBe(lookup);
+    expect(screen.getByTestId('lookup-term')).toHaveTextContent('energy');
+    expect(screen.queryByRole('link', { name: 'Related fuel' })).toBeNull();
+    fireEvent.click(screen.getByTestId('lookup-back'));
+    expect(screen.getByRole('link', { name: 'Related fuel' })).toBeInTheDocument();
+  });
+
+  it.each([false, true])('K858 null leaves the default lookup body byte-identical (phone: %s)', (phone) => {
+    const renderExtra = vi.fn((_entry: GlossaryEntry) => null);
+    const { rerender } = render(app('energy', { phone }));
+    fireEvent.click(screen.getByTestId('glossary-link'));
+    const expected = '<p class="kit-glo-summary" data-testid="lookup-summary">Fuel.</p>';
+    expect(screen.getByTestId('lookup-body').innerHTML).toBe(expected);
+    rerender(app('energy', { phone, renderExtra }));
+    expect(renderExtra).toHaveBeenLastCalledWith(E[2]);
+    expect(screen.getByTestId('lookup-body').innerHTML).toBe(expected);
+  });
+
+  it.each([
+    {
+      name: 'after placing the popover',
+      anchor: new DOMRect(400, 300, 50, 20),
+      avoid: { left: 455, top: 250, right: 700, bottom: 325 },
+      size: { width: 200, height: 100 },
+      rect: { left: 325, top: 332, right: 525, bottom: 432 },
+    },
+    {
+      name: 'when the blocked right side shares the chosen left coordinate',
+      anchor: new DOMRect(-40, 350, 40, 20),
+      avoid: { left: 100, top: 250, right: 300, bottom: 350 },
+      size: { width: 300, height: 200 },
+      rect: { left: 12, top: 382, right: 312, bottom: 582 },
+    },
+  ])('K857 reports the final side and viewport rect $name', ({ anchor, avoid, size, rect }) => {
+    const onPlaced = vi.fn();
+    vi.stubGlobal('innerWidth', 1000);
+    vi.stubGlobal('innerHeight', 800);
+    const measure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (!this.classList.contains('kit-glo-pop')) return anchor;
+      return new DOMRect(parseFloat(this.style.left) || 0, parseFloat(this.style.top) || 0, size.width, size.height);
+    });
+    try {
+      render(app('stun', { prefer: ['right', 'below'], avoid: () => [avoid], onPlaced }));
+      fireEvent.click(screen.getByTestId('glossary-link'));
+      const pop = screen.getByTestId('lookup');
+      expect(pop).toHaveStyle({ left: `${String(rect.left)}px`, top: `${String(rect.top)}px` });
+      expect(pop).toHaveAttribute('data-side', 'below');
+      expect(onPlaced).toHaveBeenCalledExactlyOnceWith({ side: 'below', rect });
+    } finally {
+      measure.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('hold links inside a control: a click presses the control, right-click or a long press opens the entry', () => {

@@ -470,6 +470,9 @@
     "title": "Fan of cards in hand",
     "tags": [
       "scale fan animation duration",
+      "hand card lift",
+      "stop hand cards lifting during drag",
+      "card hand lift off while prompt open",
       "ignore second click on card",
       "bring hand card forward",
       "locked card darken",
@@ -490,7 +493,7 @@
     "release": 1,
     "gameSupplies": "The cards, their face view and the look.",
     "hooks": [
-      "CardHand: show a card hand with animation speed and play glide controlled by the game"
+      "CardHand: show a card hand with animation speed and play glide controlled by the game. Use disableNeighbourSlide to lift a hand card without moving neighbours"
     ]
   },
   "card-harness": {
@@ -498,6 +501,10 @@
     "not": "Card rules themselves; those stay in the game.",
     "title": "Test card effects on real cards",
     "tags": [
+      "scenario passed with assertions",
+      "clause covered by its own test",
+      "card test dispatches the wrong clause",
+      "own test clause evidence",
       "rank printed clause restrictions",
       "reject stale known finding",
       "trace ability actually resolved",
@@ -627,7 +634,8 @@
       "recordReadings: refuse a review that certifies a changed record",
       "screenMain: the screen text matches the engine",
       "recordPrompt + recordOpened: record each prompt shown in e2e or a simulation",
-      "createProbe + recordRan + readRanLog: record the pieces each card test ran; count a piece only when a full-resolve test ran it"
+      "createProbe + recordRan + readRanLog: record the pieces each card test ran; count a piece only when a full-resolve test ran it",
+      "recordScenarioRuns: record scenario IDs from passing tests"
     ]
   },
   "card-language": {
@@ -1435,6 +1443,11 @@
       "reject stale prompt answers",
       "mount game store with prompt host",
       "undo used flag carried in view",
+      "game store actions for storyboard",
+      "per action views after answer",
+      "action trail redacted views",
+      "store per action events for storyboard",
+      "accepted action views after an answer",
       "store",
       "state",
       "game",
@@ -1491,6 +1504,12 @@
       "skip term link in lookup",
       "glossary popover dark theme",
       "glossary window placement beside panel",
+      "glossary popover below the word",
+      "lookup popup flip above",
+      "glossary popup covers the word",
+      "add links inside glossary entry",
+      "extra content in lookup popup",
+      "glossary entry related cards",
       "glossary",
       "terms",
       "links",
@@ -1934,6 +1953,9 @@
     "tags": [
       "check plan imports",
       "compile TypeScript examples in a plan",
+      "compile plan contract against kit types",
+      "plan type assertions file",
+      "plan stand-in imports compile",
       "batch includes parent subsection lead",
       "opt in non card plan applicability",
       "plan",
@@ -2272,7 +2294,11 @@
       "save game slots",
       "autosave only saves screen",
       "hide named saves",
-      "continue and import only save screen"
+      "continue and import only save screen",
+      "merge imported records with local",
+      "import save file without losing local records",
+      "import all data merge by id",
+      "play stats merge by id"
     ],
     "looks": "A list of saved games to load, rename or delete.",
     "visible": true,
@@ -2321,13 +2347,16 @@
   },
   "scan-ingest": {
     "mechanics": "none: content tooling (art, scans, card data)",
-    "use": "Turning flatbed scans into one cropped upright image per item; a printed board scan with live state drawn into its boxes, die-cut pieces at true size, playmat box detection, tone profile; which built card image a crop shows, and whether a paired back belongs to its front; zone rects traced from a scan into board-layout ZoneLayout JSON.",
+    "use": "Turning flatbed scans into one cropped upright image per item; a printed board scan with live state drawn into its boxes, die-cut pieces at true size, playmat box detection, tone profile; which built card image a crop shows, whether a paired back belongs to its front, or proposing front and back pairs across scans; zone rects traced from a scan into board-layout ZoneLayout JSON.",
     "not": "Scanning crew boards. Offline scan tools prepare assets. ScanBoard and Piece are available in-game.",
     "title": "Turn scans into cropped pictures",
     "tags": [
       "recognize rows from board scan",
       "explain missing scan image",
       "trace coloured vector corners",
+      "pair card backs scanned on another sheet",
+      "match fronts and backs across scans",
+      "rescanned backs assign to fronts",
       "remove cast shadow on straight sides",
       "rescan same name replaces earlier image",
       "cast shadow fit for notched cards",
@@ -2749,7 +2778,7 @@
   },
   "art-pipeline": {
     "mechanics": "none: content tooling (art, scans, card data)",
-    "use": "Game-free scripts for a card game's art, driven by the game's config: an index of one chosen image per card (order, overrides, degraded rule), fetch with sha256, sheet cells and crops, PDF pages as faces, a CI cache keyed on input hashes, publish to public with a manifest art-check reads, with a minimum JPEG quality within a size cap and an enlarged-face check.",
+    "use": "Game-free scripts for a card game's art, driven by the game's config: an index of one chosen image per card (order, overrides, degraded rule), fetch with sha256, sheet cells and crops, PDF pages as faces, a CI cache keyed on input hashes, and publishing with a manifest art-check reads. Set a pixel box to downscale oversized scans before encoding at a minimum JPEG quality within a byte cap. The manifest preserves source dimensions for the enlarged-face check.",
     "not": "Mapping card ids to files, the sources' URLs and parsing a dossier: those stay in the game and go in as config.",
     "title": "Get card art ready for the game",
     "tags": [
@@ -2767,7 +2796,10 @@
       "larger than source",
       "size cap",
       "minimum quality",
-      "resize image long edge cap"
+      "resize image long edge cap",
+      "limit art image size before publish",
+      "resize card art to max pixels",
+      "downscale oversized scans"
     ],
     "visible": false,
     "release": 1,
@@ -2814,6 +2846,7 @@
     "not": "Showing ids on screen (plain-text forbids it).",
     "title": "Tests must cite rule ids",
     "tags": [
+      "check scenario catalogue against test run",
       "scenario rule id suffix in test titles",
       "rule",
       "ids",

@@ -6,7 +6,8 @@ manifest wiring (plug-in ``identify_refs``, off by default). Numbers in PARAMS; 
 from __future__ import annotations
 
 import math
-from collections import OrderedDict
+from collections import Counter, OrderedDict, defaultdict
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Optional
 
@@ -207,6 +208,86 @@ def check_pair(a: np.ndarray, b: np.ndarray, refs, items=(None, None)) -> dict:
         other = {"ref": want[0], "face": want[1], "inliers": n}
     return {**res, "card": X, "matches": ok, "otherFace": other,
             "held": None if ok else f"the other face does not fit {X}'s {want[1]} {want[0]}"}
+
+
+def _back_candidates(back: dict, refs: Refs) -> tuple[list[tuple[str, str]], bool]:
+    r, p = back["identity"], refs.p
+    face = r.get("face")
+    if face is None:
+        return [], False
+    sure = not (r["ambiguous"] or r["held"]) and r["inliers"] >= p["min_inliers"]
+    if sure and face == "front":
+        return [], False
+
+    # The identity only names one runner-up. Measure every plausible reference face to show all alternatives.
+    f = features(load(back["file"]), p)
+    scores = {k: _inliers(f, refs.feat(k), p)[0] for k in refs.faces if k[1] != "front"}
+    best = max(r["inliers"], max(scores.values(), default=0))
+    candidates = [k for k, n in scores.items() if n >= p["other_face_inliers"] and
+                  (n == best or best < p["margin"] * max(n, 1))]
+    picked = (r["ref"], face)
+    if sure and face == "back" and picked in candidates and r["ref"] in refs.variants:
+        # A confident identity among documented variants already used the silhouette to choose one.
+        twins = {(card, "back") for card in refs.variants if refs.fam(card) == refs.fam(r["ref"])}
+        candidates = [k for k in candidates if k == picked or k not in twins]
+    if face == "generic" and any(k[1] == "generic" for k in candidates):
+        design = r["generic"]
+        hash_pick = (design["design"], "generic")
+        if (design["margin"] is None or design["margin"] >= p["back_hash_margin"]) and hash_pick not in candidates:
+            return [*candidates, hash_pick], False
+    return candidates, sure and candidates == [picked]
+
+
+def _nearby(front: dict, back: dict, limit: float | None) -> bool:
+    if front["sheet"] != back["sheet"]:
+        return False
+    if limit is None:
+        limit = min(load(back["file"]).shape[:2]) / 4
+    return math.dist(front["position"], back["position"]) <= limit
+
+
+def propose_back_pairs(fronts: Iterable[dict], backs: Iterable[dict], refs: Refs, *,
+                       max_positional_distance: float | None = None) -> dict[str, list[dict]]:
+    """Propose crop pairs by independent identity across sheets. The original records are returned for review.
+
+    The default positional distance is one quarter of the back crop's shorter side in pixels.
+    Pass ``max_positional_distance`` in the units of the supplied sheet coordinates to override it."""
+    fronts, backs = list(fronts), list(backs)
+    by_face = defaultdict(list)
+    for i, back in enumerate(backs):
+        keys, sure = _back_candidates(back, refs)
+        for key in keys:
+            by_face[key].append((i, sure))
+
+    choices = []
+    for front in fronts:
+        r = front["identity"]
+        card = r.get("ref")
+        key = (card, "back")
+        if key not in refs.faces and card in refs.back_map:
+            key = (refs.back_map[card], "generic")
+        eligible = r.get("face") == "front" and not (r["ambiguous"] or r["held"]) and key in refs.faces
+        choices.append((key, by_face.get(key, []) if eligible else []))
+
+    uses = Counter(i for _, candidates in choices for i, _ in candidates)
+    pairs, ambiguous, unmatched_fronts = [], [], []
+    for front, (key, candidates) in zip(fronts, choices):
+        if not candidates:
+            unmatched_fronts.append(front)
+            continue
+        i, sure = candidates[0]
+        back = backs[i]
+        shared = key[1] == "generic"
+        if len(candidates) == uses[i] == 1 and sure and (not shared or _nearby(front, back, max_positional_distance)):
+            confidence = 0.0 if shared else min(front["identity"]["confidence"], back["identity"]["confidence"])
+            pairs.append({"front": front, "back": back, "basis": "positional" if shared else "identity",
+                          "confidence": confidence})
+        else:
+            options = [backs[j] for j, _ in candidates]
+            options.sort(key=lambda b: (b["sheet"] != front["sheet"], math.dist(front["position"], b["position"])))
+            ambiguous.append({"front": front, "backs": options})
+    return {"pairs": pairs, "ambiguous": ambiguous, "unmatched_fronts": unmatched_fronts,
+            "unmatched_backs": [back for i, back in enumerate(backs) if i not in uses]}
 
 
 def refs_for(plugin) -> Refs:

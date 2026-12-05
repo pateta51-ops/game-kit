@@ -464,6 +464,17 @@ export function extractScenarioIds(markdown: string, cfg: Config = DEFAULT_CONFI
   return out;
 }
 
+export function compareScenarioRuns(
+  catalogueIds: readonly string[], records: readonly { readonly ids: readonly string[] }[],
+): { missing: string[]; unknown: string[] } {
+  const catalogue = new Set(catalogueIds);
+  const recorded = new Set(records.flatMap(({ ids }) => ids));
+  return {
+    missing: [...catalogue].filter((id) => !recorded.has(id)),
+    unknown: [...recorded].filter((id) => !catalogue.has(id)).sort(),
+  };
+}
+
 export interface ScenarioCoverage {
   /** SC id → the number of test titles naming it. */
   readonly counts: Map<string, number>;
