@@ -5,7 +5,8 @@ import { createGame, newHistory, recordAction, type History } from '../engine-co
 import { CONTENT, COUNTER, randomAnswer, RULES, type Counter } from '../engine-core/fake/counter.ts';
 import { makeSaves } from './index.ts';
 import { SavesScreen } from './ui.ts';
-import { createElement } from 'react';
+import { createElement, useId } from 'react';
+import { renderToString } from 'react-dom/server';
 
 let db = 0;
 const mk = () => makeSaves<Counter>({ game: COUNTER, content: CONTENT, database: `ui-saves-${String(db++)}`, filePrefix: 'neutral' });
@@ -22,6 +23,10 @@ function played(seed: string, n: number): History<Counter> {
 }
 
 const summary = (s: { counter: number }) => `Counter ${String(s.counter)}`;
+
+function IdButton({ label }: { label: string }) {
+  return <button type="button" id={useId()}>{label}</button>;
+}
 
 describe('SavesScreen', () => {
   it('K855: defaults to the current list, named-save form and list, and file import', async () => {
@@ -41,6 +46,15 @@ describe('SavesScreen', () => {
     expect(screen.getByTestId('save-import')).toBeVisible();
   });
 
+  it('K855: default server markup keeps the custom button and import IDs', () => {
+    const html = renderToString(
+      <SavesScreen saves={mk()} history={null} summary={summary} onLoad={vi.fn()}
+        renderButton={({ label }) => <IdButton label={label} />}
+        renderImport={(_open, label) => <IdButton label={label} />} />,
+    );
+    expect(html).toMatchInlineSnapshot(`"<div class="kit-sav "><section class="kit-sav-section"><h2>Current game</h2><p class="kit-sav-muted">Saved by itself after every action.</p><ul class="kit-sav-list"><li class="kit-sav-muted" data-testid="no-autosave">No game is saved.</li></ul><h2>Save the game you are playing</h2><form class="kit-sav-form"><input type="text" placeholder="A name for this save" aria-label="A name for this save" data-testid="save-name" value=""/><button type="button" id="_R_2l_">Save</button></form><p class="kit-sav-muted">Start or continue a game to save it here.</p></section><section class="kit-sav-section"><h2>Saved games</h2><ul class="kit-sav-list"><li class="kit-sav-muted">No named saves yet.</li></ul><h2>Import</h2><p class="kit-sav-muted">A save file exported from this game (JSON).</p><button type="button" id="_R_m_">Import</button><input hidden="" type="file" accept="application/json,.json" aria-label="Import" data-testid="save-import"/></section></div>"`);
+  });
+
   it('K855: named=false removes the named-save UI and keeps the current list and import slot', async () => {
     const saves = mk();
     await saves.writeAutosave(played('a', 1), 'Autosave');
@@ -58,6 +72,31 @@ describe('SavesScreen', () => {
     expect(screen.getByRole('button', { name: 'Import' })).toBeVisible();
   });
 
+  it.each([
+    { fails: false, message: 'Saved.' },
+    { fails: true, message: 'This game could not be saved.' },
+  ])('K855: named=false hides "$message" and keeps load and import feedback', async ({ fails, message }) => {
+    const saves = mk();
+    const history = played('a', 1);
+    await saves.writeAutosave(history, 'Autosave');
+    if (fails) vi.spyOn(saves, 'saveNamed').mockRejectedValueOnce(new Error('Save failed'));
+    const props = { saves, history, summary, onLoad: () => 'Could not load.' };
+    const { rerender } = render(<SavesScreen {...props} />);
+    await screen.findByRole('button', { name: 'Continue' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(message);
+
+    rerender(<SavesScreen {...props} named={false} />);
+    expect(screen.queryByRole('status')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Could not load.');
+
+    const text = saves.exportText({ name: 'Checkpoint', save: saves.saveOf(history) });
+    const file = new File([text], 'checkpoint.json', { type: 'application/json' });
+    fireEvent.change(screen.getByTestId('save-import'), { target: { files: [file] } });
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Imported.'));
+  });
+
   it('K855: named=false keeps Continue and the import slot in keyboard order', async () => {
     const saves = mk();
     await saves.writeAutosave(played('a', 1), 'Autosave');
@@ -66,8 +105,9 @@ describe('SavesScreen', () => {
         renderImport={(open, label) => <button type="button" onClick={open}>{label}</button>} />,
     );
     await screen.findByRole('button', { name: 'Continue' });
-    const controls = container.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input');
-    expect([...controls].filter((control) => control.tabIndex >= 0 && !control.hidden && !control.disabled)).toEqual([
+    const controls = [...container.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')];
+    expect(controls.filter((control) => control.tabIndex > 0).map((control) => control.textContent)).toEqual([]);
+    expect(controls.filter((control) => control.tabIndex >= 0 && !control.hidden && !control.disabled)).toEqual([
       screen.getByRole('button', { name: 'Continue' }),
       screen.getByRole('button', { name: 'Export' }),
       screen.getByRole('button', { name: 'Delete' }),

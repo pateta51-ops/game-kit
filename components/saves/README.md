@@ -38,7 +38,7 @@ Saved games in IndexedDB over engine-core's `SaveFile`, and a screen for them. `
 
 ## Screen (`ui.ts`)
 
-`<SavesScreen saves history canSave? named? summary onLoad words? className? download?>`: the autosave slots (the newest has Continue, others Load), a form that saves `history` under a name (empty: `words.unnamed`), the named saves, a JSON file import. Each row shows `summary(state, save)` from the game ("Game 4, 5 Season Points"), or the reason it cannot load with Delete only. `onLoad(save, key)` loads the game; a returned string is shown on the status line. `SAVES_WORDS` holds the default English words; `words` overrides any of them. Test ids: `save-row` (`data-slot` = key), `save-load`, `save-export`, `save-delete`, `save-name`, `save-new`, `save-note`, `save-import`, `no-autosave`.
+`<SavesScreen saves history canSave? named? renderImport? summary onLoad words? className? download?>`: the autosave slots (the newest has Continue, others Load), a form that saves `history` under a name (empty: `words.unnamed`), the named saves, a JSON file import. Each row shows `summary(state, save)` from the game ("Game 4, 5 Season Points"), or the reason it cannot load with Delete only. `onLoad(save, key)` loads the game; a returned string is shown on the status line. `SAVES_WORDS` holds the default English words; `words` overrides any of them. Test ids: `save-row` (`data-slot` = key), `save-load`, `save-export`, `save-delete`, `save-name`, `save-new`, `save-note`, `save-import`, `no-autosave`. Customize the picker in either mode with [`renderImport`](#look).
 
 For the [autosave screen demo](example/index.html), serve the kit checkout with Vite on the assigned worktree port and open `/components/saves/example/`.
 

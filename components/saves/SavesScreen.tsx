@@ -55,7 +55,7 @@ export function SavesScreen<G extends PortTypes>(p: SavesScreenProps<G>) {
   const [auto, setAuto] = useState<[string, StoredSave<G>][]>([]);
   const [named, setNamed] = useState<[string, StoredSave<G>][]>([]);
   const [name, setName] = useState('');
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<{ text: string; named?: true } | null>(null);
   const [armed, setArmed] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ key: string; name: string } | null>(null);
   const [fileEl, setFileEl] = useState<HTMLInputElement | null>(null);
@@ -119,7 +119,7 @@ export function SavesScreen<G extends PortTypes>(p: SavesScreenProps<G>) {
             primary: true,
             onClick: () => {
               const e = p.onLoad(stored.save, key);
-              if (typeof e === 'string') setNote(e);
+              if (typeof e === 'string') setNote({ text: e });
             },
           })}
         {r.ok &&
@@ -167,56 +167,52 @@ export function SavesScreen<G extends PortTypes>(p: SavesScreenProps<G>) {
             auto.map((a, i) => row(a, i === 0))
           )}
         </ul>
+        {p.named !== false && <h2>{w.saveHeading}</h2>}
         {p.named !== false && (
-          <>
-            <h2>{w.saveHeading}</h2>
-            <form
-              className="kit-sav-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (p.history === null || !canSave) return;
-                void saves
-                  .saveNamed(name.trim() || w.unnamed, p.history)
-                  .then(() => {
-                    setName('');
-                    setNote(w.saved);
-                    refresh();
-                  })
-                  .catch(() => {
-                    setNote(w.saveFailed);
-                  });
+          <form
+            className="kit-sav-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (p.history === null || !canSave) return;
+              void saves
+                .saveNamed(name.trim() || w.unnamed, p.history)
+                .then(() => {
+                  setName('');
+                  setNote({ text: w.saved, named: true });
+                  refresh();
+                })
+                .catch(() => {
+                  setNote({ text: w.saveFailed, named: true });
+                });
+            }}
+          >
+            <input
+              type="text"
+              value={name}
+              placeholder={w.namePlaceholder}
+              aria-label={w.namePlaceholder}
+              data-testid="save-name"
+              onChange={(e) => {
+                setName(e.target.value);
               }}
-            >
-              <input
-                type="text"
-                value={name}
-                placeholder={w.namePlaceholder}
-                aria-label={w.namePlaceholder}
-                data-testid="save-name"
-                onChange={(e) => {
-                  setName(e.target.value);
-                }}
-              />
-              {btn('save', w.save, 'save-new', { primary: true, submit: true, disabled: !canSave })}
-            </form>
-            {!canSave && <p className="kit-sav-muted">{w.cannotSave}</p>}
-          </>
+            />
+            {btn('save', w.save, 'save-new', { primary: true, submit: true, disabled: !canSave })}
+          </form>
         )}
-        {note !== null && (
+        {p.named !== false && !canSave && <p className="kit-sav-muted">{w.cannotSave}</p>}
+        {note !== null && (p.named !== false || note.named !== true) && (
           <p role="status" data-testid="save-note">
-            {note}
+            {note.text}
           </p>
         )}
       </section>
       <section className="kit-sav-section">
+        {p.named !== false && <h2>{w.named}</h2>}
         {p.named !== false && (
-          <>
-            <h2>{w.named}</h2>
-            <ul className="kit-sav-list">
-              {named.length === 0 && <li className="kit-sav-muted">{w.noNamed}</li>}
-              {named.map((n) => row(n, false, true))}
-            </ul>
-          </>
+          <ul className="kit-sav-list">
+            {named.length === 0 && <li className="kit-sav-muted">{w.noNamed}</li>}
+            {named.map((n) => row(n, false, true))}
+          </ul>
         )}
         <h2>{w.import}</h2>
         <p className="kit-sav-muted">{w.importLine}</p>
@@ -235,11 +231,11 @@ export function SavesScreen<G extends PortTypes>(p: SavesScreenProps<G>) {
               .text()
               .then((text) => saves.importNamed(text, f.name.replace(/\.json$/i, '').trim() || w.unnamedImport))
               .then((r) => {
-                setNote(r.ok ? w.imported : r.error);
+                setNote({ text: r.ok ? w.imported : r.error });
                 refresh();
               })
               .catch(() => {
-                setNote(w.unreadable);
+                setNote({ text: w.unreadable });
               });
             e.target.value = '';
           }}
