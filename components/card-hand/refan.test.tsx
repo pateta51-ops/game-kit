@@ -28,7 +28,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     return new DOMRect(50, 20, parseFloat(this.parentElement?.style.width ?? '') || 520, 140);
   });
-  const computed = window.getComputedStyle;
+  const computed = window.getComputedStyle.bind(window);
   vi.spyOn(window, 'getComputedStyle').mockImplementation((node) => {
     const style = computed(node);
     if (node instanceof HTMLElement && node.dataset['part'] === 'card') {
@@ -74,7 +74,9 @@ describe('K873 card-hand refan', () => {
     const onTap = vi.fn();
     const { container, rerender } = render(hand(five, { refan: true, onTap }));
     rerender(hand(three, { refan: true, onTap }));
-    const [frames] = motion('c')!;
+    const glide = motion('c');
+    expect(glide).toBeDefined();
+    const [frames] = glide!;
     expect(frames.every((frame) => frame.transform === undefined)).toBe(true);
     const style = document.createElement('style');
     style.textContent = readFileSync(`${import.meta.dirname}/card-hand.css`, 'utf8');

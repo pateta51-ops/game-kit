@@ -465,7 +465,7 @@
   },
   "card-hand": {
     "mechanics": "none: draws what the engine or the game decided",
-    "use": "Showing a hand of cards (or an opponent's face-down hand) as a fan that fits any width, lifts on pointer or focus, marks legal, picked and barred cards from the prompt, reports taps, is a drag source, and animates draw-in and play glide; or, with layout=grid, the phone hand: whole cards in rows with a header slot.",
+    "use": "Showing a hand of cards (or an opponent's face-down hand) as a fan that fits any width, lifts on pointer or focus, marks legal, picked and barred cards from the prompt, reports taps, is a drag source, and animates draw-in and play glide. Pass refan to glide surviving cards to their new fan positions. With layout=grid, the phone hand shows whole cards in rows with a header slot.",
     "not": "The card face, shadows, glow, badges, colours (the game's, on data-part hooks); reordering a hand.",
     "title": "Fan of cards in hand",
     "tags": [
@@ -479,6 +479,9 @@
       "dim unavailable card filter",
       "darken locked cards",
       "unplayable card greyed out",
+      "hand cards slide when one leaves",
+      "hand refan glide",
+      "remaining hand cards move smoothly",
       "hand",
       "fan",
       "cards",

@@ -24,6 +24,7 @@ A hand of cards as a fan that fits any number of cards in a width, lifts the car
 10. Word `label`, `cardLabel` and `hint` in the game; style on `data-part` hooks (hand, fan, card, strip, face, hint, back).
 11. (K854) Use `disableNeighbourSlide` and `suppressLift` for fan motion controls. Never override `--spread`, `--turn`, `--rise`, or `--grow`. Those overrides can leave the lift hint and enlarged pointer target active while the card stays down. Use `suppressLift` for short states such as a drag or an open prompt. When cards fully overlap, as in a flat fan with many cards, the focus ring cannot show which card is focused while lift is suppressed.
 12. (K872) In the fan and grid, `button[data-part='strip']` gets `cursor: pointer` for any mark other than `barred` and `cursor: default` for `barred` or a `disabled` strip. Unmarked cards use the usual cascade. Set `cursor` on the button in game CSS to override the zero-specificity defaults.
+13. (K873) Set `refan` to glide the surviving faces to their new fan positions after a card joins or leaves. Keep taps on the strips, which take their new positions immediately even while a face is still gliding.
 
 **Common mistakes:**
 - Expecting a theme's blanket `button` rule to leave the strips alone: every button carries `data-kit`, so write `:where(button:not([data-kit]))`.
@@ -44,6 +45,7 @@ A hand of cards as a fan that fits any number of cards in a width, lifts the car
 ## Additional API
 
 - `msAt` scales a base animation duration by playback speed and returns zero for instant or reduced motion.
+- `refan?: boolean` defaults to `false`. In the fan, surviving faces glide on card-list changes over `--hand-ms` (280 ms at speed 1, ease-out). The glide starts from the current position if interrupted. A width change during the update, speed 0, `'instant'` or reduced motion makes the new positions immediate. New cards still rise in.
 - `disableNeighbourSlide?: boolean` defaults to `false`. When true, the hand has the CSS hook `data-no-neighbour-slide` and the neighbours stay in place during hover or focus lift.
 - `suppressLift?: boolean` defaults to `false`. Pass a game flag such as a held drag or an open prompt. While true, the hand has the CSS hook `data-suppress-lift` and the fan suspends hover and focus lift, neighbour slide, the lift hint and the expanded hover target. With CSS anchor positioning, the fan draws a pointer-transparent outline above the stack when focus is anywhere inside a card, including at zero strip width and while the dragged face is hidden. Without anchor positioning, the focused strip gets an outline when it has width. Picked cards still stand up. Both CSS hooks are presence attributes on `[data-part="hand"]` and control the fan only.
 
@@ -55,7 +57,7 @@ import { useBoardPick } from '../kit/prompt-host/ui'
 export function Hand({ prompt, answer, cards, dragHeld }: { prompt: Parameters<typeof useBoardPick>[0]; answer: Parameters<typeof useBoardPick>[1]; cards: (string | null)[]; dragHeld: boolean }) {
   const pick = useBoardPick(prompt, answer, { confirm: false })
   return <CardHand view={{ cards }} pick={pick} speed={1} label="Hand" face={(id) => <b>{id}</b>} hint={() => 'Play'}
-    disableNeighbourSlide suppressLift={dragHeld} />
+    refan disableNeighbourSlide suppressLift={dragHeld} />
 }
 ```
 

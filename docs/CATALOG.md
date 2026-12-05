@@ -379,10 +379,10 @@ A hand of cards as a fan that fits any number of cards in a width, lifts the car
 
 - **Also called:** Fan of cards in hand
 - **Looks like:** A row of cards fanned to fit the width; the one under the pointer lifts.
-- **Words:** scale fan animation duration, hand card lift, stop hand cards lifting during drag, card hand lift off while prompt open, ignore second click on card, bring hand card forward, locked card darken, dim unavailable card filter, darken locked cards, unplayable card greyed out, hand, fan, cards, lift, hover, drag, opponent, face-down
+- **Words:** scale fan animation duration, hand card lift, stop hand cards lifting during drag, card hand lift off while prompt open, ignore second click on card, bring hand card forward, locked card darken, dim unavailable card filter, darken locked cards, unplayable card greyed out, hand cards slide when one leaves, hand refan glide, remaining hand cards move smoothly, hand, fan, cards, lift, hover, drag, opponent, face-down
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The cards, their face view and the look.
-- **Use it when:** Showing a hand of cards (or an opponent's face-down hand) as a fan that fits any width, lifts on pointer or focus, marks legal, picked and barred cards from the prompt, reports taps, is a drag source, and animates draw-in and play glide; or, with layout=grid, the phone hand: whole cards in rows with a header slot.
+- **Use it when:** Showing a hand of cards (or an opponent's face-down hand) as a fan that fits any width, lifts on pointer or focus, marks legal, picked and barred cards from the prompt, reports taps, is a drag source, and animates draw-in and play glide. Pass refan to glide surviving cards to their new fan positions. With layout=grid, the phone hand shows whole cards in rows with a header slot.
 - **Not for:** The card face, shadows, glow, badges, colours (the game's, on data-part hooks); reordering a hand.
 - **Key exports:** `TILT`, `fanOf`, `stepOf`, `SPREAD`, `spreadOf`, `shiftOf`, `HAND_MS`, `RISE_MS`, `PLAY_MS`, `msAt`, `noteLaunch`, `takeLaunch`, `playKeyframes`, `riseKeyframes`, and 2 more
 - **Hook:** CardHand: show a card hand with animation speed and play glide controlled by the game. Use disableNeighbourSlide to lift a hand card without moving neighbours
