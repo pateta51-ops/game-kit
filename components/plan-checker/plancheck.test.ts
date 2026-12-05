@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { candidates, main } from './plancheck.ts';
@@ -142,6 +142,101 @@ describe('plancheck.py flags (K68)', () => {
     expect(run(ok, ...end, '--tsc', '--tsc-at', join(game, 'nope'))).toBe(1);
     expect(readdirSync(at)).toEqual(['tsconfig.json']);
   }, 300_000);
+  describe('K861 contract inputs', () => {
+    const engineFolder = 'src/engine';
+    const gameRootSpecifier = posix.relative(`/${engineFolder}`, '/');
+    const coreImport = `import type { Core } from '${gameRootSpecifier}/kit/core/index.ts';\n`;
+    function compile(assertions: string, extra = ['--tsc-prelude', 'prelude.ts', '--tsc-assert', 'assertions.ts'],
+      prelude = coreImport) {
+      const game = tmp('plancheck-contract-');
+      const docs = join(game, 'docs');
+      const at = join(game, engineFolder);
+      const core = join(game, 'kit', 'core');
+      for (const folder of [docs, at, core]) mkdirSync(folder, { recursive: true });
+      writeFileSync(join(core, 'index.ts'), "export type Core = { status: 'ready' };\n");
+      const path = join(docs, 'PLAN.md');
+      writeFileSync(path, `${full}\n## 12. Type definitions\n\n\`\`\`ts\n// stand-in:start\ntype Core = { status: 'draft' };\n// stand-in:end\nexport type GameState = Core;\n\`\`\`\n`);
+      writeFileSync(join(game, 'prelude.ts'), prelude);
+      writeFileSync(join(game, 'assertions.ts'), assertions);
+      const wrapper = fileURLToPath(new URL('./plancheck.ts', import.meta.url));
+      const result = spawnSync(process.execPath, [wrapper, '--plan', path, '--depth-optional', '--cards-optional', '--kit-optional',
+        ...end, '--tsc', '--tsc-at', engineFolder, ...extra], { cwd: game, encoding: 'utf8', env: {
+        ...process.env, PATH: `${join(process.cwd(), 'node_modules', '.bin')}${delimiter}${process.env['PATH'] ?? ''}`,
+      } });
+      expect(readdirSync(at)).toEqual([]);
+      const output = `${result.stdout}${result.stderr}`.replace(path, 'PLAN.md').replaceAll(game, '<game>').replaceAll('\\', '/');
+      return { status: result.status, output };
+    }
+
+    const imports = `import type { GameState } from 'plancheck-contract';\n${coreImport}declare const state: GameState;\n`;
+
+    it('replaces the stand-in and reports the lines compiled in a companion file', () => {
+      const result = compile(`${imports}export const checked: Core = state;\n// @ts-expect-error a draft state is rejected\nexport const draft: GameState = { status: 'draft' };\n`);
+      expect(result.output).toContain('NOTE --tsc-assert: assertions.ts lines 1–6 compiled');
+      expect(result.status).toBe(0);
+    });
+
+    it('reports a failed assertion at its original line', () => {
+      const result = compile(`${imports}export const checked: { status: 'draft' } = state;\n`);
+      expect(result.output).toContain('assertions.ts line 4:');
+      expect(result.output).toContain('error TS2322');
+      expect(result.status).toBe(1);
+    });
+
+    it('fails when a negative assertion no longer rejects its input', () => {
+      const result = compile(`${imports}// @ts-expect-error this now passes\nexport const checked: Core = state;\n`);
+      expect(result.output).toContain('assertions.ts line 4:1 error TS2578');
+      expect(result.status).toBe(1);
+    });
+
+    it.each([
+      `${gameRootSpecifier}/kit/missing-part/index.ts`,
+      `${gameRootSpecifier}/kit/./missing-part/index.ts`,
+      `${gameRootSpecifier}/src/../kit/missing-part/index.ts`,
+    ])('reports a suppressed missing kit import in assertions: %s', (specifier) => {
+      const result = compile(`// @ts-expect-error missing type\nimport type { Missing } from '${specifier}';\n`);
+      expect(result.status).toBe(1);
+      expect(result.output).toContain('--tsc-assert: assertions.ts: kit part missing-part is not installed');
+    });
+
+    it('reports a suppressed missing kit import in the prelude without assertions', () => {
+      const result = compile('', ['--tsc-prelude', 'prelude.ts'],
+        `// @ts-expect-error missing type\nimport type { Core } from '${gameRootSpecifier}/kit/./missing-part/index.ts';\n`);
+      expect(result.status).toBe(1);
+      expect(result.output).toContain('--tsc-prelude: contract with prelude.ts: kit part missing-part is not installed');
+    });
+
+    it('keeps the existing --tsc exit code and output without the new flags', () => {
+      const result = compile('invalid TypeScript', []);
+      expect(result.status).toBe(0);
+      expect(result.output).toMatchInlineSnapshot(`
+        "PLAN.md: 44 lines, 4 defined IDs, 2 scenarios
+        NOTE cards: no catalogue (<game>/docs/cards/catalogue.json): stage 5b
+        NOTE cards: no heading contains 'Modifier order'
+        NOTE cards: no heading contains 'Screen-text scan'
+        NOTE cards: no phase names cards:whole-game
+        NOTE cards: the Definition of Done lacks cards:check
+        NOTE cards: the Definition of Done lacks cards:screen
+        NOTE cards: the Definition of Done lacks cards:whole-game
+        NOTE cards: the card-test section does not name cardCase and 'interaction'
+        NOTE cards: the plan does not name ar-map.md
+        NOTE cards: the session table has no Clauses column
+        NOTE cards: the session table has no Patterns column
+        NOTE depth: no heading contains 'Card-language test programme' (use --cards)
+        NOTE depth: no heading contains 'Definition of Done' (use --done)
+        NOTE depth: no heading contains 'Shared preamble'
+        NOTE depth: no phase builds the LLM playtest (the kit's llm-playtester)
+        NOTE depth: the test layers ('Layers', use --layers) do not name the LLM playtest
+        NOTE kit: Pull rows NOT checked (no kit pin in the reuse map)
+        NOTE kit: no heading contains 'Reuse map' (use --reuse)
+        NOTE kit: no kit-fit review (<game>/docs/plan-review/kit-fit.md is missing or empty): stage 9
+        NOTE kit: the reuse map has no build-own table (a header cell names 'What the game builds'): stage 5
+        NOTE kit: the reuse map has no game sheet table (a header cell names 'Game sheet'): stage 5
+        OK
+        "
+      `);
+    });
+  });
   it('--skip-without-python: no Python 3 is a notice and exit 0, but exit 2 in CI or without the flag', () => {
     vi.stubEnv('PATH', join(tmpdir(), 'no-such-dir'));
     vi.stubEnv('Path', join(tmpdir(), 'no-such-dir'));

@@ -14,6 +14,7 @@ import {
   type SourceFile,
   extractScenarioIds,
   scenarioCoverage,
+  compareScenarioRuns,
   phaseFamilies,
   makeIo,
 } from './check-traceability.ts';
@@ -209,6 +210,24 @@ describe('run (the command line)', () => {
 });
 
 describe('the scenario check (§10.3)', () => {
+  it('compares recorded scenario ids with the catalogue as sets', () => {
+    expect(compareScenarioRuns(['SC-003', 'SC-002', 'SC-001', 'SC-003'], [
+      { ids: ['SC-001', 'SC-009'] }, { ids: ['SC-001', 'SC-008', 'SC-009'] },
+    ])).toEqual({ missing: ['SC-003', 'SC-002'], unknown: ['SC-008', 'SC-009'] });
+    expect(compareScenarioRuns(['SC-001'], [])).toEqual({ missing: ['SC-001'], unknown: [] });
+  });
+
+  it('keeps the default gate output byte-identical for a title with no assertions', () => {
+    const r = io({}, [{ path: 'tests/a.test.ts', text: "it('SC-001', () => {});" }]);
+    r.fake.readText = (path) => path.endsWith('.json') ? '{"pending":{}}' : `${PLAN}| SC-001 | setup |\n`;
+    expect(run(['--quiet'], r.fake, CFG)).toBe(0);
+    expect(`${r.out.join('\n')}\n`).toBe(
+      'traceability (warning mode): 6 rule ids in the rules section (deferred ones excluded), 0 titled and cited, 0 pending (traceability-pending.json), 6 not in a test title, 6 not in a code comment\n' +
+      'scenarios: 1 of the catalogue in test titles, 0 not yet (a later batch), 0 in more than one title\n',
+    );
+    expect(r.err.join('\n')).toBe('');
+  });
+
   it('counts each catalogue id in test titles, and reports repeats, unknown ids and ids not yet built', () => {
     const plan = '| SC-001 | R-010 | a | b | c |\n| SC-002 | R-013 | a | b | c |\n| SC-003 | R-120 | a | b | c |\n';
     const tests = [
