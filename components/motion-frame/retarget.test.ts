@@ -57,12 +57,14 @@ it('leaves the deep-frozen input unchanged and validates the output', () => {
   const before = JSON.stringify(spec);
   const out = retargetSpec(spec, 'start', 'end');
   expect(JSON.stringify(spec)).toBe(before);
+  expect(out.steps[0]?.to).toBe('end');
   expect(validateSpec(out, stage, ['move', 'scale'])).toEqual([]);
 });
 
 it('applies an explicit label to actors only', () => {
-  const out = retargetSpec(spec, 'start', 'end', { label: 'destination' });
-  expect(out.actors?.[0]?.label).toBe('destination');
+  const actors = [...(spec.actors ?? []), { id: 'other', at: 'end', label: 'other' }];
+  const out = retargetSpec({ ...spec, actors }, 'start', 'end', { label: 'destination' });
+  expect(out.actors?.map((actor) => actor.label)).toEqual(['destination', 'destination']);
   expect(out.steps[0]?.['label']).toBe('start');
 });
 
