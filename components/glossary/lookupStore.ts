@@ -2,6 +2,7 @@
 // opened (the last one shown) and where the link was on the screen. Opening, following, going back and closing touch only
 // this store, so a lookup never changes the game.
 import { create } from 'zustand';
+import { anchorAt, coveredBy, type Rect, type Side } from '../anchored-prompt/anchor.ts';
 
 /** A box on the screen in CSS pixels: where the link was pressed. */
 export interface LookupAnchor {
@@ -9,6 +10,12 @@ export interface LookupAnchor {
   top: number;
   right: number;
   bottom: number;
+}
+
+export type LookupSide = Side;
+export interface LookupPlacement {
+  side: LookupSide | 'fallback';
+  rect: LookupAnchor;
 }
 
 interface LookupState {
@@ -50,22 +57,51 @@ export function openEntry(id: string, el: Element): void {
   else store.open(id, anchorOf(el));
 }
 
-/** Where a popover of `size` goes beside `a`: right of it, else left, else centred; always on screen. */
-export function besideAnchor(
+const horizontalSides = ['right', 'left'] as const;
+const toRect = (r: LookupAnchor): Rect => ({ x: r.left, y: r.top, w: r.right - r.left, h: r.bottom - r.top });
+
+/** Where a popover goes, and the side used to place it. */
+export function lookupPosition(
   a: LookupAnchor,
   size: { width: number; height: number },
   screen: { width: number; height: number },
   gap = 12,
-  o: { prefer?: readonly ('right' | 'left')[]; avoid?: readonly LookupAnchor[] } = {},
-): { left: number; top: number } {
+  { prefer = horizontalSides, avoid = [] }: { prefer?: readonly LookupSide[]; avoid?: readonly LookupAnchor[] } = {},
+): { left: number; top: number; side: LookupPlacement['side'] } {
+  const horizontal = prefer.filter((side) => side === 'right' || side === 'left');
+  const vertical = horizontal.length !== prefer.length;
+  if (vertical) {
+    const target = toRect(a);
+    const panel = { w: size.width, h: size.height };
+    const area = { x: gap, y: gap, w: screen.width - 2 * gap, h: screen.height - 2 * gap };
+    const keepClear = avoid.map(toRect);
+    const at = anchorAt(target, panel, area, gap, { sides: prefer, keepClear });
+    const { x, y } = at;
+    // anchorAt can fall back to a corner or leave the area. Accept only a clear placement at a side.
+    const matches = {
+      above: y === target.y - gap - panel.h,
+      below: y === target.y + target.h + gap,
+      right: x === target.x + target.w + gap,
+      left: x === target.x - gap - panel.w,
+    };
+    const side = [...prefer, ...(['above', 'below', 'right', 'left'] as const)].find((s) => matches[s]);
+    if (side !== undefined && x >= area.x && y >= area.y && x + panel.w <= area.x + area.w && y + panel.h <= area.y + area.h
+      && coveredBy(at, panel, [target, ...keepClear]).length === 0) return { left: x, top: y, side };
+  }
   const clamp = (v: number, max: number): number => Math.max(gap, Math.min(v, max - gap));
   const top = clamp(a.top, screen.height - size.height);
   const spot = {
     right: a.right + gap + size.width <= screen.width - gap ? a.right + gap : undefined,
     left: a.left - gap - size.width >= gap ? a.left - gap - size.width : undefined,
   };
-  const hits = (l: number): boolean => (o.avoid ?? []).some((r) => l < r.right && l + size.width > r.left && top < r.bottom && top + size.height > r.top);
-  const sides = (o.prefer ?? ['right', 'left']).map((s) => spot[s]).filter((l): l is number => l !== undefined);
-  const left = sides.find((l) => !hits(l)) ?? sides[0] ?? (screen.width - size.width) / 2;
-  return { left: clamp(left, screen.width - size.width), top };
+  const hits = (l: number): boolean => avoid.some((r) => l < r.right && l + size.width > r.left && top < r.bottom && top + size.height > r.top);
+  const sides = (vertical && horizontal.length === 0 ? horizontalSides : horizontal).filter((s) => spot[s] !== undefined);
+  const side = sides.find((s) => !hits(spot[s]!)) ?? sides[0];
+  const left = side === undefined ? (screen.width - size.width) / 2 : spot[side]!;
+  return { left: clamp(left, screen.width - size.width), top, side: side ?? 'fallback' };
+}
+
+export function besideAnchor(...args: Parameters<typeof lookupPosition>): { left: number; top: number } {
+  const { left, top } = lookupPosition(...args);
+  return { left, top };
 }

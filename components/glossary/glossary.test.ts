@@ -106,6 +106,35 @@ describe('matcher', () => {
     const all = [box, { left: 0, right: 440, top: 0, bottom: 500 }];
     expect(besideAnchor(wide, size, screen, 12, { avoid: all })).toEqual({ left: 462, top: 100 });
   });
+
+  const viewport = { width: 1000, height: 800 };
+  const popover = { width: 300, height: 200 };
+  const word = { left: 400, right: 450, top: 350, bottom: 370 };
+  const key = { left: 455, right: 800, top: 300, bottom: 375 };
+
+  it('K857 tries below when the right side is blocked', () => {
+    expect(besideAnchor(word, popover, viewport, 12, { prefer: ['right', 'below', 'above'], avoid: [key] })).toEqual({ left: 275, top: 382 });
+  });
+
+  it('K857 tries above when below is off-screen', () => {
+    const nearBottom = { ...word, top: 700, bottom: 720 };
+    expect(besideAnchor(nearBottom, popover, viewport, 12, { prefer: ['below', 'above'] })).toEqual({ left: 275, top: 488 });
+  });
+
+  it('K857 keeps the horizontal fallback when no side is clear', () => {
+    const full = { left: 0, right: viewport.width, top: 0, bottom: viewport.height };
+    expect(besideAnchor(word, popover, viewport, 12, { prefer: ['right', 'below', 'above', 'left'], avoid: [full] })).toEqual({ left: 462, top: 350 });
+  });
+
+  it('K857 keeps the default right, left and centered positions', () => {
+    const narrow = { width: 700, height: 800 };
+    const positions = [
+      besideAnchor(word, popover, viewport),
+      besideAnchor(word, popover, viewport, 12, { avoid: [key] }),
+      besideAnchor({ ...word, left: 325, right: 375 }, { ...popover, width: 400 }, narrow),
+    ];
+    expect(JSON.stringify(positions)).toBe('[{"left":462,"top":350},{"left":88,"top":350},{"left":150,"top":350}]');
+  });
 });
 
 describe('check', () => {

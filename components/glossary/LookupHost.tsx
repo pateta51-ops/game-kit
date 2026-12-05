@@ -8,7 +8,9 @@ import { Sheet } from '../phone-mode/ui.ts';
 import { paragraphs, type GlossaryEntry } from './match.ts';
 import { GlossaryLink, GlossaryOnce, GlossaryText, type CardName, type OnTerm } from './GlossaryText.tsx';
 import { useGlossary, type OnCard } from './context.ts';
-import { besideAnchor, useLookup, type LookupAnchor } from './lookupStore.ts';
+import { anchorOf, lookupPosition, useLookup, type LookupAnchor, type LookupPlacement, type LookupSide } from './lookupStore.ts';
+
+export type { LookupPlacement, LookupSide } from './lookupStore.ts';
 
 export interface LookupWords {
   back: string;
@@ -118,6 +120,7 @@ export function LookupHost({
   frame: Frame,
   prefer,
   avoid,
+  onPlaced,
   closeOn,
   once,
 }: {
@@ -129,9 +132,11 @@ export function LookupHost({
   /** The game's own wrapper for the popover's content (the head, body and buttons). */
   frame?: ComponentType<{ icon: ReactNode; name: string; children: ReactNode; kind?: string; entry: GlossaryEntry }>;
   /** Sides to try first, in order (default right, then left). */
-  prefer?: readonly ('right' | 'left')[];
+  prefer?: readonly LookupSide[];
   /** Rects (read when the popover opens) the popover keeps off when another side is free. */
   avoid?: () => readonly LookupAnchor[];
+  /** The side and measured viewport rect after each desktop placement. */
+  onPlaced?: (placement: LookupPlacement) => void;
   /** Sheet or popover; by default phone-mode's layout decides. */
   phone?: boolean;
   words?: LookupWords;
@@ -189,10 +194,13 @@ export function LookupHost({
     const size = el.getBoundingClientRect();
     const screen = { width: window.innerWidth, height: window.innerHeight };
     const a = anchor ?? { left: screen.width / 2, right: screen.width / 2, top: screen.height / 3, bottom: screen.height / 3 };
-    const place = besideAnchor(a, { width: size.width, height: size.height }, screen, undefined, { ...(prefer === undefined ? {} : { prefer }), ...(avoid === undefined ? {} : { avoid: avoid() }) });
+    const place = lookupPosition(a, { width: size.width, height: size.height }, screen, undefined, { ...(prefer === undefined ? {} : { prefer }), ...(avoid === undefined ? {} : { avoid: avoid() }) });
     el.style.left = `${String(place.left)}px`;
     el.style.top = `${String(place.top)}px`;
     el.style.visibility = 'visible';
+    if (onPlaced !== undefined || prefer?.some((side) => side === 'below' || side === 'above')) el.dataset['side'] = place.side;
+    else el.removeAttribute('data-side');
+    onPlaced?.({ side: place.side, rect: anchorOf(el) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anchor, id, sheet]);
 

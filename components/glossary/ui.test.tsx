@@ -96,6 +96,22 @@ describe('GlossaryText and LookupHost', () => {
     expect(screen.queryByTestId('lookup')).toBeNull();
   });
 
+  it('K857 reports the final side and viewport rect after placing the popover', () => {
+    const onPlaced = vi.fn();
+    const measure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (!this.classList.contains('kit-glo-pop')) return new DOMRect(400, 300, 50, 20);
+      return new DOMRect(parseFloat(this.style.left) || 0, parseFloat(this.style.top) || 0, 200, 100);
+    });
+    try {
+      render(app('stun', { prefer: ['right', 'below'], avoid: () => [{ left: 455, top: 250, right: 700, bottom: 325 }], onPlaced }));
+      fireEvent.click(screen.getByTestId('glossary-link'));
+      expect(screen.getByTestId('lookup')).toHaveAttribute('data-side', 'below');
+      expect(onPlaced).toHaveBeenCalledExactlyOnceWith({ side: 'below', rect: { left: 325, top: 332, right: 525, bottom: 432 } });
+    } finally {
+      measure.mockRestore();
+    }
+  });
+
   it('hold links inside a control: a click presses the control, right-click or a long press opens the entry', () => {
     vi.useFakeTimers();
     const pressed = vi.fn();

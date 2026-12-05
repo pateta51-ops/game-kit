@@ -1,13 +1,13 @@
 # glossary
 
-Links glossary terms and icon codes to a lookup, shows a searchable glossary page, and checks glossary coverage. The game passes its entries as data and keeps its words, routes and look. Needs `phone-mode` (and so `state-machines`) and the packages `react` and `zustand`. `index.ts` draws nothing and loads in node; `ui.ts` holds the React parts.
+Links glossary terms and icon codes to a lookup, shows a searchable glossary page, and checks glossary coverage. The game passes its entries as data and keeps its words, routes and look. Needs `anchored-prompt`, `phone-mode`, `state-machines` and the packages `react` and `zustand`. `index.ts` draws nothing and loads in node. `ui.ts` holds the React parts.
 
 ## Rules for agents
 
 **What it does:** Links every glossary term and icon code in a game's texts to a lookup, and checks that the glossary covers what the game shows.
 
 **You must:**
-1. Install `react` and `zustand`; the component needs `phone-mode`. `glossary.css` is loaded by `GlossaryText`.
+1. Install `react` and `zustand`. The component uses `phone-mode` for the sheet and `anchored-prompt` for opt-in placement. `GlossaryText` loads `glossary.css`.
 2. Pass your entries as data to `<GlossaryProvider entries icon? renderIcon?>` and mount `<LookupHost>` once inside it.
 3. Draw text with `<GlossaryText text>`; a link inside a button is `hold` (right-click or long press), elsewhere `click`.
 4. Pass `closeOn` (your route) to `LookupHost` so the lookup closes on navigation; `hideRules` keeps rule ids out of the DOM.
@@ -23,6 +23,7 @@ Links glossary terms and icon codes to a lookup, shows a searchable glossary pag
 **Optional (off by default):** to link only a term's first occurrence, pass `once` to one `GlossaryText`, or draw a block's lines with `GlossaryOnce lines`; for lines you match yourself, pass each line's `matchText` segments through `firstTermOccurrences(segments, seen)` and carry `seen` to the next line. The lookup's own text: `LookupHost once` (or `EntryBody once`) links each entry only at its first occurrence across the summary and body, and never links the entry's own term (icon links stay). `card-zoom` and `rules-screen` link every occurrence.
 10. (K820) Use `GlossaryText once` for a single line or `GlossaryOnce` for an ordered block when only the first occurrence of each term should link.
 11. (K822, K824) Use `LookupHost once` to share the first-occurrence tracking across the entry summary and body. `EntryBody once` skips the current entry ID. Supply `skip` to `GlossaryOnce` to keep specified entry IDs as plain text.
+12. (K857) Give `LookupHost prefer` vertical sides and return the current control rectangles from `avoid` when a lookup needs room above or below the word. Use `onPlaced` to draw a connector from the final rectangle. Measuring and moving `.kit-glo-pop` yourself can leave the reported side and rectangle out of sync with the popover.
 
 **Common mistakes:**
 - Showing rule ids on screen: use `hideRules`.
@@ -51,7 +52,9 @@ Printed words (`printed.ts`, node only, not in `index.ts`): `node kit/glossary/p
 - `cards?: readonly CardName[]` takes `{ name, id }` pairs. Every occurrence matches exactly as written. Whole words only, never inside icon markup; cards sharing a name are linked in the order given. At the same position the longest card name wins, and a card name inside a glossary term takes precedence. Click, Enter or Space calls `onCard(id, anchor, el)` with the id as given (opaque, e.g. a hidden face's ref), the link's viewport rectangle and the link element. A line's callback overrides the provider's. With neither callback the card name is plain text. A card link always opens on a press (no `hold` mode), so keep `cards` for text that is not inside a control.
 - With `once`, the first word form per entry links and subsequent forms render as plain text. Icon links stay active.
 - `<GlossaryOnce lines renderLine? skip? onTerm? mode? cards? onCard?>` (`skip`: entry ids never linked) links first occurrences across the ordered array of texts. Card names use the same matching and callbacks as `GlossaryText`. Each line renders in a `div` by default. Use `renderLine(content, index)` to wrap each line in document order. Computing the matches from the full array keeps links stable when a line renders independently.
-- `<LookupHost once? closeOn? phone? words? kindTitle? ruleHref? glossaryHref? slideMs? hideRules? frame? prefer? avoid?>`: mounted once inside the provider. A popover beside the link (`besideAnchor`), or phone-mode's `Sheet` when `phone` (default: phone-mode's layout). `prefer` orders the placement sides, and `avoid` returns rectangles to keep clear of, such as a panel. Links inside follow, Back returns, Escape, Close or a press outside close. `hideRules` leaves rule ids out of the DOM (also on `EntryBody`). `frame` is a component `({icon, name, children})` that replaces the popover's head and wraps its body and buttons (desktop popover only; `icon` is the entry's `icon` through `renderIcon`). `closeOn`: the lookup also closes when this value changes (the game passes its route or path) and on `popstate` / `hashchange` (no router dependency). Store: `useLookup` (also exported from `ui.ts`), `openEntry`.
+- `<LookupHost once? closeOn? phone? words? kindTitle? ruleHref? glossaryHref? slideMs? hideRules? frame? prefer? avoid? onPlaced?>`: mounted once inside the provider. A popover beside the link (`besideAnchor`), or phone-mode's `Sheet` when `phone` (default: phone-mode's layout). Links inside follow, Back returns, Escape, Close or a press outside close. `hideRules` leaves rule ids out of the DOM (also on `EntryBody`). `frame` is a component `({icon, name, children})` that replaces the popover's head and wraps its body and buttons (desktop popover only; `icon` is the entry's `icon` through `renderIcon`). `closeOn`: the lookup also closes when this value changes (the game passes its route or path) and on `popstate` / `hashchange` (no router dependency). Store: `useLookup` (also exported from `ui.ts`), `openEntry`.
+- `prefer?: readonly LookupSide[]` defaults to `['right', 'left']`. `LookupSide` is `'right' | 'left' | 'below' | 'above'`. Include `below` or `above` to use [`anchorAt`](../anchored-prompt/README.md). It tries the preferred sides first, then above, below, right and left, inside the viewport margin and clear of the link and every rectangle from `avoid?: () => readonly LookupAnchor[]` (default empty). It reads `avoid` at placement. If none fit, the usual horizontal placement uses the horizontal entries of `prefer` (right then left if only vertical sides were given). It takes a clear horizontal side if any fit, then an obstructed horizontal side if one fits, then centers horizontally.
+- `onPlaced?: (placement: LookupPlacement) => void` is unset by default. After placing the desktop popover it receives `{ side, rect }`. `rect: LookupAnchor` is the popover's measured `{ left, top, right, bottom }` in viewport CSS pixels. `side: LookupSide | 'fallback'` gives the chosen side or `'fallback'` for the horizontally centered placement. The same value appears on `data-side` when `prefer` includes a vertical side or `onPlaced` is set.
 - `<GlossaryScreen kinds initial? className? speed? once? cards? onCard? words?>` reads the provider's index and icon renderer. Pass ordered `kinds` as `{ id, title }[]`. Unlisted named kinds follow in entry order under their ids. Entries without a kind appear last under Other. Search matches every query word as a case-insensitive substring across the term, aliases (including `searchAliases`), summary and body. One entry opens in place through `EntryBody` with rule ids hidden. Following a term clears the search. Back or Escape anywhere in the screen restores the previous entry, search and toggle focus. With no history, Escape inside the open row closes it, and Escape in the search field uses the browser's default behavior (which may clear the search). A valid `initial` opens and focuses the entry on mount or when the id changes. The screen scrolls the focused toggle to the top of the view where possible so as much of the definition as fits is visible. A game can supply it from an AppFrame route's `parts[0]` and use the same URL in `LookupHost glossaryHref`. `speed={0}` (default) scrolls without motion; positive values opt into smooth scrolling when reduced motion is off. `words` overrides `search`, `hint`, `other`, `none`, `count(shown, total)` and `back`.
 - `EntryBody` accepts `cards` and `onCard` as in `GlossaryText`. `GlossaryScreen` passes them to it, including with `once`. With no callback on the screen or provider, the card names remain plain text.
 
@@ -68,6 +71,7 @@ Tests: `glossary.test.ts`, `printed.test.ts` (node), `ui.test.tsx`, `GlossaryScr
 - `GlossaryIndex` indexes entries by ID, label prefix and exact icon code.
 - `OnCard` receives the card ID, anchor and element when glossary text invokes a card link.
 - `OnTerm` receives the glossary entry ID and anchor element for a term link.
+- `besideAnchor(anchor, size, screen, gap = 12, { prefer?, avoid? } = {})` returns `{ left, top }`. `size` and `screen` have `width` and `height` in CSS pixels, and `avoid` is a `readonly LookupAnchor[]`. `lookupPosition` takes the same inputs and includes `side` in its result.
 
 ## Use it in 10 lines
 
@@ -88,5 +92,15 @@ export const GlossaryPage = ({ initial }: { initial?: string }) => (
     <h1>Glossary</h1>
     <GlossaryScreen kinds={kinds} initial={initial} />
   </GlossaryProvider>
+)
+```
+
+```tsx
+import { anchorOf } from '../kit/glossary/index'
+import { LookupHost, type LookupPlacement } from '../kit/glossary/ui'
+
+export const BoardLookup = ({ keyElement, draw }: { keyElement: HTMLElement; draw: (placement: LookupPlacement) => void }) => (
+  <LookupHost prefer={['right', 'below', 'above', 'left']}
+    avoid={() => [anchorOf(keyElement)]} onPlaced={draw} />
 )
 ```
