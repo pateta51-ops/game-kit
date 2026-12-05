@@ -1497,5 +1497,8 @@
   { "q": "document path", "first": "none", "row": "K868" },
   { "q": "path resume", "first": "none", "row": "K868" },
   { "q": "mount skin", "first": "none", "row": "K868" },
-  { "q": "mount adapter", "first": "none", "row": "K868" }
+  { "q": "mount adapter", "first": "none", "row": "K868" },
+  { "q": "count every number", "first": "counter", "row": "K870" },
+  { "q": "counter never skips a number", "first": "counter", "row": "K870" },
+  { "q": "number ticks one by one", "first": "counter", "row": "K870" }
 ]

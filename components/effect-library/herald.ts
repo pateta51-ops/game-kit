@@ -37,7 +37,8 @@ export const count: Effect = ({ call, el }) => {
   const colour = call.step['colour'];
   Object.assign(el.style, { opacity: '1', color: typeof colour === 'string' ? colour : 'var(--fx-text,inherit)' });
   const stop = countUp({ value, from: Number(call.step['from'] ?? 0), ms: call.dur, speed: () => 1, show });
-  return () => { stop(); show(value); };
+  const timer = setTimeout(stop, call.dur);
+  return () => { clearTimeout(timer); stop(); };
 };
 
 export interface BannerSettings {

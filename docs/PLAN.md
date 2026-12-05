@@ -249,7 +249,7 @@ Seeded rng; motion off = no timers. Tests: angle in range on exactly one frame; 
 | K867 | `plan-checker` checks reuse-map Pull rows at the pin and declared batch pull tags at or above it, and reports the rows that needed a planned tag. | S | the owner (harvested from a game) | done |
 | K868 | Add neutral mechanics-map words and search cases so missed agent searches reach existing parts and effects (252 of 475 now lead with the right part; the rest stay misses), and record six unsupported mechanics. | M | the owner | done |
 | K869 | `traceability` README settings table names no games. | S | the owner | done |
-| K870 | `effect-library` count and countUp and `counter` paint every whole number between the old and new value, at most one per frame, ending on the stored value, by default. | S | the owner (asked by a game) | open |
+| K870 | `countUp` and `counter` show every whole number by default, at most one per frame, continuing past `ms` when needed. A timed `count` step shows the final number when its duration is up. | S | the owner (asked by a game) | done |
 | K871 | `plan-checker` counts scenario rows with the suffix traceability allows (`scenarioSuffix`), and ignores fenced code examples when finding the pulled-tag pin. | S | the owner (asked by a game) | open |
 | K872 | `card-hand`, `card-pile` and `prompt-host` give every clickable state a pointer cursor and barred options the default arrow. | S | the owner (asked by a game) | open |
 | K569 | personal-check: new rule "local drive path" (a drive letter and `projects` folder other than game-kit, demo, x or a placeholder; the two registries and PORTS.md are exempt); the tracked files that held one now name the source in words. | S | kit steward (public repository check) | done |

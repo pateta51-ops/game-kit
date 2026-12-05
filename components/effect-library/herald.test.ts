@@ -8,14 +8,17 @@ const cancel = vi.fn();
 const animate = vi.fn<HTMLElement['animate']>().mockReturnValue({ cancel, currentTime: 0 } as unknown as Animation);
 const actors = [{ id: 'a', at: [100, 50], w: 80, h: 40 }] as const;
 
-function play(step: Step) {
+function play(step: Step, held = false) {
   const verbs = createVerbs<EffectCtx>();
   const layer = registerEffects(verbs);
   const player = createMotionPlayer({
     specs: {}, stages: { default: () => undefined }, verbs, context: layer, speed: () => 1,
     onBeatStart: (run) => layer.start(run, actors), onBeatEnd: (run) => { layer.end(run); },
   });
-  player.play({ id: 'k449', actors, steps: [step, { actor: 'a', t: 900, dur: 100, do: 'move', to: [0, 0] }] });
+  player.play(held
+    ? { id: 'k449', actors, steps: [step], holdUntil: 'press' }
+    : { id: 'k449', actors, steps: [step, { actor: 'a', t: 900, dur: 100, do: 'move', to: [0, 0] }] },
+  { keepUntilReleased: held });
   vi.advanceTimersByTime(0);
   return { layer, player, actor: layer.el.firstElementChild as HTMLElement };
 }
@@ -80,6 +83,37 @@ it('K449 count: a skip shows the final number', () => {
 it('K449 count with no time (speed 0) ends on the final number', () => {
   const { el } = direct({ do: 'count', to: 9, dur: 0 });
   expect(el.textContent).toBe('9');
+});
+
+it('K870 count steps each frame, jumps at the step end and stops writing', () => {
+  const { actor } = play({ actor: 'a', t: 0, dur: 200, do: 'count', to: 100 });
+  const write = vi.spyOn(actor, 'textContent', 'set');
+  const shown = [actor.textContent];
+  for (let i = 0; i < 12; i++) {
+    vi.advanceTimersToNextFrame();
+    shown.push(actor.textContent);
+  }
+  vi.advanceTimersByTime(7);
+  expect(actor.textContent).toBe(shown.at(-1));
+  vi.advanceTimersByTime(1);
+  expect(actor.textContent).toBe('100');
+  vi.advanceTimersByTime(800);
+  expect(shown).toEqual(Array.from({ length: 13 }, (_, i) => String(i)));
+  expect(write.mock.calls).toEqual([...shown.slice(1), '100'].map((n) => [n]));
+});
+
+it('K870 a held final count shows the destination at the boundary, during the hold and on release', () => {
+  const { actor, player } = play({ actor: 'a', t: 0, dur: 200, do: 'count', to: 100 }, true);
+  vi.advanceTimersByTime(200);
+  expect(player.held()).toBe(true);
+  const shown = [actor.textContent];
+  for (const ms of [8, 16, 8]) {
+    vi.advanceTimersByTime(ms);
+    shown.push(actor.textContent);
+  }
+  player.release();
+  shown.push(actor.textContent);
+  expect(shown).toEqual(['100', '100', '100', '100', '100']);
 });
 
 it('K449 banner unrolls, shows its text and fades out', () => {

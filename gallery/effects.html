@@ -3517,13 +3517,15 @@ var FX = (() => {
     const s = o.speed();
     const frame = o.frame ?? (typeof requestAnimationFrame === "function" ? (f) => requestAnimationFrame(f) : void 0);
     const ms = (o.ms ?? 700) * (typeof s === "number" ? s : 0);
-    if (!frame || !(ms > 0) || from === o.value) {
+    if (!frame || !(ms > 0) || from === o.value || !Number.isFinite(from) || !Number.isFinite(o.value)) {
       o.show(o.value);
       return () => void 0;
     }
     const cancel = o.cancel ?? (typeof cancelAnimationFrame === "function" ? (id2) => cancelAnimationFrame(id2) : void 0);
     const now = o.now ?? (() => performance.now());
     const start = now();
+    const up = from < o.value;
+    let shown = from;
     let id = 0;
     let stopped = false;
     const finish = () => {
@@ -3534,13 +3536,23 @@ var FX = (() => {
     };
     const tick = (t) => {
       if (stopped) return;
-      const k = (t - start) / ms;
-      if (k >= 1 || o.speed() === "instant") {
+      if (o.speed() === "instant") {
         finish();
         return;
       }
-      o.show(countAt(o.value, k, from));
-      id = frame(tick);
+      const k = (t - start) / ms;
+      const target = k >= 1 ? o.value : countAt(o.value, k, from);
+      const limit = up ? Math.floor(shown) + 1 : Math.ceil(shown) - 1;
+      const next = up ? Math.min(limit, target, o.value) : Math.max(limit, target, o.value);
+      if (next === o.value || k >= 1 && limit === shown) {
+        finish();
+        return;
+      }
+      if (up ? next > shown : next < shown) {
+        shown = next;
+        o.show(shown);
+      }
+      if (!stopped) id = frame(tick);
     };
     o.show(from);
     id = frame(tick);
@@ -3581,9 +3593,10 @@ var FX = (() => {
     const colour = call.step["colour"];
     Object.assign(el.style, { opacity: "1", color: typeof colour === "string" ? colour : "var(--fx-text,inherit)" });
     const stop = countUp({ value, from: Number(call.step["from"] ?? 0), ms: call.dur, speed: () => 1, show });
+    const timer = setTimeout(stop, call.dur);
     return () => {
+      clearTimeout(timer);
       stop();
-      show(value);
     };
   };
   var banner = ({ call, el, animate }) => {

@@ -103,8 +103,8 @@ describe('counter DOM', () => {
         f(now);
       });
     });
-    expect(num.textContent).toBe('9');
+    expect(num.textContent).toBe('1');
     rerender(<Counter value={20} anchor="a.x" speed={() => 1} />);
-    expect(num.textContent).toBe('9');
+    expect(num.textContent).toBe('1');
   });
 });
