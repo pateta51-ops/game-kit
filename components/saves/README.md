@@ -13,9 +13,10 @@ Saved games in IndexedDB over engine-core's `SaveFile`, and a screen for them. `
 4. Never mutate an action object after it is saved: the autosave cache matches actions by identity and applies only new ones.
 5. Load only through `saves.restore(stored)` or the screen's `onLoad`; a save from another build or an edited file gives a reason, never a throw. Return a string from `onLoad` to show an error.
 6. Give `<SavesScreen>` a `summary(state, save)` and the `history` it saves; a save that cannot load shows its reason and only Delete.
-7. For export and import of all data, list every localStorage key (a prefix like `mygame.*` is allowed) and pass stores as `stores: { saves: saves.data }`; before `resetAllData`, put in-memory stores (settings `reset()`) back to defaults.
+7. For export and import of all data, list raw localStorage keys (a prefix like `mygame.*` is allowed) and pass stores as `stores: { saves: saves.data }`; before `resetAllData`, put in-memory stores (settings `reset()`) back to defaults.
 8. For an engine-port game pass the `EnginePort` as `game`; the save then holds the seed, content hash and answers. Saving an invalid port history throws "Cannot save an invalid game."
 9. (K855) Use `named={false}` to hide named-save UI. Keep CSS selectors that hide children by position out of the screen, where they can hide the wrong controls after a markup change.
+10. (K856) To keep local records on import, register them in `stores` with a `write` that validates the incoming records, merges by ID and saves once. Keep the backing key out of `keys`, including any matching prefix. Raw keys are replaced during import, so patching records up afterward risks losing local data.
 
 `named?: boolean` (default `true`). `false` omits the named-save form and list with their headings and copy. The current saves and import controls still render. The built-in file picker still calls `saves.importNamed`. Use a custom `renderImport` control with its own picker to load a file directly.
 
@@ -73,6 +74,27 @@ export function Autosaves({ saves, onLoad }: Pick<SavesScreenProps<Counter>, 'sa
     renderImport={(open, label) => <button type="button" onClick={open}>{label}</button>} />
 }
 ```
+
+### Merge records on import
+
+Each entry in optional `AllDataConfig.stores` takes `read: () => Promise<unknown>`, `clear: () => Promise<void>` and `write?: (value: unknown) => Promise<void>`. Pass the same config to export, import and reset. `importAllData` calls `write` for a present, non-null store value and skips a write that throws or rejects. Validate before changing storage because import still reports `{ ok: true }` and does not roll back a writer's changes.
+
+This example stores numeric scores keyed by record ID. Supply the game's `parse` function to validate the entire incoming object and throw on invalid data. The incoming score wins when IDs match.
+
+```ts
+import type { AllDataConfig } from '../kit/saves/index'
+type Records = Record<string, number>
+
+export function recordsConfig(read: () => Promise<Records>, clear: () => Promise<void>,
+  parse: (value: unknown) => Records, save: (records: Records) => Promise<void>): AllDataConfig {
+  return { format: 'mygame-data', keys: ['mygame.settings'], stores: { records: {
+    read, clear, write: async (value) => { const incoming = parse(value); await save({ ...await read(), ...incoming }) },
+  } } }
+}
+```
+
+- **Older raw-key exports are silently skipped after switching to a named store.** A version-1 file with `localStorage: {'db.records':'{"legacy":9}'}` and no `stores.records` returns `{ok:true}`, calls the writer zero times, and leaves `legacy` absent. Use this pattern for files carrying the named store.
+- **One save per call does not serialize overlapping writes.** Two imports carrying `{first:2}` and `{second:3}` can both read the same `{only:1}` snapshot and return `{ok:true}`, with storage ending at `{only:1,second:3}`. Callers sharing a backing store must serialize the full read–merge–write operation or provide equivalent transactional behavior.
 
 ## A game behind an engine port
 

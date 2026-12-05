@@ -28,6 +28,10 @@ export interface CardHandProps {
   readonly speed?: Speed;
   readonly tilt?: Partial<Tilt>;
   readonly hoverTilt?: HoverTilt;
+  /** K854: keep neighbouring cards still when a card lifts in the fan. */
+  readonly disableNeighbourSlide?: boolean;
+  /** K854: suspend fan lift during hover and focus. The fan outlines the focused card, with a strip outline as a fallback. */
+  readonly suppressLift?: boolean;
   /** The game's words: the fan's name and a card's button name. */
   readonly label?: string;
   readonly cardLabel?: (id: string) => string;
@@ -68,7 +72,7 @@ const animate = (el: Element | null | undefined, frames: Keyframe[], duration: n
   (el as HTMLElement).animate(frames, { duration, easing });
 };
 
-export function CardHand({ view, face, back, pick, drag, speed = 1, tilt, hoverTilt, label, cardLabel, hint, stripProps, onTap, markOf, faceEvents, phone, phoneTap, onSheet, layout, columns, bandHeight, header, empty }: CardHandProps) {
+export function CardHand({ view, face, back, pick, drag, speed = 1, tilt, hoverTilt, disableNeighbourSlide, suppressLift, label, cardLabel, hint, stripProps, onTap, markOf, faceEvents, phone, phoneTap, onSheet, layout, columns, bandHeight, header, empty }: CardHandProps) {
   const cards: readonly (string | null)[] = view.cards ?? Array.from({ length: view.count ?? 0 }, () => null);
   const n = cards.length;
   const keys = cards.map((c, i) => c ?? `back:${String(i)}`);
@@ -96,7 +100,9 @@ export function CardHand({ view, face, back, pick, drag, speed = 1, tilt, hoverT
   }, [tiltEnabled, tiltSpeed, maxDeg, lift, keyList, grid]);
   const any = (pick?.picks.length ?? 0) > 0;
   return (
-    <div ref={root} data-part="hand" data-count={n} data-layout={grid ? 'grid' : undefined} data-scroll={grid && bandHeight !== undefined ? '' : undefined} data-face-events={faceEvents === true ? '' : undefined} style={{ '--hand-ms': `${String(hand)}ms`, ...(grid && bandHeight !== undefined ? { '--hand-band-h': bandHeight } : {}) } as CSSProperties} onClickCapture={drag?.onClickCapture}>
+    <div ref={root} data-part="hand" data-count={n} data-layout={grid ? 'grid' : undefined} data-scroll={grid && bandHeight !== undefined ? '' : undefined} data-face-events={faceEvents === true ? '' : undefined}
+      data-no-neighbour-slide={disableNeighbourSlide === true ? '' : undefined} data-suppress-lift={suppressLift === true ? '' : undefined}
+      style={{ '--hand-ms': `${String(hand)}ms`, ...(grid && bandHeight !== undefined ? { '--hand-band-h': bandHeight } : {}) } as CSSProperties} onClickCapture={drag?.onClickCapture}>
       {grid && header !== undefined ? <div data-part="head">{header}</div> : null}
       {grid && n === 0 && empty !== undefined ? <div data-part="empty">{empty}</div> : <ol data-part={grid ? 'grid' : 'fan'} data-drop-block="" aria-label={label} style={{ '--n': n, ...(grid && columns !== undefined ? { '--cols': columns } : {}) } as CSSProperties}>
         {cards.map((id, i) => {

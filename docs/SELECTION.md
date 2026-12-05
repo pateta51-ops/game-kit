@@ -194,12 +194,23 @@ Components with no row above. Each starts from the game and commit in its `compo
 
 | Component | Selection | Plan |
 |---|---|---|
+| [`art-pipeline`](../components/art-pipeline/component.json) | Fitting oversized faces in a pixel box before encoding, from a game. | [K853](plan/K853.md) |
+| [`card-hand`](../components/card-hand/component.json) | Lift and neighbour-slide controls from a game, with a focus outline during lift suppression. | [K854](plan/K854.md) |
+| [`card-harness`](../components/card-harness/component.json) | A game's clause dispatch check became an opt-in join between counted tests and run records. | [K859](plan/K859.md) |
+| [`card-harness`](../components/card-harness/component.json) and [`traceability`](../components/traceability/component.json) | A game's scenario run log became a title recorder for asserting passes and a pure comparison against catalogue IDs. | [K860](plan/K860.md) |
 | [`cheat-options`](../components/cheat-options/component.json) | Game-declared setup and round edits generalized as recorded debug actions. | [K738](plan/K738.md) |
 | [`controls`](../components/controls/component.json) | Behavior of four form controls retained and the styling left to the consumer. | [K469](plan/K469.md) |
 | [`coverage-report`](../components/coverage-report/component.json) | Card-pack usage analysis retained as a pure report, CLI and view. | [K364](plan/K364.md) |
 | [`dev-autoplay`](../components/dev-autoplay/component.json) | Development-only autoplay generalized to stop at a named prompt kind. | [K372](plan/K372.md) |
+| [`game-store`](../components/game-store/component.json) | Added an opt-in accepted-action trail with seat views and absolute log positions after a playback review. | [K865](plan/K865.md) |
 | [`guarded-button`](../components/guarded-button/component.json) | A hinged two-tap control generalized with game-owned wording and style. | [K726](plan/K726.md) |
+| [`glossary`](../components/glossary/component.json) | Vertical lookup placement and final geometry for a connector, harvested from a game. | [K857](plan/K857.md) |
+| [`glossary`](../components/glossary/component.json) | Extra content inside glossary entries, harvested from a game as a shared render callback. | [K858](plan/K858.md) |
 | [`llm-playtester`](../components/llm-playtester/component.json) | A numbered-choice playtest loop generalized behind a game-supplied adapter. | [K382](plan/K382.md) |
+| [`plan-checker`](../components/plan-checker/component.json) | Contract compilation from a game generalized to replace stand-ins with kit imports and check a companion assertions file. | [K861](plan/K861.md) |
+| [`plan-checker`](../components/plan-checker/component.json) | A game's floor pin and later batch pull generalized to check reuse-map Pull rows across declared kit tags. | [K867](plan/K867.md) |
 | [`play-stats`](../components/play-stats/component.json) | Finished-game records, summaries and a playing-time clock extracted. | [K62](plan/K62.md) |
 | [`saves`](../components/saves/component.json) | A game’s autosave-and-import screen became an opt-in screen prop. | [K855](plan/K855.md) |
+| [`scan-ingest`](../components/scan-ingest/component.json) | A game’s cross-sheet pairing became a read-only proposal for unique and shared card backs. | [K862](plan/K862.md) |
+| [`saves`](../components/saves/component.json) | A game’s record import showed where to document merging by ID through a named store’s `write`. | [K856](plan/K856.md) |
 | [`test-setup`](../components/test-setup/component.json) | DOM stubs and UI fixtures combined with real-data suite setup. | [K377](plan/K377.md) |

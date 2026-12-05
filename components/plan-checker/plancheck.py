@@ -38,9 +38,11 @@ Checks:
   only), read from the section whose heading contains "Reuse map" (--reuse TEXT), tables inside code fences skipped
   (cases: test_kit_checks.py beside this file):
   * the reuse map is each table whose header has Layer, Kind and Source cells; every Kind starts with Pull, Kit phase,
-    Pattern, Port or New. A Pull row names in backticks at least one component of the kit at the pin (or the part a
-    Kit phase row of this map builds), and a backticked lower-case name outside parentheses that is neither is a
-    problem. The pin is the first vX.Y.Z on a line of the section that says pin, pinned or tag as a word, else
+    Pattern, Port or New. A Pull row names in backticks at least one component available at the pin, at a declared
+    planned pull tag at or above the pin, or from a Kit phase row. With a kit checkout, declare a planned tag on a
+    standalone prose line such as S01 pulls v0.227.2. Fenced examples are ignored. A backticked name matching
+    [a-z0-9]+(?:-[a-z0-9]+)* outside parentheses must resolve when the tag inventories are available. The pin is
+    the first vX.Y.Z on a line of the section that says pin, pinned or tag as a word, excluding planned pull lines, else
     kit/kit.lock.json's ref, else the first vX.Y.Z of the section; Pull rows with no pin at all are a problem. A NOTE
     always says whether the Pull rows were checked and against which tag. With no kit checkout (--kit PATH, $KIT_DIR,
     the checkout holding this script, ~/game-kit), the Pull rows are checked against the game's locked copy (K568):
@@ -94,6 +96,9 @@ Checks, continued:
   from the heading for B up to the heading for C. --tsc-stub TEXT adds TEXT as a last line (a type the plan leaves
   to the code). --tsc-at DIR compiles the blocks as a file inside DIR (a folder of the game checkout, such as
   src/engine/types) instead of a temp folder, so relative imports like ../../kit/engine-core/index.ts resolve.
+  --tsc-prelude FILE prepends TypeScript and removes an optional // stand-in:start ... // stand-in:end block.
+  --tsc-assert FILE type-checks a companion file that can import the contract as 'plancheck-contract'. Both files'
+  imports resolve from the compile folder; pass their filenames relative to the command's working directory.
 
 Sections are found by heading keywords (case-insensitive); override them if your plan names them differently:
   --scenarios "Scenario catalogue"  --phases "Implementation phases"  --types "Type definitions"
@@ -106,7 +111,7 @@ docs/PLAN.md marks done.
 
 Usage: python plancheck.py docs/BUILD_PLAN.md [--tsc] [--scenarios TEXT] [--phases TEXT] [--types TEXT] [--tsc-stub TEXT]
        [--sessions TEXT] [--sessions-optional] [--scenarios-end TEXT] [--cover TEXT] [--cover-rows A,B]
-       [--cover-skip A,B] [--tsc-at DIR] [--cards TEXT] [--done TEXT] [--layers TEXT] [--depth-optional]
+       [--cover-skip A,B] [--tsc-at DIR] [--tsc-prelude FILE] [--tsc-assert FILE] [--cards TEXT] [--done TEXT] [--layers TEXT] [--depth-optional]
        [--cards-optional] [--catalogue PATH] [--max-clauses N] [--max-patterns N] [--kit-optional] [--reuse TEXT] [--kit PATH]
        [--map PATH] [--sheet-optional] [--applicability PATH]
 Exit code 0 when no problems were found.
@@ -868,6 +873,30 @@ def kit_dir() -> Path | None:
     return None
 
 
+def kit_version(tag: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in tag[1:].split("."))
+
+
+def kit_components(kit: Path, ref: str) -> set[str] | None:
+    with contextlib.suppress(OSError):
+        result = subprocess.run(["git", "-C", str(kit), "ls-tree", "-d", "--name-only", ref + ":components"],
+                                capture_output=True, text=True, encoding="utf-8")
+        if result.returncode == 0:
+            return set(result.stdout.split())
+    return None
+
+
+def kit_unchecked_tag(kit: Path, ref: str, label: str) -> str:
+    git = ["git", "-C", str(kit)]
+    with contextlib.suppress(OSError):
+        if subprocess.run([*git, "rev-parse", "--verify", ref], capture_output=True).returncode != 0:
+            return f"{label} not in {kit} (could not be checked: git fetch --tags)"
+        tree = subprocess.run([*git, "ls-tree", "-d", "--name-only", ref, "--", "components"], capture_output=True)
+        if tree.returncode == 0 and not tree.stdout:
+            return f"{label} has no components tree in {kit} and could not be checked"
+    return f"{label} could not be checked in {kit}"
+
+
 def kit_warnings(path: Path, lines: list[str]) -> set[str]:
     out: set[str] = set()
     kit = kit_dir()
@@ -877,17 +906,16 @@ def kit_warnings(path: Path, lines: list[str]) -> set[str]:
         tags = subprocess.run(["git", "-C", str(kit), "tag"], capture_output=True, text=True, encoding="utf-8").stdout.split()
     except OSError:
         return out
-    ver = lambda t: tuple(int(x) for x in re.findall(r"\d+", t)[:3])
     tags = [t for t in tags if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
     if tags:
-        latest = max(tags, key=ver)
+        latest = max(tags, key=kit_version)
         pin = None
         lock = path.resolve().parent.parent / "kit" / "kit.lock.json"
         if lock.is_file():
             try:
                 lk = json.loads(lock.read_text(encoding="utf-8")); refs = [lk["ref"]] if lk.get("ref") else [c.get("ref", "") for c in lk.get("components", {}).values()]
                 refs = [r for r in refs if re.fullmatch(r"v\d+\.\d+\.\d+", r)]
-                pin = min(refs, key=ver) if refs else None
+                pin = min(refs, key=kit_version) if refs else None
             except (ValueError, AttributeError):
                 pass
         if pin is None:
@@ -895,7 +923,7 @@ def kit_warnings(path: Path, lines: list[str]) -> set[str]:
                 if re.search(r"kit.*pin|pin.*kit", l, re.I) and (m := re.search(r"v\d+\.\d+\.\d+", l)):
                     pin = m.group(0)
                     break
-        if pin and (ver(latest)[0] > ver(pin)[0] or (ver(latest)[0] == ver(pin)[0] and ver(latest)[1] - ver(pin)[1] >= 5)):
+        if pin and (kit_version(latest)[0] > kit_version(pin)[0] or (kit_version(latest)[0] == kit_version(pin)[0] and kit_version(latest)[1] - kit_version(pin)[1] >= 5)):
             out.add(f"WARN kit pin {pin} is far behind the latest kit tag {latest}")
     done = {}
     for l in (kit / "docs" / "PLAN.md").read_text(encoding="utf-8").split("\n"):
@@ -914,12 +942,54 @@ def kit_warnings(path: Path, lines: list[str]) -> set[str]:
     return out
 
 
+TSC_INPUTS = ("--tsc-prelude", "--tsc-assert")
+
+
+def tsc_input(flag: str) -> tuple[str, str] | None:
+    if flag not in sys.argv:
+        return None
+    name = opt(flag, "")
+    if not name or name.startswith("--"):
+        raise ValueError(f"{flag}: expected a filename")
+    try:
+        return name, Path(name).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError) as error:
+        raise ValueError(f"{flag}: cannot read {name}: {error}") from error
+
+
+def with_tsc_prelude(code: str, prelude: str) -> str:
+    markers = list(re.finditer(r"^[ \t]*// stand-in:(start|end)[ \t]*$", code, re.M))
+    if markers:
+        if [m[1] for m in markers] != ["start", "end"]:
+            raise ValueError("--tsc-prelude: expected one ordered // stand-in:start and // stand-in:end pair")
+        code = code[:markers[0].start()] + code[markers[1].end():]
+    return prelude + "\n" + code
+
+
+def tsc_input_output(output: str, sources: dict[Path, str], problems: list[str]) -> str:
+    # Resolution traces still name missing imports when @ts-expect-error suppresses their diagnostics.
+    missing = set()
+    for module, importer in re.findall(r"^=+ Resolving module '(.*?)' from '(.*)'\. =+$", output, re.M):
+        source = sources.get(Path(importer))
+        module = module.replace("\\", "/")
+        if not source or not module.startswith(("./", "../")):
+            continue
+        target = Path(os.path.abspath(Path(importer).parent / module))
+        part = next((p for p in (target, *target.parents) if p.parent.name == "kit"), None)
+        if part and re.fullmatch(r"[a-z][a-z0-9-]*", part.name) and not part.is_dir():
+            missing.add((source, part.name))
+    for source, part in sorted(missing):
+        problems.append(f"{source}: kit part {part} is not installed")
+    diagnostic = re.search(r"^(?:.*\(\d+,\d+\): )?(?:error|warning) TS\d+:", output, re.M)
+    return output[diagnostic.start():] if diagnostic else ""
+
+
 def main() -> int:
     safe_console()
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     for flag in ("--scenarios", "--phases", "--types", "--sessions", "--section", "--batch", "--scenarios-end", "--cover",
                  "--cover-rows", "--cover-skip", "--tsc-stub", "--kit", "--tsc-at", "--cards", "--done", "--layers",
-                 "--catalogue", "--max-clauses", "--max-patterns", "--reuse", "--map", "--applicability"):
+                 "--catalogue", "--max-clauses", "--max-patterns", "--reuse", "--map", "--applicability", *TSC_INPUTS):
         if flag in sys.argv:
             v = opt(flag, "")
             if v in args:
@@ -927,6 +997,11 @@ def main() -> int:
     if not args:
         print(__doc__)
         return 2
+    if any(flag in sys.argv for flag in TSC_INPUTS) and (
+        "--tsc" not in sys.argv or "--section" in sys.argv or "--batch" in sys.argv
+    ):
+        print("PROBLEM --tsc-prelude and --tsc-assert require --tsc validation")
+        return 1
     path = Path(args[0])
     try:
         profile = applicability()
@@ -1282,7 +1357,7 @@ def main() -> int:
         else:
             problems += [f"cards: {d}" for d in cd]
 
-    # --- game-kit reuse: pulls at the pin, the game sheet, the build-own table, the kit-fit review ---
+    # --- game-kit reuse: Pull rows, the game sheet, the build-own table, the kit-fit review ---
     kd: list[str] = []
     norm = lambda c: re.sub(r"\s+", " ", re.sub(r"[*`]", "", c)).strip().lower()
     slug = r"`([a-z0-9]+(?:-[a-z0-9]+)*)`"
@@ -1321,7 +1396,13 @@ def main() -> int:
     if ru and "map" not in seen:
         kd.append("the reuse map has no table with Layer, Kind and Source columns")
     kit, comps = kit_dir(), set()
-    vs = [(m.group(0), l) for l in ru.split("\n") for m in [re.search(r"v\d+\.\d+\.\d+", l)] if m]
+    pull_line = re.compile(r" {0,3}(?:Batch[ \t]+)?[A-Z][A-Z0-9-]*[ \t]+pulls[ \t]+(?:tag[ \t]+)?(`?)(v\d+\.\d+\.\d+)\1\.?[ \t]*")
+    planned = set()
+    if any(pull_line.fullmatch(l) for l in lines):
+        prose = lines if profile is not None else visible_markdown(lines)[0]
+        planned = {m[2] for l in prose if (m := pull_line.fullmatch(l))}
+    vs = [(m.group(0), l) for l in ru.split("\n") if not planned or not pull_line.fullmatch(l.lstrip())
+          for m in [re.search(r"v\d+\.\d+\.\d+", l)] if m]
     tag = next((v for v, l in vs if re.search(r"\b(pin|pinned|tag)\b", l, re.I)), None)
     if not tag:
         with contextlib.suppress(Exception):
@@ -1329,10 +1410,27 @@ def main() -> int:
     tag = tag or (vs[0][0] if vs else None)
     if not tag and any(norm(r[1]).startswith("pull") for r in maprows):
         kd.append("the reuse map names no kit pin (a line that says pin or tag, with vX.Y.Z)")
+    eligible, planned_tags, unchecked_tags = [], [], []
+    planned_parts, pin_checked = set(), False
     if kit and tag:
-        with contextlib.suppress(OSError):
-            comps = set(subprocess.run(["git", "-C", str(kit), "ls-tree", "-d", "--name-only", tag + ":components"],
-                                       capture_output=True, text=True, encoding="utf-8").stdout.split())
+        if planned and re.fullmatch(r"v\d+\.\d+\.\d+", tag):
+            eligible = sorted((t for t in planned - {tag} if kit_version(t) >= kit_version(tag)), key=kit_version)
+        pin_ref = "refs/tags/" + tag if eligible else tag
+        pin_parts = kit_components(kit, pin_ref)
+        comps = pin_parts or set()
+        pin_checked = pin_parts is not None if eligible else bool(comps)
+        if eligible:
+            if not pin_checked:
+                unchecked_tags.append(tag)
+                notes.add(f"kit: Pull rows: {kit_unchecked_tag(kit, pin_ref, f'pin tag {tag}')}")
+            for t in eligible:
+                ref = "refs/tags/" + t
+                if (parts := kit_components(kit, ref)) is not None:
+                    planned_tags.append(t)
+                    planned_parts.update(parts)
+                else:
+                    unchecked_tags.append(t)
+                    notes.add(f"kit: Pull rows: {kit_unchecked_tag(kit, ref, f'planned pull tag {t}')}")
     locked = None if kit else next((d for d in (path.resolve().parent.parent / "kit", Path(__file__).resolve().parents[1]) if (d / "kit.lock.json").is_file()), None)
     if locked and tag:
         with contextlib.suppress(Exception):
@@ -1343,25 +1441,42 @@ def main() -> int:
                 notes.add(f"kit: the plan pins {tag} but {locked / 'kit.lock.json'} holds {lk['ref']}: Pull rows checked against the locked copy")
             tag = lk.get("ref") or tag
         notes.add(f"kit: Pull rows checked against the locked copy {locked} at {tag} (no kit checkout; candidate rows not checked: --kit PATH or $KIT_DIR)" if comps else f"kit: Pull rows NOT checked (no kit checkout; the locked copy {locked} names no component)")
-    else:
-        notes.add(f"kit: Pull rows checked against {tag} in {kit}" if comps else "kit: Pull rows NOT checked ("
+    elif not planned_tags and (not eligible or pin_checked):
+        notes.add(f"kit: Pull rows checked against {tag} in {kit}" if pin_checked else "kit: Pull rows NOT checked ("
               + ("no kit checkout" if not kit else "no kit pin in the reuse map" if not tag else f"tag {tag} not in {kit}: git fetch --tags") + ")")
     ownset = {norm(o[0]) for o in own}
     phased = {n for r in maprows if norm(r[1]).startswith("kit phase") for n in re.findall(slug, r[2])}
+    at_pin = comps | phased
+    allowed = at_pin | planned_parts
+    planned_rows = []
+    checked_at = tag if not eligible or pin_checked else "any checked tag"
+    pull_hint = f" ({', '.join(unchecked_tags)} could not be checked. Run git fetch --tags or correct the tag)" if unchecked_tags else ""
+    if planned_tags:
+        pull_tags = f"planned pull {'tag' if len(planned_tags) == 1 else 'tags'} {', '.join(planned_tags)}"
+        checked_at = f"{tag} or {pull_tags}" if pin_checked else pull_tags
     for layer, kindc, srcc, whole in maprows:
         kind, bare = norm(kindc), srcc
         if not kind.startswith(("pull", "kit phase", "pattern", "port", "new")):
             kd.append(f"reuse map: row {layer!r} has Kind {kindc!r} (use Pull, Kit phase, Pattern, Port or New)")
-        if kind.startswith("pull") and comps:
+        if kind.startswith("pull") and (comps or eligible):
             while (b2 := re.sub(r"\([^()]*\)", "", bare)) != bare:
                 bare = b2
-            if not set(re.findall(slug, srcc)) & (comps | phased):
-                kd.append(f"reuse map: Pull row {layer!r} names no kit part of {tag}")
-            kd += [f"reuse map: `{n}` (row {layer!r}) is no kit part at {tag}" for n in re.findall(slug, bare) if n not in comps and n not in phased]
+            names, bare_names = set(re.findall(slug, srcc)), re.findall(slug, bare)
+            missing = [n for n in bare_names if n not in allowed]
+            if pin_checked and names & allowed and not missing and (not names & at_pin or any(n not in at_pin for n in bare_names)):
+                planned_rows.append(repr(layer))
+            if not names & allowed:
+                kd.append(f"reuse map: Pull row {layer!r} names no kit part of {checked_at}{pull_hint}")
+            kd += [f"reuse map: `{n}` (row {layer!r}) is no kit part at {checked_at}{pull_hint}" for n in missing]
         if kind.startswith("kit phase") and not any(re.match(rf"Phase {re.escape(g)}\b", t) for g in re.findall(r"\bGK\w+", whole) for _, _, t in heads):
             kd.append(f"reuse map: Kit phase row {layer!r} names no GK phase of this plan (GK<n> in the row, 'Phase GK<n>' as a heading)")
         if (kind.startswith(("new", "port", "pattern")) or (kind.startswith("kit phase") and "new" in kind)) and norm(layer) not in ownset:
             kd.append(f"reuse map: {'Kit phase' if kind.startswith('kit') else kind.split()[0].capitalize()} row {layer!r} is not in the build-own table")
+    if planned_tags:
+        pin_label = f"pin {tag} and " if pin_checked else ""
+        rows_label = ", ".join(dict.fromkeys(planned_rows)) or "none"
+        rows_note = f" (rows requiring a planned tag: {rows_label})" if pin_checked else ""
+        notes.add(f"kit: Pull rows checked against {pin_label}{pull_tags} in {kit}{rows_note}")
     mp = Path(opt("--map", "")) if "--map" in sys.argv else path.resolve().parent.parent / "kit" / "recipes" / "mechanics.md"
     if "sheet" not in seen:
         kd.append("the reuse map has no game sheet table (a header cell names 'Game sheet'): stage 5")
@@ -1506,9 +1621,17 @@ def main() -> int:
                 blocks += re.findall(r"```ts\n(.*?)```", "\n".join(lines[start:end]), re.S) if profile is None else [
                     block for i, lang, block in fences if start <= i < end and lang == "ts"]
         code = "\n".join(blocks)
-        if not code:
+        try:
+            prelude = tsc_input("--tsc-prelude")
+            assertions = tsc_input("--tsc-assert")
+            if code and prelude:
+                code = with_tsc_prelude(code, prelude[1])
+        except ValueError as error:
+            problems.append(str(error))
+            code = None
+        if code == "":
             problems.append("--tsc: no ```ts blocks found in the type-definitions section")
-        else:
+        elif code is not None:
             if "--tsc-stub" in sys.argv:
                 code += "\n" + opt("--tsc-stub", "") + "\n"
             local = Path("node_modules") / ".bin" / ("tsc.cmd" if sys.platform == "win32" else "tsc")
@@ -1522,19 +1645,41 @@ def main() -> int:
                     at = None
                 with (contextlib.nullcontext(at) if at else tempfile.TemporaryDirectory()) as tmp:
                     f = Path(tmp) / f"plancheck-contract-{os.getpid()}.ts"
-                    f.write_text(code, encoding="utf-8")
                     cfg = Path(tmp) / f"plancheck-tsconfig-{os.getpid()}.json"
+                    staged = Path(tmp) / f"plancheck-assertions-{os.getpid()}.ts"
+                    options = {"noEmit": True, "strict": True, "exactOptionalPropertyTypes": True,
+                        "noUncheckedIndexedAccess": True, "noImplicitOverride": True, "target": "es2023", "lib": ["es2023", "dom", "dom.iterable"], "jsx": "react-jsx", "module": "esnext",
+                        "moduleResolution": "bundler", "allowImportingTsExtensions": True, "skipLibCheck": True}
+                    files = [f, cfg]
                     try:
-                        cfg.write_text(json.dumps({"compilerOptions": {"noEmit": True, "strict": True, "exactOptionalPropertyTypes": True,
-                            "noUncheckedIndexedAccess": True, "noImplicitOverride": True, "target": "es2023", "lib": ["es2023", "dom", "dom.iterable"], "jsx": "react-jsx", "module": "esnext",
-                            "moduleResolution": "bundler", "allowImportingTsExtensions": True, "skipLibCheck": True},
-                            "files": [f.name]}), encoding="utf-8")  # a config of its own: TS 6 refuses command-line files beside a tsconfig.json
+                        f.write_text(code, encoding="utf-8")
+                        roots = [f.name]
+                        sources = {}
+                        if prelude:
+                            sources[f.resolve()] = f"--tsc-prelude: contract with {prelude[0]}"
+                        if assertions:
+                            files.append(staged)
+                            staged.write_text(assertions[1], encoding="utf-8")
+                            roots.append(staged.name)
+                            sources[staged.resolve()] = f"--tsc-assert: {assertions[0]}"
+                            options["paths"] = {"plancheck-contract": ["./" + f.name]}
+                        if sources:
+                            options["traceResolution"] = True
+                        cfg.write_text(json.dumps({"compilerOptions": options, "files": roots}), encoding="utf-8")  # TS 6 refuses command-line files beside a tsconfig.json
                         r = subprocess.run([tsc, "-p", cfg.name], cwd=tmp, capture_output=True, text=True, encoding="utf-8")
+                        output = tsc_input_output(r.stdout, sources, problems) if sources else r.stdout
+                        if assertions:
+                            count = len(assertions[1].splitlines())
+                            span = f"lines 1–{count}" if count else "empty file"
+                            notes.add(f"--tsc-assert: {assertions[0]} {span} compiled")
+                            output = output.replace(staged.name + "(", assertions[0] + "(")
+                        output += r.stderr
                     finally:
-                        for x in (f, cfg):
+                        for x in files:
                             x.unlink(missing_ok=True)
                     if r.returncode != 0:
-                        problems.append("type contract does not compile:\n" + re.sub(r"\((\d+),(\d+)\): (error|warning) TS", r" line \1:\2 \3 TS", r.stdout + r.stderr)[:3000])  # no "file(1,2): error TS" form: CI's tsc matcher would annotate it as a build error
+                        diagnostics = re.sub(r"\((\d+),(\d+)\): (error|warning) TS", r" line \1:\2 \3 TS", output)  # CI's tsc matcher would annotate the original format
+                        problems.append("type contract does not compile:\n" + (diagnostics if assertions else diagnostics[:3000]))
 
     notes |= kit_warnings(path, lines)
 

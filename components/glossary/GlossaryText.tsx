@@ -4,13 +4,13 @@
 //   'click'  a press opens the entry (text that is not itself a control);
 //   'hold'   inside a control a press already answers: a press still does what the control does, and the entry opens on a
 //            right-click or a long press, so a lookup never answers a decision by accident.
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { buildIndex, firstTermOccurrences, matchText, type GlossaryEntry, type Segment } from './match.ts';
-import { GlossaryContext, useGlossary, type Ctx, type OnCard, type RenderIcon } from './context.ts';
+import { EntryTermContext, GlossaryContext, useGlossary, type Ctx, type OnCard, type OnTerm, type RenderIcon } from './context.ts';
 import { anchorOf, openEntry } from './lookupStore.ts';
 import './glossary.css';
 
-export type OnTerm = (id: string, el: Element) => void;
+export type { OnTerm } from './context.ts';
 export type LinkMode = 'click' | 'hold' | 'auto';
 export const CONTROL = 'button, [role=button], label, [data-glossary-hold]';
 
@@ -52,7 +52,9 @@ function linkProps(open: (el: Element) => void): HTMLAttributes<HTMLSpanElement>
   };
 }
 
-export function GlossaryLink({ id, children, onTerm = openEntry, mode = 'auto' }: { id: string; children: ReactNode; onTerm?: OnTerm; mode?: LinkMode }) {
+export function GlossaryLink({ id, children, onTerm: customOnTerm, mode = 'auto' }: { id: string; children: ReactNode; onTerm?: OnTerm; mode?: LinkMode }) {
+  const entryOnTerm = useContext(EntryTermContext);
+  const onTerm = customOnTerm ?? entryOnTerm ?? openEntry;
   const timer = useRef<number | null>(null);
   const held = useRef(false);
   const [inCtl, setInCtl] = useState(false);
