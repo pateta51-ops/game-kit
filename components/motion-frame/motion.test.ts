@@ -8,6 +8,7 @@ import {
   prefersReducedMotion,
   putMotionSpeed,
   bindMotionSpeed,
+  hurryOnInput,
   skipOnInput,
   releaseOnInput,
   stageFromLayout,
@@ -409,6 +410,142 @@ describe('player', () => {
     const press = new Event('pointerdown', { cancelable: true });
     target.dispatchEvent(press);
     expect(press.defaultPrevented).toBe(false);
+  });
+
+  it.each([
+    ['skip', skipOnInput, 'skipAll'],
+    ['hurry', hurryOnInput, 'hurry'],
+  ] as const)('%s handles a click-only activation once', (_name, bind, method) => {
+    const { player } = setup();
+    const target = new EventTarget();
+    const action = vi.spyOn(player, method);
+    bind(player, target);
+    player.play('gain');
+    target.dispatchEvent(new Event('click'));
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(player.pending()).toBe(0);
+  });
+
+  it.each([
+    ['pointer', Object.assign(new Event('pointerdown'), { pointerId: 1 }), { detail: 1, pointerId: 1 }],
+    ['Enter', Object.assign(new Event('keydown'), { key: 'Enter' }), { detail: 0 }],
+    ['Space', Object.assign(new Event('keydown'), { key: ' ' }), { detail: 0 }],
+  ] as const)('handles %s and its follow-up click once, even if another beat starts', (_name, press, click) => {
+    for (const [bind, method] of [[skipOnInput, 'skipAll'], [hurryOnInput, 'hurry']] as const) {
+      const { player } = setup();
+      const target = new EventTarget();
+      const action = vi.spyOn(player, method);
+      bind(player, target);
+      player.play('gain');
+      target.dispatchEvent(press);
+      player.play('gain');
+      if (_name === 'Space') target.dispatchEvent(Object.assign(new Event('keyup'), { key: ' ' }));
+      target.dispatchEvent(Object.assign(new Event('click'), click));
+      expect(action).toHaveBeenCalledTimes(1);
+      expect(player.pending()).toBe(1);
+      target.dispatchEvent(new Event('click'));
+      expect(action).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it('consumes a click-only skip, leaving idle clicks and follow-up clicks alone', () => {
+    const { player } = setup();
+    const target = new EventTarget();
+    skipOnInput(player, target, { consume: true });
+    const click = (detail = 0) => {
+      const event = Object.assign(new Event('click', { cancelable: true }), { detail });
+      const stop = vi.spyOn(event, 'stopPropagation');
+      const allowed = target.dispatchEvent(event);
+      return [allowed, stop.mock.calls.length];
+    };
+    expect(click()).toEqual([true, 0]);
+    player.play('gain');
+    target.dispatchEvent(new Event('pointerdown', { cancelable: true }));
+    player.play('gain');
+    expect(click(1)).toEqual([true, 0]);
+    expect(click()).toEqual([false, 1]);
+    expect(player.pending()).toBe(0);
+  });
+
+  it('a click can skip when its press happened while idle', () => {
+    const { player } = setup();
+    const target = new EventTarget();
+    skipOnInput(player, target);
+    target.dispatchEvent(new Event('pointerdown'));
+    player.play('gain');
+    target.dispatchEvent(Object.assign(new Event('click'), { detail: 1 }));
+    expect(player.pending()).toBe(0);
+  });
+
+  it('accepts a click after a key release without a follow-up activation', () => {
+    const { player } = setup();
+    const target = new EventTarget();
+    skipOnInput(player, target);
+    player.play('gain');
+    target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Enter' }));
+    target.dispatchEvent(Object.assign(new Event('keyup'), { key: 'Enter' }));
+    vi.advanceTimersByTime(1);
+    player.play('gain');
+    target.dispatchEvent(new Event('click'));
+    expect(player.pending()).toBe(0);
+  });
+
+  it('pointerOnly hurries only on pointerdown and forwards finishStep', () => {
+    const { player } = setup();
+    const target = new EventTarget();
+    const hurry = vi.spyOn(player, 'hurry');
+    const off = hurryOnInput(player, target, { pointerOnly: true, finishStep: true });
+    player.play('gain');
+    target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Enter' }));
+    target.dispatchEvent(new Event('click'));
+    expect(hurry).not.toHaveBeenCalled();
+    target.dispatchEvent(new Event('pointerdown'));
+    expect(hurry.mock.calls).toEqual([[{ finishStep: true }]]);
+    off();
+    target.dispatchEvent(new Event('pointerdown'));
+    expect(hurry).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['skip', skipOnInput],
+    ['hurry', hurryOnInput],
+  ] as const)('%s unbind removes every listener', (_name, bind) => {
+    const { player } = setup();
+    const target = new EventTarget();
+    const add = vi.spyOn(target, 'addEventListener');
+    const remove = vi.spyOn(target, 'removeEventListener');
+    const off = bind(player, target);
+    off();
+    expect(remove.mock.calls).toEqual(add.mock.calls);
+    player.play('gain');
+    for (const type of ['pointerdown', 'keydown', 'click']) target.dispatchEvent(new Event(type));
+    expect(player.pending()).toBe(1);
+  });
+
+  it('keeps the original non-click action order and call counts', () => {
+    const { player } = setup();
+    const target = new EventTarget();
+    const trace: string[] = [];
+    skipOnInput(player, target, { consume: true });
+    hurryOnInput(player, target, { finishStep: true });
+    hurryOnInput(player, target, { pointerOnly: true });
+    vi.spyOn(player, 'pending').mockImplementation(() => {
+      trace.push('pending');
+      return 1;
+    });
+    vi.spyOn(player, 'skipAll').mockImplementation(() => { trace.push('skip'); });
+    vi.spyOn(player, 'hurry').mockImplementation((opts) => { trace.push(opts?.finishStep ? 'finish step' : 'hurry'); });
+    for (const type of ['pointerdown', 'keyup', 'keydown', 'pointerup', 'pointercancel']) {
+      const event = new Event(type, { cancelable: true });
+      trace.push(type);
+      vi.spyOn(event, 'preventDefault').mockImplementation(() => { trace.push('prevent default'); });
+      vi.spyOn(event, 'stopPropagation').mockImplementation(() => { trace.push('stop propagation'); });
+      target.dispatchEvent(event);
+    }
+    expect(trace).toEqual([
+      'pointerdown', 'pending', 'skip', 'prevent default', 'stop propagation', 'pending', 'finish step', 'pending', 'hurry',
+      'keyup', 'keydown', 'pending', 'skip', 'prevent default', 'stop propagation', 'pending', 'finish step', 'pointerup', 'pointercancel',
+    ]);
   });
 
   it('instant builds no timeline: the end fires at once and the cues still sound', () => {

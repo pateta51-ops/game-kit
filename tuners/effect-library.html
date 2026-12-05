@@ -9116,32 +9116,72 @@ var MOTION = (() => {
       q.removeEventListener("change", f);
     };
   }
-  function hurryOnInput(player, target, opts) {
-    const f = () => {
-      if (player.pending() > 0) player.hurry(opts?.finishStep ? { finishStep: true } : void 0);
+  function bindMotionInput(player, target, act, pointerOnly = false) {
+    let pointer;
+    let key;
+    const press = (event) => {
+      const playing = player.pending() > 0;
+      if (!pointerOnly) {
+        if (event.type === "pointerdown") {
+          const down = event;
+          if (down.isPrimary !== false && !down.button) pointer = playing ? { event, path: event.composedPath() } : void 0;
+        } else {
+          const name = event.key;
+          if (name === "Enter" || name === " ") key = playing ? { event, path: event.composedPath() } : void 0;
+        }
+      }
+      if (playing) act(event);
     };
-    target.addEventListener("pointerdown", f, { capture: true });
-    if (!opts?.pointerOnly) target.addEventListener("keydown", f, { capture: true });
+    const click = (event) => {
+      const mouse = event;
+      const fromPointer = mouse.detail > 0;
+      const down = fromPointer ? pointer : key;
+      if (down && down.event.isTrusted === event.isTrusted && event.target && down.path.includes(event.target) && (!fromPointer || mouse.pointerId === void 0 || mouse.pointerId === down.event.pointerId)) {
+        if (fromPointer) pointer = void 0;
+        else key = void 0;
+        return;
+      }
+      if (player.pending() > 0) act(event);
+    };
+    const release = (event) => {
+      if (event.type === "keyup") {
+        const down = key;
+        if (down && event.key === down.event.key) {
+          setTimeout(() => {
+            if (key === down) key = void 0;
+          }, 0);
+        }
+      } else {
+        const down = pointer;
+        if (down && event.pointerId === down.event.pointerId) {
+          if (event.type === "pointercancel") pointer = void 0;
+          else setTimeout(() => {
+            if (pointer === down) pointer = void 0;
+          }, 0);
+        }
+      }
+    };
+    const listeners = [["pointerdown", press]];
+    if (!pointerOnly) listeners.push(["keydown", press], ["click", click], ["keyup", release], ["pointerup", release], ["pointercancel", release]);
+    for (const [type, listener] of listeners) target.addEventListener(type, listener, { capture: true });
     return () => {
-      target.removeEventListener("pointerdown", f, { capture: true });
-      target.removeEventListener("keydown", f, { capture: true });
+      for (const [type, listener] of listeners) target.removeEventListener(type, listener, { capture: true });
+      pointer = key = void 0;
     };
   }
+  function hurryOnInput(player, target, opts) {
+    return bindMotionInput(player, target, () => {
+      player.hurry(opts?.finishStep ? { finishStep: true } : void 0);
+    }, opts?.pointerOnly);
+  }
   function skipOnInput(player, target, options = {}) {
-    const skip = (e) => {
-      if (player.pending() <= 0) return;
+    return bindMotionInput(player, target, (e) => {
       player.skipAll();
       if (options.consume) {
         e.preventDefault();
         e.stopPropagation();
       }
-    };
-    target.addEventListener("pointerdown", skip, { capture: true });
-    target.addEventListener("keydown", skip, { capture: true });
-    return () => {
-      target.removeEventListener("pointerdown", skip, { capture: true });
-      target.removeEventListener("keydown", skip, { capture: true });
-    };
+    });
   }
   function releaseOnInput(player, target) {
     const release = () => {

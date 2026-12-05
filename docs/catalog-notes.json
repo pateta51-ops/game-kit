@@ -1665,7 +1665,10 @@
       "custom motion controller actor lifecycle",
       "retarget motion spec to the hit zone",
       "point a motion at another zone",
-      "swap destination in an animation spec"
+      "swap destination in an animation spec",
+      "skip animation with screen reader",
+      "skip button click only",
+      "assistive technology skip motion"
     ],
     "looks": "Plays a director motion file on the screen, step by step.",
     "visible": true,
