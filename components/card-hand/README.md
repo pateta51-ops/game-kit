@@ -22,7 +22,7 @@ A hand of cards as a fan that fits any number of cards in a width, lifts the car
 8. With `onTap`, call `pick.tap` yourself; a barred card still reaches `onTap`, so decide there.
 9. On a phone use `layout="grid"` (and `phone`, `phoneTap="all"`, `onSheet` for a card sheet); the grid has no fan, lift or hint.
 10. Word `label`, `cardLabel` and `hint` in the game; style on `data-part` hooks (hand, fan, card, strip, face, hint, back).
-11. (K854) Use `disableNeighbourSlide` and `suppressLift` for fan motion controls. Overriding the kit's internal CSS variables (`--spread`, `--turn`, `--rise`, `--grow`) can leave the lift hint and enlarged pointer target active while the card stays down.
+11. (K854) Use `disableNeighbourSlide` and `suppressLift` for fan motion controls. Never override `--spread`, `--turn`, `--rise`, or `--grow`. Those overrides can leave the lift hint and enlarged pointer target active while the card stays down.
 
 **Common mistakes:**
 - Expecting a theme's blanket `button` rule to leave the strips alone: every button carries `data-kit`, so write `:where(button:not([data-kit]))`.
