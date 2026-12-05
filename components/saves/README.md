@@ -15,6 +15,9 @@ Saved games in IndexedDB over engine-core's `SaveFile`, and a screen for them. `
 6. Give `<SavesScreen>` a `summary(state, save)` and the `history` it saves; a save that cannot load shows its reason and only Delete.
 7. For export and import of all data, list every localStorage key (a prefix like `mygame.*` is allowed) and pass stores as `stores: { saves: saves.data }`; before `resetAllData`, put in-memory stores (settings `reset()`) back to defaults.
 8. For an engine-port game pass the `EnginePort` as `game`; the save then holds the seed, content hash and answers. Saving an invalid port history throws "Cannot save an invalid game."
+9. (K855) Use `named={false}` to hide named-save UI. Keep CSS selectors that hide children by position out of the screen, where they can hide the wrong controls after a markup change.
+
+`named?: boolean` (default `true`). `false` omits the named-save form and list with their headings and copy. The current saves and import controls still render. The built-in file picker still calls `saves.importNamed`. Use a custom `renderImport` control with its own picker to load a file directly.
 
 **Common mistakes:**
 - Two games sharing one `database` name: they overwrite each other's slots.
@@ -35,7 +38,9 @@ Saved games in IndexedDB over engine-core's `SaveFile`, and a screen for them. `
 
 ## Screen (`ui.ts`)
 
-`<SavesScreen saves history canSave? summary onLoad words? className? download?>`: the autosave slots (the newest has Continue, others Load), a form that saves `history` under a name (empty: `words.unnamed`), the named saves, a JSON file import. Each row shows `summary(state, save)` from the game ("Game 4, 5 Season Points"), or the reason it cannot load with Delete only. `onLoad(save, key)` loads the game; a returned string is shown on the status line. `SAVES_WORDS` holds the default English words; `words` overrides any of them. Test ids: `save-row` (`data-slot` = key), `save-load`, `save-export`, `save-delete`, `save-name`, `save-new`, `save-note`, `save-import`, `no-autosave`.
+`<SavesScreen saves history canSave? named? renderImport? summary onLoad words? className? download?>`: the autosave slots (the newest has Continue, others Load), a form that saves `history` under a name (empty: `words.unnamed`), the named saves, a JSON file import. Each row shows `summary(state, save)` from the game ("Game 4, 5 Season Points"), or the reason it cannot load with Delete only. `onLoad(save, key)` loads the game; a returned string is shown on the status line. `SAVES_WORDS` holds the default English words; `words` overrides any of them. Test ids: `save-row` (`data-slot` = key), `save-load`, `save-export`, `save-delete`, `save-name`, `save-new`, `save-note`, `save-import`, `no-autosave`. Customize the picker in either mode with [`renderImport`](#look).
+
+For the [autosave screen demo](example/index.html), serve the kit checkout with Vite on the assigned worktree port and open `/components/saves/example/`.
 
 ## Look
 
@@ -56,6 +61,17 @@ const saves = makeSaves({ game: COUNTER, content: CONTENT, database: 'mygame', f
 const history = newHistory<Counter>({ seed: 'demo' }, RULES)
 const text = saves.exportText({ name: 'slot', save: saves.saveOf(history) }) // a file to download
 console.log(text.length)
+```
+
+```tsx
+import { SavesScreen, type SavesScreenProps } from '../kit/saves/ui'
+import type { Counter } from '../kit/engine-core/fake/counter'
+
+export function Autosaves({ saves, onLoad }: Pick<SavesScreenProps<Counter>, 'saves' | 'onLoad'>) {
+  return <SavesScreen<Counter> saves={saves} history={null} named={false} onLoad={onLoad}
+    summary={(state) => String(state.counter)}
+    renderImport={(open, label) => <button type="button" onClick={open}>{label}</button>} />
+}
 ```
 
 ## A game behind an engine port
