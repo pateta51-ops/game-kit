@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createGame, newHistory, recordAction, type History } from '../engine-core/index.ts';
 import { CONTENT, COUNTER, randomAnswer, RULES, type Counter } from '../engine-core/fake/counter.ts';
@@ -95,6 +95,44 @@ describe('SavesScreen', () => {
     const file = new File([text], 'checkpoint.json', { type: 'application/json' });
     fireEvent.change(screen.getByTestId('save-import'), { target: { files: [file] } });
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Imported.'));
+  });
+
+  it.each([
+    ['load', true], ['load', false], ['import', true], ['import', false],
+  ] as const)('K855: named=false keeps %s feedback after a pending save settles (failure: %s)', async (feedback, fails) => {
+    const saves = mk();
+    const history = played('a', 1);
+    await saves.writeAutosave(history, 'Autosave');
+    let finish!: () => void;
+    const pending = new Promise<string>((resolve, reject) => {
+      finish = () => {
+        if (fails) reject(new Error('Save failed'));
+        else resolve('checkpoint');
+      };
+    });
+    const saveNamed = vi.spyOn(saves, 'saveNamed').mockReturnValueOnce(pending);
+    const props = { saves, history, summary, onLoad: () => 'Could not load.' };
+    const { rerender } = render(<SavesScreen {...props} />);
+    await screen.findByRole('button', { name: 'Continue' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(saveNamed).toHaveBeenCalledOnce();
+
+    rerender(<SavesScreen {...props} named={false} />);
+    if (feedback === 'load') {
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    } else {
+      const text = saves.exportText({ name: 'Checkpoint', save: saves.saveOf(history) });
+      const file = new File([text], 'checkpoint.json', { type: 'application/json' });
+      fireEvent.change(screen.getByTestId('save-import'), { target: { files: [file] } });
+    }
+    const message = feedback === 'load' ? 'Could not load.' : 'Imported.';
+    expect(await screen.findByRole('status')).toHaveTextContent(message);
+
+    await act(async () => {
+      finish();
+      await pending.catch(() => undefined);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(message);
   });
 
   it('K855: named=false keeps Continue and the import slot in keyboard order', async () => {

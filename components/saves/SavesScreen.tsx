@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { downloadText } from '../small-helpers/download.ts';
 import type { PortTypes } from '../engine-core/index.ts';
 import type { HistoryOf, SaveOf } from './types.ts';
@@ -56,6 +56,10 @@ export function SavesScreen<G extends PortTypes>(p: SavesScreenProps<G>) {
   const [named, setNamed] = useState<[string, StoredSave<G>][]>([]);
   const [name, setName] = useState('');
   const [note, setNote] = useState<{ text: string; named?: true } | null>(null);
+  const namedFeedbackVersion = useRef(0);
+  useLayoutEffect(() => {
+    if (p.named === false) namedFeedbackVersion.current++;
+  }, [p.named]);
   const [armed, setArmed] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ key: string; name: string } | null>(null);
   const [fileEl, setFileEl] = useState<HTMLInputElement | null>(null);
@@ -174,15 +178,19 @@ export function SavesScreen<G extends PortTypes>(p: SavesScreenProps<G>) {
             onSubmit={(e) => {
               e.preventDefault();
               if (p.history === null || !canSave) return;
+              const version = namedFeedbackVersion.current;
+              const report = (text: string) => {
+                if (version === namedFeedbackVersion.current) setNote({ text, named: true });
+              };
               void saves
                 .saveNamed(name.trim() || w.unnamed, p.history)
                 .then(() => {
                   setName('');
-                  setNote({ text: w.saved, named: true });
+                  report(w.saved);
                   refresh();
                 })
                 .catch(() => {
-                  setNote({ text: w.saveFailed, named: true });
+                  report(w.saveFailed);
                 });
             }}
           >
