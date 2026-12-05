@@ -143,7 +143,8 @@ describe('plancheck.py flags (K68)', () => {
     expect(readdirSync(at)).toEqual(['tsconfig.json']);
   }, 300_000);
   describe('K861 contract inputs', () => {
-    function compile(assertions: string, extra = ['--tsc-prelude', 'prelude.ts', '--tsc-assert', 'assertions.ts']) {
+    function compile(assertions: string, extra = ['--tsc-prelude', 'prelude.ts', '--tsc-assert', 'assertions.ts'],
+      prelude = "import type { Core } from '../../kit/core/index.ts';\n") {
       const game = tmp('plancheck-contract-');
       const docs = join(game, 'docs');
       const at = join(game, 'src', 'engine');
@@ -152,7 +153,7 @@ describe('plancheck.py flags (K68)', () => {
       writeFileSync(join(core, 'index.ts'), "export type Core = { status: 'ready' };\n");
       const path = join(docs, 'PLAN.md');
       writeFileSync(path, `${full}\n## 12. Type definitions\n\n\`\`\`ts\n// stand-in:start\ntype Core = { status: 'draft' };\n// stand-in:end\nexport type GameState = Core;\n\`\`\`\n`);
-      writeFileSync(join(game, 'prelude.ts'), "import type { Core } from '../../kit/core/index.ts';\n");
+      writeFileSync(join(game, 'prelude.ts'), prelude);
       writeFileSync(join(game, 'assertions.ts'), assertions);
       const wrapper = fileURLToPath(new URL('./plancheck.ts', import.meta.url));
       const result = spawnSync(process.execPath, [wrapper, '--plan', path, '--depth-optional', '--cards-optional', '--kit-optional',
@@ -185,10 +186,21 @@ describe('plancheck.py flags (K68)', () => {
       expect(result.status).toBe(1);
     });
 
-    it('reports a missing kit part even when the assertion suppresses the import error', () => {
-      const result = compile("// @ts-expect-error missing import\nimport type { Missing } from '../../kit/missing-part/index.ts';\n");
-      expect(result.output).toContain('kit part missing-part is not installed');
+    it.each([
+      '../../kit/missing-part/index.ts',
+      '../../kit/./missing-part/index.ts',
+      '../../src/../kit/missing-part/index.ts',
+    ])('reports a suppressed missing kit import in assertions: %s', (specifier) => {
+      const result = compile(`// @ts-expect-error missing type\nimport type { Missing } from '${specifier}';\n`);
       expect(result.status).toBe(1);
+      expect(result.output).toContain('--tsc-assert: assertions.ts: kit part missing-part is not installed');
+    });
+
+    it('reports a suppressed missing kit import in the prelude without assertions', () => {
+      const result = compile('', ['--tsc-prelude', 'prelude.ts'],
+        "// @ts-expect-error missing type\nimport type { Core } from '../../kit/./missing-part/index.ts';\n");
+      expect(result.status).toBe(1);
+      expect(result.output).toContain('--tsc-prelude: contract with prelude.ts: kit part missing-part is not installed');
     });
 
     it('keeps the existing --tsc exit code and output without the new flags', () => {

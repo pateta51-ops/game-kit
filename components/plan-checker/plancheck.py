@@ -941,18 +941,22 @@ def with_tsc_prelude(code: str, prelude: str) -> str:
     return prelude + "\n" + code
 
 
-def tsc_assertion_output(output: str, staged: Path, source: str, problems: list[str]) -> str:
+def tsc_input_output(output: str, sources: dict[Path, str], problems: list[str]) -> str:
     # Resolution traces still name missing imports when @ts-expect-error suppresses their diagnostics.
     missing = set()
     for module, importer in re.findall(r"^=+ Resolving module '(.*?)' from '(.*)'\. =+$", output, re.M):
-        if Path(importer).name == staged.name:
-            part = re.match(r"^((?:\.\.?/)+kit/)([a-z][a-z0-9-]*)(?:/|$)", module)
-            if part and not (staged.parent / (part[1] + part[2])).is_dir():
-                missing.add(part[2])
-    for part in sorted(missing):
-        problems.append(f"--tsc-assert: {source}: kit part {part} is not installed")
+        source = sources.get(Path(importer))
+        module = module.replace("\\", "/")
+        if not source or not module.startswith(("./", "../")):
+            continue
+        target = Path(os.path.abspath(Path(importer).parent / module))
+        part = next((p for p in (target, *target.parents) if p.parent.name == "kit"), None)
+        if part and re.fullmatch(r"[a-z][a-z0-9-]*", part.name) and not part.is_dir():
+            missing.add((source, part.name))
+    for source, part in sorted(missing):
+        problems.append(f"{source}: kit part {part} is not installed")
     diagnostic = re.search(r"^(?:.*\(\d+,\d+\): )?(?:error|warning) TS\d+:", output, re.M)
-    return output[diagnostic.start():].replace(staged.name + "(", source + "(") if diagnostic else ""
+    return output[diagnostic.start():] if diagnostic else ""
 
 
 def main() -> int:
@@ -1585,19 +1589,26 @@ def main() -> int:
                     try:
                         f.write_text(code, encoding="utf-8")
                         roots = [f.name]
+                        sources = {}
+                        if prelude:
+                            sources[f.resolve()] = f"--tsc-prelude: contract with {prelude[0]}"
                         if assertions:
                             files.append(staged)
                             staged.write_text(assertions[1], encoding="utf-8")
                             roots.append(staged.name)
-                            options.update({"paths": {"plancheck-contract": ["./" + f.name]}, "traceResolution": True})
+                            sources[staged.resolve()] = f"--tsc-assert: {assertions[0]}"
+                            options["paths"] = {"plancheck-contract": ["./" + f.name]}
+                        if sources:
+                            options["traceResolution"] = True
                         cfg.write_text(json.dumps({"compilerOptions": options, "files": roots}), encoding="utf-8")  # TS 6 refuses command-line files beside a tsconfig.json
                         r = subprocess.run([tsc, "-p", cfg.name], cwd=tmp, capture_output=True, text=True, encoding="utf-8")
-                        output = r.stdout + r.stderr
+                        output = tsc_input_output(r.stdout, sources, problems) if sources else r.stdout
                         if assertions:
                             count = len(assertions[1].splitlines())
                             span = f"lines 1–{count}" if count else "empty file"
                             notes.add(f"--tsc-assert: {assertions[0]} {span} compiled")
-                            output = tsc_assertion_output(r.stdout, staged, assertions[0], problems) + r.stderr
+                            output = output.replace(staged.name + "(", assertions[0] + "(")
+                        output += r.stderr
                     finally:
                         for x in files:
                             x.unlink(missing_ok=True)
