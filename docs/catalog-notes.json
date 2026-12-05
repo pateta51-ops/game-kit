@@ -55,7 +55,6 @@
     "not": "A game's own screens or look; it only hosts them.",
     "title": "Game page shell and start-up",
     "tags": [
-      "game shell startup",
       "recover from rendering error",
       "choose app default route",
       "show crash recovery screen",
@@ -154,7 +153,7 @@
   },
   "board-model/movement": {
     "title": "Weighted movement and displacement",
-    "tags": ["weighted", "movement", "displacement", "push", "chain", "atomic", "zero-cost", "paths", "graph edge travel cost"],
+    "tags": ["weighted", "movement", "displacement", "push", "chain", "atomic", "zero-cost", "paths"],
     "use": "Enumerate legal weighted destinations and plan atomic forced movement for an occupied board.",
     "guide": "movement.md"
   },
@@ -287,8 +286,6 @@
     "not": "Phone app layout (phone-mode) or scrolling a target into view during a beat (motion-frame).",
     "title": "Zoom and drag a big board",
     "tags": [
-      "hold and release queued scripted camera moves",
-      "hold scripted board camera moves during animation",
       "keep pointer anchored while zooming",
       "set minimum board zoom",
       "keep queued camera move on player input",
@@ -360,7 +357,6 @@
     "not": "Crash screens (app-frame) or analytics.",
     "title": "In-game bug report with screenshot",
     "tags": [
-      "report a malfunction with a screenshot",
       "download portable report json",
       "capture error with game state",
       "bug",
@@ -440,7 +436,6 @@
     "not": "Token shapes, colours or fonts; tokens at fixed face anchors (card-parts) or flying (token-flights).",
     "title": "Cards tucked under others, tokens on cards",
     "tags": [
-      "order sleeve insert layers",
       "choose sleeve opening edge",
       "space tabs on sleeved inserts",
       "fan attached cards sideways",
@@ -474,7 +469,7 @@
     "not": "The card face, shadows, glow, badges, colours (the game's, on data-part hooks); reordering a hand.",
     "title": "Fan of cards in hand",
     "tags": [
-      "style hand fan spacing with structural CSS",
+      "scale fan animation duration",
       "hand card lift",
       "stop hand cards lifting during drag",
       "card hand lift off while prompt open",
@@ -801,9 +796,8 @@
     "not": "A hand, dragging, card faces.",
     "title": "Draw pile, discard pile and fan view",
     "tags": [
-      "show the deck and discard pile count with card backs",
+      "mount pile fan elsewhere",
       "browse landscape card pile",
-      "draw the face on the visible card stack edge",
       "keep decision panel clickable",
       "pile",
       "deck",
@@ -895,7 +889,6 @@
     "not": "The card face (card-parts), the zoom's layout or look, or the glossary lookup itself (glossary).",
     "title": "Big card view with full text",
     "tags": [
-      "hand card preview on mouseover",
       "place enlarged card near anchor",
       "copy printed card text",
       "card hover text panel",
@@ -1017,7 +1010,6 @@
     "not": "Checking rules or card text; the game says how to walk its cards and lists its handlers.",
     "title": "Which card words the game handles",
     "tags": [
-      "inventory card pack constructs",
       "coverage",
       "verbs",
       "triggers",
@@ -1660,7 +1652,6 @@
     "not": "Answer-level coordination of event motion, the projected board and the log (event-storyboard); the effects themselves (effect-library) or game logic.",
     "title": "Motion player",
     "tags": [
-      "play registered effects on actors",
       "camera pan on beat commit",
       "start verb at timeline offset",
       "wait for play completion callback",
@@ -1744,7 +1735,6 @@
     "not": "An opponent that plays by player rules with advice and scores (opponent) or a trained one (learned-opponent).",
     "title": "Solo opponent run by cards",
     "tags": [
-      "settle tied automa priorities among legal answers",
       "resolve tied automa priorities",
       "solo",
       "automa",
@@ -2047,7 +2037,6 @@
     "not": "Runtime screens.",
     "title": "Gallery of every question and ending",
     "tags": [
-      "replay stored prompt fixtures",
       "timeout loading prompt fixture",
       "gallery",
       "prompts",
@@ -2371,7 +2360,6 @@
     "not": "Scanning crew boards. Offline scan tools prepare assets. ScanBoard and Piece are available in-game.",
     "title": "Turn scans into cropped pictures",
     "tags": [
-      "scale scanned pieces in millimetres",
       "recognize rows from board scan",
       "explain missing scan image",
       "trace coloured vector corners",
@@ -2494,7 +2482,6 @@
     "not": "Strategy beyond one nested public choice (the game or opponent supplies it).",
     "title": "Bulk game simulator",
     "tags": [
-      "tune simulation driver weight settings",
       "measure steps and view sizes",
       "seeded choice among tied moves",
       "track tuning generation progress",
@@ -2718,7 +2705,6 @@
     "not": "Choosing the look; the director's wireframes and themes do that.",
     "title": "Check that the look lives in tokens",
     "tags": [
-      "validate theme CSS variables",
       "theme",
       "tokens",
       "look",
@@ -2952,10 +2938,6 @@
     "not": "Choice boxes anchored to clicked cards or pieces (anchored-prompt); rules text or free-play hints.",
     "title": "Scripted tutorial on a fixed game",
     "tags": [
-      "generate a tutorial walkthrough document",
-      "wire a game adapter for scripted tutorial playback",
-      "style the tutorial panel with skin variables",
-      "resume a saved tutorial session step",
       "choose event kind in script",
       "place guide clear of highlights",
       "replay tutorial from earlier step",

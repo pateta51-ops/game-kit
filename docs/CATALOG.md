@@ -154,7 +154,7 @@ Hash routes, the screen of the address bar with an error boundary and lazy loadi
 
 - **Also called:** Game page shell and start-up
 - **Looks like:** The empty page every screen sits in, scaled to the window, with a crash screen on error.
-- **Words:** game shell startup, recover from rendering error, choose app default route, show crash recovery screen, page, routes, start-up, error, crash, screen, window, scale, shell
+- **Words:** recover from rendering error, choose app default route, show crash recovery screen, page, routes, start-up, error, crash, screen, window, scale, shell
 - **Release:** 1.0; seen on screen
 - **The game supplies:** Its screens, route machine and crash screen.
 - **Use it when:** Every browser game: hash routes, error boundary, lazy screens, start-up, the stage that scales to the window.
@@ -215,7 +215,7 @@ Sounds, music and voice lines for a game, made with free local models in WSL and
 An official solo automa that does not play by player rules: a seeded card deck kept as plain state data, a priority table of rules over the legal answers with fallbacks and declared tie-breaks, difficulty tiers as data, and an adapter to sim-pool's `Bot` (K272).
 
 - **Also called:** Solo opponent run by cards
-- **Words:** settle tied automa priorities among legal answers, resolve tied automa priorities, solo, automa, opponent, cards, priority, table, bot, enemy deck, script, enemy driven by deck, card driven, enemy ai movement
+- **Words:** resolve tied automa priorities, solo, automa, opponent, cards, priority, table, bot, enemy deck, script, enemy driven by deck, card driven, enemy ai movement
 - **Release:** 1.0; not seen
 - **The game supplies:** The card deck, priority table and handlers.
 - **Use it when:** An official solo automa that does not play by player rules: seeded card deck as plain state data, an ordered priority table over the legal answers with fallbacks and declared tie-breaks, difficulty tiers as data, a sim-pool Bot.
@@ -258,7 +258,7 @@ Spaces as data, adjacency computed once, named placement kinds resolved by the b
 ### board-model/movement
 
 - **Also called:** Weighted movement and displacement
-- **Words:** weighted, movement, displacement, push, chain, atomic, zero-cost, paths, graph edge travel cost
+- **Words:** weighted, movement, displacement, push, chain, atomic, zero-cost, paths
 - **Use it when:** Enumerate legal weighted destinations and plan atomic forced movement for an occupied board.
 - **Guide:** [movement.md](../components/board-model/movement.md)
 
@@ -283,7 +283,7 @@ Fit, zoom and pan a large SVG or DOM board, and move the camera to a game-suppli
 
 - **Also called:** Zoom and drag a big board
 - **Looks like:** A large board that zooms toward the pointer, drags to move and can fly to a spot.
-- **Words:** hold and release queued scripted camera moves, hold scripted board camera moves during animation, keep pointer anchored while zooming, set minimum board zoom, keep queued camera move on player input, hold the view still for a scripted shot, await focus finished, zoom, pan, drag, camera, fit, board, scroll, wheel, pans, await, focus, finished, done, callback, follows, action, hold, cutscene, during, still, keep, keepOnInput, move, input, scripted, shot, ignores, player, through, rotate, view, read, upright, rotates, turn, text
+- **Words:** keep pointer anchored while zooming, set minimum board zoom, keep queued camera move on player input, hold the view still for a scripted shot, await focus finished, zoom, pan, drag, camera, fit, board, scroll, wheel, pans, await, focus, finished, done, callback, follows, action, hold, cutscene, during, still, keep, keepOnInput, move, input, scripted, shot, ignores, player, through, rotate, view, read, upright, rotates, turn, text
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The board element and the rectangle to move to.
 - **Use it when:** Fit a large SVG or DOM board, zoom about a pointer, drag to pan, scroll a tall board with the mouse wheel (wheel pan mode), or focus and turn the board so sideways print reads upright.
@@ -314,7 +314,7 @@ A bug report dialog: screenshot (scrolled areas, game fonts embedded), markup ed
 
 - **Also called:** In-game bug report with screenshot
 - **Looks like:** A dialog with a screenshot you can draw on, a text box and a send button.
-- **Words:** report a malfunction with a screenshot, download portable report json, capture error with game state, bug, report, screenshot, markup, issue, feedback, offline
+- **Words:** download portable report json, capture error with game state, bug, report, screenshot, markup, issue, feedback, offline
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The filing target, game fonts and its own words.
 - **Use it when:** An in-game bug report with screenshot, markup, offline queue and a filed GitHub issue.
@@ -363,7 +363,7 @@ Cards tucked under a host card (a visible L, slide out on hover) or fanned past 
 
 - **Also called:** Cards tucked under others, tokens on cards
 - **Looks like:** Cards peek out from beneath a host card; tokens sit on a card, shown as one each or a number.
-- **Words:** order sleeve insert layers, choose sleeve opening edge, space tabs on sleeved inserts, fan attached cards sideways, place insert over sleeve scan, tucked, under, attached, tokens, counters, card, stack, on-card, upgrade, sleeve, behind, insert, notch, die-cut, tab, composite, sleeved
+- **Words:** choose sleeve opening edge, space tabs on sleeved inserts, fan attached cards sideways, place insert over sleeve scan, tucked, under, attached, tokens, counters, card, stack, on-card, upgrade, sleeve, behind, insert, notch, die-cut, tab, composite, sleeved
 - **Release:** 1.0; seen on screen
 - **The game supplies:** Card views and the offsets and look.
 - **Use it when:** Cards tucked under or fanned past a host card with a pure footprint, and the tokens on a card: one per token, ×N past a cap, number boxes; or cards in one sleeve drawn as one composite per face: inserts under a die-cut host, each cut to its own die-cut, read through the host's notch, their tabs past the sleeve's open edge.
@@ -379,7 +379,7 @@ A hand of cards as a fan that fits any number of cards in a width, lifts the car
 
 - **Also called:** Fan of cards in hand
 - **Looks like:** A row of cards fanned to fit the width; the one under the pointer lifts.
-- **Words:** style hand fan spacing with structural CSS, hand card lift, stop hand cards lifting during drag, card hand lift off while prompt open, ignore second click on card, bring hand card forward, locked card darken, dim unavailable card filter, darken locked cards, unplayable card greyed out, hand, fan, cards, lift, hover, drag, opponent, face-down
+- **Words:** scale fan animation duration, hand card lift, stop hand cards lifting during drag, card hand lift off while prompt open, ignore second click on card, bring hand card forward, locked card darken, dim unavailable card filter, darken locked cards, unplayable card greyed out, hand, fan, cards, lift, hover, drag, opponent, face-down
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The cards, their face view and the look.
 - **Use it when:** Showing a hand of cards (or an opponent's face-down hand) as a fan that fits any width, lifts on pointer or focus, marks legal, picked and barred cards from the prompt, reports taps, is a drag source, and animates draw-in and play glide; or, with layout=grid, the phone hand: whole cards in rows with a header slot.
@@ -515,7 +515,7 @@ A pile on the table: a stack at rest (top card, edges of the cards beneath, empt
 
 - **Also called:** Draw pile, discard pile and fan view
 - **Looks like:** A stack showing its top card and edges, which fans out to look through.
-- **Words:** show the deck and discard pile count with card backs, browse landscape card pile, draw the face on the visible card stack edge, keep decision panel clickable, pile, deck, discard, stack, fan, look-through, grid, stack of cards per pile
+- **Words:** mount pile fan elsewhere, browse landscape card pile, keep decision panel clickable, pile, deck, discard, stack, fan, look-through, grid, stack of cards per pile
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The pile contents, card views and the look.
 - **Use it when:** A pile on the table: stack at rest, an animated fan to look through it, picks from it, a grid in the phone sheet.
@@ -571,7 +571,7 @@ A zoomed card as a full transcription: the printed text decoded with its icons, 
 
 - **Also called:** Big card view with full text
 - **Looks like:** A card shown large with its printed text decoded, icons, tokens and a legend.
-- **Words:** hand card preview on mouseover, place enlarged card near anchor, copy printed card text, card hover text panel, zoom, big, card, text, icons, glossary, transcription, card zoom preview
+- **Words:** place enlarged card near anchor, copy printed card text, card hover text panel, zoom, big, card, text, icons, glossary, transcription, card zoom preview
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The card data, its icons and glossary terms.
 - **Use it when:** The zoomed card as a full transcription: decoded printed text with icons, engine notes (errata, rulings), tokens, an icon legend and glossary links, rule ids stripped; unstyled sections with slots. Recipe: docs/recipes/card-face-zoom.md.
@@ -759,7 +759,7 @@ A resource number that counts up, bumps, shows a "+N" tag and warns when low; un
 Which card-language constructs (verbs, triggers, conditions: any string a card names) a game's pack uses and lacks, and which cards use one the game has no handler for: a pure function, a CLI and an unstyled page.
 
 - **Also called:** Which card words the game handles
-- **Words:** inventory card pack constructs, coverage, verbs, triggers, conditions, missing, handler, report, transcription
+- **Words:** coverage, verbs, triggers, conditions, missing, handler, report, transcription
 - **Release:** 1.0; not seen
 - **The game supplies:** The pack and the verbs, triggers and conditions the game handles.
 - **Use it when:** Which card-language constructs a pack uses, lacks, or has no handler for: function, CLI (--strict exit code) and unstyled page.
@@ -1275,7 +1275,7 @@ Plays motion specs in the director's format (one JSON per beat: `actors`, `steps
 
 - **Also called:** Motion player
 - **Looks like:** Plays a director motion file on the screen, step by step.
-- **Words:** play registered effects on actors, camera pan on beat commit, start verb at timeline offset, wait for play completion callback, respect reduced motion preference, inject animation frame scheduler, commit board after animation beat, motion, play, animation, spec, beats, director, timeline, sound cue timing, check game uses kit hooks, no bypass, game bypasses the kit, beat from engine events, events, sound cue, cue sound from events, event order, after the animation step, timer hold, hold until, auto continue, animation queue, event queue for animations, observe actual animation actor start, actor start notification on soft skip, custom motion controller actor lifecycle, retarget motion spec to the hit zone, point a motion at another zone, swap destination in an animation spec, skip animation with screen reader, skip button click only, assistive technology skip motion
+- **Words:** camera pan on beat commit, start verb at timeline offset, wait for play completion callback, respect reduced motion preference, inject animation frame scheduler, commit board after animation beat, motion, play, animation, spec, beats, director, timeline, sound cue timing, check game uses kit hooks, no bypass, game bypasses the kit, beat from engine events, events, sound cue, cue sound from events, event order, after the animation step, timer hold, hold until, auto continue, animation queue, event queue for animations, observe actual animation actor start, actor start notification on soft skip, custom motion controller actor lifecycle, retarget motion spec to the hit zone, point a motion at another zone, swap destination in an animation spec, skip animation with screen reader, skip button click only, assistive technology skip motion
 - **Release:** 1.1; seen on screen
 - **The game supplies:** The motion spec files and the elements they name.
 - **Use it when:** Playing the director's motion specs (JSON beats) on the screen.
@@ -1515,7 +1515,7 @@ One game state per prompt kind and per ending, a check that fails when a kind ha
 
 - **Also called:** Gallery of every question and ending
 - **Looks like:** A developer page showing one example screen for every kind of question.
-- **Words:** replay stored prompt fixtures, timeout loading prompt fixture, gallery, prompts, kinds, endings, screens, review, dev, page
+- **Words:** timeout loading prompt fixture, gallery, prompts, kinds, endings, screens, review, dev, page
 - **Release:** 1.0; seen on screen
 - **The game supplies:** One state per prompt kind and per ending.
 - **Use it when:** Showing one state per prompt kind and ending, with a check that no kind lacks one.
@@ -1708,7 +1708,7 @@ Generate an empty starter or a supported, explicitly configured game slice from 
 Flatbed scans of a game's components to one upright, tightly cropped image per item, plus a review overlay and a
 
 - **Also called:** Turn scans into cropped pictures
-- **Words:** scale scanned pieces in millimetres, recognize rows from board scan, explain missing scan image, trace coloured vector corners, pair card backs scanned on another sheet, match fronts and backs across scans, rescanned backs assign to fronts, remove cast shadow on straight sides, rescan same name replaces earlier image, cast shadow fit for notched cards, match a crop against built card images, scan, scanner, crop, rescan a card under the same name, straighten, image, flatbed, ingest, ingestion, cards, cast shadow, cast shadow fit, notched card scan, die-cut card scan, wooden piece shadow, printed edge shadow kept, mark on the backing touching a piece, identify, recognise, zone rects, zone rectangles
+- **Words:** recognize rows from board scan, explain missing scan image, trace coloured vector corners, pair card backs scanned on another sheet, match fronts and backs across scans, rescanned backs assign to fronts, remove cast shadow on straight sides, rescan same name replaces earlier image, cast shadow fit for notched cards, match a crop against built card images, scan, scanner, crop, rescan a card under the same name, straighten, image, flatbed, ingest, ingestion, cards, cast shadow, cast shadow fit, notched card scan, die-cut card scan, wooden piece shadow, printed edge shadow kept, mark on the backing touching a piece, identify, recognise, zone rects, zone rectangles
 - **Release:** 1.0; not seen
 - **The game supplies:** The scan files and the crop settings.
 - **Use it when:** Turning flatbed scans into one cropped upright image per item; a printed board scan with live state drawn into its boxes, die-cut pieces at true size, playmat box detection, tone profile; which built card image a crop shows, whether a paired back belongs to its front, or proposing front and back pairs across scans; zone rects traced from a scan into board-layout ZoneLayout JSON.
@@ -1761,7 +1761,7 @@ Settings declared as data, a persisted store of their values and a screen drawn 
 Plays N whole games of a `GameRules<G>` or a game's own `EnginePort<G>` with a driver, in this thread or on worker threads, with crash-safe records and a resume file. Needs `engine-core`.
 
 - **Also called:** Bulk game simulator
-- **Words:** tune simulation driver weight settings, measure steps and view sizes, seeded choice among tied moves, track tuning generation progress, random debug edit during fuzz runs, browser safe simulation helpers, simulate, many, games, bots, balance, fuzz, tune, threads, unreached, clauses, whole game, coverage, replay seed, failing seed, findings, prove clause, game log, static clause applied, trace input, invariants, simulation runner, coverage rounds, no new clause, legal move driver, drivers, simulation module, rounds until no new clause, play whole games, by script, e2e, bounded public greedy, public nested preview, test pilot bot random greedy, consumed policy view checks, simulation completion
+- **Words:** measure steps and view sizes, seeded choice among tied moves, track tuning generation progress, random debug edit during fuzz runs, browser safe simulation helpers, simulate, many, games, bots, balance, fuzz, tune, threads, unreached, clauses, whole game, coverage, replay seed, failing seed, findings, prove clause, game log, static clause applied, trace input, invariants, simulation runner, coverage rounds, no new clause, legal move driver, drivers, simulation module, rounds until no new clause, play whole games, by script, e2e, bounded public greedy, public nested preview, test pilot bot random greedy, consumed policy view checks, simulation completion
 - **Release:** 1.0; not seen
 - **The game supplies:** GameRules or a full-game EnginePort factory, explicit legal answers for a port, and a driver.
 - **Use it when:** Playing many whole games with drivers on worker threads, fuzzing, sanity bands, sweeps, the K200 weight tuner and paired validation; the whole-game check of unreached clauses (proof from counted full-resolve tests, with a trace input built from the game's own log so a static clause applied with an effect counts as proven), coverage rounds and a findings file to replay a failing seed; K737 random debug edits (randomDebug hook, debug N) applied every N actions in a fuzz run, and a driver or hasten returning a debug action. Validate public seat views as JSON, detect hidden information leaks, and check registered driver names before a batch runs. Opt-in EnginePort factories let games with their own engines use fuzzing and whole-game reports with explicit legal answers and completion rules.
@@ -1912,7 +1912,7 @@ Game-free helpers for a game's vitest runs: jsdom stubs, UI fixtures (fake pack 
 Static check that a game's look lives in its token file. Lifted from Jarl's `scripts/theme-check.ts` (its file mode, made configurable).
 
 - **Also called:** Check that the look lives in tokens
-- **Words:** validate theme CSS variables, theme, tokens, look, colours, fonts, check, style, sheet, theme kit, theme skin components, styled component gallery, component gallery
+- **Words:** theme, tokens, look, colours, fonts, check, style, sheet, theme kit, theme skin components, styled component gallery, component gallery
 - **Release:** 1.0; not seen
 - **The game supplies:** The token file, fonts and layout.
 - **Use it when:** Checking that the game's look lives in its token file, fonts and layout, and one dev page (Sheet) showing every registered component or view with its states and a hash filter.
@@ -2055,7 +2055,7 @@ Rounds, turns per seat and phases and steps inside a turn as one data table; the
 The tutorial engine for any `GameRules<G>` game: a script format, headless play of a script on a seed, the lock that allows only the scripted answer, the phase table and session, the check, the readable script document, a seed search; and, in `ui.ts` (React), the narration panel and the highlight. Needs `engine-core`, `state-machines` and the packages `zod` and `react`. `index.ts` draws nothing and loads in node.
 
 - **Also called:** Scripted tutorial on a fixed game
-- **Words:** generate a tutorial walkthrough document, wire a game adapter for scripted tutorial playback, style the tutorial panel with skin variables, resume a saved tutorial session step, choose event kind in script, place guide clear of highlights, replay tutorial from earlier step, heading size, heading font, look variable types, tutorial, script, lesson, guide, teach, locked, answers
+- **Words:** choose event kind in script, place guide clear of highlights, replay tutorial from earlier step, heading size, heading font, look variable types, tutorial, script, lesson, guide, teach, locked, answers
 - **Release:** 1.0; not seen
 - **The game supplies:** The script, the seed and the phase table.
 - **Use it when:** A scripted tutorial on a seed with the lock that allows only the scripted answer. Look variable types: each --tut-* variable and its value type (colour, font shorthand, length).

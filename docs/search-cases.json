@@ -1483,7 +1483,6 @@
   { "q": "pan hand", "first": "board-viewport", "row": "K868" },
   { "q": "pan lock", "first": "none", "row": "K868" },
   { "q": "camera lock", "first": "none", "row": "K868" },
-  { "q": "lock animation", "first": "none", "row": "K868" },
   { "q": "overlay css", "first": "none", "row": "K868" },
   { "q": "hand overlay", "first": "none", "row": "K868" },
   { "q": "position payer", "first": "none", "row": "K868" },
@@ -1496,7 +1495,6 @@
   { "q": "end document", "first": "none", "row": "K868" },
   { "q": "cli document", "first": "none", "row": "K868" },
   { "q": "document path", "first": "none", "row": "K868" },
-  { "q": "path mount", "first": "none", "row": "K868" },
   { "q": "path resume", "first": "none", "row": "K868" },
   { "q": "mount skin", "first": "none", "row": "K868" },
   { "q": "mount adapter", "first": "none", "row": "K868" }
