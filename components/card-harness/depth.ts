@@ -82,7 +82,7 @@ export function codeOnly(text: string): string {
 }
 
 /** Each `it(` / `test(` call with a literal title and each `cardCase({ ... }, fn)`: title, the text up to its closing parenthesis, skipped or not. */
-export function testCalls(text: string): TestCall[] {
+export function testCalls(text: string, unresolvedTitle?: (body: string) => void): TestCall[] {
   const code = codeOnly(text);
   const calls: (TestCall & { from: number; to: number })[] = [];
   const skips: [number, number][] = [];
@@ -101,12 +101,20 @@ export function testCalls(text: string): TestCall[] {
     }
     const body = text.slice(from, i - 1);
     if (kind === 'cardCase') {
-      if (!/^\s*\{/.test(body)) continue;
+      if (!/^\s*\{/.test(body)) {
+        unresolvedTitle?.(body);
+        continue;
+      }
       const card = cardCasesIn(text.slice(m.index ?? 0, i))[0] ?? {};
       calls.push({ title: card.title === undefined ? (card.clause ?? '') : `${card.clause ?? ''} ${card.title}`, body, skipped, card, from, to: i });
       continue;
     }
     const t = /^\s*(['"`])((?:\\[\s\S]|(?!\1)[^\\])*)\1/.exec(body);
+    if (unresolvedTitle !== undefined && (t === null || !/^\s*(?:,|$)/.test(code.slice(from + t[0].length, i - 1))
+      || (t[1] === '`' && /^(?:\\[\s\S]|[^\\])*?\$\{/.test(t[2] ?? '')))) {
+      if (prevOf(code, m.index) !== '.') unresolvedTitle(body);
+      continue;
+    }
     if (t === null) continue;
     calls.push({ title: t[2] ?? '', body, skipped, from, to: i });
   }

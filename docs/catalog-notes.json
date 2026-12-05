@@ -470,6 +470,9 @@
     "title": "Fan of cards in hand",
     "tags": [
       "scale fan animation duration",
+      "hand card lift",
+      "stop hand cards lifting during drag",
+      "card hand lift off while prompt open",
       "ignore second click on card",
       "bring hand card forward",
       "locked card darken",
@@ -490,7 +493,7 @@
     "release": 1,
     "gameSupplies": "The cards, their face view and the look.",
     "hooks": [
-      "CardHand: show a card hand with animation speed and play glide controlled by the game"
+      "CardHand: show a card hand with animation speed and play glide controlled by the game. Use disableNeighbourSlide to lift a hand card without moving neighbours"
     ]
   },
   "card-harness": {
@@ -498,6 +501,9 @@
     "not": "Card rules themselves; those stay in the game.",
     "title": "Test card effects on real cards",
     "tags": [
+      "clause covered by its own test",
+      "card test dispatches the wrong clause",
+      "own test clause evidence",
       "rank printed clause restrictions",
       "reject stale known finding",
       "trace ability actually resolved",
@@ -1491,6 +1497,12 @@
       "skip term link in lookup",
       "glossary popover dark theme",
       "glossary window placement beside panel",
+      "glossary popover below the word",
+      "lookup popup flip above",
+      "glossary popup covers the word",
+      "add links inside glossary entry",
+      "extra content in lookup popup",
+      "glossary entry related cards",
       "glossary",
       "terms",
       "links",
@@ -2269,7 +2281,11 @@
       "save game slots",
       "autosave only saves screen",
       "hide named saves",
-      "continue and import only save screen"
+      "continue and import only save screen",
+      "merge imported records with local",
+      "import save file without losing local records",
+      "import all data merge by id",
+      "play stats merge by id"
     ],
     "looks": "A list of saved games to load, rename or delete.",
     "visible": true,
@@ -2749,7 +2765,7 @@
   },
   "art-pipeline": {
     "mechanics": "none: content tooling (art, scans, card data)",
-    "use": "Game-free scripts for a card game's art, driven by the game's config: an index of one chosen image per card (order, overrides, degraded rule), fetch with sha256, sheet cells and crops, PDF pages as faces, a CI cache keyed on input hashes, publish to public with a manifest art-check reads, with a minimum JPEG quality within a size cap and an enlarged-face check.",
+    "use": "Game-free scripts for a card game's art, driven by the game's config: an index of one chosen image per card (order, overrides, degraded rule), fetch with sha256, sheet cells and crops, PDF pages as faces, a CI cache keyed on input hashes, and publishing with a manifest art-check reads. Set a pixel box to downscale oversized scans before encoding at a minimum JPEG quality within a byte cap. The manifest preserves source dimensions for the enlarged-face check.",
     "not": "Mapping card ids to files, the sources' URLs and parsing a dossier: those stay in the game and go in as config.",
     "title": "Get card art ready for the game",
     "tags": [
@@ -2767,7 +2783,10 @@
       "larger than source",
       "size cap",
       "minimum quality",
-      "resize image long edge cap"
+      "resize image long edge cap",
+      "limit art image size before publish",
+      "resize card art to max pixels",
+      "downscale oversized scans"
     ],
     "visible": false,
     "release": 1,
