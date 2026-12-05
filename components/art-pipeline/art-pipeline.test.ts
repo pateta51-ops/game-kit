@@ -64,23 +64,24 @@ describe('K853 publish pixel cap', () => {
   });
 
   it.skipIf(!sharp).each([
-    { width: 120, height: 60 },
-    { width: 60, height: 60 },
-  ])('fits an EXIF-oriented JPEG upright into a $width x $height box', async (maxPixels) => {
+    { ext: 'jpg', maxPixels: { width: 120, height: 60 }, expected: [30, 60] },
+    { ext: 'jpg', maxPixels: { width: 60, height: 60 }, expected: [30, 60] },
+    { ext: 'png', maxPixels: { width: 60, height: 120 }, expected: [60, 120] },
+  ])('publishes an EXIF-oriented JPEG upright as $ext with a $maxPixels box', async ({ ext, maxPixels, expected }) => {
     const cod = await codec(sharp);
     const pixels = Buffer.alloc(120 * 60 * 4);
     for (let i = 0; i < pixels.length; i += 4) pixels.set((i / 4) % 120 < 60 ? [255, 0, 0, 255] : [0, 0, 255, 255], i);
     const jpg = await cod.out(encodePng({ width: 120, height: 60, data: pixels }), 'jpg');
     const exif = Buffer.from('ffe100224578696600004d4d002a00000008000101120003000000010006000000000000', 'hex');
     const source = Buffer.concat([jpg.subarray(0, 2), exif, jpg.subarray(2)]);
-    expect(await publish(setup('jpg', source, { sharp, maxPixels }), io())).toBe(0);
-    const made = bytes('public/face.jpg');
-    expect(imageSize(made)).toEqual([30, 60]);
+    expect(await publish(setup('jpg', source, { ext, sharp, maxPixels }), io())).toBe(0);
+    const made = bytes(`public/face.${ext}`);
+    expect(imageSize(made)).toEqual(expected);
     const { data } = decodePng(Buffer.from(await cod.out(made, 'png')));
     expect(data[0]).toBeGreaterThan(data[2]!);
     const last = data.length - 4;
     expect(data[last + 2]).toBeGreaterThan(data[last]!);
-    expect(rd('pixels/m.json').face).toMatchObject({ width: 30, height: 60, sourceWidth: 120, sourceHeight: 60 });
+    expect(rd('pixels/m.json').face).toMatchObject({ width: expected[0], height: expected[1], sourceWidth: 120, sourceHeight: 60 });
     expect(bytes('chosen/face.jpg')).toEqual(source);
   });
 
@@ -103,6 +104,44 @@ describe('K853 publish pixel cap', () => {
     expect(bytes('animated-out/face.webp')).toEqual(source);
     expect(bytes('animated-stage/face.webp')).toEqual(source);
     expect(bytes('animated.json')).toEqual(manifest);
+  });
+
+  const sharpStub = () => w('pixels/sharp-stub.mjs', `
+export default (src) => {
+  const width = src.readUInt32BE(16), height = src.readUInt32BE(20);
+  return {
+    metadata: () => Promise.resolve({ width, height }),
+    rotate() { return this; },
+    resize(box) {
+      if (box.width > width || box.height > height) throw new Error('resize bounds exceed source dimensions');
+      return this;
+    },
+    toFormat() { return this; },
+    toBuffer: () => Promise.resolve(Buffer.from('${solid(47, 20, [255, 0, 0, 255]).toString('base64')}', 'base64')),
+  };
+};`);
+
+  it.each([2147483648, 4294967296, Number.MAX_SAFE_INTEGER])('clamps a width of %i before resizing', async (width) => {
+    const source = solid(101, 43, [255, 0, 0, 255]);
+    const o = io();
+    expect(await publish(setup('png', source, { sharp: sharpStub(), maxPixels: { width, height: 20 } }), o), o.lines.join('\n')).toBe(0);
+    expect(imageSize(bytes('public/face.png'))).toEqual([47, 20]);
+  });
+
+  it('copies a fitting APNG and rejects an oversized APNG even without a page count', async () => {
+    // Generated 100x60 APNG with red and blue frames, lasting 91 ms and 173 ms.
+    const source = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAGQAAAA8CAYAAACQPx/OAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNUTAAAAAAAAABkAAAAPAAAAAAAAAAAAFsD6AAA9aCIwQAAAKNJREFUeJzt0aENADAQxLDbf+nvGA0wMI+U3XZ07HcAhqQZEmNIjCExhsQYEmNIjCExhsQYEmNIjCExhsQYEmNIjCExhsQYEmNIjCExhsQYEmNIjCExhsQYEmNIjCExhsQYEmNIjCExhsQYEmNIjCExhsQYEmNIjCExhsQYEmNIjCExhsQYEmNIjCExhsQYEmNIjCExhsQYEmNIjCExhsQYEvMAc5Sz0wa6zbsAAAAaZmNUTAAAAAEAAABkAAAAPAAAAAAAAAAAAK0D6AAAqafH6AAAAKVmZEFUAAAAAnic7dGhEcBAEMSw67/pD00HayAg7hnf3XuUzAMwJG0egCFp8wAMSZsHYEjaPABD0uYBGJI2D8CQtHkAhqTNAzAkbR6AIWnzAAxJmwdgSNo8AEPS5gEYkjYPwJC0eQCGpM0DMCRtHoAhafMADEmbB2BI2jwAQ9LmARiSNg/AkLR5AIakzQMwJG0egCFp8wAMSZsHYEjaPABD0uYB/H2/s7PTCP5ejgAAAABJRU5ErkJggg==', 'base64');
+    const sharp = sharpStub();
+    const args = (width: number, height: number) => setup('png', source, { sharp, maxPixels: { width, height } });
+    expect(await publish(args(100, 60), io())).toBe(0);
+    expect(bytes('public/face.png')).toEqual(source);
+    const manifest = bytes('m.json');
+    const o = io();
+    expect(await publish(args(50, 50), o)).toBe(2);
+    expect(o.lines.join(' ')).toContain('face: maxPixels cannot resize animated sources');
+    expect(bytes('public/face.png')).toEqual(source);
+    expect(bytes('chosen/face.png')).toEqual(source);
+    expect(bytes('m.json')).toEqual(manifest);
   });
 
   const maxPixels = { width: 6, height: 6 };
@@ -311,11 +350,11 @@ describe('art-pipeline on a fake game', () => {
   describe('K679 quality and enlarged', () => {
     // made-up codec: the size grows with the quality (a real one is the game's sharp)
     const fake = { out: (_s: Uint8Array, _e: string, _b?: unknown, q?: number) => Promise.resolve(Buffer.alloc(1000 + (q ?? 80) * 100)) };
-    const setup = (cfg: object, source = solid(4, 4, [1, 2, 3, 255])) => {
-      w('q/art/a.png', source);
-      w('q/index.json', { order: [], defs: { a: 'a.png' }, sources: {}, missing: [], counts: {} });
+    const setup = (cfg: object, source = solid(4, 4, [1, 2, 3, 255]), configPath = 'q/pub.json') => {
+      w(join(dirname(configPath), 'art/a.png'), source);
+      w(join(dirname(configPath), 'index.json'), { order: [], defs: { a: 'a.png' }, sources: {}, missing: [], counts: {} });
       const base = { index: 'index.json', root: 'art', stage: 'chosen', out: 'public', manifest: 'm.json', ext: 'jpg' };
-      return w('q/pub.json', { ...base, ...cfg });
+      return w(configPath, { ...base, ...cfg });
     };
     const size = () => readFileSync(join(dir, 'q/public/a.jpg')).length;
     it('encodes at the highest quality that fits the cap, never below min', async () => {
@@ -358,11 +397,20 @@ describe('art-pipeline on a fake game', () => {
         return Promise.resolve({ size: [1600, 20] as [number, number], resized: solid(1200, 15, [1, 2, 3, 255]) });
       };
       const out = async (image: Uint8Array, ext: string, box?: unknown, q?: number) => Buffer.concat([image, await fake.out(image, ext, box, q)]);
-      expect(await publish(['--config', setup({ ...cfg, sharp: undefined }, source)], io(), { out, fit })).toBe(0);
-      const made = readFileSync(join(dir, 'q/public/art/a.jpg'));
+      const configPath = /^\/\/ .*node kit\/art-pipeline\/art-publish\.ts --config (\S+)\r?$/m.exec(md)![1]!;
+      expect(await publish(['--config', setup({ ...cfg, sharp: undefined }, source, join('q', configPath))], io(), { out, fit })).toBe(0);
+      const made = readFileSync(join(dir, 'q', dirname(configPath), 'public/art/a.jpg'));
       expect(imageSize(made)).toEqual([1200, 15]);
       expect(made.length).toBeGreaterThanOrEqual(1000 + 90 * 100);
       expect(made.length).toBeLessThanOrEqual(200000);
+      w('q/required-ids.json', ['a']);
+      const checkArgs = /Then `node kit\/tooling-scripts\/art-check\.ts (--manifest [^`]+ --max-file-bytes \d+)`/.exec(md)![1]!.split(' ');
+      for (const flag of ['--manifest', '--sources', '--out', '--need-ids']) {
+        const at = checkArgs.indexOf(flag) + 1;
+        checkArgs[at] = join(dir, 'q', checkArgs[at]!);
+      }
+      const o = io();
+      expect(check(checkArgs, o), o.lines.join('\n')).toBe(0);
     });
     it('art-check fails an enlarged face and passes an unchanged one', () => {
       const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');

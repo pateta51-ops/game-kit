@@ -49,6 +49,20 @@ export function load(args: readonly string[], bools: readonly string[] = []): { 
 
 const isPng = (b: Uint8Array): boolean => Buffer.from(b.buffer, b.byteOffset, b.length).subarray(1, 4).toString('latin1') === 'PNG';
 
+function isAnimatedPng(src: Uint8Array): boolean {
+  const buf = Buffer.from(src.buffer, src.byteOffset, src.byteLength);
+  if (buf.length < 8 || buf.readBigUInt64BE(0) !== 0x89504e470d0a1a0an) return false;
+  for (let at = 8; at + 12 <= buf.length;) {
+    const length = buf.readUInt32BE(at), next = at + length + 12;
+    if (next > buf.length) return false;
+    const type = buf.toString('latin1', at + 4, at + 8);
+    if (type === 'IDAT' || type === 'IEND') return false;
+    if (type === 'acTL' && length === 8) return true;
+    at = next;
+  }
+  return false;
+}
+
 export function imageSize(b: Uint8Array): [number, number] | null {
   const buf = Buffer.from(b.buffer, b.byteOffset, b.length);
   if (isPng(b)) return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
@@ -159,7 +173,7 @@ export function encodePng(r: Raster): Buffer {
 /** Crops and converts pictures; `ext` is the output's extension without the dot, `box` omitted means the whole picture. */
 export interface Codec {
   out(src: Uint8Array, ext: string, box?: Box, quality?: number): Promise<Uint8Array>;
-  fit?(src: Uint8Array, maxPixels: { width: number; height: number }): Promise<{ size: [number, number]; resized?: Uint8Array }>;
+  fit?(src: Uint8Array, maxPixels: { width: number; height: number }, reencode?: boolean): Promise<{ size: [number, number]; resized?: Uint8Array }>;
 }
 
 /** Tries `max` (default 100), then `min`, then uses binary search to find a quality within `cap` bytes. */
@@ -210,16 +224,18 @@ export async function codec(sharpModule?: string): Promise<Codec> {
       if (box) s = s.extract({ left: box.x, top: box.y, width: box.w, height: box.h });
       return s.toFormat(ext === 'jpg' ? 'jpeg' : ext, ...(quality === undefined ? [] : [{ quality }])).toBuffer();
     },
-    fit: async (src, maxPixels) => {
+    fit: async (src, maxPixels, reencode) => {
       const image = m.default(src);
       const { width, height, orientation = 1, pages = 1 } = await image.metadata();
       if (!width || !height) throw new Error('cannot read source dimensions');
       const size: [number, number] = [width, height];
       const [displayWidth, displayHeight] = orientation >= 5 && orientation <= 8 ? [height, width] : size;
-      if (displayWidth <= maxPixels.width && displayHeight <= maxPixels.height) return { size };
-      if (pages > 1) throw new Error('maxPixels cannot resize animated sources');
-      const resized = await image.rotate().resize({ width: maxPixels.width, height: maxPixels.height, fit: 'inside', withoutEnlargement: true }).toFormat('png').toBuffer();
-      return { size, resized };
+      const needsResize = displayWidth > maxPixels.width || displayHeight > maxPixels.height;
+      if (!needsResize && !(reencode && orientation > 1 && orientation <= 8)) return { size };
+      if (needsResize && (pages > 1 || isAnimatedPng(src))) throw new Error('maxPixels cannot resize animated sources');
+      let fitted = image.rotate();
+      if (needsResize) fitted = fitted.resize({ width: Math.min(maxPixels.width, displayWidth), height: Math.min(maxPixels.height, displayHeight), fit: 'inside', withoutEnlargement: true });
+      return { size, resized: await fitted.toFormat('png').toBuffer() };
     },
   };
 }
