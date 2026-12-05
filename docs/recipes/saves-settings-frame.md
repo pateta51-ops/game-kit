@@ -11,6 +11,7 @@ Components: [`screens`](../../components/screens/README.md), [`saves`](../../com
 2. A history is engine-core's `History` (`newHistory`, `appendAction`, `undo`). The save holds options and actions, never a state snapshot you invent.
 3. **No old-save fixing** until the game is complete (owner rule): a save from another build restores as `OLDER_BUILD`, never migrated by hand.
 4. Crash screens: `<CrashScreen getSave>` from `app-frame` offers the save for download.
+5. Set `named={false}` on `SavesScreen` to show the current saves and import without the named-save form and list.
 
 **Frame**
 1. Route names in a `defineMachine` table; `parseHash`, `routeHref`, `follow` (a move checked against the machine).

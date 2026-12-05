@@ -470,6 +470,9 @@
     "title": "Fan of cards in hand",
     "tags": [
       "scale fan animation duration",
+      "hand card lift",
+      "stop hand cards lifting during drag",
+      "card hand lift off while prompt open",
       "ignore second click on card",
       "bring hand card forward",
       "locked card darken",
@@ -490,7 +493,7 @@
     "release": 1,
     "gameSupplies": "The cards, their face view and the look.",
     "hooks": [
-      "CardHand: show a card hand with animation speed and play glide controlled by the game"
+      "CardHand: show a card hand with animation speed and play glide controlled by the game. Use disableNeighbourSlide to lift a hand card without moving neighbours"
     ]
   },
   "card-harness": {
@@ -1662,7 +1665,10 @@
       "event queue for animations",
       "observe actual animation actor start",
       "actor start notification on soft skip",
-      "custom motion controller actor lifecycle"
+      "custom motion controller actor lifecycle",
+      "retarget motion spec to the hit zone",
+      "point a motion at another zone",
+      "swap destination in an animation spec"
     ],
     "looks": "Plays a director motion file on the screen, step by step.",
     "visible": true,
@@ -2263,7 +2269,10 @@
       "screen",
       "browser",
       "storage",
-      "save game slots"
+      "save game slots",
+      "autosave only saves screen",
+      "hide named saves",
+      "continue and import only save screen"
     ],
     "looks": "A list of saved games to load, rename or delete.",
     "visible": true,

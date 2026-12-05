@@ -379,13 +379,13 @@ A hand of cards as a fan that fits any number of cards in a width, lifts the car
 
 - **Also called:** Fan of cards in hand
 - **Looks like:** A row of cards fanned to fit the width; the one under the pointer lifts.
-- **Words:** scale fan animation duration, ignore second click on card, bring hand card forward, locked card darken, dim unavailable card filter, darken locked cards, unplayable card greyed out, hand, fan, cards, lift, hover, drag, opponent, face-down
+- **Words:** scale fan animation duration, hand card lift, stop hand cards lifting during drag, card hand lift off while prompt open, ignore second click on card, bring hand card forward, locked card darken, dim unavailable card filter, darken locked cards, unplayable card greyed out, hand, fan, cards, lift, hover, drag, opponent, face-down
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The cards, their face view and the look.
 - **Use it when:** Showing a hand of cards (or an opponent's face-down hand) as a fan that fits any width, lifts on pointer or focus, marks legal, picked and barred cards from the prompt, reports taps, is a drag source, and animates draw-in and play glide; or, with layout=grid, the phone hand: whole cards in rows with a header slot.
 - **Not for:** The card face, shadows, glow, badges, colours (the game's, on data-part hooks); reordering a hand.
 - **Key exports:** `TILT`, `fanOf`, `stepOf`, `SPREAD`, `spreadOf`, `shiftOf`, `HAND_MS`, `RISE_MS`, `PLAY_MS`, `msAt`, `noteLaunch`, `takeLaunch`, `playKeyframes`, `riseKeyframes`, and 2 more
-- **Hook:** CardHand: show a card hand with animation speed and play glide controlled by the game
+- **Hook:** CardHand: show a card hand with animation speed and play glide controlled by the game. Use disableNeighbourSlide to lift a hand card without moving neighbours
 - **Needs:** [`engine-core`](#engine-core), [`card-zones`](#card-zones), [`drag-drop`](#drag-drop), [`motion-frame`](#motion-frame), [`picked-state`](#picked-state), [`prompt-host`](#prompt-host)
 - **Came from:** imperium
 - **Docs:** [README](../components/card-hand/README.md) ([rules for agents](../components/card-hand/README.md#rules-for-agents))
@@ -1274,12 +1274,12 @@ Plays motion specs in the director's format (one JSON per beat: `actors`, `steps
 
 - **Also called:** Motion player
 - **Looks like:** Plays a director motion file on the screen, step by step.
-- **Words:** camera pan on beat commit, start verb at timeline offset, wait for play completion callback, respect reduced motion preference, inject animation frame scheduler, commit board after animation beat, motion, play, animation, spec, beats, director, timeline, sound cue timing, check game uses kit hooks, no bypass, game bypasses the kit, beat from engine events, events, sound cue, cue sound from events, event order, after the animation step, timer hold, hold until, auto continue, animation queue, event queue for animations, observe actual animation actor start, actor start notification on soft skip, custom motion controller actor lifecycle
+- **Words:** camera pan on beat commit, start verb at timeline offset, wait for play completion callback, respect reduced motion preference, inject animation frame scheduler, commit board after animation beat, motion, play, animation, spec, beats, director, timeline, sound cue timing, check game uses kit hooks, no bypass, game bypasses the kit, beat from engine events, events, sound cue, cue sound from events, event order, after the animation step, timer hold, hold until, auto continue, animation queue, event queue for animations, observe actual animation actor start, actor start notification on soft skip, custom motion controller actor lifecycle, retarget motion spec to the hit zone, point a motion at another zone, swap destination in an animation spec
 - **Release:** 1.1; seen on screen
 - **The game supplies:** The motion spec files and the elements they name.
 - **Use it when:** Playing the director's motion specs (JSON beats) on the screen.
 - **Not for:** Answer-level coordination of event motion, the projected board and the log (event-storyboard); the effects themselves (effect-library) or game logic.
-- **Key exports:** `withViewTransition`, `withVariant`, `stageFromLayout`, `buildTimeline`, `validateSpec`, `validateSpecs`, `placeOf`, `createVerbs`, `createMotionPlayer`, `withReducedMotion`, `motionRate`, `prefersReducedMotion`, `automatedWithoutMotion`, `withAutomationOff`, and 48 more
+- **Key exports:** `retargetSpec`, `withViewTransition`, `withVariant`, `stageFromLayout`, `buildTimeline`, `validateSpec`, `validateSpecs`, `placeOf`, `createVerbs`, `createMotionPlayer`, `withReducedMotion`, `motionRate`, `prefersReducedMotion`, `automatedWithoutMotion`, and 49 more
 - **Hook:** holdUntil + autoContinueMs: hold a beat until a condition, with a timed fallback
 - **Hook:** release: let a held beat go when the game is ready
 - **Hook:** onCue + onDroppedCue: play a sound on a beat, also when the beat is skipped
@@ -1663,7 +1663,7 @@ Saved games in IndexedDB over engine-core's `SaveFile`, and a screen for them. `
 
 - **Also called:** Saved games and their screen
 - **Looks like:** A list of saved games to load, rename or delete.
-- **Words:** save, load, saved, games, list, screen, browser, storage, save game slots
+- **Words:** save, load, saved, games, list, screen, browser, storage, save game slots, autosave only saves screen, hide named saves, continue and import only save screen
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The game state type and the screen look.
 - **Use it when:** Saved games in IndexedDB over engine-core's save file and a saves screen.
