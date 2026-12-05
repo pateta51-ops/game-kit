@@ -1383,7 +1383,7 @@ def main() -> int:
     kit, comps = kit_dir(), set()
     pull_line = re.compile(r" {0,3}(?:Batch[ \t]+)?[A-Z][A-Z0-9-]*[ \t]+pulls[ \t]+(?:tag[ \t]+)?(`?)(v\d+\.\d+\.\d+)\1\.?[ \t]*")
     planned = set()
-    if kit and any(pull_line.fullmatch(l) for l in lines):
+    if any(pull_line.fullmatch(l) for l in lines):
         prose = lines if profile is not None else visible_markdown(lines)[0]
         planned = {m[2] for l in prose if (m := pull_line.fullmatch(l))}
     vs = [(m.group(0), l) for l in ru.split("\n") if not (planned and pull_line.fullmatch(l))
@@ -1452,7 +1452,7 @@ def main() -> int:
     if planned_tags:
         pin_label = f"pin {tag} and " if comps else ""
         rows_label = ", ".join(dict.fromkeys(planned_rows)) or "none"
-        notes.add(f"kit: Pull rows checked against {pin_label}{pull_tags} in {kit}; rows requiring a planned tag: {rows_label}")
+        notes.add(f"kit: Pull rows checked against {pin_label}{pull_tags} in {kit} (rows requiring a planned tag: {rows_label})")
     mp = Path(opt("--map", "")) if "--map" in sys.argv else path.resolve().parent.parent / "kit" / "recipes" / "mechanics.md"
     if "sheet" not in seen:
         kd.append("the reuse map has no game sheet table (a header cell names 'Game sheet'): stage 5")

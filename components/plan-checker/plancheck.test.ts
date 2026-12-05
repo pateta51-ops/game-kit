@@ -572,6 +572,7 @@ describe('plancheck kit checks (K525)', () => {
   tagKit('v0.227.0');
   rmSync(join(kit, 'components', 'old-part'), { recursive: true });
   tagKit('v0.227.1');
+  rmSync(join(kit, 'components', 'engine-core'), { recursive: true });
   component('planned-part');
   tagKit('v0.227.2');
   rmSync(join(kit, 'components', 'planned-part'), { recursive: true });
@@ -854,11 +855,12 @@ x
       expect(r.code).toBe(1);
     });
     it('K867 a planned pull does not extend the locked copy', () => {
-      const t = GOOD.replace('**Kit pin:**', 'S01 pulls v0.227.2.\n\n**Kit pin:**')
+      const t = GOOD.replace('**Kit pin:**', 'S01 pulls tag v0.227.2.\n\n**Kit pin:**')
         .replace('| `board-model`, `grid-map` |', '| `planned-part` |');
       const r = withLock(locked('v0.227.1', true), t, ...none);
       expect(r.out).toContain('NOTE kit: Pull rows checked against the locked copy');
       expect(r.out).not.toContain('planned pull tag');
+      expect(r.out).not.toContain('NOTE kit: the plan pins');
       expect(kp(r.out)).toContain("PROBLEM kit: reuse map: `planned-part` (row 'Map') is no kit part at v0.227.1");
       expect(r.code).toBe(1);
     });
