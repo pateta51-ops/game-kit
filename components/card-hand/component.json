@@ -20,12 +20,5 @@
     "note": "K262: grid layout from Imperium ba0eda4 src/ui/board/Hand.tsx and src/ui/theme/phone.css (.card-row on the phone). K253: strip passthrough, tap info, markOf, faceEvents, phone tap-all from Imperium d277c96 src/ui/board/table/FloatingHand.tsx and src/ui/board/Pickable.tsx. K218: commits are the main checkouts of 16 Nov 2026."
   },
   "needs": ["engine-core", "card-zones", "drag-drop", "motion-frame", "picked-state", "prompt-host"],
-  "packages": ["react", "react-dom"],
-  "bypass": [
-    {
-      "id": "card-hand-motion-override",
-      "match": "(?<=\\[data-part\\s*=\\s*(?:\"card\"|'card'|card)\\s*\\][^\\s>+~,{}]*\\s*(?:,[^{}]*)?\\{[^{}]*)(?<=[{;](?:\\s|/\\*[^{}]*?\\*/)*)--(?:spread|turn|rise|grow)\\s*:[^;{}]*?!\\s*[Ii][Mm][Pp][Oo][Rr][Tt][Aa][Nn][Tt]\\b",
-      "hook": "Use CardHand's disableNeighbourSlide or suppressLift prop for fan motion controls."
-    }
-  ]
+  "packages": ["react", "react-dom"]
 }

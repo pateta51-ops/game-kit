@@ -22,7 +22,7 @@ A hand of cards as a fan that fits any number of cards in a width, lifts the car
 8. With `onTap`, call `pick.tap` yourself; a barred card still reaches `onTap`, so decide there.
 9. On a phone use `layout="grid"` (and `phone`, `phoneTap="all"`, `onSheet` for a card sheet); the grid has no fan, lift or hint.
 10. Word `label`, `cardLabel` and `hint` in the game; style on `data-part` hooks (hand, fan, card, strip, face, hint, back).
-11. (K854) Use `disableNeighbourSlide` and `suppressLift` for fan motion controls. Never override `--spread`, `--turn`, `--rise`, or `--grow`. Those overrides can leave the lift hint and enlarged pointer target active while the card stays down.
+11. (K854) Use `disableNeighbourSlide` and `suppressLift` for fan motion controls. Never override `--spread`, `--turn`, `--rise`, or `--grow`. Those overrides can leave the lift hint and enlarged pointer target active while the card stays down. Use `suppressLift` for short states such as a drag or an open prompt. When cards fully overlap, as in a flat fan with many cards, the focus ring cannot show which card is focused while lift is suppressed.
 
 **Common mistakes:**
 - Expecting a theme's blanket `button` rule to leave the strips alone: every button carries `data-kit`, so write `:where(button:not([data-kit]))`.
@@ -44,7 +44,7 @@ A hand of cards as a fan that fits any number of cards in a width, lifts the car
 
 - `msAt` scales a base animation duration by playback speed and returns zero for instant or reduced motion.
 - `disableNeighbourSlide?: boolean` defaults to `false`. When true, the hand has the CSS hook `data-no-neighbour-slide` and the neighbours stay in place during hover or focus lift.
-- `suppressLift?: boolean` defaults to `false`. Pass a game flag such as a held drag or an open prompt. While true, the hand has the CSS hook `data-suppress-lift` and the fan suspends hover and focus lift, neighbour slide, the lift hint and the expanded hover target. The fan uses CSS anchor positioning to outline the focused card above the stack, including at zero strip width and while the dragged face is hidden. The outline takes no pointer events. Picked cards still stand up. Both CSS hooks are presence attributes on `[data-part="hand"]` and control the fan only.
+- `suppressLift?: boolean` defaults to `false`. Pass a game flag such as a held drag or an open prompt. While true, the hand has the CSS hook `data-suppress-lift` and the fan suspends hover and focus lift, neighbour slide, the lift hint and the expanded hover target. With CSS anchor positioning, the fan draws a pointer-transparent outline above the stack when focus is anywhere inside a card, including at zero strip width and while the dragged face is hidden. Without anchor positioning, the focused strip gets an outline when it has width. Picked cards still stand up. Both CSS hooks are presence attributes on `[data-part="hand"]` and control the fan only.
 
 ## Use it in 10 lines
 ```tsx

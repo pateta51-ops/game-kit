@@ -70,7 +70,7 @@ describe('card-hand (K218)', () => {
     rerender(<CardHand {...props} disableNeighbourSlide={false} suppressLift={false} />);
     expect(container.innerHTML).toBe(html);
   });
-  it('K854 outlines a card only while its strip has focus and lift is suppressed', () => {
+  it('K854 enables the anchored outline while a card has focus and lift is suppressed', () => {
     const style = document.createElement('style');
     style.textContent = readFileSync(`${import.meta.dirname}/card-hand.css`, 'utf8');
     document.head.appendChild(style);
@@ -79,7 +79,9 @@ describe('card-hand (K218)', () => {
       const { container, rerender } = render(<CardHand {...props} suppressLift />);
       const focused = container.querySelector('button')!;
       const fan = container.querySelector('[data-part="fan"]')!;
-      const rule = [...style.sheet!.cssRules].find((entry): entry is CSSStyleRule =>
+      const anchors = [...style.sheet!.cssRules].find((entry): entry is CSSSupportsRule =>
+        entry instanceof CSSSupportsRule && entry.conditionText === '(anchor-name: --a)');
+      const rule = [...anchors!.cssRules].find((entry): entry is CSSStyleRule =>
         entry instanceof CSSStyleRule && entry.selectorText.endsWith('::after'));
       expect(rule?.style.outline.toLowerCase()).toBe('2px solid highlight');
       const selector = rule!.selectorText.replace(/::after$/, '');

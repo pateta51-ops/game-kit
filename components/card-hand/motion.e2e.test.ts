@@ -16,7 +16,8 @@ beforeAll(async () => {
         dragging: { source: cards[0] },
         sourceProps: (id) => ({ 'data-drag': id, onPointerDown() {} }),
       } : undefined;
-      createRoot(root).render(<CardHand view={{ cards }} face={(id) => <b>{id}</b>} cardLabel={(id) => id}
+      createRoot(root).render(<CardHand view={{ cards }} face={(id) => root.hasAttribute('data-face-control')
+        ? <button style={{ marginLeft: 12 }}>Details for {id}</button> : <b>{id}</b>} cardLabel={(id) => id}
         hint={() => 'Choose'} speed="instant" disableNeighbourSlide={root.hasAttribute('data-fixed')}
         suppressLift={root.hasAttribute('data-suppressed')} drag={drag} faceEvents={root.hasAttribute('data-events')}
         tilt={root.hasAttribute('data-flat') ? { step: 0, total: 0 } : undefined}
@@ -26,10 +27,10 @@ beforeAll(async () => {
   css = bundle.outputFiles.find((file) => file.path.endsWith('.css'))!.text;
 });
 
-async function mount(page: Page, width: number, control = '') {
+async function mount(page: Page, width: number, control = '', stylesheet = css) {
   await page.setContent(`<!doctype html><style>html{font-size:16px}body{margin:120px 60px}
     [data-part=face]{background:#222}</style><main id="root" style="width:${String(width)}px" ${control}></main>`);
-  await page.addStyleTag({ content: css });
+  await page.addStyleTag({ content: stylesheet });
   await page.addScriptTag({ content: script });
   await page.getByRole('button', { name: 'Card 7', exact: true }).waitFor({ state: 'attached' });
 }
@@ -96,6 +97,34 @@ for (const engine of [chromium, webkit]) {
         expect(await strip.evaluate((el) => parseFloat(getComputedStyle(el).width) === 0)).toBe(width === 144);
         await page.keyboard.press('Tab');
         expect(await strip.evaluate((el) => el === document.activeElement)).toBe(true);
+        await expectPaintedFocus(page);
+      } finally { await page.close(); }
+    });
+
+    it('paints the suppressed strip outline at 145px without anchor positioning', async () => {
+      const page = await browser.newPage({ viewport: { width: 320, height: 340 } });
+      try {
+        // Emulate an engine that rejects both anchor positioning declarations and the feature query.
+        const fallbackCss = css.replace(/^\s*(?:(?:anchor-name|position-anchor|position-visibility):|inset: anchor\()[^;]+;/gm, '')
+          .replace('@supports (anchor-name: --a)', '@supports (anchor-name: 1)');
+        await mount(page, 145, 'data-suppressed', fallbackCss);
+        const strip = page.getByRole('button', { name: 'Card 1', exact: true });
+        await page.keyboard.press('Tab');
+        expect(await strip.evaluate((el) => el === document.activeElement)).toBe(true);
+        await expectPaintedFocus(page);
+      } finally { await page.close(); }
+    });
+
+    it('paints suppressed focus after Tab into a face control', async () => {
+      const page = await browser.newPage({ viewport: { width: 320, height: 340 } });
+      try {
+        await mount(page, 144, 'data-suppressed data-events data-flat data-face-control');
+        const strip = page.getByRole('button', { name: 'Card 1', exact: true });
+        const control = page.getByRole('button', { name: 'Details for Card 1' });
+        await page.keyboard.press('Tab');
+        expect(await strip.evaluate((el) => el === document.activeElement)).toBe(true);
+        await page.keyboard.press('Tab');
+        expect(await control.evaluate((el) => el === document.activeElement)).toBe(true);
         await expectPaintedFocus(page);
       } finally { await page.close(); }
     });
