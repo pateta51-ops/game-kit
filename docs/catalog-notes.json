@@ -498,6 +498,8 @@
     "not": "Card rules themselves; those stay in the game.",
     "title": "Test card effects on real cards",
     "tags": [
+      "scenario passed with assertions",
+      "record scenario ids from passing tests",
       "clause covered by its own test",
       "card test dispatches the wrong clause",
       "own test clause evidence",
@@ -2814,6 +2816,7 @@
     "not": "Showing ids on screen (plain-text forbids it).",
     "title": "Tests must cite rule ids",
     "tags": [
+      "check scenario catalogue against test run",
       "scenario rule id suffix in test titles",
       "rule",
       "ids",
