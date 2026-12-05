@@ -6,7 +6,8 @@ manifest wiring (plug-in ``identify_refs``, off by default). Numbers in PARAMS; 
 from __future__ import annotations
 
 import math
-from collections import OrderedDict
+from collections import Counter, OrderedDict, defaultdict
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Optional
 
@@ -207,6 +208,67 @@ def check_pair(a: np.ndarray, b: np.ndarray, refs, items=(None, None)) -> dict:
         other = {"ref": want[0], "face": want[1], "inliers": n}
     return {**res, "card": X, "matches": ok, "otherFace": other,
             "held": None if ok else f"the other face does not fit {X}'s {want[1]} {want[0]}"}
+
+
+def _back_candidates(back: dict, refs: Refs) -> tuple[list[tuple[str, str]], bool]:
+    r, p = back["identity"], refs.p
+    face = r.get("face")
+    if face not in ("back", "generic") or r["inliers"] < p["min_inliers"]:
+        return [], False
+    sure = not (r["ambiguous"] or r["held"])
+    if sure and face == "back":
+        return [(r["ref"], "back")], True
+    if sure and face == "generic":
+        design = r["generic"]
+        if design["margin"] is None or design["margin"] >= p["back_hash_margin"]:
+            return [(design["design"], "generic")], True
+
+    # The identity only names one runner-up. Measure every plausible reference face to show all alternatives.
+    f = features(load(back["file"]), p)
+    scores = {k: _inliers(f, refs.feat(k), p)[0] for k in refs.faces
+              if k[1] == "generic" or (not sure and k[1] == "back")}
+    best = max(scores.values(), default=0)
+    candidates = [k for k, n in scores.items() if n >= p["other_face_inliers"] and
+                  (n == best or best < p["margin"] * max(n, 1))]
+    return candidates, sure and len(candidates) == 1
+
+
+def propose_back_pairs(fronts: Iterable[dict], backs: Iterable[dict], refs: Refs) -> dict[str, list[dict]]:
+    """Propose crop pairs by independent identity across sheets. The original records are returned for review."""
+    fronts, backs = list(fronts), list(backs)
+    by_face = defaultdict(list)
+    for i, back in enumerate(backs):
+        keys, sure = _back_candidates(back, refs)
+        for key in keys:
+            by_face[key].append((i, sure))
+
+    choices = []
+    for front in fronts:
+        r = front["identity"]
+        card = r.get("ref")
+        key = (refs.back_map[card], "generic") if card in refs.back_map else (card, "back")
+        eligible = r.get("face") == "front" and not (r["ambiguous"] or r["held"]) and key in refs.faces
+        choices.append((key, by_face.get(key, []) if eligible else []))
+
+    uses = Counter(i for _, candidates in choices for i, _ in candidates)
+    pairs, ambiguous, unmatched_fronts = [], [], []
+    for front, (key, candidates) in zip(fronts, choices):
+        if not candidates:
+            unmatched_fronts.append(front)
+            continue
+        i, sure = candidates[0]
+        back = backs[i]
+        shared = key[1] == "generic"
+        if len(candidates) == uses[i] == 1 and sure and (not shared or front["sheet"] == back["sheet"]):
+            confidence = 0.0 if shared else min(front["identity"]["confidence"], back["identity"]["confidence"])
+            pairs.append({"front": front, "back": back, "basis": "positional" if shared else "identity",
+                          "confidence": confidence})
+        else:
+            options = [backs[j] for j, _ in candidates]
+            options.sort(key=lambda b: (b["sheet"] != front["sheet"], math.dist(front["position"], b["position"])))
+            ambiguous.append({"front": front, "backs": options})
+    return {"pairs": pairs, "ambiguous": ambiguous, "unmatched_fronts": unmatched_fronts,
+            "unmatched_backs": [back for i, back in enumerate(backs) if i not in uses]}
 
 
 def refs_for(plugin) -> Refs:
