@@ -1406,7 +1406,9 @@ def main() -> int:
     kit, comps = kit_dir(), set()
     pull_line = re.compile(r" {0,3}(?:Batch[ \t]+)?[A-Z][A-Z0-9-]*[ \t]+pulls[ \t]+(?:tag[ \t]+)?(`?)(v\d+\.\d+\.\d+)\1\.?[ \t]*")
     prose = lines if profile is not None else visible_markdown(lines)[0]
-    planned = {m[2] for l in prose if (m := pull_line.fullmatch(l))}
+    planned = set()
+    if any(pull_line.fullmatch(l) for l in lines):
+        planned = {m[2] for l in prose if (m := pull_line.fullmatch(l))}
     pin_section = ru if profile is not None else section(prose, headings(prose), opt("--reuse", "Reuse map"))
     vs = [(m.group(0), l) for l in pin_section.split("\n") if not planned or not pull_line.fullmatch(l.lstrip())
           for m in [re.search(r"v\d+\.\d+\.\d+", l)] if m]
