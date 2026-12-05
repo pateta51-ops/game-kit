@@ -158,7 +158,7 @@ export function SavesScreen<G extends PortTypes>(p: SavesScreenProps<G>) {
     );
   };
   return (
-    <div data-part="saves" className={`kit-sav ${p.className ?? ''}`}>
+    <div className={`kit-sav ${p.className ?? ''}`}>
       <section className="kit-sav-section">
         <h2>{w.current}</h2>
         <p className="kit-sav-muted">{w.currentLine}</p>

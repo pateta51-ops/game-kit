@@ -12,11 +12,11 @@
 :where(.kit-set-plate-on) { background: var(--set-accent, currentColor); color: var(--set-plate-on-text, Canvas); }
 
 @layer kit-settings-layout {
-  :where(.kit-set[data-part='settings']) {
+  :where(.kit-set) {
     grid-template-columns: var(--set-section-columns, revert-layer);
     grid-template-rows: var(--set-section-rows, revert-layer);
   }
-  :where([data-part='settings'] .kit-set-row > input:is([type='checkbox'], [type='radio'])) {
+  :where(.kit-set .kit-set-row > input:is([type='checkbox'], [type='radio'])) {
     width: var(--set-control-size, revert-layer);
     height: var(--set-control-size, revert-layer);
   }

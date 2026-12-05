@@ -1,5 +1,6 @@
 body { margin: 1rem; font-family: system-ui, sans-serif; }
 .example { max-inline-size: 64rem; margin-block-end: 2rem; }
+#root [data-layout='phone'] [data-part='go'] { position: static; }
 
 .layout-demo {
   --scr-setup-column-width: min(100%, 18rem);

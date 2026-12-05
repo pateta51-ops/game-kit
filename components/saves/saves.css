@@ -66,22 +66,22 @@
 }
 
 @layer kit-saves-layout {
-  :where(.kit-sav[data-part='saves']) {
+  :where(.kit-sav) {
     grid-template-columns: var(--sav-section-columns, revert-layer);
   }
-  :where([data-part='saves'] > .kit-sav-section > h2) {
+  :where(.kit-sav > .kit-sav-section > h2) {
     margin: var(--sav-heading-margin, revert-layer);
   }
-  :where([data-part='saves'] > .kit-sav-section > p) {
+  :where(.kit-sav > .kit-sav-section > p) {
     margin: var(--sav-paragraph-margin, revert-layer);
   }
-  :where([data-part='saves'] .kit-sav-row) {
+  :where(.kit-sav .kit-sav-row) {
     min-height: var(--sav-row-min-height, revert-layer);
   }
-  :where([data-part='saves'] :is(.kit-sav-form, .kit-sav-row) input[type='text']) {
+  :where(.kit-sav :is(.kit-sav-form, .kit-sav-row) input[type='text']) {
     padding: var(--sav-control-padding, revert-layer);
   }
-  :where([data-part='saves'] > .kit-sav-section > input[type='file'])::file-selector-button {
+  :where(.kit-sav > .kit-sav-section > input[type='file'])::file-selector-button {
     padding: var(--sav-control-padding, revert-layer);
   }
 }
