@@ -3,7 +3,8 @@
 // `--sources`, with its default `--source-id`); the outputs go to `<out>/<name>.<ext>`; the manifest maps name -> { source, sha256, bytes,
 // outSha256, id, width, height }. A picture of another format than `ext` is converted (the built-in codec: PNG only; else `sharp`).
 // Config: { index, root, stage, out, manifest, ext, sharp? } (paths relative to the config file; the index's files relative to `root`).
-// quality?: { min, max? } (or per face in faces: { <id>: { quality, maxFileBytes } }) encodes a converted picture at the highest quality up to max (100) that fits maxFileBytes, never below min; a face that does not fit at min fails the run.
+// maxPixels?: { width, height } fits oversize pictures before encoding. `quality` and `maxFileBytes` limit converted or resized pictures.
+// Any of those options can be overridden per face under faces.<id>.
 // The manifest also holds the source's pixel size (sourceWidth, sourceHeight) for art-check's enlarged rule.
 // Check afterwards: node tooling-scripts/art-check.ts --manifest <manifest> --sources <stage> --out <out> --ext <ext>.
 // Exit 0, 2 usage or a failed read.
@@ -18,6 +19,7 @@ import { beginPublication, publicationPath, recoverPublication, withinPublicatio
 const USAGE = 'usage: node art-publish.ts --config <json> [--recover]';
 
 export type Quality = { min: number; max?: number };
+type FaceEncoding = { quality?: Quality; maxFileBytes?: number; maxPixels?: { width: number; height: number } };
 
 function pngData(buf: Buffer, [width, height]: readonly number[]): boolean {
   const depth = buf[24]!, color = buf[25]!, interlace = buf[28]!;
@@ -105,13 +107,13 @@ function webpData(buf: Buffer, at: number, end: number, allowFrames: boolean): b
   return image && at === end;
 }
 
-function outputSize(bytes: Uint8Array, ext: string, id: string): [number, number] | null {
+function outputSize(bytes: Uint8Array, ext: string, id: string, copiedSize: [number, number] | null): [number, number] | null {
   const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let header: boolean;
   if (ext === 'png') header = buf.length >= 45 && buf.subarray(0, 16).equals(Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'));
   else if (ext === 'jpg' || ext === 'jpeg') header = jpegData(buf);
   else if (ext === 'webp') header = buf.length >= 30 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP' && buf.readUInt32LE(4) + 8 <= buf.length && webpData(buf, 12, buf.readUInt32LE(4) + 8, true);
-  else return imageSize(bytes);
+  else return copiedSize ?? imageSize(bytes);
   const size = header ? imageSize(bytes) : null;
   if (!size || size.some((n) => n <= 0) || (ext === 'png' && !pngData(buf, size))) throw new Error(`${id}: not a valid .${ext} image`);
   return size;
@@ -125,7 +127,7 @@ export async function run(args: readonly string[], io: Io = stdio, codecOverride
       io.err(USAGE);
       return 2;
     }
-    const c = l.config as { index: string; root: string; stage: string; out: string; manifest: string; ext: string; sharp?: string; quality?: Quality; maxFileBytes?: number; faces?: Record<string, { quality?: Quality; maxFileBytes?: number }> };
+    const c = l.config as FaceEncoding & { index: string; root: string; stage: string; out: string; manifest: string; ext: string; sharp?: string; faces?: Record<string, FaceEncoding> };
     const [root, stage, out] = [resolve(l.dir, c.root), resolve(l.dir, c.stage), resolve(l.dir, c.out)];
     const manifestFile = resolve(l.dir, c.manifest);
     const configFile = resolve(args[args.lastIndexOf('--config') + 1]!);
@@ -180,13 +182,28 @@ export async function run(args: readonly string[], io: Io = stdio, codecOverride
     for (const { id, name, file, src, stageName } of selected) {
       const bytes = readFileSync(src);
       writeFileSync(join(nextStage, stageName), bytes);
-      const passthrough = extname(file).slice(1).toLowerCase() === format;
-      const made = passthrough ? bytes : await (() => { const q = c.faces?.[id]?.quality ?? c.quality; return q ? encodeWithin(cod, bytes, format, id, q, c.faces?.[id]?.maxFileBytes ?? c.maxFileBytes) : cod.out(bytes, format); })();
-      const size = passthrough || !codecOverride ? outputSize(made, format, id) : imageSize(made);
-      const cap = c.faces?.[id]?.maxFileBytes ?? c.maxFileBytes;
+      const face = c.faces?.[id];
+      const box = face?.maxPixels === undefined ? c.maxPixels : face.maxPixels;
+      const sameFormat = extname(file).slice(1).toLowerCase() === format;
+      let input: Uint8Array = bytes;
+      let from: [number, number] | null = null;
+      if (box !== undefined) {
+        if (!box || ![box.width, box.height].every((n) => Number.isSafeInteger(n) && n > 0)) throw new Error(`${id}: maxPixels width and height must be positive integers`);
+        if (!cod.fit) throw new Error(`${id}: maxPixels needs the sharp module`);
+        const fitted = await cod.fit(bytes, box, !sameFormat).catch((e: unknown) => {
+          throw new Error(`${id}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
+        });
+        input = fitted.resized ?? bytes;
+        from = fitted.size;
+      }
+      const passthrough = input === bytes && sameFormat;
+      const q = face?.quality ?? c.quality;
+      const cap = face?.maxFileBytes ?? c.maxFileBytes;
+      const made = passthrough ? bytes : await (q ? encodeWithin(cod, input, format, id, q, cap) : cod.out(input, format));
+      const size = passthrough || !codecOverride ? outputSize(made, format, id, passthrough ? from : null) : imageSize(made);
       if (cap !== undefined && (!Number.isSafeInteger(cap) || cap < 0 || made.length > cap)) throw new Error(`${id}: ${String(made.length)} bytes is over the file cap of ${String(cap)}`);
       writeFileSync(join(nextOut, `${name}.${c.ext}`), made);
-      const from = imageSize(bytes);
+      from ??= imageSize(bytes);
       manifest[name] = { source: stageName, sha256: sha256(bytes), bytes: made.length, outSha256: sha256(made), id, ...(size ? { width: size[0], height: size[1] } : {}), ...(from ? { sourceWidth: from[0], sourceHeight: from[1] } : {}) };
     }
     const nextManifest = manifestGroup < 0 ? publication.paths[2]! : join(publication.paths[manifestGroup]!, relative(targets[manifestGroup]!, manifestFile));
