@@ -65,6 +65,12 @@
 span[data-part='strip'] {
   pointer-events: none;
 }
+:where([data-part='card'][data-mark]:not([data-mark='barred']) > button[data-part='strip']) {
+  cursor: pointer;
+}
+:where([data-part='card'][data-mark='barred'] > button[data-part='strip'], [data-part='card'] > button[data-part='strip']:disabled) {
+  cursor: default;
+}
 /* the strip stays at rest while its card lifts: no focus ring there; the game marks the lifted card (`[data-part='card']:focus-within`) */
 [data-part='strip']:focus {
   outline: none;

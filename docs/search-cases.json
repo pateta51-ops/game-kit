@@ -1503,5 +1503,8 @@
   { "q": "mount adapter", "first": "none", "row": "K868" },
   { "q": "count every number", "first": "counter", "row": "K870" },
   { "q": "counter never skips a number", "first": "counter", "row": "K870" },
-  { "q": "number ticks one by one", "first": "counter", "row": "K870" }
+  { "q": "number ticks one by one", "first": "counter", "row": "K870" },
+  { "q": "card hand cursor", "first": "card-hand", "row": "K872" },
+  { "q": "prompt option cursor", "first": "prompt-host", "row": "K872" },
+  { "q": "pile cursor", "first": "card-pile", "row": "K872" }
 ]

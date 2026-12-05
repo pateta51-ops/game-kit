@@ -9,6 +9,7 @@ import type { PromptSource } from '../prompt-source/index.ts';
 import { defaultLook } from './look.ts';
 import { warnLook } from './lookCheck.ts';
 import { useOverflow, type HostOverflowOpts } from './overflow.ts';
+import './prompt-host.css';
 
 export type Kinded = KernelPrompt & { readonly kind: string; readonly source?: PromptSource };
 /** `promptId`: the prompt the picks answer (the host always sends it); a store drops an answer whose prompt is no longer open. */

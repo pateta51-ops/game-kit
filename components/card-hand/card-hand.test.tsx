@@ -96,6 +96,31 @@ describe('card-hand (K218)', () => {
       style.remove();
     }
   });
+  it('K872 gives marked card buttons a cursor in both hand layouts', () => {
+    const style = document.createElement('style');
+    style.textContent = readFileSync(`${import.meta.dirname}/card-hand.css`, 'utf8');
+    document.head.appendChild(style);
+    try {
+      const rules = [...style.sheet!.cssRules].filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule);
+      const pointer = rules.find((rule) => rule.style.cursor === 'pointer');
+      const arrow = rules.find((rule) => rule.style.cursor === 'default');
+      expect(pointer, 'hand pointer rule').toBeDefined();
+      expect(arrow, 'hand default cursor rule').toBeDefined();
+
+      const props = { answer: vi.fn<Answer>(), view: { cards: ['a', '-b', 'c'] } };
+      const { container, rerender } = render(<Hand2 {...props} />);
+      for (const layout of ['fan', 'grid'] as const) {
+        rerender(<Hand2 {...props} layout={layout} />);
+        const [legal, barred, unmarked] = container.querySelectorAll(`[data-part="${layout}"] button[data-part="strip"]`);
+        expect(legal!.matches(pointer!.selectorText)).toBe(true);
+        expect(barred!.matches(pointer!.selectorText)).toBe(false);
+        expect(barred!.matches(arrow!.selectorText)).toBe(true);
+        expect(unmarked!.matches(`${pointer!.selectorText}, ${arrow!.selectorText}`)).toBe(false);
+      }
+    } finally {
+      style.remove();
+    }
+  });
   it('marks from the prompt, a tap answers through pick.tap', () => {
     const answer = vi.fn<Answer>();
     const { container } = render(<Hand cards={['a', '-b']} answer={answer} />);

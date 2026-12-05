@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -48,6 +49,29 @@ const done = (): void => {
 };
 
 describe('PromptHost (K123)', () => {
+  it('K872 gives enabled and barred option buttons their cursor rules', () => {
+    const style = document.createElement('style');
+    style.textContent = readFileSync(`${import.meta.dirname}/prompt-host.css`, 'utf8');
+    document.head.appendChild(style);
+    try {
+      const rules = [...style.sheet!.cssRules].filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule);
+      const pointer = rules.find((rule) => rule.style.cursor === 'pointer');
+      const arrow = rules.find((rule) => rule.style.cursor === 'default');
+      expect(pointer, 'option pointer rule').toBeDefined();
+      expect(arrow, 'option default cursor rule').toBeDefined();
+
+      render(<Game />);
+      expect(opt('a').matches(pointer!.selectorText)).toBe(true);
+      expect(opt('a').matches(arrow!.selectorText)).toBe(false);
+      expect(opt('c').matches(arrow!.selectorText)).toBe(true);
+      const other = document.createElement('div');
+      other.setAttribute('data-option', 'a');
+      other.setAttribute('aria-disabled', 'true');
+      expect(other.matches(`${pointer!.selectorText}, ${arrow!.selectorText}`)).toBe(false);
+    } finally {
+      style.remove();
+    }
+  });
   it('each common widget answers its prompt through engine-core', () => {
     render(<Game />);
     expect(screen.getByTestId('prompt')).toHaveAttribute('data-kind', 'pick');

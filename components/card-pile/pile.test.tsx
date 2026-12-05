@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Pile } from './ui.ts'
@@ -58,6 +59,28 @@ describe('Pile', () => {
     expect(document.querySelectorAll('[data-part="grid-top"]')).toHaveLength(1)
     fireEvent.click(document.querySelectorAll('[data-part="grid-card"]')[2]!)
     expect(onDetail).toHaveBeenCalledWith('c')
+  })
+  it('K872 gives marked and barred pile grid cards their cursor rules', () => {
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${import.meta.dirname}/card-pile.css`, 'utf8')
+    document.head.appendChild(style)
+    try {
+      const rules = [...style.sheet!.cssRules].filter((rule): rule is CSSStyleRule =>
+        rule instanceof CSSStyleRule && rule.selectorText.includes('grid-card'))
+      const pointer = rules.find((rule) => rule.style.cursor === 'pointer')
+      const arrow = rules.find((rule) => rule.style.cursor === 'default')
+      expect(pointer, 'pile grid pointer rule').toBeDefined()
+      expect(arrow, 'pile grid default cursor rule').toBeDefined()
+
+      render(<Pile label="Discard" view={{ count: 3, cards }} face={face} back={back} phone pick={{ marks: { b: 'legal', c: 'barred' }, tap: vi.fn() }} />)
+      fireEvent.click(screen.getByRole('button', { name: /Look through|Choose/ }))
+      const [, legal, barred] = document.querySelectorAll('[data-part="grid-card"]')
+      expect(legal!.matches(pointer!.selectorText)).toBe(true)
+      expect(barred!.matches(pointer!.selectorText)).toBe(false)
+      expect(barred!.matches(arrow!.selectorText)).toBe(true)
+    } finally {
+      style.remove()
+    }
   })
 })
 
