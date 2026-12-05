@@ -36,6 +36,7 @@ describe('GlossaryText and LookupHost', () => {
     fireEvent.click(screen.getAllByTestId('glossary-link')[0]!);
     const pop = screen.getByTestId('lookup');
     expect(pop).toHaveAttribute('role', 'dialog');
+    expect(pop).not.toHaveAttribute('data-side');
     expect(pop.getAttribute('aria-labelledby')).toBe(screen.getByTestId('lookup-term').id);
     expect(screen.getByTestId('lookup-term').textContent).toBe('stun');
     expect(screen.getByText('Kind term')).toBeInTheDocument();
