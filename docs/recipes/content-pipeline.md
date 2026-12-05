@@ -1,6 +1,7 @@
 # Content pipeline: from printed items to game data
 
 1. **Scan:** `scan-ingest` (flatbed scans to one upright image per item).
+   When backs may have moved across scan sheets, run `propose_back_pairs` on the independently identified crops, review the candidates and shared designs, then apply the approved pairs in the game. [Scan-ingest guide](../../components/scan-ingest/README.md#propose-pairs-across-sheets-k862)
 2. **Transcribe twice**, independently; `transcription-check` diffs the two and the owner checks the physical item. Nothing enters the real pack before that.
    For a shared board face or crop, `picture: 'source'` binds A's picture and optional pixel region to verification. Add `requirePicture: true` to report missing pictures.
 3. **Patch, never edit:** corrections go in `card-patches` files, one per reason; the source stays as transcribed.

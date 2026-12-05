@@ -209,5 +209,6 @@ Components with no row above. Each starts from the game and commit in its `compo
 | [`plan-checker`](../components/plan-checker/component.json) | A game's floor pin and later batch pull generalized to check reuse-map Pull rows across declared kit tags. | [K867](plan/K867.md) |
 | [`play-stats`](../components/play-stats/component.json) | Finished-game records, summaries and a playing-time clock extracted. | [K62](plan/K62.md) |
 | [`saves`](../components/saves/component.json) | A game’s autosave-and-import screen became an opt-in screen prop. | [K855](plan/K855.md) |
+| [`scan-ingest`](../components/scan-ingest/component.json) | A game’s cross-sheet pairing became a read-only proposal for unique and shared card backs. | [K862](plan/K862.md) |
 | [`saves`](../components/saves/component.json) | A game’s record import showed where to document merging by ID through a named store’s `write`. | [K856](plan/K856.md) |
 | [`test-setup`](../components/test-setup/component.json) | DOM stubs and UI fixtures combined with real-data suite setup. | [K377](plan/K377.md) |
