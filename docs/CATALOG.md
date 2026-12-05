@@ -1663,7 +1663,7 @@ Saved games in IndexedDB over engine-core's `SaveFile`, and a screen for them. `
 
 - **Also called:** Saved games and their screen
 - **Looks like:** A list of saved games to load, rename or delete.
-- **Words:** save, load, saved, games, list, screen, browser, storage, save game slots
+- **Words:** save, load, saved, games, list, screen, browser, storage, save game slots, autosave only saves screen, hide named saves, continue and import only save screen
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The game state type and the screen look.
 - **Use it when:** Saved games in IndexedDB over engine-core's save file and a saves screen.
