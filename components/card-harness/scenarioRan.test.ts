@@ -13,9 +13,9 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const file = 'components/card-harness/fixtures/scenarioRan.fixture.ts';
 let result: ReturnType<typeof runFixture>;
 
-function runFixture() {
+function runFixture(fixture = file, setupFiles: string[] = [], hooks: 'stack' | 'list' | 'parallel' = 'stack') {
   const config = join(dir, 'vitest.config.mjs');
-  writeFileSync(config, `export default ${JSON.stringify({ root, test: { include: [file] } })}`);
+  writeFileSync(config, `export default ${JSON.stringify({ root, test: { include: [fixture], setupFiles, sequence: { hooks } } })}`);
   return spawnSync(process.execPath, [join(root, 'node_modules/vitest/vitest.mjs'), 'run', '--config', config], {
     cwd: root, env: { ...process.env, KIT_SCENARIO_LOG: log, KIT_SCENARIO_CALLBACK_LOG: callbackLog }, encoding: 'utf8',
   });
@@ -45,8 +45,34 @@ it('omits skipped, expected-fail, failing and zero-assertion tests', () => {
 });
 
 it('refuses concurrent tests rather than attributing another test’s assertions', () => {
-  expect(result.status, result.stderr).toBe(1);
-  expect(result.stderr).toMatch(/SC-012 concurrent.*is a concurrent test/);
+  const run = runSetupFixture('concurrent');
+  expect(run.status, run.stderr).toBe(1);
+  expect(run.stderr).toMatch(/SC-012 concurrent.*is a concurrent test/);
+});
+
+function runSetupFixture(name: string, hooks?: 'stack' | 'list' | 'parallel') {
+  clearScenarioLog(log);
+  return runFixture(`components/card-harness/fixtures/scenarioRan-${name}.fixture.ts`, ['components/card-harness/fixtures/scenarioRan.setup.ts'], hooks);
+}
+
+it('rejects concurrent suites even when their tests are marked serial', () => {
+  const run = runSetupFixture('suites');
+  expect(run.status, run.stderr).toBe(1);
+  expect(run.stderr).toMatch(/first suite.*is a concurrent suite/);
+  expect(() => readScenarioLog(log)).toThrow(/is missing/);
+});
+
+it('fails the run for an expected-failure concurrent test', () => {
+  const run = runSetupFixture('fails');
+  expect(run.status, run.stderr).toBe(1);
+  expect(run.stderr).toMatch(/SC-201 expected failure concurrent.*is a concurrent test/);
+  expect(() => readScenarioLog(log)).toThrow(/is missing/);
+});
+
+it.for(['stack', 'list', 'parallel'] as const)('credits the test body alone with %s hooks', (hooks) => {
+  const run = runSetupFixture('hooks', hooks);
+  expect(run.status, run.stderr).toBe(0);
+  expect(readScenarioLog(log).flatMap(({ ids }) => ids)).toEqual(['SC-303', 'SC-307']);
 });
 
 it('clears a stale log before launch and refuses to read it as fresh evidence', () => {

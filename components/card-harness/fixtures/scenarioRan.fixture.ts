@@ -35,7 +35,6 @@ describe('teardown', () => {
   });
   it('SC-011 fails after the body', () => expect(1).toBe(1));
 });
-it.concurrent('SC-012 concurrent', () => expect(1).toBe(1));
 let retryWithoutAssertion = false;
 it('SC-013 retries without assertions', { retry: 1 }, ({ expect: localExpect }) => {
   if (retryWithoutAssertion) return;
