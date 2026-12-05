@@ -1326,6 +1326,9 @@
   { "q": "resize a moving piece", "first": "move" },
   { "q": "check plan imports", "first": "plan-checker" },
   { "q": "compile TypeScript examples in a plan", "first": "plan-checker" },
+  { "q": "compile plan contract against kit types", "first": "plan-checker" },
+  { "q": "plan type assertions file", "first": "plan-checker" },
+  { "q": "plan stand-in imports compile", "first": "plan-checker" },
   { "q": "scale a card to phone width", "first": "phone-mode" },
   { "q": "solo game over screen", "first": "table-panels" }
 ]

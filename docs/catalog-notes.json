@@ -1931,6 +1931,9 @@
     "tags": [
       "check plan imports",
       "compile TypeScript examples in a plan",
+      "compile plan contract against kit types",
+      "plan type assertions file",
+      "plan stand-in imports compile",
       "batch includes parent subsection lead",
       "opt in non card plan applicability",
       "plan",
