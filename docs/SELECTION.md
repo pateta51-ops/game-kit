@@ -205,6 +205,7 @@ Components with no row above. Each starts from the game and commit in its `compo
 | [`glossary`](../components/glossary/component.json) | Vertical lookup placement and final geometry for a connector, harvested from a game. | [K857](plan/K857.md) |
 | [`glossary`](../components/glossary/component.json) | Extra content inside glossary entries, harvested from a game as a shared render callback. | [K858](plan/K858.md) |
 | [`llm-playtester`](../components/llm-playtester/component.json) | A numbered-choice playtest loop generalized behind a game-supplied adapter. | [K382](plan/K382.md) |
+| [`plan-checker`](../components/plan-checker/component.json) | Contract compilation from a game generalized to replace stand-ins with kit imports and check a companion assertions file. | [K861](plan/K861.md) |
 | [`play-stats`](../components/play-stats/component.json) | Finished-game records, summaries and a playing-time clock extracted. | [K62](plan/K62.md) |
 | [`saves`](../components/saves/component.json) | A game’s autosave-and-import screen became an opt-in screen prop. | [K855](plan/K855.md) |
 | [`saves`](../components/saves/component.json) | A game’s record import showed where to document merging by ID through a named store’s `write`. | [K856](plan/K856.md) |
