@@ -1,4 +1,5 @@
 export * from './timeline.ts';
+export { retargetSpec } from './retarget.ts';
 export * from './player.ts';
 export * from './lab.ts';
 export * from './clips.ts';
