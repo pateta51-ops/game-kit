@@ -183,13 +183,15 @@ export async function run(args: readonly string[], io: Io = stdio, codecOverride
       const bytes = readFileSync(src);
       writeFileSync(join(nextStage, stageName), bytes);
       const face = c.faces?.[id];
-      const box = face?.maxPixels ?? c.maxPixels;
+      const box = face?.maxPixels === undefined ? c.maxPixels : face.maxPixels;
       let input: Uint8Array = bytes;
       let from: [number, number] | null = null;
       if (box !== undefined) {
         if (!box || ![box.width, box.height].every((n) => Number.isSafeInteger(n) && n > 0)) throw new Error(`${id}: maxPixels width and height must be positive integers`);
         if (!cod.fit) throw new Error(`${id}: maxPixels needs the sharp module`);
-        const fitted = await cod.fit(bytes, box);
+        const fitted = await cod.fit(bytes, box).catch((e: unknown) => {
+          throw new Error(`${id}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
+        });
         input = fitted.resized ?? bytes;
         from = fitted.size;
       }

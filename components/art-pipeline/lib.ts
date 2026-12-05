@@ -162,7 +162,7 @@ export interface Codec {
   fit?(src: Uint8Array, maxPixels: { width: number; height: number }): Promise<{ size: [number, number]; resized?: Uint8Array }>;
 }
 
-/** Encodes at the highest quality (from `max`, default 100, down to `min`) whose output fits `cap` bytes; throws naming the face when even `min` does not fit. */
+/** Tries `max` (default 100), then `min`, then uses binary search to find a quality within `cap` bytes. */
 export async function encodeWithin(c: Codec, src: Uint8Array, ext: string, face: string, q: { min: number; max?: number }, cap: number | undefined): Promise<Uint8Array> {
   if ((q.max ?? 100) < q.min) throw new Error(`${face}: quality max ${String(q.max ?? 100)} is under min ${String(q.min)}`);
   const at = (n: number): Promise<Uint8Array> => c.out(src, ext, undefined, n);
@@ -182,8 +182,9 @@ export async function encodeWithin(c: Codec, src: Uint8Array, ext: string, face:
 }
 interface SharpImg {
   extract(o: { left: number; top: number; width: number; height: number }): SharpImg;
-  metadata(): Promise<{ width?: number; height?: number }>;
+  metadata(): Promise<{ width?: number; height?: number; orientation?: number; pages?: number }>;
   resize(o: { width: number; height: number; fit: 'inside'; withoutEnlargement: true }): SharpImg;
+  rotate(): SharpImg;
   toFormat(f: string, o?: { quality: number }): SharpImg;
   toBuffer(): Promise<Uint8Array>;
 }
@@ -211,11 +212,13 @@ export async function codec(sharpModule?: string): Promise<Codec> {
     },
     fit: async (src, maxPixels) => {
       const image = m.default(src);
-      const { width, height } = await image.metadata();
+      const { width, height, orientation = 1, pages = 1 } = await image.metadata();
       if (!width || !height) throw new Error('cannot read source dimensions');
       const size: [number, number] = [width, height];
-      if (width <= maxPixels.width && height <= maxPixels.height) return { size };
-      const resized = await image.resize({ width: Math.min(width, maxPixels.width), height: Math.min(height, maxPixels.height), fit: 'inside', withoutEnlargement: true }).toFormat('png').toBuffer();
+      const [displayWidth, displayHeight] = orientation >= 5 && orientation <= 8 ? [height, width] : size;
+      if (displayWidth <= maxPixels.width && displayHeight <= maxPixels.height) return { size };
+      if (pages > 1) throw new Error('maxPixels cannot resize animated sources');
+      const resized = await image.rotate().resize({ width: maxPixels.width, height: maxPixels.height, fit: 'inside', withoutEnlargement: true }).toFormat('png').toBuffer();
       return { size, resized };
     },
   };
