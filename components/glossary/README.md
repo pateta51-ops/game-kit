@@ -24,7 +24,7 @@ Links glossary terms and icon codes to a lookup, shows a searchable glossary pag
 10. (K820) Use `GlossaryText once` for a single line or `GlossaryOnce` for an ordered block when only the first occurrence of each term should link.
 11. (K822, K824) Use `LookupHost once` to share the first-occurrence tracking across the entry summary and body. `EntryBody once` skips the current entry ID. Supply `skip` to `GlossaryOnce` to keep specified entry IDs as plain text.
 12. (K857) Give `LookupHost prefer` vertical sides and return the current control rectangles from `avoid` when a lookup needs room above or below the word. Use `onPlaced` to draw a connector from the final rectangle. When two sides produce exactly the same rectangle, placement reports the first side in preference order. Measuring and moving `.kit-glo-pop` yourself can leave the reported side and rectangle out of sync with the popover.
-13. (K858) Pass `renderExtra` to add related links or other content to an entry body. Use `GlossaryLink` for a term that should follow within the open lookup. A portal into the private `.kit-glo-body` relies on the lookup's DOM timing and can miss the initial placement or sheet focus.
+13. (K858) Pass `renderExtra` to add related links or other content to an entry body. Use `GlossaryLink` with an id from the provider so the term follows within the open lookup or full glossary screen. A portal into the private `.kit-glo-body` relies on the lookup's DOM timing and can miss the initial placement or sheet focus.
 
 **Common mistakes:**
 - Showing rule ids on screen: use `hideRules`.
@@ -56,9 +56,9 @@ Printed words (`printed.ts`, node only, not in `index.ts`): `node kit/glossary/p
 - `<LookupHost once? closeOn? phone? words? kindTitle? ruleHref? glossaryHref? slideMs? hideRules? frame? prefer? avoid? onPlaced? renderExtra?>`: mounted once inside the provider. A popover placed by `lookupPosition`, or phone-mode's `Sheet` when `phone` (default: phone-mode's layout). Links inside follow, Back returns, Escape, Close or a press outside close. `hideRules` leaves rule ids out of the DOM (also on `EntryBody`). `frame` is a component `({icon, name, children})` that replaces the popover's head and wraps its body and buttons (desktop popover only; `icon` is the entry's `icon` through `renderIcon`). `closeOn`: the lookup also closes when this value changes (the game passes its route or path) and on `popstate` / `hashchange` (no router dependency). Store: `useLookup` (also exported from `ui.ts`), `openEntry`.
 - `prefer?: readonly LookupSide[]` defaults to `['right', 'left']`. `LookupSide` is `'right' | 'left' | 'below' | 'above'`. Include `below` or `above` to use [`anchorAt`](../anchored-prompt/README.md). It tries the preferred sides first, then above, below, right and left, inside the viewport margin and clear of the link and every rectangle from `avoid?: () => readonly LookupAnchor[]` (default empty). It reads `avoid` at placement. If none fit, the usual horizontal placement uses the horizontal entries of `prefer` (right then left if only vertical sides were given). It takes a clear horizontal side if any fit, then an obstructed horizontal side if one fits, then centers horizontally.
 - `onPlaced?: (placement: LookupPlacement) => void` is unset by default. After placing the desktop popover it receives `{ side, rect }`. `rect: LookupAnchor` is the popover's measured `{ left, top, right, bottom }` in viewport CSS pixels. `side: LookupSide | 'fallback'` gives the chosen side or `'fallback'` for the horizontally centered placement. The same value appears on `data-side` when `prefer` includes a vertical side or `onPlaced` is set. To draw a connector, pair `rect` with `useLookup((s) => s.anchor)` and show it while `useLookup((s) => s.trail.length)` is positive and the desktop popover is active.
-- `<GlossaryScreen kinds initial? className? speed? once? cards? onCard? words?>` reads the provider's index and icon renderer. Pass ordered `kinds` as `{ id, title }[]`. Unlisted named kinds follow in entry order under their ids. Entries without a kind appear last under Other. Search matches every query word as a case-insensitive substring across the term, aliases (including `searchAliases`), summary and body. One entry opens in place through `EntryBody` with rule ids hidden. Following a term clears the search. Back or Escape anywhere in the screen restores the previous entry, search and toggle focus. With no history, Escape inside the open row closes it, and Escape in the search field uses the browser's default behavior (which may clear the search). A valid `initial` opens and focuses the entry on mount or when the id changes. The screen scrolls the focused toggle to the top of the view where possible so as much of the definition as fits is visible. A game can supply it from an AppFrame route's `parts[0]` and use the same URL in `LookupHost glossaryHref`. `speed={0}` (default) scrolls without motion; positive values opt into smooth scrolling when reduced motion is off. `words` overrides `search`, `hint`, `other`, `none`, `count(shown, total)` and `back`.
+- `<GlossaryScreen kinds initial? className? speed? once? cards? onCard? renderExtra? words?>` reads the provider's index and icon renderer. Pass ordered `kinds` as `{ id, title }[]`. Unlisted named kinds follow in entry order under their ids. Entries without a kind appear last under Other. Search matches every query word as a case-insensitive substring across the term, aliases (including `searchAliases`), summary and body. One entry opens in place through `EntryBody` with rule ids hidden. Following a term clears the search. Back or Escape anywhere in the screen restores the previous entry, search and toggle focus. With no history, Escape inside the open row closes it, and Escape in the search field uses the browser's default behavior (which may clear the search). A valid `initial` opens and focuses the entry on mount or when the id changes. The screen scrolls the focused toggle to the top of the view where possible so as much of the definition as fits is visible. A game can supply it from an AppFrame route's `parts[0]` and use the same URL in `LookupHost glossaryHref`. `speed={0}` (default) scrolls without motion; positive values opt into smooth scrolling when reduced motion is off. `words` overrides `search`, `hint`, `other`, `none`, `count(shown, total)` and `back`.
 - `EntryBody` accepts `cards` and `onCard` as in `GlossaryText`. `GlossaryScreen` passes them to it, including with `once`. With no callback on the screen or provider, the card names remain plain text.
-- `EntryBody`, `LookupHost` and `GlossaryScreen` accept `renderExtra?: RenderExtra | undefined`, where `RenderExtra = (entry: GlossaryEntry) => ReactNode` is exported from `ui.ts`. The default is `undefined`. The result goes after the entry's text, rules and “See also” inside the popover, phone sheet or expanded screen row. Return `null` for entries with no extra content.
+- `EntryBody`, `LookupHost` and `GlossaryScreen` accept `renderExtra?: RenderExtra | undefined`, where `RenderExtra = (entry: GlossaryEntry) => ReactNode` is exported from `ui.ts`. The default is `undefined`. The result goes after the entry's text, rules and “See also” inside the popover, phone sheet or expanded screen row. Return `null` for entries with no extra content. Term links in the result use the body's `onTerm` when supplied, including `GlossaryScreen`'s in-page navigation and Back. A link's own `onTerm` takes precedence.
 
 ## Look
 
@@ -85,25 +85,25 @@ console.log(matchText(index, 'Gain a Shield.')) // text segments, the term linke
 ```
 
 ```tsx
-import { GlossaryProvider, GlossaryScreen } from '../kit/glossary/ui'
+import { anchorOf } from '../kit/glossary/index'
+import { GlossaryLink, GlossaryProvider, GlossaryScreen, LookupHost, type LookupPlacement, type RenderExtra } from '../kit/glossary/ui'
 
-const entries = [{ id: 'marker', term: 'Marker', kind: 'piece', summary: 'A wooden counter.' }]
+const entries = [
+  { id: 'marker', term: 'Marker', kind: 'piece', summary: 'A wooden counter.' },
+  { id: 'reserve', term: 'Reserve', kind: 'piece', summary: 'Holds unused counters.' },
+]
+const renderExtra: RenderExtra = (entry) => entry.id === 'marker' ? <GlossaryLink id="reserve">Reserve</GlossaryLink> : null
 const kinds = [{ id: 'piece', title: 'Pieces' }]
 export const GlossaryPage = ({ initial }: { initial?: string }) => (
   <GlossaryProvider entries={entries}>
     <h1>Glossary</h1>
-    <GlossaryScreen kinds={kinds} initial={initial} />
+    <GlossaryScreen kinds={kinds} initial={initial} renderExtra={renderExtra} />
   </GlossaryProvider>
 )
-```
 
-```tsx
-import { anchorOf } from '../kit/glossary/index'
-import { GlossaryLink, LookupHost, type LookupPlacement } from '../kit/glossary/ui'
-
+// Mount inside a GlossaryProvider with the entries above.
 export const BoardLookup = ({ keyElement, draw }: { keyElement: HTMLElement; draw: (placement: LookupPlacement) => void }) => (
   <LookupHost prefer={['right', 'below', 'above', 'left']}
-    avoid={() => [anchorOf(keyElement)]} onPlaced={draw}
-    renderExtra={(entry) => entry.id === 'marker' ? <GlossaryLink id="reserve">Reserve</GlossaryLink> : null} />
+    avoid={() => [anchorOf(keyElement)]} onPlaced={draw} renderExtra={renderExtra} />
 )
 ```

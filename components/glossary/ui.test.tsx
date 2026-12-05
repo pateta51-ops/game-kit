@@ -122,12 +122,11 @@ describe('GlossaryText and LookupHost', () => {
     const renderExtra = vi.fn((_entry: GlossaryEntry) => null);
     const { rerender } = render(app('energy', { phone }));
     fireEvent.click(screen.getByTestId('glossary-link'));
-    const body = screen.getByTestId('lookup-body');
     const expected = '<p class="kit-glo-summary" data-testid="lookup-summary">Fuel.</p>';
-    expect(body.innerHTML).toBe(expected);
+    expect(screen.getByTestId('lookup-body').innerHTML).toBe(expected);
     rerender(app('energy', { phone, renderExtra }));
     expect(renderExtra).toHaveBeenLastCalledWith(E[2]);
-    expect(body.innerHTML).toBe(expected);
+    expect(screen.getByTestId('lookup-body').innerHTML).toBe(expected);
   });
 
   it.each([

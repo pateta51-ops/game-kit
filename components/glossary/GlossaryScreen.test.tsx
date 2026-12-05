@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { EntryBody, GlossaryProvider, GlossaryScreen, useLookup } from './ui.ts';
+import { EntryBody, GlossaryLink, GlossaryProvider, GlossaryScreen, useLookup } from './ui.ts';
 import type { GlossaryEntry } from './index.ts';
 
 const entries: GlossaryEntry[] = [
@@ -129,14 +129,24 @@ it('K845 pins the EntryBody markup with the card option omitted', () => {
   expect(container.innerHTML).toBe('<p class="kit-glo-summary" data-testid="lookup-summary">Stores each <span class="kit-glo-link" role="link" tabindex="0" data-glossary="marker" data-testid="glossary-link" title="A wooden counter.">Marker</span>.</p><p class="kit-glo-para">Set the Sample Tile beside it.</p><p class="kit-glo-para">Keep it visible.</p>');
 });
 
-it('K858 appends entry-specific content in the expanded glossary row', () => {
-  render(page({ initial: 'reserve', renderExtra: (entry: GlossaryEntry) => (
-    entry.id === 'reserve' ? <a href="#tiles">Tile index</a> : null
+it('K858 appends a term link that follows within the standalone glossary and supports Back', () => {
+  render(page({ renderExtra: (entry: GlossaryEntry) => (
+    entry.id === 'reserve' ? <GlossaryLink id="marker">Related marker</GlossaryLink> : null
   ) }));
-  const link = screen.getByRole('link', { name: 'Tile index' });
+  const search = screen.getByRole('searchbox');
+  fireEvent.change(search, { target: { value: 'reserve' } });
+  fireEvent.click(toggle('Reserve'));
+  const link = screen.getByRole('link', { name: 'Related marker' });
   const row = toggle('Reserve').closest('li');
   expect(row?.querySelector('.kit-glo-screen-body')?.lastElementChild).toBe(link);
   expect(link.previousElementSibling).toHaveTextContent('Keep it visible.');
-  fireEvent.click(toggle('Marker'));
-  expect(screen.queryByRole('link', { name: 'Tile index' })).toBeNull();
+  fireEvent.keyDown(link, { key: 'Enter' });
+  expect(search).toHaveValue('');
+  expect(toggle('Marker')).toHaveAttribute('aria-expanded', 'true');
+  expect(toggle('Reserve')).toHaveAttribute('aria-expanded', 'false');
+  expect(useLookup.getState().trail).toEqual([]);
+  fireEvent.click(toggle('Back'));
+  expect(search).toHaveValue('reserve');
+  expect(toggle('Reserve')).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByRole('link', { name: 'Related marker' })).toBeVisible();
 });

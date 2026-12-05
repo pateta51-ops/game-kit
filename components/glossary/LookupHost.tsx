@@ -7,7 +7,7 @@ import { isPhone, useViewport } from '../phone-mode/index.ts';
 import { Sheet } from '../phone-mode/ui.ts';
 import { paragraphs, type GlossaryEntry } from './match.ts';
 import { GlossaryLink, GlossaryOnce, GlossaryText, type CardName, type OnTerm } from './GlossaryText.tsx';
-import { useGlossary, type OnCard } from './context.ts';
+import { EntryTermContext, useGlossary, type OnCard } from './context.ts';
 import { anchorOf, lookupPosition, useLookup, type LookupAnchor, type LookupPlacement, type LookupSide } from './lookupStore.ts';
 
 export type { LookupPlacement, LookupSide } from './lookupStore.ts';
@@ -55,6 +55,7 @@ export function EntryBody({
   const cardOptions = { ...(cards === undefined ? {} : { cards }), ...(onCard === undefined ? {} : { onCard }) };
   const rules = hideRules === true ? [] : (entry.rules ?? []);
   const see = entry.see ?? [];
+  const extra = renderExtra?.(entry);
   return (
     <>
       {once === true ? (
@@ -109,7 +110,7 @@ export function EntryBody({
           ))}
         </p>
       )}
-      {renderExtra?.(entry)}
+      {extra == null || onTerm === undefined ? extra : <EntryTermContext.Provider value={onTerm}>{extra}</EntryTermContext.Provider>}
     </>
   );
 }
