@@ -96,6 +96,33 @@ describe('import all data (K346)', () => {
     expect([...a.storage.m.keys()]).toEqual(['seen']);
   });
 
+  it('lets a named store validate and merge records by id while replacing a raw key', async () => {
+    const a = mk({ seen: 'before' });
+    let records: Record<string, number> = { local: 1, shared: 2 };
+    const write = vi.fn((value: unknown) => {
+      if (typeof value !== 'object' || value === null || Array.isArray(value) ||
+        Object.values(value).some((score: unknown) => typeof score !== 'number')) throw new Error('invalid scores');
+      records = { ...records, ...value };
+      return Promise.resolve();
+    });
+    const cfg: AllDataConfig = {
+      ...a.cfg,
+      stores: { records: { read: () => Promise.resolve(records), clear: () => Promise.resolve(void (records = {})), write } },
+    };
+    const incoming = { shared: 3, added: 4 };
+    const text = JSON.stringify({ format: 'f', version: 1, localStorage: { seen: 'after' }, stores: { records: incoming } });
+    expect(await importAllData(cfg, text)).toEqual({ ok: true });
+    const merged = { local: 1, shared: 3, added: 4 };
+    expect(records).toEqual(merged);
+    expect(a.storage.getItem('seen')).toBe('after');
+
+    const invalid = { shared: 5, broken: 'invalid' };
+    const rejected = JSON.stringify({ format: 'f', version: 1, stores: { records: invalid } });
+    expect(await importAllData(cfg, rejected)).toEqual({ ok: true });
+    expect(write).toHaveBeenLastCalledWith(invalid);
+    expect(records).toEqual(merged);
+  });
+
   it('refuses with the right reason', async () => {
     const a = mk({});
     expect(await importAllData(a.cfg, '{nope')).toEqual({ ok: false, reason: 'unreadable' });
