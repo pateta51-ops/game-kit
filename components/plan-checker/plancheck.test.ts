@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { candidates, main } from './plancheck.ts';
@@ -143,11 +143,14 @@ describe('plancheck.py flags (K68)', () => {
     expect(readdirSync(at)).toEqual(['tsconfig.json']);
   }, 300_000);
   describe('K861 contract inputs', () => {
+    const engineFolder = 'src/engine';
+    const gameRootSpecifier = posix.relative(`/${engineFolder}`, '/');
+    const coreImport = `import type { Core } from '${gameRootSpecifier}/kit/core/index.ts';\n`;
     function compile(assertions: string, extra = ['--tsc-prelude', 'prelude.ts', '--tsc-assert', 'assertions.ts'],
-      prelude = "import type { Core } from '../../kit/core/index.ts';\n") {
+      prelude = coreImport) {
       const game = tmp('plancheck-contract-');
       const docs = join(game, 'docs');
-      const at = join(game, 'src', 'engine');
+      const at = join(game, engineFolder);
       const core = join(game, 'kit', 'core');
       for (const folder of [docs, at, core]) mkdirSync(folder, { recursive: true });
       writeFileSync(join(core, 'index.ts'), "export type Core = { status: 'ready' };\n");
@@ -157,7 +160,7 @@ describe('plancheck.py flags (K68)', () => {
       writeFileSync(join(game, 'assertions.ts'), assertions);
       const wrapper = fileURLToPath(new URL('./plancheck.ts', import.meta.url));
       const result = spawnSync(process.execPath, [wrapper, '--plan', path, '--depth-optional', '--cards-optional', '--kit-optional',
-        ...end, '--tsc', '--tsc-at', 'src/engine', ...extra], { cwd: game, encoding: 'utf8', env: {
+        ...end, '--tsc', '--tsc-at', engineFolder, ...extra], { cwd: game, encoding: 'utf8', env: {
         ...process.env, PATH: `${join(process.cwd(), 'node_modules', '.bin')}${delimiter}${process.env['PATH'] ?? ''}`,
       } });
       expect(readdirSync(at)).toEqual([]);
@@ -165,7 +168,7 @@ describe('plancheck.py flags (K68)', () => {
       return { status: result.status, output };
     }
 
-    const imports = "import type { GameState } from 'plancheck-contract';\nimport type { Core } from '../../kit/core/index.ts';\ndeclare const state: GameState;\n";
+    const imports = `import type { GameState } from 'plancheck-contract';\n${coreImport}declare const state: GameState;\n`;
 
     it('replaces the stand-in and reports the lines compiled in a companion file', () => {
       const result = compile(`${imports}export const checked: Core = state;\n// @ts-expect-error a draft state is rejected\nexport const draft: GameState = { status: 'draft' };\n`);
@@ -187,9 +190,9 @@ describe('plancheck.py flags (K68)', () => {
     });
 
     it.each([
-      '../../kit/missing-part/index.ts',
-      '../../kit/./missing-part/index.ts',
-      '../../src/../kit/missing-part/index.ts',
+      `${gameRootSpecifier}/kit/missing-part/index.ts`,
+      `${gameRootSpecifier}/kit/./missing-part/index.ts`,
+      `${gameRootSpecifier}/src/../kit/missing-part/index.ts`,
     ])('reports a suppressed missing kit import in assertions: %s', (specifier) => {
       const result = compile(`// @ts-expect-error missing type\nimport type { Missing } from '${specifier}';\n`);
       expect(result.status).toBe(1);
@@ -198,7 +201,7 @@ describe('plancheck.py flags (K68)', () => {
 
     it('reports a suppressed missing kit import in the prelude without assertions', () => {
       const result = compile('', ['--tsc-prelude', 'prelude.ts'],
-        "// @ts-expect-error missing type\nimport type { Core } from '../../kit/./missing-part/index.ts';\n");
+        `// @ts-expect-error missing type\nimport type { Core } from '${gameRootSpecifier}/kit/./missing-part/index.ts';\n`);
       expect(result.status).toBe(1);
       expect(result.output).toContain('--tsc-prelude: contract with prelude.ts: kit part missing-part is not installed');
     });
