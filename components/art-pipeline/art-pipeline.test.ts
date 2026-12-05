@@ -85,39 +85,63 @@ describe('K853 publish pixel cap', () => {
     expect(bytes('chosen/face.jpg')).toEqual(source);
   });
 
-  it.skipIf(!sharp)('copies a fitting animation and rejects an oversized one without publishing', async () => {
-    // Generated 100x80 WebP with red and blue frames, lasting 70 ms and 130 ms.
-    const source = Buffer.from('UklGRoQAAABXRUJQVlA4WAoAAAACAAAAYwAATwAAQU5JTQYAAAAAAAAAAgBBTk1GKAAAAAAAAAAAAGMAAE8AAEYAAAJWUDhMDwAAAC9jwBMABxD9j/4HIqL/AQBBTk1GKAAAAAAAAAAAAGMAAE8AAIIAAABWUDhMDwAAAC9jwBMABxDR//4HIqL/AQA=', 'base64');
-    const args = (width: number, height: number) => setup('webp', source, { sharp, maxPixels: { width, height }, stage: 'animated-stage', out: 'animated-out', manifest: 'animated.json' });
-    const reject = async () => {
+  it.skipIf(!sharp).each([
+    {
+      name: 'two-frame WebP', ext: 'webp', fit: { width: 100, height: 80 }, small: { width: 50, height: 50 }, page: 1,
+      // Generated 100x80 WebP with red and blue frames, lasting 70 ms and 130 ms.
+      data: 'UklGRoQAAABXRUJQVlA4WAoAAAACAAAAYwAATwAAQU5JTQYAAAAAAAAAAgBBTk1GKAAAAAAAAAAAAGMAAE8AAEYAAAJWUDhMDwAAAC9jwBMABxD9j/4HIqL/AQBBTk1GKAAAAAAAAAAAAGMAAE8AAIIAAABWUDhMDwAAAC9jwBMABxDR//4HIqL/AQA=',
+    },
+    {
+      name: 'timed one-frame WebP', ext: 'webp', fit: { width: 100, height: 60 }, small: { width: 50, height: 50 }, page: 1,
+      // Generated 100x60 WebP with one frame lasting 91 ms.
+      data: 'UklGRlQAAABXRUJQVlA4WAoAAAACAAAAYwAAOwAAQU5JTQYAAAAAAAAAAABBTk1GKAAAAAAAAAAAAGMAADsAAFsAAAJWUDhMDwAAAC9jwA4ABxD9j/4HIqL/AQA=',
+    },
+    {
+      name: 'mixed-size TIFF', ext: 'tiff', fit: { width: 125, height: 80 }, small: { width: 80, height: 40 }, page: 2,
+      // Generated grayscale TIFF with 80x40 and 125x80 pages.
+      data: 'SUkqACQAAAB4nO3BMQEAAADCoBzrX9QWXkABAAB8DDs+OJAACQAAAQMAAQAAAFAAAAABAQMAAQAAACgAAAACAQMAAQAAAAgAAAADAQMAAQAAAAgAAAAGAQMAAQAAAAEAAAARAQQAAQAAAAgAAAAWAQMAAQAAACgAAAAXAQQAAQAAABsAAAAcAQMAAQAAAAEAAADKAAAAAAAAAAAAAAAAAElJKgAqAAAAeJztwQENAAAAwqD+zR7LHG5AAQAAAAAAAAAAwL8BPPKGQwkAAAEDAAEAAAB9AAAAAQEDAAEAAABQAAAAAgEDAAEAAAAIAAAAAwEDAAEAAAAIAAAABgEDAAEAAAABAAAAEQEEAAEAAACoAAAAFgEDAAEAAABQAAAAFwEEAAEAAAAiAAAAHAEDAAEAAAABAAAAAAAAAAAAAAA=',
+    },
+  ])('copies $name only if every page fits and the format matches', async ({ name, ext, fit, small, page, data }) => {
+    const source = Buffer.from(data, 'base64');
+    const stage = `${name}-stage`, out = `${name}-out`, manifest = `${name}.json`;
+    const args = (maxPixels: object, format = ext) => setup(ext, source, { sharp, maxPixels, ext: format, stage, out, manifest });
+    const reject = async (config: string[], message: string) => {
       const o = io();
-      expect(await publish(args(50, 50), o)).toBe(2);
-      expect(o.lines.join(' ')).toContain('face: maxPixels cannot resize animated sources');
+      expect(await publish(config, o)).toBe(2);
+      expect(o.lines.join(' ')).toContain(message);
     };
-    await reject();
-    const targets = ['animated-stage', 'animated-out', 'animated.json'];
+    const tooLarge = `page ${page} (${fit.width}x${fit.height}) exceeds the box`;
+    await reject(args(small), tooLarge);
+    const targets = [stage, out, manifest];
     expect(targets.map(f => existsSync(join(dir, 'pixels', f)))).toEqual([false, false, false]);
-    expect(await publish(args(100, 80), io())).toBe(0);
-    expect(bytes('animated-out/face.webp')).toEqual(source);
-    const manifest = bytes('animated.json');
-    await reject();
-    expect(bytes('animated-out/face.webp')).toEqual(source);
-    expect(bytes('animated-stage/face.webp')).toEqual(source);
-    expect(bytes('animated.json')).toEqual(manifest);
+    expect(await publish(args(fit), io())).toBe(0);
+    expect(bytes(`${out}/face.${ext}`)).toEqual(source);
+    const previousManifest = bytes(manifest);
+    for (const [box, format, message] of [
+      [small, ext, tooLarge],
+      [fit, 'png', 'maxPixels requires a same-format copy for multi-image sources'],
+    ] as const) {
+      await reject(args(box, format), message);
+      expect(bytes(`${out}/face.${ext}`)).toEqual(source);
+      expect(bytes(`${stage}/face.${ext}`)).toEqual(source);
+      expect(bytes(manifest)).toEqual(previousManifest);
+    }
   });
 
   const sharpStub = () => w('pixels/sharp-stub.mjs', `
 export default (src) => {
   const width = src.readUInt32BE(16), height = src.readUInt32BE(20);
+  let resized = src;
   return {
     metadata: () => Promise.resolve({ width, height }),
     rotate() { return this; },
     resize(box) {
-      if (box.width > width || box.height > height) throw new Error('resize bounds exceed source dimensions');
+      if (box.width !== 101 || box.height !== 20) throw new Error('expected clamped resize bounds of 101x20');
+      resized = Buffer.from('${solid(47, 20, [255, 0, 0, 255]).toString('base64')}', 'base64');
       return this;
     },
     toFormat() { return this; },
-    toBuffer: () => Promise.resolve(Buffer.from('${solid(47, 20, [255, 0, 0, 255]).toString('base64')}', 'base64')),
+    toBuffer: () => Promise.resolve(resized),
   };
 };`);
 
@@ -136,9 +160,12 @@ export default (src) => {
     expect(await publish(args(100, 60), io())).toBe(0);
     expect(bytes('public/face.png')).toEqual(source);
     const manifest = bytes('m.json');
+    const conversion = io();
+    expect(await publish(setup('png', source, { sharp, ext: 'jpg', maxPixels: { width: 100, height: 60 } }), conversion)).toBe(2);
+    expect(conversion.lines.join(' ')).toContain('maxPixels requires a same-format copy for multi-image sources');
     const o = io();
     expect(await publish(args(50, 50), o)).toBe(2);
-    expect(o.lines.join(' ')).toContain('face: maxPixels cannot resize animated sources');
+    expect(o.lines.join(' ')).toContain('page 1 (100x60) exceeds the box');
     expect(bytes('public/face.png')).toEqual(source);
     expect(bytes('chosen/face.png')).toEqual(source);
     expect(bytes('m.json')).toEqual(manifest);

@@ -194,13 +194,28 @@ export async function encodeWithin(c: Codec, src: Uint8Array, ext: string, face:
   }
   return best;
 }
+interface SharpMetadata {
+  width?: number;
+  height?: number;
+  orientation?: number;
+  pages?: number;
+  pagePrimary?: number;
+  delay?: number[];
+  loop?: number;
+}
+
 interface SharpImg {
   extract(o: { left: number; top: number; width: number; height: number }): SharpImg;
-  metadata(): Promise<{ width?: number; height?: number; orientation?: number; pages?: number }>;
+  metadata(): Promise<SharpMetadata>;
   resize(o: { width: number; height: number; fit: 'inside'; withoutEnlargement: true }): SharpImg;
   rotate(): SharpImg;
   toFormat(f: string, o?: { quality: number }): SharpImg;
   toBuffer(): Promise<Uint8Array>;
+}
+
+function sharpDimensions({ width, height, orientation = 1 }: SharpMetadata): { size: [number, number]; displayed: [number, number] } {
+  if (!width || !height) throw new Error('cannot read source dimensions');
+  return { size: [width, height], displayed: orientation >= 5 && orientation <= 8 ? [height, width] : [width, height] };
 }
 
 /** The built-in codec reads and writes PNG only; a `sharp` module (the game's package, by name or path) handles the rest. */
@@ -217,7 +232,7 @@ export async function codec(sharpModule?: string): Promise<Codec> {
         return Promise.resolve(encodePng({ width: box.w, height: box.h, data: o }));
       },
     };
-  const m = (await import(/^\.|^[A-Za-z]:|^\//.test(sharpModule) ? pathToFileURL(resolve(sharpModule)).href : sharpModule)) as { default: (i: Uint8Array) => SharpImg };
+  const m = (await import(/^\.|^[A-Za-z]:|^\//.test(sharpModule) ? pathToFileURL(resolve(sharpModule)).href : sharpModule)) as { default: (i: Uint8Array, options?: { page: number }) => SharpImg };
   return {
     out: (src, ext, box, quality) => {
       let s = m.default(src);
@@ -226,13 +241,21 @@ export async function codec(sharpModule?: string): Promise<Codec> {
     },
     fit: async (src, maxPixels, reencode) => {
       const image = m.default(src);
-      const { width, height, orientation = 1, pages = 1 } = await image.metadata();
-      if (!width || !height) throw new Error('cannot read source dimensions');
-      const size: [number, number] = [width, height];
-      const [displayWidth, displayHeight] = orientation >= 5 && orientation <= 8 ? [height, width] : size;
-      const needsResize = displayWidth > maxPixels.width || displayHeight > maxPixels.height;
+      const metadata = await image.metadata();
+      const { orientation = 1, pages = 1, pagePrimary = 0, delay, loop } = metadata;
+      const { size, displayed } = sharpDimensions(metadata);
+      const exceedsBox = ([width, height]: [number, number]): boolean => width > maxPixels.width || height > maxPixels.height;
+      if (pages > 1 || delay !== undefined || loop !== undefined || isAnimatedPng(src)) {
+        if (reencode) throw new Error('maxPixels requires a same-format copy for multi-image sources');
+        for (let page = 0; page < pages; page += 1) {
+          const dimensions = page === pagePrimary ? displayed : sharpDimensions(await m.default(src, { page }).metadata()).displayed;
+          if (exceedsBox(dimensions)) throw new Error(`maxPixels cannot resize multi-image sources: page ${String(page + 1)} (${dimensions.join('x')}) exceeds the box`);
+        }
+        return { size };
+      }
+      const needsResize = exceedsBox(displayed);
       if (!needsResize && !(reencode && orientation > 1 && orientation <= 8)) return { size };
-      if (needsResize && (pages > 1 || isAnimatedPng(src))) throw new Error('maxPixels cannot resize animated sources');
+      const [displayWidth, displayHeight] = displayed;
       let fitted = image.rotate();
       if (needsResize) fitted = fitted.resize({ width: Math.min(maxPixels.width, displayWidth), height: Math.min(maxPixels.height, displayHeight), fit: 'inside', withoutEnlargement: true });
       return { size, resized: await fitted.toFormat('png').toBuffer() };
