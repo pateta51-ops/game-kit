@@ -154,7 +154,7 @@ Hash routes, the screen of the address bar with an error boundary and lazy loadi
 
 - **Also called:** Game page shell and start-up
 - **Looks like:** The empty page every screen sits in, scaled to the window, with a crash screen on error.
-- **Words:** recover from rendering error, choose app default route, show crash recovery screen, page, routes, start-up, error, crash, screen, window, scale, shell
+- **Words:** viewport, responsive, browser, scroll, recover from rendering error, choose app default route, show crash recovery screen, page, routes, start-up, error, crash, screen, window, scale, shell
 - **Release:** 1.0; seen on screen
 - **The game supplies:** Its screens, route machine and crash screen.
 - **Use it when:** Every browser game: hash routes, error boundary, lazy screens, start-up, the stage that scales to the window.
@@ -200,7 +200,7 @@ Game-free scripts that get a card game's art from its sources to `public/` with 
 Sounds, music and voice lines for a game, made with free local models in WSL and finished by rules in code. Python 3 and ffmpeg; no paid service is called anywhere (the paid speech client is `voice`, K66). Model weights and generated audio are never committed. It knows no game: names, paths, tiers and wording are in a config. Not for the browser.
 
 - **Also called:** Make sounds, music and voices offline
-- **Words:** sound effect tail cap, sound, music, voice, generate, audio, offline, model, sfx
+- **Words:** notation, renderer, instrumental, aligned, sound effect tail cap, sound, music, voice, generate, audio, offline, model, sfx
 - **Release:** 1.2; not seen
 - **The game supplies:** The sound, music and voice prompts and the output folder.
 - **Use it when:** Making the game's sounds, music and voice lines offline with free local models (release 1.2 and 1.3 assets).
@@ -245,7 +245,7 @@ Draw the map once over the board picture in Inkscape; get the click areas (space
 Spaces as data, adjacency computed once, named placement kinds resolved by the board. Cards never filter spaces: card data names a kind (`'land'`, `'isolated'`), the board answers with the legal spaces. Pure functions, no packages. Idea from Terraforming Mars (GPL, written new).
 
 - **Also called:** Board spaces and neighbours as data
-- **Words:** board, spaces, neighbours, adjacency, placement, map, data, graph, nodes, edges, route map, stations, network, train, movement, move along edges, placement enumeration, legal placements, placement legality, tokens placed, move token to space, move a piece along edges, legal placements on a grid
+- **Words:** territory, weighted, displacement, deploy, board, spaces, neighbours, adjacency, placement, map, data, graph, nodes, edges, route map, stations, network, train, movement, move along edges, placement enumeration, legal placements, placement legality, tokens placed, move token to space, move a piece along edges, legal placements on a grid
 - **Release:** 1.0; not seen
 - **The game supplies:** The spaces, their neighbours and the placement kinds.
 - **Use it when:** Spaces and adjacency as data, with named placement kinds the board resolves.
@@ -379,7 +379,7 @@ A hand of cards as a fan that fits any number of cards in a width, lifts the car
 
 - **Also called:** Fan of cards in hand
 - **Looks like:** A row of cards fanned to fit the width; the one under the pointer lifts.
-- **Words:** scale fan animation duration, hand card lift, stop hand cards lifting during drag, card hand lift off while prompt open, ignore second click on card, bring hand card forward, locked card darken, dim unavailable card filter, darken locked cards, unplayable card greyed out, hand, fan, cards, lift, hover, drag, opponent, face-down
+- **Words:** floating, arc, enlarge, spacing, scale fan animation duration, hand card lift, stop hand cards lifting during drag, card hand lift off while prompt open, ignore second click on card, bring hand card forward, locked card darken, dim unavailable card filter, darken locked cards, unplayable card greyed out, hand, fan, cards, lift, hover, drag, opponent, face-down
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The cards, their face view and the look.
 - **Use it when:** Showing a hand of cards (or an opponent's face-down hand) as a fan that fits any width, lifts on pointer or focus, marks legal, picked and barred cards from the prompt, reports taps, is a drag source, and animates draw-in and play glide; or, with layout=grid, the phone hand: whole cards in rows with a header slot.
@@ -571,7 +571,7 @@ A zoomed card as a full transcription: the printed text decoded with its icons, 
 
 - **Also called:** Big card view with full text
 - **Looks like:** A card shown large with its printed text decoded, icons, tokens and a legend.
-- **Words:** place enlarged card near anchor, copy printed card text, card hover text panel, zoom, big, card, text, icons, glossary, transcription, card zoom preview
+- **Words:** mouseover, magnify, placement, anchor, place enlarged card near anchor, copy printed card text, card hover text panel, zoom, big, card, text, icons, glossary, transcription, card zoom preview
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The card data, its icons and glossary terms.
 - **Use it when:** The zoomed card as a full transcription: decoded printed text with icons, engine notes (errata, rulings), tokens, an icon legend and glossary links, rule ids stripped; unstyled sections with slots. Recipe: docs/recipes/card-face-zoom.md.
@@ -673,7 +673,7 @@ Pull this component and use it where it is: a game never edits or copies its `ki
 A clock as rules data: a marker on a row of spaces (countdown, round tracker, danger track) that steps forward or back, with thresholds that fire as it lands on or passes a space, and per-space values read from where it stands. Pure functions, no packages, nothing drawn (K530).
 
 - **Also called:** Clock or countdown with thresholds
-- **Words:** return reached spaces after advance, move marker without firing thresholds, clock, countdown, round tracker, round, tracker, threshold, timer, doom track, marker, limit, lose space, track, lose, overrun, track overrun, distance to space, distance, space, dry run, steps back, looping track, cannot advance, check a track definition, calendar, day track, game end, reset at max, resets, meter, gives reward, one space at a time, resource track
+- **Words:** halftime, milestone, multiplier, crossings, return reached spaces after advance, move marker without firing thresholds, clock, countdown, round tracker, round, tracker, threshold, timer, doom track, marker, limit, lose space, track, lose, overrun, track overrun, distance to space, distance, space, dry run, steps back, looping track, cannot advance, check a track definition, calendar, day track, game end, reset at max, resets, meter, gives reward, one space at a time, resource track
 - **Release:** 1.0; not seen
 - **The game supplies:** The spaces, start, direction, thresholds with their kinds and data, and per-space values.
 - **Use it when:** A marker on a row of spaces as rules data (countdown, round tracker, danger or doom track): steps forward or back by the game's number, thresholds that fire on landing or passing (lose, trigger, reward, limit) in order, once-only thresholds, per-space values such as a limit read from the marker's row; a lose space anywhere on the row, on landing or on passing; crossings become engine-core occurrences that can carry the threshold's data and space.
@@ -1040,7 +1040,7 @@ The game's log, derived from engine events by one table. Cards and rules write n
 One game store and one game object (K234): `defineGame` is what the game writes once; `createGameStore` joins engine-core step undo, prompt-host forced answers, paced-view steps, autosave and the opponent seat. Needs engine-core, prompt-host, paced-view (and sim-pool, replay-cli for `sim.ts`). Recipe: [game-store](recipes/game-store.md).
 
 - **Also called:** One store tying the game together
-- **Words:** validate seat snapshots simulation, reject stale prompt answers, mount game store with prompt host, undo used flag carried in view, game store actions for storyboard, per action views after answer, action trail redacted views, store per action events for storyboard, accepted action views after an answer, store, state, game, undo, prompt, view, screen, GameDef opponent bot views
+- **Words:** resume, stale, guard, validate seat snapshots simulation, reject stale prompt answers, mount game store with prompt host, undo used flag carried in view, game store actions for storyboard, per action views after answer, action trail redacted views, store per action events for storyboard, accepted action views after an answer, store, state, game, undo, prompt, view, screen, GameDef opponent bot views
 - **Release:** 1.0; not seen
 - **The game supplies:** One defineGame object: rules, content, seats, start.
 - **Use it when:** Every game with a screen: one store over the game's one `defineGame` object (rules, content, seats, start, view, forced, opponent, words): an answer, the forced answers and the opponent's turn after it are one undo step and one paced step; step undo and redo, autosave, load with the undo steps rebuilt; `sim.ts` makes the same object sim-pool's game module, the opponent driver and replay-cli's engine. It validates the spec's named registrations and adapts GameDef into per-seat observations with game-owned secrecy assertions. Recipe: docs/recipes/game-store.md.
@@ -1086,7 +1086,7 @@ Links glossary terms and icon codes to a lookup, shows a searchable glossary pag
 A square grid with walls as data: adjacent spaces, distance, every shortest path or only its distinct first steps, extra steps a game adds, line of sight, tiles that turn half a circle (180 degrees only: a game whose tiles turn a quarter cannot use `rotateTile`), and targeting shapes (within range, adjacent, row, column, line, area). Pure functions, no state, no packages, draws nothing. Written for the kit.
 
 - **Also called:** Square grid with walls and sight
-- **Words:** grid, distance, range, wall, walls, adjacent, line of sight, sight, path, squares, tiles, targeting, first step, shortest path, extra steps, extra adjacency, adjacency, extra neighbours, diagonal, move toward, ties, area, inset corners, corridor, end corner, sight end corner wall, touching edge, endpoints never block, ranged attack, tile records, build grid, assembled from map tiles, shoot, movement, reach, reachable spaces, steps, end spaces, one space at a time, move preview, distinct paths
+- **Words:** tactical, half, turn, grid, distance, range, wall, walls, adjacent, line of sight, sight, path, squares, tiles, targeting, first step, shortest path, extra steps, extra adjacency, adjacency, extra neighbours, diagonal, move toward, ties, area, inset corners, corridor, end corner, sight end corner wall, touching edge, endpoints never block, ranged attack, tile records, build grid, assembled from map tiles, shoot, movement, reach, reachable spaces, steps, end spaces, one space at a time, move preview, distinct paths
 - **Release:** 1.0; not seen
 - **The game supplies:** Rows, columns, the walls, merged spaces and tiles of its map.
 - **Use it when:** A square grid board with walls: adjacent spaces, grid distance and range, shortest paths, line of sight, tiles that turn, and targeting shapes (within range, adjacent, row, column, line, area).
@@ -1275,7 +1275,7 @@ Plays motion specs in the director's format (one JSON per beat: `actors`, `steps
 
 - **Also called:** Motion player
 - **Looks like:** Plays a director motion file on the screen, step by step.
-- **Words:** camera pan on beat commit, start verb at timeline offset, wait for play completion callback, respect reduced motion preference, inject animation frame scheduler, commit board after animation beat, motion, play, animation, spec, beats, director, timeline, sound cue timing, check game uses kit hooks, no bypass, game bypasses the kit, beat from engine events, events, sound cue, cue sound from events, event order, after the animation step, timer hold, hold until, auto continue, animation queue, event queue for animations, observe actual animation actor start, actor start notification on soft skip, custom motion controller actor lifecycle, retarget motion spec to the hit zone, point a motion at another zone, swap destination in an animation spec, skip animation with screen reader, skip button click only, assistive technology skip motion
+- **Words:** cleanup, scheduling, timestamps, offsets, queue, reduced, camera pan on beat commit, start verb at timeline offset, wait for play completion callback, respect reduced motion preference, inject animation frame scheduler, commit board after animation beat, motion, play, animation, spec, beats, director, timeline, sound cue timing, check game uses kit hooks, no bypass, game bypasses the kit, beat from engine events, events, sound cue, cue sound from events, event order, after the animation step, timer hold, hold until, auto continue, animation queue, event queue for animations, observe actual animation actor start, actor start notification on soft skip, custom motion controller actor lifecycle, retarget motion spec to the hit zone, point a motion at another zone, swap destination in an animation spec, skip animation with screen reader, skip button click only, assistive technology skip motion
 - **Release:** 1.1; seen on screen
 - **The game supplies:** The motion spec files and the elements they name.
 - **Use it when:** Playing the director's motion specs (JSON beats) on the screen.
@@ -1415,7 +1415,7 @@ Pieces built in code, no model file: a rounded d6 and a ten-sided die (WebGL), a
 
 - **Also called:** Dice, balls and chips in 3D
 - **Looks like:** Rounded dice, a rolling ball, a thick chip and an extruded die-cut token with a cast shadow.
-- **Words:** extrude scanned outline into token, rotate rolling ball around axis, add recessed well to token, round recess in an extruded token, extruded die cut token with back, dice, ball, chip, recess, hollow, crevice, 3d, roll, piece, token, round, d20, die, die cut, transparent, outline, shadow, extruded, thickness
+- **Words:** chit, extrusion, extrude scanned outline into token, rotate rolling ball around axis, add recessed well to token, round recess in an extruded token, extruded die cut token with back, dice, ball, chip, recess, hollow, crevice, 3d, roll, piece, token, round, d20, die, die cut, transparent, outline, shadow, extruded, thickness
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The look: colours, faces and sizes.
 - **Use it when:** Dice, balls and chips built in code with WebGL or CSS (no model files); a round transparent token chip with die cut edge, no rectangle behind it, its shadow follows the outline; a die-cut token as a true extruded 3D solid (outline traced from the scan alpha, real mm size, back face, side walls, tilt and turn); a round hollow (recess, crevice) sunk into a disc token's front face, with its own wall and floor.
@@ -1461,7 +1461,7 @@ The owner's rule "no rule ids on screen" as code: rule, ruling and decision ids 
 The plan checker: `plancheck.py` checks a game's build plan (Markdown) for balanced fences, anchors, section references, defined and cited ids, tables, session-plan and phase coverage. It also prints a worker's order (`--batch <id>`: the shared preamble, the batch block and the line ranges to read) or one numbered section (`--section 5.3`). `plancheck.ts` wraps it for tests. It warns (never fails) when the kit pin is 5+ minor versions behind the latest tag or a `Phase GK` targets a K row the kit's PLAN marks done (a major jump counts; `--kit PATH` or `$KIT_DIR`; skipped when no checkout is found). With no kit checkout (a game's CI), the reuse map's Pull rows are checked against the game's locked copy `kit/` (K568). The docstring at the top of `plancheck.py` lists every check and flag.
 
 - **Also called:** Check a build plan document
-- **Words:** plan pull row newer kit tag, plan checker planned pull, pull part not yet in lock, check plan imports, compile TypeScript examples in a plan, compile plan contract against kit types, plan type assertions file, plan stand-in imports compile, batch includes parent subsection lead, opt in non card plan applicability, plan, check, markdown, references, batch, lead text, ranges, kit fit, build own table, game sheet, reuse map, game sheet check, mechanics map, closed candidate, plan check in ci, locked copy, pull rows, reuse map check
+- **Words:** screen, sound, motion, required, numbered, sections, plan pull row newer kit tag, plan checker planned pull, pull part not yet in lock, check plan imports, compile TypeScript examples in a plan, compile plan contract against kit types, plan type assertions file, plan stand-in imports compile, batch includes parent subsection lead, opt in non card plan applicability, plan, check, markdown, references, batch, lead text, ranges, kit fit, build own table, game sheet, reuse map, game sheet check, mechanics map, closed candidate, plan check in ci, locked copy, pull rows, reuse map check
 - **Release:** 1.0; not seen
 - **The game supplies:** The build plan file.
 - **Use it when:** Checking a game plan and listing a batch's line ranges (`plancheck.py --batch`); explicit strict applicability supports non-card plans while retaining rule, scenario, session and reuse checks.
@@ -1810,7 +1810,7 @@ Small pure helpers from the outside harvest (K109). No packages; import from `in
 A Web Audio player driven by one table of data. It knows no game. No packages.
 
 - **Also called:** Sound and music player
-- **Words:** duck music under voice, sound, music, audio, play, volume, buses, effects, music state, intensity layers, adaptive music, game state, music state machine, music state minimum hold, hold music per state, music state skips hold, stinger skips hold
+- **Words:** synchronized, adaptive, stinger, preload, unmount, duck music under voice, sound, music, audio, play, volume, buses, effects, music state, intensity layers, adaptive music, game state, music state machine, music state minimum hold, hold music per state, music state skips hold, stinger skips hold
 - **Release:** 1.2; not seen
 - **The game supplies:** The table of sounds and the audio files.
 - **Use it when:** Release 1.2 sound and music from one data table on Web Audio.
@@ -1912,7 +1912,7 @@ Game-free helpers for a game's vitest runs: jsdom stubs, UI fixtures (fake pack 
 Static check that a game's look lives in its token file. Lifted from Jarl's `scripts/theme-check.ts` (its file mode, made configurable).
 
 - **Also called:** Check that the look lives in tokens
-- **Words:** theme, tokens, look, colours, fonts, check, style, sheet, theme kit, theme skin components, styled component gallery, component gallery
+- **Words:** typography, palette, radius, shadow, skin, overflow, theme, tokens, look, colours, fonts, check, style, sheet, theme kit, theme skin components, styled component gallery, component gallery
 - **Release:** 1.0; not seen
 - **The game supplies:** The token file, fonts and layout.
 - **Use it when:** Checking that the game's look lives in its token file, fonts and layout, and one dev page (Sheet) showing every registered component or view with its states and a hash filter.
@@ -2088,7 +2088,7 @@ Replay recorded actions on a game's own table using its engine and view.
 
 - **Also called:** Watch a recorded game
 - **Looks like:** The game table shows recorded actions with playback controls.
-- **Words:** project recorded actions onto table, validate saved actions for visual replay, visual replay player, watch recorded game, playback controls, replay table, turn navigation
+- **Words:** viewer, autoplay, import, playback, rewind, project recorded actions onto table, validate saved actions for visual replay, visual replay player, watch recorded game, playback controls, replay table, turn navigation
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The recording adapter, engine, player view, boundaries and table.
 - **Use it when:** Watch a recorded game on its own table with action and turn navigation.
