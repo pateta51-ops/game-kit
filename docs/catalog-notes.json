@@ -504,6 +504,10 @@
     "not": "Card rules themselves; those stay in the game.",
     "title": "Test card effects on real cards",
     "tags": [
+      "cards render command",
+      "print printed clauses of a card batch",
+      "reading judge blind first read",
+      "cards:render printed clauses in English",
       "scenario passed with assertions",
       "clause covered by its own test",
       "card test dispatches the wrong clause",

@@ -6,7 +6,7 @@ export { conforms, describeCheck, report, type DescribeOptions, type DescribedCa
 export { diffPaths, roundTripCards } from './roundtrip.ts';
 export { parseCsv } from './csv.ts';
 export { expectResolved, traceAbilities, type AbilityTrace } from './trace.ts';
-export { renderRecords, type Reading, type Render, type RenderedLine, type RenderInput, type Say } from './render.ts';
+export { cardsRenderMain, renderRecords, type RenderMainInput, type Reading, type Render, type RenderedLine, type RenderInput, type Say } from './render.ts';
 export { cardSpecs, specCoverage, specProblems, withoutLine, type SpecGame, type SpecRow } from './spec.ts';
 export { grammarReference, strictProblems, type Grammar, type NodeSpec, type OptOut, type StrictProblem, type StrictRule } from './strict.ts';
 export { contentGate, type GateInput, type GateIssue } from './contentGate.ts';

@@ -24,6 +24,7 @@ Pattern: [docs/patterns/card-language.md](../patterns/card-language.md). The car
    Set `shape: deepShape` in `cardsCheckMain` to make the cards check compare nested verbs, keys and step order within patterns. For a pattern the AR map splits, give its row `groups` (clause id to subgroup) so shapes are compared within each subgroup instead of skipped.
    List recipe-fixed keys on the pattern’s AR-map row, for example `fixed: ['resource']`, to compare their values on records and nested steps.
    Use `excuses` in `cardsCheckMain` to list the rulings a citation can use for each clause and restriction key. Use `exceptions` for a one-record excuse.
+   For the reading judge, wire `cards:render` with `cardsRenderMain` ([README, "Record renderer"](../../components/card-harness/README.md)): `npm run cards:render -- <batch> --printed` prints the printed clauses only (the judge's blind first read), without `--printed` each clause followed by its records in English.
    Paste `--hashes <batch>` output into the reading judge's brief. The judge copies each hash into the fourth verdict cell. Set `requireHash: true` in `cardsCheckMain` to require it when recording.
 7. **Zoomed card text** is the full transcription (words, icons, tokens, glossary links), so add the clause to `glossary` coverage when it introduces a term.
 
