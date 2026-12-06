@@ -97,10 +97,16 @@ export function renderRecords<R extends object>(input: RenderInput<R>): Render {
   return { lines, stray, text: out.join('\n') + '\n' };
 }
 
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 // K874: the game's `cards:render` script entry. `<batch>` prints each printed clause with its records in English; `--printed` only `id | text`.
 export interface RenderMainInput<R extends object> extends RenderInput<R> {
   /** The clause ids of a batch; throw or return none for an unknown batch (exit 1). `lines` is every printed line of the game. */
   readonly batch: (id: string) => readonly string[];
+  /** Optional folder: the output goes to `<out>/<batch>.md` (`--printed`: `<batch>.printed.md`) instead of stdout. Default: stdout only. */
+  readonly out?: string;
+  /** Default: mkdir the folder, then write the file. */
+  readonly write?: (path: string, text: string) => void;
 }
 export function cardsRenderMain<R extends object>(argv: readonly string[], input: RenderMainInput<R>, log: (l: string) => void = console.log): number {
   const name = argv.find((a) => !a.startsWith('--'));
@@ -110,9 +116,18 @@ export function cardsRenderMain<R extends object>(argv: readonly string[], input
   if (ids.length === 0) { log(`cards:render: unknown or empty batch "${name}"`); return 1; }
   const want = new Set(ids);
   const lines = input.lines.filter((l) => want.has(l.id));
-  if (argv.includes('--printed')) { for (const l of lines) log(`${l.id} | ${l.text}`); return 0; }
+  if (lines.length === 0) { log(`cards:render: unknown or empty batch "${name}"`); return 1; }
+  const printed = argv.includes('--printed');
   const lineOf = input.lineOf ?? ((r: R) => ((r as Record<string, unknown>).line ?? (r as Record<string, unknown>).lines) as string | readonly string[] | undefined);
-  const records = input.records.filter((r) => { const ls = lineOf(r); return (ls === undefined ? [] : typeof ls === 'string' ? [ls] : [...ls]).some((l) => want.has(l)); });
-  log(renderRecords({ ...input, lines, records }).text.trimEnd());
+  const all = new Set(input.lines.map((l) => l.id));
+  const records = input.records.filter((r) => { const ls = lineOf(r); const n = ls === undefined ? [] : typeof ls === 'string' ? [ls] : [...ls]; return n.some((l) => want.has(l)) || !n.some((l) => all.has(l)); });
+  const r = renderRecords({ ...input, lines, records });
+  const text = printed ? lines.map((l) => `${l.id} | ${l.text}`).join('\n') + '\n' : r.text;
+  if (input.out !== undefined) {
+    const path = `${input.out}/${name.replace(/[^\w.-]+/g, '_')}${printed ? '.printed' : ''}.md`;
+    (input.write ?? ((p, t) => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, t); }))(path, text);
+  } else log(text.trimEnd());
+  const gaps = [...r.lines.flatMap((l) => l.readings), ...r.stray].reduce((n, x) => n + x.gaps.length, 0);
+  log(`cards:render ${name}: ${String(lines.length)} clauses, ${String(r.lines.reduce((n, l) => n + l.readings.length, 0))} records, ${String(gaps)} render-gaps, ${String(r.stray.length)} stray`);
   return 0;
 }
