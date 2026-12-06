@@ -1,5 +1,6 @@
 <title>Hand Arc Tuner</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=swap">
 <style>
 /* Layout: a felt table on top holding the live hand, the controls below in a wrapping grid; one dark look by choice. */
@@ -10,6 +11,7 @@
 }
 body { background: var(--panel); color: var(--fg); font: 14px/1.5 var(--body); }
 .wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 18px 40px; display: grid; gap: 18px; }
+.wrap { grid-template-columns: minmax(0, 1fr); } .wrap > * { min-width: 0; }
 h1 { font: 700 22px/1.2 var(--display); margin: 0; letter-spacing: .01em; }
 .sub { color: var(--muted); margin: 2px 0 0; max-width: 70ch; }
 .table { background: radial-gradient(120% 90% at 50% 100%, #1f4038, var(--felt) 60%, var(--felt-edge)); border-radius: 14px; border: 1px solid var(--line); padding: 210px 12px 60px; overflow: hidden; position: relative; }

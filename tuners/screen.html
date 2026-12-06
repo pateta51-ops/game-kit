@@ -16,7 +16,8 @@ h2 { font: 700 18px var(--display); margin: 0; }
 .sub { color: var(--muted); margin: 2px 0 0; max-width: 72ch; }
 nav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 nav a { color: var(--fg); background: #232b2e; border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; font-size: 12.5px; text-decoration: none; }
-section.part { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 18px; scroll-margin-top: 8px; }
+.wrap > *, section.part > * { min-width: 0; }
+section.part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; border-top: 1px solid var(--line); padding-top: 18px; scroll-margin-top: 8px; }
 .what { color: var(--muted); margin: 0; max-width: 80ch; }
 .stage { position: relative; height: 240px; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: radial-gradient(120% 90% at 50% 100%, #1f4038, #17302a 60%, #0e1f1b); transform: translateZ(0); }
 .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
