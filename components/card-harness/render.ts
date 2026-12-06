@@ -96,3 +96,23 @@ export function renderRecords<R extends object>(input: RenderInput<R>): Render {
   }
   return { lines, stray, text: out.join('\n') + '\n' };
 }
+
+// K874: the game's `cards:render` script entry. `<batch>` prints each printed clause with its records in English; `--printed` only `id | text`.
+export interface RenderMainInput<R extends object> extends RenderInput<R> {
+  /** The clause ids of a batch; throw or return none for an unknown batch (exit 1). `lines` is every printed line of the game. */
+  readonly batch: (id: string) => readonly string[];
+}
+export function cardsRenderMain<R extends object>(argv: readonly string[], input: RenderMainInput<R>, log: (l: string) => void = console.log): number {
+  const name = argv.find((a) => !a.startsWith('--'));
+  if (name === undefined) { log('usage: npm run cards:render -- <batch> [--printed]'); return 2; }
+  let ids: readonly string[];
+  try { ids = input.batch(name); } catch (e) { log(`cards:render: ${e instanceof Error ? e.message : String(e)}`); return 1; }
+  if (ids.length === 0) { log(`cards:render: unknown or empty batch "${name}"`); return 1; }
+  const want = new Set(ids);
+  const lines = input.lines.filter((l) => want.has(l.id));
+  if (argv.includes('--printed')) { for (const l of lines) log(`${l.id} | ${l.text}`); return 0; }
+  const lineOf = input.lineOf ?? ((r: R) => ((r as Record<string, unknown>).line ?? (r as Record<string, unknown>).lines) as string | readonly string[] | undefined);
+  const records = input.records.filter((r) => { const ls = lineOf(r); return (ls === undefined ? [] : typeof ls === 'string' ? [ls] : [...ls]).some((l) => want.has(l)); });
+  log(renderRecords({ ...input, lines, records }).text.trimEnd());
+  return 0;
+}
