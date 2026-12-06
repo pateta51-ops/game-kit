@@ -9280,7 +9280,7 @@ easingProbe.animate = (_, config) => {
   defaultEase = config.easing;
   return { cancel() {} };
 };
-verbs.get('scale')({ dur: 1, step: {} }, { context: { actor: () => easingProbe } })();
+verbs.get('scale')({ dur: 1, step: {} }, { context: { actor: () => easingProbe }, timeline: { ms: 1 } })();
 function colorHex(rgb) {
   return '#' + rgb.match(/\d+/g).slice(0, 3).map((channel) => Number(channel).toString(16).padStart(2, '0')).join('');
 }
