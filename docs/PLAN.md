@@ -476,6 +476,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K844 | Board viewport takes an optional angle in `focus(rect, { rotate })` so sideways print reads upright. Click areas and highlights turn with the board, and tracked prompts follow their measured targets. `fit()` and a focus without an angle return upright. | M |  | done |
 | K845 | `GlossaryScreen` groups entries by kind, searches terms, aliases and definitions, and opens entries in place with deep links, keyboard navigation and card links. | M |  | done |
 | K846 | `layout-editor` supports optional zone pictures with opacity and fit. They move and resize with the zone, travel in the layout JSON, and support undo, redo and Reset. | S |  | done |
+| K884 | engine-core occurrences carry an optional `detail` record copied by `would()` and readable by triggers, replacements and prevention; occurrence ids are `b+1+i` (documented and tested). | S |  | done |
 
 ## Asked for by the owner
 

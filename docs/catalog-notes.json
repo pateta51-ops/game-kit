@@ -3137,7 +3137,7 @@
       "reaction",
       "window",
       "at once"
-    ],
+    , "occurrence detail facts", "event carries extra data for triggers", "occurrence id numbering"],
     "use": "An effect can be prevented, replaced or answered by others: batches of occurrences, the prevention window, the replacement loop, triggers.",
     "guide": "timing.md"
   },

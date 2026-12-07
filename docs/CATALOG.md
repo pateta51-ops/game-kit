@@ -965,7 +965,7 @@ The kernel of a game engine: seeded random numbers, canonical JSON and hashes, t
 ### engine-core/timing
 
 - **Also called:** Prevention, replacement and triggers
-- **Words:** prevention consumes offered amount, prevent, replace, instead of, trigger, reaction, window, at once
+- **Words:** prevention consumes offered amount, prevent, replace, instead of, trigger, reaction, window, at once, occurrence detail facts, event carries extra data for triggers, occurrence id numbering
 - **Use it when:** An effect can be prevented, replaced or answered by others: batches of occurrences, the prevention window, the replacement loop, triggers.
 - **Guide:** [timing.md](../components/engine-core/timing.md)
 
