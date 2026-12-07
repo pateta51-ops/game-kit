@@ -5,6 +5,7 @@
 // `s` is typed as the readonly state. Engine code that writes takes the working draft with `draftOf(ctx)` (the same
 // object, typed as a `Draft`) and writes below the top level only through the copy-on-write barrier of cow.ts.
 import { currentCause } from './cause.ts';
+import { copyState } from './copy.ts';
 import { own } from './cow.ts';
 import type { Draft } from './draft.ts';
 import { EngineBugError } from './errors.ts';
@@ -83,7 +84,7 @@ class RunCtx<G extends GameTypes> implements Ctx<G> {
   readonly s: G['state'];
   readonly content: G['content'];
   readonly events: G['event'][];
-  private readonly stamp: ((s: G['state']) => object) | undefined;
+  readonly stamp: ((s: G['state']) => object) | undefined;
   constructor(
     s: G['state'],
     content: G['content'],
@@ -150,6 +151,14 @@ export function makeCtx<G extends GameTypes>(
   events: G['event'][],
 ): Ctx<G> {
   return new RunCtx<G>(s, content, events, game.stamp?.bind(game));
+}
+
+/** A context for a copied draft, with its own emitted events and the same stamping rules. */
+export function forkCtx<G extends GameTypes>(ctx: Ctx<G>, s: Draft<G['state']>): Ctx<G> {
+  const source = ctx as RunCtx<G>;
+  const fork = makeCtx<G>(source.stamp === undefined ? {} : { stamp: source.stamp }, s, ctx.content, copyState(source.events));
+  setCtxDebug(fork, source.debug);
+  return fork;
 }
 
 /**

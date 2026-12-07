@@ -1,7 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { answer, HIT, startTimed, timedGame, type Timed } from './fake/timed.ts';
-import { addEffect, applyAction, draftOf, hashValue, randomInt, seedRng, would, type GameRules, type TimingConfig, type TriggerOrder } from './index.ts';
+import {
+  addEffect,
+  applyAction,
+  draftOf,
+  hashValue,
+  randomInt,
+  seedRng,
+  would,
+  type GameRules,
+  type TimingConfig,
+  type TriggerOrder,
+} from './index.ts';
 
 type Op = 'add' | 'multiply' | 'set' | 'none';
 interface Effect {
@@ -25,37 +36,40 @@ function game(
   cfg: Partial<TimingConfig<Timed>> = {},
   extra: GameRules<Timed>['handlers'] = {},
 ) {
-  return timedGame({
-    triggersFor: (_s, o) =>
-      o.id === 2
-        ? effects.map((effect, i) => ({
-            ability: String(effects.length - i),
-            source: String(i),
-            player: 'p2',
-            order: effect.order ?? 'interactive',
-          }))
-        : [],
-    resolveTrigger: (ctx, p) => {
-      const effect = effects[Number(p.source)];
-      if (effect === undefined) return;
-      const s = draftOf(ctx);
-      const n = effect.n ?? 0;
-      const current = effect.target === 'other' ? (s.used['other'] ?? 0) : s.hp;
-      let next = current;
-      if (effect.op === 'add') next += n;
-      if (effect.op === 'multiply') next *= n;
-      if (effect.op === 'set') next = n;
-      if (effect.target === 'other') s.used = { ...s.used, other: next };
-      else s.hp = next;
+  return timedGame(
+    {
+      triggersFor: (_s, o) =>
+        o.id === 2
+          ? effects.map((effect, i) => ({
+              ability: String(effects.length - i),
+              source: String(i),
+              player: 'p2',
+              order: effect.order ?? 'interactive',
+            }))
+          : [],
+      resolveTrigger: (ctx, p) => {
+        const effect = effects[Number(p.source)];
+        if (effect === undefined) return;
+        const s = draftOf(ctx);
+        const n = effect.n ?? 0;
+        const current = effect.target === 'other' ? (s.used['other'] ?? 0) : s.hp;
+        let next = current;
+        if (effect.op === 'add') next += n;
+        if (effect.op === 'multiply') next *= n;
+        if (effect.op === 'set') next = n;
+        if (effect.target === 'other') s.used = { ...s.used, other: next };
+        else s.hp = next;
+      },
+      ...cfg,
     },
-    ...cfg,
-  }, {
-    chosen: (ctx) => {
-      ctx.then({ kind: 'timing.triggers' }, { kind: 'end' });
-      would(ctx, [HIT]);
+    {
+      chosen: (ctx) => {
+        ctx.then({ kind: 'timing.triggers' }, { kind: 'end' });
+        would(ctx, [HIT]);
+      },
+      ...extra,
     },
-    ...extra,
-  });
+  );
 }
 
 function hit(g: GameRules<Timed>) {
@@ -85,35 +99,48 @@ describe('auto order (K591)', () => {
     expect(promptKind([add(2), noop, double])).toBe('timing.order');
   });
 
-  it('skips the prompt for three equal orders with repeated no-ops', () => {
+  it('skips the prompt when all orders of three triggers with repeated no-ops agree', () => {
     expect(promptKind([noop, add(1), noop])).toBeUndefined();
   });
 
   it('asks the order when even one order reaches a follow-up choice', () => {
-    const g = game(addTwo, {
-      autoOrder: { handlers: () => g.handlers },
-      resolveTrigger: (ctx, p) => {
-        if (p.source === '0') ctx.then({ kind: 'may' });
-        else draftOf(ctx).hp += 1;
+    const g = game(
+      addTwo,
+      {
+        autoOrder: { handlers: () => g.handlers },
+        resolveTrigger: (ctx, p) => {
+          if (p.source === '0') ctx.then({ kind: 'may' });
+          else draftOf(ctx).hp += 1;
+        },
       },
-    }, {
-      may: (ctx) => {
-        if (ctx.s.hp === 7) ctx.ask({
-          kind: 'may',
-          min: 1,
-          max: 1,
-          options: [{ id: 'yes', enabled: true }, { id: 'no', enabled: true }],
-        }, { kind: 'end' });
+      {
+        may: (ctx) => {
+          if (ctx.s.hp === 7)
+            ctx.ask(
+              {
+                kind: 'may',
+                min: 1,
+                max: 1,
+                options: [
+                  { id: 'yes', enabled: true },
+                  { id: 'no', enabled: true },
+                ],
+              },
+              { kind: 'end' },
+            );
+        },
       },
-    });
+    );
     expect(hit(g).state.prompt?.kind).toBe('timing.order');
   });
 
   it('asks when a source is invalidated in one order', () => {
-    expect(promptKind(addTwo, {
-      autoOrder: {},
-      invalid: (s, p) => p.source === '1' && s.hp > 7 ? 'source left' : undefined,
-    })).toBe('timing.order');
+    expect(
+      promptKind(addTwo, {
+        autoOrder: { view: () => 0 },
+        invalid: (s, p) => (p.source === '1' && s.hp > 7 ? 'source left' : undefined),
+      }),
+    ).toBe('timing.order');
   });
 
   it('asks above the default cap, and accepts an explicit cap', () => {
@@ -129,61 +156,91 @@ describe('auto order (K591)', () => {
       id: 2,
       kind: 'timing.order',
       seat: 'p2',
-      options: [{ id: '3', enabled: true }, { id: '4', enabled: true }],
+      options: [
+        { id: '3', enabled: true },
+        { id: '4', enabled: true },
+      ],
       min: 1,
       max: 1,
     });
     expect(state.stack).toEqual([{ kind: 'end' }, { kind: 'timing.triggerPick', player: 'p2' }]);
   });
 
-  it('ignores event order and keeps independent gains before the continuation', () => {
-    const { events, state } = hit(game(addTwo, {
-      autoOrder: {},
-      resolveTrigger: (ctx, p) => {
-        const n = Number(p.source) + 1;
-        if (n === 1) draftOf(ctx).hp += n;
-        else draftOf(ctx).used = { other: n };
-        ctx.emit({ type: 'healed', n });
-      },
-    }, {
-      end: (ctx) => {
-        ctx.emit({ type: 'healed', n: 0 });
-        draftOf(ctx).result = { hp: ctx.s.hp };
-      },
-    }));
+  it('ignores event order and keeps both additions before the continuation', () => {
+    const { events, state } = hit(
+      game(
+        addTwo,
+        {
+          autoOrder: {},
+          resolveTrigger: (ctx, p) => {
+            const n = Number(p.source) + 1;
+            draftOf(ctx).hp += n;
+            ctx.emit({ type: 'healed', n });
+          },
+        },
+        {
+          end: (ctx) => {
+            ctx.emit({ type: 'healed', n: 0 });
+            draftOf(ctx).result = { hp: ctx.s.hp };
+          },
+        },
+      ),
+    );
     expect(state.prompt).toBeNull();
-    expect(state).toMatchObject({ hp: 8, used: { other: 2 } });
-    expect(events.slice(1).map((event) => 'n' in event ? event.n : null)).toEqual([2, 1, 0]);
+    expect(state.hp).toBe(10);
+    expect(events.slice(1).map((event) => ('n' in event ? event.n : null))).toEqual([2, 1, 0]);
+  });
+
+  it('asks when a trigger can read the stock another trigger fills', () => {
+    const { state } = hit(
+      game(addTwo, {
+        autoOrder: {},
+        resolveTrigger: (ctx, p) => {
+          if (p.source === '0') draftOf(ctx).used = { stock: 1 };
+          else draftOf(ctx).hp += ctx.s.used['stock'] ?? 0;
+        },
+      }),
+    );
+    expect(state.prompt?.kind).toBe('timing.order');
   });
 
   it('asks when a follow-up queues another trigger, even if the view hides it', () => {
-    const { state } = hit(game(addTwo, {
-      autoOrder: { view: () => 0 },
-      checkpoint: {},
-      triggersFor: (_s, o) => o.kind === 'damage'
-        ? [{ ability: 'a', source: '0', player: 'p2', order: 'interactive' },
-           { ability: 'b', source: '1', player: 'p2', order: 'interactive' }]
-        : [{ ability: 'c', source: '2', player: 'p1' }],
-      resolveTrigger: (ctx, p) => {
-        if (p.source === '0') would(ctx, [{ kind: 'other', keys: {} }]);
-      },
-    }));
+    const { state } = hit(
+      game(addTwo, {
+        autoOrder: { view: () => 0 },
+        checkpoint: {},
+        triggersFor: (_s, o) =>
+          o.kind === 'damage'
+            ? [
+                { ability: 'a', source: '0', player: 'p2', order: 'interactive' },
+                { ability: 'b', source: '1', player: 'p2', order: 'interactive' },
+              ]
+            : [{ ability: 'c', source: '2', player: 'p1' }],
+        resolveTrigger: (ctx, p) => {
+          if (p.source === '0') would(ctx, [{ kind: 'other', keys: {} }]);
+        },
+      }),
+    );
     expect(state.prompt?.kind).toBe('timing.order');
     expect(state.timing?.pending?.map((p) => p.ability)).toEqual(['a', 'b']);
   });
 
   it('asks when a follow-up throws in just one order', () => {
-    const g = game(addTwo, {
-      autoOrder: { handlers: () => g.handlers },
-      resolveTrigger: (ctx, p) => {
-        if (p.source === '0') ctx.then({ kind: 'check' });
-        else draftOf(ctx).hp += 1;
+    const g = game(
+      addTwo,
+      {
+        autoOrder: { handlers: () => g.handlers },
+        resolveTrigger: (ctx, p) => {
+          if (p.source === '0') ctx.then({ kind: 'check' });
+          else draftOf(ctx).hp += 1;
+        },
       },
-    }, {
-      check: (ctx) => {
-        if (ctx.s.hp === 7) throw new Error('missing prerequisite');
+      {
+        check: (ctx) => {
+          if (ctx.s.hp === 7) throw new Error('missing prerequisite');
+        },
       },
-    });
+    );
     expect(hit(g).state.prompt?.kind).toBe('timing.order');
   });
 
@@ -203,18 +260,22 @@ describe('auto order (K591)', () => {
 
   it('leaves the same state, hash, trigger ids, RNG and events as manual priority order', () => {
     const setup = (auto: boolean): GameRules<Timed> => {
-      const g = game([add(1), { ...add(1), order: { auto: 'draw' } }, { ...add(1), order: 'silent' }], {
-        ...(auto ? { autoOrder: { handlers: () => g.handlers } } : {}),
-        checkpoint: {},
-        resolveTrigger: (ctx) => ctx.then({ kind: 'follow' }),
-        afterTrigger: (ctx) => ctx.then({ kind: 'after' }),
-      }, {
-        follow: (ctx) => {
-          addEffect(ctx, { kind: 'bonus', source: 'tile', value: 1, duration: { until: 'endOfTurn' } });
-          draftOf(ctx).hp += 1;
+      const g = game(
+        [add(1), { ...add(1), order: { auto: 'last' } }, { ...add(1), order: 'silent' }],
+        {
+          ...(auto ? { autoOrder: { handlers: () => g.handlers } } : {}),
+          checkpoint: {},
+          resolveTrigger: (ctx) => ctx.then({ kind: 'follow' }),
+          afterTrigger: (ctx) => ctx.then({ kind: 'after' }),
         },
-        after: (ctx) => ctx.emit({ type: 'healed', n: ctx.rng.int(30) }),
-      });
+        {
+          follow: (ctx) => {
+            addEffect(ctx, { kind: 'bonus', source: 'tile', value: 1, duration: { until: 'endOfTurn' } });
+            draftOf(ctx).hp += 1;
+          },
+          after: (ctx) => ctx.emit({ type: 'healed', n: ctx.rng.int(30) }),
+        },
+      );
       return g;
     };
     const automatic = hit(setup(true));
