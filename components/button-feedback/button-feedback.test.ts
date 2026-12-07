@@ -181,7 +181,7 @@ describe("data-no-feedback", () => {
 describe("looks/feedback.css", () => {
   it("prefers-reduced-motion beats the transition rule (!important, since its selector is less specific)", () => {
     const css = readFileSync(
-      new URL("./looks/feedback.css", import.meta.url),
+      "components/button-feedback/looks/feedback.css",
       "utf8",
     );
     const block = css.match(
