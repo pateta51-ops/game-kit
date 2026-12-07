@@ -446,7 +446,7 @@ if (cmd === 'pull') {
     try {
       const contents = fs.readFileSync('owners.json', 'utf8')
       let rules
-      try { rules = JSON.parse(contents) } catch { throw new Error('invalid JSON') }
+      try { rules = JSON.parse(contents) } catch (error) { throw new Error('invalid JSON', { cause: error }) }
       if (!Array.isArray(rules)) throw new Error('expected an array')
       for (const [i, rule] of rules.entries()) {
         const entry = 'entry ' + (i + 1) + ': '
@@ -462,11 +462,14 @@ if (cmd === 'pull') {
         try {
           pattern = new RegExp(match, flags?.includes('g') ? flags : 'g' + (flags ?? ''))
         } catch (error) {
-          throw new Error(entry + 'invalid regex: ' + error.message.split('\n')[0])
+          throw new Error(entry + 'invalid regex: ' + error.message.split('\n')[0], { cause: error })
         }
         const owners = owner.map((raw) => {
-          const normalized = posix.normalize(raw.replace(/\\/g, '/'))
-          if (/^(?:\/|[a-z]:|\.\.(?:\/|$))/i.test(normalized)) throw new Error(entry + 'owner path must be relative to the game root: ' + JSON.stringify(raw))
+          const name = raw.replace(/\\/g, '/')
+          const normalized = posix.normalize(name)
+          if (/^(?:\/|[a-z]:)/i.test(name) || /^\.\.(?:\/|$)/.test(normalized)) {
+            throw new Error(entry + 'owner path must be relative to the game root: ' + JSON.stringify(raw))
+          }
           const folder = normalized.endsWith('/')
           const file = normalized.replace(/\/$/, '')
           const stat = fs.statSync(file, { throwIfNoEntry: false })
