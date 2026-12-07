@@ -95,6 +95,16 @@ export interface TimingPromptInfo {
   readonly window?: PreventionWindow;
   readonly replacements?: readonly Replacement[];
 }
+/** K591: try trigger orders on a copy before asking the player to choose. */
+export interface AutoOrderConfig<G extends GameTypes> {
+  /** Most triggers to try together, including silent ones (default 4). */
+  cap?: number;
+  /** State to compare with canonical JSON (default: the whole comparison state). */
+  view?: (s: G['state']) => unknown;
+  /** The game's handler table, needed when a trigger queues game tasks. */
+  handlers?: () => HandlerTable<G>;
+}
+
 export interface TimingConfig<G extends GameTypes> {
   /** The effect itself, reading the occurrence's final numbers. */
   happen(ctx: Ctx<G>, occ: Occurrence): void;
@@ -138,6 +148,8 @@ export interface TimingConfig<G extends GameTypes> {
   priority?: Readonly<Record<string, number>>;
   /** K94: the game's prompt for choosing which trigger resolves next (option ids are `String(t.id)`). */
   orderPrompt?(base: Pick<KernelPrompt, 'options' | 'min' | 'max'>, info: TriggerPromptInfo): Omit<G['prompt'], 'id'>;
+  /** K591: skip the order prompt when every trigger order gives the same result. */
+  autoOrder?: AutoOrderConfig<G>;
   /** K95: a checkpoint after every `timing.do` and every trigger (`checkpoint.ts`); absent: none runs. */
   readonly checkpoint?: CheckpointConfig<G>;
 }
