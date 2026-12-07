@@ -670,7 +670,7 @@
           const selected = [...buttons].find(
             (button) => button.dataset.state === state,
           );
-          status.textContent = selected.textContent + " selected";
+          status.textContent = selected.textContent.trim() + " selected";
         } catch {
           musicLayers = undefined;
           if (sound === player && musicState === state)

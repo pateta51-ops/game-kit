@@ -21,7 +21,13 @@ try {
         window.musicLoops = 0;
         const start = AudioBufferSourceNode.prototype.start;
         AudioBufferSourceNode.prototype.start = function (...args) {
-          if (this.loop && this.buffer?.duration === 4) window.musicLoops += 1;
+          if (
+            this.loop &&
+            this.buffer &&
+            Math.abs(this.buffer.duration - 4) < 0.001
+          ) {
+            window.musicLoops += 1;
+          }
           return start.apply(this, args);
         };
       });
