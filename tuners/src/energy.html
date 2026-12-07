@@ -29,6 +29,8 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
 .ctl output.kit { color: var(--muted); }
 .ctl input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
 .ctl input.kit { accent-color: var(--muted); }
+.ctl input[data-kit-default]::-webkit-slider-thumb { opacity: 0; }
+.ctl input[data-kit-default]::-moz-range-thumb { opacity: 0; }
 .ctl :is(select, input[type=color], input[type=text]) { grid-column: 1 / -1; min-width: 0; box-sizing: border-box; }
 .ctl input[type=checkbox] { grid-column: auto; justify-self: end; }
 .ctl small { grid-column: 1 / -1; color: var(--muted); font-size: 11.5px; line-height: 1.35; }
@@ -48,6 +50,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .flight-token { box-sizing: border-box; width: 44px; height: 36px; border: 2px solid #ffe3a0; border-radius: 10px; background: #a97938; display: none; place-items: center; box-shadow: 0 3px 9px #0e1f1b; position: absolute; translate: -50% -50%; }
 .flight-token::after { content: ''; width: 0; height: 0; border-block: 7px solid transparent; border-left: 12px solid #fff2c6; }
 #token-source { left: 28%; top: 61%; }
+#token-source span, .table[data-bump] .flight-token::after { display: none; }
+.table[data-bump] #token-source span { display: block; font-weight: 700; }
 #target { display: none; position: absolute; left: 72%; top: 46%; translate: -50% -50%; opacity: .62; border: 1px solid #a3bfae; background: #294a40; border-radius: 8px; width: 86px; height: 118px; }
 #target.tok { width: 44px; height: 36px; }
 .table[data-route] #target, .table[data-token] #token-source { display: grid; }
@@ -65,7 +69,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   </header>
   <div class="table" id="table">
     <div class="note" id="note"></div>
-    <div class="flight-token" id="token-source" aria-hidden="true"></div>
+    <div class="flight-token" id="token-source" aria-hidden="true"><span>12</span></div>
     <div id="target" aria-hidden="true"></div>
     <div id="card" aria-hidden="true"><div class="card-face"><b>✦</b> Card</div></div>
     <canvas id="cv"></canvas>
@@ -169,11 +173,13 @@ const E = {
   debris: { verb: 'debris', dur: 1500, note: 'Small pieces scatter outwards before falling and fading.', params: [
     P('Pieces', 'count', 'Pieces', 0, 80, 1, '', 'Number of pieces thrown.'),
     P('Pieces', 'gravity', 'Drop', 0, 240, 1, 'px', 'Distance added by gravity at the end of the motion.'),
+    P('Pieces', 'spread.0', 'Spread across', 0, 150, 1, 'px', 'Horizontal spread. Set both spread values to override the kit.'),
+    P('Pieces', 'spread.1', 'Spread up', 0, 120, 1, 'px', 'Vertical spread. Set both spread values to override the kit.'),
     P('Pieces', 'spin', 'Spin', 0, 540, 1, '°', 'Maximum rotation of each piece.'),
     P('Pieces', 'unit', 'Scale', .1, 3, .01, '×', 'Scales pieces, travel and gravity.'),
     P('Timing', 'ms', 'Travel time', 100, 1500, 10, ' ms', 'Time the fragments move before disappearing.'),
     CSS('Pieces', 'colour', 'Colour', 'CSS fill colour of the debris.'),
-  ] },
+  ], fix: (s) => { if (s.spread?.includes(undefined) || s.spread?.length === 1) delete s.spread; } },
   'light-sweep': { verb: 'light-sweep', dur: 1600, note: 'A band of light crosses the face of the card.', params: [
     ...sheen,
     CHK('Timing', 'loop', 'Repeat during step', 'Repeats the sweep until the step ends.'),
@@ -402,17 +408,24 @@ function render() {
     box.append(d);
     const input = d.querySelector('input,select');
     if (p.type === 'text') input.value = cur ?? '';
+    if (p.type === 'range' && cur === undefined) {
+      input.dataset.kitDefault = '';
+      input.setAttribute('aria-valuetext', 'Kit default');
+    }
     input.addEventListener('input', () => {
       let x = input.value;
       if (p.type === 'range') x = Number(x);
       if (p.type === 'check') x = input.checked;
       if (p.type === 'select') x = isNaN(Number(x)) ? x : Number(x);
       if (p.type === 'rgb') x = [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)).join(p.comma ? ',' : ' ');
-      vals[p.k] = x;
+      if (p.type === 'text' && x === '') delete vals[p.k];
+      else vals[p.k] = x;
       const o = $('o-' + id);
       o.className = '';
       o.textContent = fmt(x);
       input.classList.remove('kit');
+      delete input.dataset.kitDefault;
+      input.removeAttribute('aria-valuetext');
       $('reset').setAttribute('aria-pressed', 'false');
       if (p.k === 'mode') render();
       replay();
@@ -434,6 +447,7 @@ function play() {
   const step = settingsFor(e);
   $('code').textContent = code(e, step);
   table.toggleAttribute('data-custom', Boolean(e.custom));
+  table.toggleAttribute('data-bump', step.mode === 'bump');
   table.toggleAttribute('data-route', Boolean(e.route));
   table.toggleAttribute('data-token', Boolean(e.token));
   $('target').classList.toggle('tok', Boolean(e.token));

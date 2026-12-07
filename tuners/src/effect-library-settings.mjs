@@ -408,7 +408,7 @@ Object.assign(previews, {
     { loop: 'startIdle', base: () => ({ kind: 'orbit', orbit: { crackle: { period: 1500, at: 150, duration: 480 } } }) }),
 });
 
-const text = (help) => ({ type: 'text', help });
+const text = (help) => ({ value: undefined, type: 'text', help });
 const stepLoop = ({ groups, base }, dur, verb) => effect(dur, 'Repeats until the step ends.', groups, { base, verb });
 Object.assign(previews, {
   banner: effect(1600, 'Unroll a banner, show its text and fade out.', [
@@ -430,10 +430,10 @@ Object.assign(previews, {
   'idle: orbit (step)': stepLoop(previews['idle: orbit'], 4400, 'idle'),
   'idle: drift (step)': effect(5000, 'Drift away from the starting point and back.', [
     group('Drift', {
-      period: number(' ms', 100, 60000, 100, 'Time to drift out and back.'),
+      period: number(' ms', 100, 60000, 100, 'Time to drift out and back. The preview supplies a shorter cycle so you can see it return.'),
       drift: { x: px('Horizontal movement.', -100), y: px('Vertical movement.', -100), scale: ratio('Size at the far end of the drift.') },
     }),
-  ], { verb: 'idle', base: () => ({ kind: 'drift' }) }),
+  ], { verb: 'idle', base: () => ({ kind: 'drift', period: 5000, drift: { x: 20, y: -8, scale: 1.05 } }) }),
   fizzle: effect(1000, 'The card shakes and desaturates as static sputters over its face.', [
     group('Timing', { shakeMs: ms('Time for the card to shake.'), greyMs: ms('Time for the card to lose and regain colour.'), sputterMs: ms('Time for the static to sputter.') }),
     group('Static and card', { colour: text('Static colour as a space-separated RGB triplet.'), saturate: fraction('Card saturation at the peak.'), brightness: ratio('Card brightness at the peak.') }),
@@ -447,7 +447,8 @@ Object.assign(previews, {
     group('Timing', { stagger: ms('Gap between stroke starts.'), drawMs: ms('Time to draw a stroke.'), fade: pair(ms, 'Fade start after each stroke starts.', 'Fade end after each stroke starts.') }),
   ]),
   crumple: effect(2000, 'Fold the card into a ball and throw it to the target.', [
-    group('Timing', { foldMs: ms('Time to fold the card.'), holdMs: ms('Time to hold the folded card before throwing it.'), throwMs: ms('Time to fly to the target.') }),
+    group('Timing', { foldMs: number(' ms', 0, 1200, 10, 'Time to fold the card.'), holdMs: number(' ms', 0, 500, 10, 'Time to hold before throwing.'), throwMs: number(' ms', 0, 1200, 10, 'Time to fly to the target.') }),
+    group('Fold', { creases: count('Number of ridges and valleys that form in the card.', 24) }),
     group('Throw', { arc: ratio('Peak arc height relative to card height.'), endScale: ratio('Size at landing relative to the original card.'), fadeOut: flag('Hide the folded card after landing.') }),
   ], { route: true, canvas: true, base: () => ({ image: neutralImage }) }),
 });

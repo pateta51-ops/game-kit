@@ -4,7 +4,9 @@ import catalogue from "../components/effect-library/catalog.json" with { type: "
 
 const source = new URL("./src/", import.meta.url);
 const covered = new Set();
-for (const name of readdirSync(source).filter((name) => name.endsWith(".html"))) {
+for (const name of readdirSync(source).filter((name) =>
+  name.endsWith(".html"),
+)) {
   const { window } = new JSDOM(readFileSync(new URL(name, source), "utf8"));
   for (const block of window.document.querySelectorAll("[data-catalog]")) {
     covered.add(block.dataset.catalog);

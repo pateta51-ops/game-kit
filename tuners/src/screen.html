@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>Screen and Camera Tuner</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -30,6 +31,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .ctl label { font-size: 13px; }
 .ctl output { font: 12px var(--mono); color: var(--accent); }
 .ctl input[type=range], .ctl select, .ctl input[type=color] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+.ctl input[data-kit-default]::-webkit-slider-thumb { opacity: 0; }
+.ctl input[data-kit-default]::-moz-range-thumb { opacity: 0; }
 .ctl select { background: #232b2e; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 4px; }
 .ctl small { grid-column: 1 / -1; color: var(--muted); font-size: 11.5px; line-height: 1.35; }
 .codebar { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -57,6 +60,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .cd { width: 100%; height: 100%; border-radius: 7px; background: hsl(var(--h) 45% 42%); border: 2px solid #fff8; display: grid; place-items: center; font: 700 18px var(--display); }
 .cd.back { background: repeating-linear-gradient(45deg, #34445a, #34445a 6px, #2a3748 6px, #2a3748 12px); }
 .centre { position: absolute; inset: 0; display: grid; place-items: center; overflow: auto; }
+.flight-card { position: absolute; width: 76px; height: 104px; left: 24%; top: 43%; translate: -50% -50%; }
+.flight-card[hidden] { display: none; }
+.flight-target { left: 76%; top: 59%; }
+::view-transition-group(*.preview-flight) { animation-duration: var(--preview-flight-ms); }
 /*@kit-css components/modal-dialog/modal-dialog.css*/
 /*@kit-css components/phone-mode/phone-mode.css*/
 /*@kit-css components/achievements/achievements.css*/
@@ -204,11 +211,110 @@ P.push({ id: 'attachments', title: 'Card attachments', parts: 'card-attachments 
     return { apply(s) { S = s; r(); }, play(s) { clearTimeout(t); S = s; open = false; r(); requestAnimationFrame(() => { open = true; r(); t = setTimeout(() => { open = undefined; r(); }, 1400 + s.ms); }); } }; },
   code: (s) => `<HostStack host={hostCard} attachments={[${Array.from({ length: s.n }, (_, i) => `{ key: ${i}, node: card${i + 1} }`).join(', ')}]} w={${s.w}} h={${Math.round(s.w * 1.4)}} mode="${s.mode}" ${s.mode === 'tuck' ? `side="${s.side}" tuck={{ dx: ${s.dx}, dy: ${s.dy} }}` : `fanDir="${s.fanDir}" fanStep={${s.fanStep}}`} ms={${s.ms}} />` });
 
+P.push({ id: 'count-up', title: 'Count up', parts: 'effect-library countUp', about: 'Count from one value to another, showing each whole number.',
+  html: '<div class="stage"><div class="tw" data-r></div></div>',
+  kit: { value: 24, speed: 1 },
+  ctls: [['from', 'Start', -50, 100, 1, '', 'Number to start counting from.'], ['value', 'Target', -50, 100, 1, '', 'Number to reach.'],
+    ['ms', 'Duration', 0, 3000, 10, ' ms', 'The count keeps going if it needs more frames to show each number.'], SPEED],
+  mount(el) {
+    const number = $('[data-r]', el);
+    let stop;
+    return { apply(s) { if (!stop) number.textContent = s.value; }, play({ speed, ...options }) {
+      stop?.();
+      stop = K.countUp({ ...options, speed: () => speed, show: (n) => { number.textContent = String(n); } });
+    } };
+  },
+  code: ({ speed, ...options }) => `const stop = countUp({ ...${JSON.stringify(options)}, speed: () => ${speed}, show: (n) => { el.textContent = String(n); } });` });
+
+const lines = ['Ready', 'Steady', 'Go'].map((text) => ({ text }));
+const bannerHold = K.bannerAt([], 0).doneAt;
+const bannerStep = K.bannerAt(lines.slice(0, 1), 0).doneAt - bannerHold;
+const bannerOptions = ({ stepMs, holdMs, enterMs, enterScale }) => ({
+  stepMs, holdMs,
+  ...(enterMs && { frames: [{ at: 0, opacity: 0, scale: enterScale }, { at: enterMs, opacity: 1, scale: 1 }] }),
+});
+P.push({ id: 'banner-at', title: 'Banner lines', parts: 'effect-library bannerAt', about: 'Reveal banner lines in order and hold the finished list.',
+  html: '<div class="stage"><div class="tw"><div data-r></div></div></div>',
+  kit: { stepMs: bannerStep, holdMs: bannerHold, enterMs: 0, enterScale: 1 },
+  ctls: [['stepMs', 'Line interval', 100, 2000, 10, ' ms', 'Time between successive lines.'], ['holdMs', 'Hold', 0, 6000, 50, ' ms', 'Time the complete banner stays after the line sequence.'],
+    ['enterMs', 'Fade-in time', 0, 600, 10, ' ms', 'Time for the newest line to fade in. Zero leaves the kit’s optional keyframes unset.'],
+    ['enterScale', 'Entry scale', .5, 1.5, .01, '×', 'Starting size of the newest line when fade-in is on.']],
+  mount(el) {
+    const board = $('[data-r]', el);
+    const labels = lines.map(() => board.appendChild(document.createElement('div')));
+    let cancel;
+    return { apply() {}, play(s) {
+      cancel?.();
+      const options = bannerOptions(s);
+      cancel = loop(K.bannerAt(lines, 0, options).doneAt, (t) => {
+        const { shown, done, scale, opacity } = K.bannerAt(lines, t, options);
+        labels.forEach((label, i) => {
+          label.textContent = done ? '' : shown[i]?.text ?? '';
+          label.style.opacity = i === shown.length - 1 ? opacity : 1;
+          label.style.scale = i === shown.length - 1 ? scale : 1;
+        });
+      });
+    } };
+  },
+  code: (s) => `const lines = ${JSON.stringify(lines)};\n// On each frame, t is the time since the banner started.\nconst { shown, done, opacity, scale } = bannerAt(lines, t, ${JSON.stringify(bannerOptions(s), null, 2)});` });
+
+const shakeOptions = ({ damage, sine, amplitude, frequency, ...options }) => ({
+  ...options, ...(sine === 'on' && { sine: { amplitude, frequency } }),
+});
+P.push({ id: 'shake-at', title: 'Screen shake', parts: 'effect-library shakeAt, trauma', about: 'Shake the board after a hit. Increase damage for a stronger shake.',
+  html: `<div class="stage"><div data-r>${fill('Board')}</div></div>`,
+  kit: { damage: 4, sine: 'off', amplitude: 12, frequency: 10 },
+  ctls: [['damage', 'Damage', 0, 20, 1, '', 'Hit strength passed to trauma. Used in the default shake mode.'],
+    ['max', 'Maximum offset', 0, 60, 1, 'px', 'Maximum travel at full strength.'], ['rot', 'Maximum rotation', 0, 12, .1, '°', 'Maximum tilt at full strength.'],
+    ['decayMs', 'Decay', 100, 1500, 10, ' ms', 'Time for full-strength trauma to subside.'], ['seed', 'Seed', 0, 99, 1, '', 'Changes the repeatable shake pattern.'],
+    ['sine', 'Mode', 'select', [['off', 'Trauma'], ['on', 'Sine']], 'Use a repeatable impact pattern or a horizontal oscillation.'],
+    ['amplitude', 'Sine amplitude', 0, 60, 1, 'px', 'Maximum sideways travel in sine mode.'],
+    ['frequency', 'Sine frequency', 1, 25, 1, ' Hz', 'Oscillations per second in sine mode.']],
+  mount(el) {
+    const board = $('[data-r]', el);
+    let cancel;
+    return { apply() {}, play(s) {
+      cancel?.();
+      const options = shakeOptions(s);
+      const strength = K.trauma(s.damage);
+      cancel = loop(s.decayMs ?? 1500, (t) => {
+        const { x, y, rot } = K.shakeAt(t, strength, options);
+        board.style.transform = `translate(${x}px, ${y}px) rotate(${rot}deg)`;
+      }, () => { board.style.transform = ''; });
+    } };
+  },
+  code: (s) => `const strength = trauma(${s.damage});\n// On each frame, t is the time since impact in ms.\nconst { x, y, rot } = shakeAt(t, strength, ${JSON.stringify(shakeOptions(s), null, 2)});` });
+
+P.push({ id: 'flight', title: 'Card flight', parts: 'effect-library flight', about: 'Move a card from an overlay to its board spot using a View Transition.',
+  html: '<div class="stage"><div class="flight-card cd" data-from>✦</div><div class="flight-card flight-target cd" data-to hidden>✦</div></div>',
+  kit: { ms: 250, landing: 76 },
+  ctls: [['ms', 'Flight time', 0, 1500, 10, ' ms', 'Sets the CSS duration of the View Transition.'], ['landing', 'Landing across', 40, 85, 1, '%', 'Horizontal position of the card’s board spot.']],
+  mount(el) {
+    const from = $('[data-from]', el), to = $('[data-to]', el);
+    let playing = false, next;
+    const play = async (s) => {
+      if (playing) { next = s; return; }
+      playing = true;
+      from.hidden = false;
+      to.hidden = true;
+      to.style.left = s.landing + '%';
+      document.documentElement.style.setProperty('--preview-flight-ms', `${s.ms}ms`);
+      try {
+        await K.flight(document, { name: 'preview-card', from, to, className: 'preview-flight', swap() { from.hidden = true; to.hidden = false; } });
+      } finally {
+        playing = false;
+        if (next) { const settings = next; next = undefined; await play(settings); }
+      }
+    };
+    return { apply() {}, play };
+  },
+  code: (s) => `await flight(document, { name: 'preview-card', from, to, swap, className: 'preview-flight' });\n\n::view-transition-group(*.preview-flight) { animation-duration: ${s.ms}ms; }` });
+
 const root = $('#parts'), nav = $('#nav');
 for (const p of P) {
   p.s = { ...p.kit };
   nav.insertAdjacentHTML('beforeend', `<a href="#${p.id}">${p.title}</a>`);
-  const sec = document.createElement('section'); sec.className = 'part'; sec.id = p.id;
+  const sec = document.getElementById(p.id) ?? document.createElement('section'); sec.className = 'part'; sec.id = p.id;
   sec.innerHTML = `<h2>${p.title}</h2><p class="what">${p.about} <span class="note">(${p.parts})</span></p>${p.html}
   <div class="bar"><span>Start from</span><button type="button" data-p="kit" aria-pressed="true">Kit default</button>${(p.presets || []).map((x) => `<button type="button" data-p="${x[0]}">${x[1]}</button>`).join('')}${p.replay === false && p.id === 'card-zoom' ? '' : ''}<button type="button" class="play">Play</button></div>
   <div class="ctls"></div>
@@ -217,7 +323,7 @@ for (const p of P) {
   p.api = p.mount(sec);
   const ctls = $('.ctls', sec), code = $('.code', sec);
   const refresh = () => {
-    for (const c of p.ctls) { const [k, , a, , , unit] = c; const inp = $('#c-' + p.id + '-' + k); inp.value = p.s[k]; $('#o-' + p.id + '-' + k).textContent = a === 'select' || a === 'color' ? '' : fmt(p.s[k]) + unit; }
+    for (const c of p.ctls) { const [k, , a, , , unit] = c; const inp = $('#c-' + p.id + '-' + k); inp.value = p.s[k] ?? ''; inp.toggleAttribute('data-kit-default', p.s[k] === undefined); if (p.s[k] === undefined) inp.setAttribute('aria-valuetext', 'Kit default'); else inp.removeAttribute('aria-valuetext'); $('#o-' + p.id + '-' + k).textContent = a === 'select' || a === 'color' ? '' : p.s[k] === undefined ? 'Kit default' : fmt(p.s[k]) + unit; }
     p.api.apply(p.s); code.textContent = p.code(p.s);
   };
   let timer;

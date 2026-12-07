@@ -58,3 +58,7 @@ export function mountStack(el) {
   const card = (i, back) => h('div', { className: back ? 'cd back' : 'cd', style: { '--h': (i * 57 + 30) % 360 } }, back ? '' : String(i + 1));
   return ({ n, w, hh, ...p }) => draw(h(HostStack, { host: card(0), attachments: Array.from({ length: n }, (_, i) => ({ key: i, node: card(i + 1), turned: i === 1 })), w, h: hh, ...p }));
 }
+
+export { countUp } from '../../components/effect-library/count.ts';
+export { bannerAt, flight } from '../../components/effect-library/bands.ts';
+export { shakeAt, trauma } from '../../components/effect-library/feel.ts';

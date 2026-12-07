@@ -29,7 +29,9 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
 .ctl output.kit { color: var(--muted); }
 .ctl input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
 .ctl input.kit { accent-color: var(--muted); }
-.ctl :is(select, input[type=color]) { grid-column: 1 / -1; min-width: 0; box-sizing: border-box; }
+.ctl input[data-kit-default]::-webkit-slider-thumb { opacity: 0; }
+.ctl input[data-kit-default]::-moz-range-thumb { opacity: 0; }
+.ctl :is(select, input[type=color], input[type=text]) { grid-column: 1 / -1; min-width: 0; box-sizing: border-box; }
 .ctl input[type=checkbox] { grid-column: auto; justify-self: end; }
 .ctl small { grid-column: 1 / -1; color: var(--muted); font-size: 11.5px; line-height: 1.35; }
 .code { background: #12171a; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font: 12.5px/1.6 var(--mono); color: #cfe3da; overflow-x: auto; white-space: pre; margin: 0; }
@@ -48,6 +50,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .flight-token { box-sizing: border-box; width: 44px; height: 36px; border: 2px solid #ffe3a0; border-radius: 10px; background: #a97938; display: none; place-items: center; box-shadow: 0 3px 9px #0e1f1b; position: absolute; translate: -50% -50%; }
 .flight-token::after { content: ''; width: 0; height: 0; border-block: 7px solid transparent; border-left: 12px solid #fff2c6; }
 #token-source { left: 28%; top: 61%; }
+#token-source span, .table[data-bump] .flight-token::after { display: none; }
+.table[data-bump] #token-source span { display: block; font-weight: 700; }
 #target { display: none; position: absolute; left: 72%; top: 46%; translate: -50% -50%; opacity: .62; border: 1px solid #a3bfae; background: #294a40; border-radius: 8px; width: 86px; height: 118px; }
 #target.tok { width: 44px; height: 36px; }
 .table[data-route] #target, .table[data-token] #token-source { display: grid; }
@@ -65,15 +69,40 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   </header>
   <div class="table" id="table">
     <div class="note" id="note"></div>
-    <div class="flight-token" id="token-source" aria-hidden="true"></div>
+    <div class="flight-token" id="token-source" aria-hidden="true"><span>12</span></div>
     <div id="target" aria-hidden="true"></div>
     <div id="card" aria-hidden="true"><div class="card-face"><b>✦</b> Card</div></div>
     <canvas id="cv"></canvas>
   </div>
   <div class="toolbar">
     <label for="verb">Effect</label>
-    <select id="verb"></select>
+    <select id="verb">
+      <option value="warp-transfer" data-catalog="light-teleport|Beams a token up here, down there">warp-transfer</option>
+      <option value="warp-transfer: crossing" data-preview="warp-transfer" data-settings='{"mode":"crossing"}' data-catalog="light-teleport|Sends big glowing dots across to a piece">warp-transfer: crossing</option>
+      <option value="warp-transfer: zip" data-preview="warp-transfer" data-settings='{"mode":"zip"}' data-catalog="light-teleport|Zips a token across with afterimages">warp-transfer: zip</option>
+      <option value="warp-transfer: rise" data-preview="warp-transfer" data-settings='{"mode":"rise"}' data-catalog="light-teleport|Lifts a token, then flies it straight">warp-transfer: rise</option>
+      <option value="warp-transfer: portal" data-preview="warp-transfer" data-settings='{"mode":"portal"}' data-catalog="light-teleport|Sucks a token through a spinning vortex">warp-transfer: portal</option>
+      <option value="warp-transfer: pop" data-preview="warp-transfer" data-settings='{"mode":"pop"}' data-catalog="light-teleport|Pops an icon into view in place">warp-transfer: pop</option>
+      <option value="warp-transfer: grey" data-preview="warp-transfer" data-settings='{"mode":"grey"}' data-catalog="light-teleport|Flashes a piece, then dims it in place">warp-transfer: grey</option>
+      <option value="warp-transfer: bump" data-preview="warp-transfer" data-settings='{"mode":"bump"}' data-catalog="light-teleport|Bumps a counter as it changes">warp-transfer: bump</option>
+      <option value="spiral-transfer" data-catalog="light-teleport|Spirals a ship off the board, trail behind">spiral-transfer</option>
+      <option value="column-beam" data-catalog="light-pillar|Raises a pillar of light over a piece">column-beam</option>
+      <option value="curved-beam" data-catalog="light-pillar|Holds a glowing arc between two pieces">curved-beam</option>
+      <option value="rotating-beam" data-catalog="radar-sweep|Sweeps a turning wedge of light round">rotating-beam</option>
+      <option value="projectile" data-catalog="projectile|Fires a steady beam at another piece">projectile</option>
+      <option value="shield-bubble" data-catalog="shield-bubble|Flashes a hex shield as a hit lands">shield-bubble</option>
+      <option value="dash-line" data-catalog="dash-line|Draws a marching dashed line between pieces">dash-line</option>
+      <option value="reticle" data-catalog="target-brackets|Closes target brackets in on a piece">reticle</option>
+      <option value="debris" data-catalog="debris|Throws small bits out that fall">debris</option>
+      <option value="light-sweep" data-catalog="light-sweep|Sweeps a band of light across a piece">light-sweep</option>
+      <option value="spark-burst" data-catalog="spark-burst|Bursts sparks out from a piece">spark-burst</option>
+      <option value="plasma-orb" data-catalog="drawPlasmaOrb|Draws a crackling orb of energy">plasma-orb</option>
+      <option value="drift-cloud" data-catalog="drawDriftCloud|Drifts broken card shards across the screen">drift-cloud</option>
+      <option value="startSweep" data-catalog="startSweep|Sweeps a light band over a live element">startSweep</option>
+      <option value="startFlicker" data-catalog="startFlicker|Flickers a live element until stopped">startFlicker</option>
+    </select>
     <button type="button" id="play">Play</button>
+    <button type="button" id="stop" hidden>Stop</button>
   </div>
   <div class="presets" role="group" aria-label="Presets">
     <span>Start from</span><button type="button" id="reset" aria-pressed="true">Kit default</button>
@@ -7822,6 +7851,62 @@ var DEMO = (() => {
       { loop: "startIdle", base: () => ({ kind: "orbit", orbit: { crackle: { period: 1500, at: 150, duration: 480 } } }) }
     )
   });
+  var text = (help) => ({ value: void 0, type: "text", help });
+  var stepLoop = ({ groups, base }, dur, verb) => effect(dur, "Repeats until the step ends.", groups, { base, verb });
+  Object.assign(previews, {
+    banner: effect(1600, "Unroll a banner, show its text and fade out.", [
+      group("Banner", {
+        text: text("Message inside the banner."),
+        axis: choose([["x", "Horizontal"], ["y", "Vertical"]], "Direction in which the banner opens."),
+        unrollMs: ms("Time to open. The kit uses 30% of the step."),
+        fadeMs: ms("Time to fade out. The kit uses 30% of the step."),
+        textAt: ms("When the message appears. The kit uses the end of the unroll.")
+      })
+    ], { base: () => ({ text: "Ready" }) }),
+    count: effect(700, "Count to a new value within the step.", [
+      group("Number", {
+        from: number("", -25, 50, 1, "Starting number."),
+        to: number("", -25, 50, 1, "Final number."),
+        prefix: text("Text before the number."),
+        suffix: text("Text after the number."),
+        colour: text("CSS colour of the number.")
+      })
+    ], { base: () => ({ to: 12 }) }),
+    "pulse (step)": stepLoop(previews.pulse, 3e3, "pulse"),
+    "idle: bob (step)": stepLoop(previews["idle: bob"], 4800, "idle"),
+    "idle: breathe (step)": stepLoop(previews["idle: breathe"], 4800, "idle"),
+    "idle: orbit (step)": stepLoop(previews["idle: orbit"], 4400, "idle"),
+    "idle: drift (step)": effect(5e3, "Drift away from the starting point and back.", [
+      group("Drift", {
+        period: number(" ms", 100, 6e4, 100, "Time to drift out and back. The preview supplies a shorter cycle so you can see it return."),
+        drift: { x: px("Horizontal movement.", -100), y: px("Vertical movement.", -100), scale: ratio("Size at the far end of the drift.") }
+      })
+    ], { verb: "idle", base: () => ({ kind: "drift", period: 5e3, drift: { x: 20, y: -8, scale: 1.05 } }) }),
+    fizzle: effect(1e3, "The card shakes and desaturates as static sputters over its face.", [
+      group("Timing", { shakeMs: ms("Time for the card to shake."), greyMs: ms("Time for the card to lose and regain colour."), sputterMs: ms("Time for the static to sputter.") }),
+      group("Static and card", { colour: text("Static colour as a space-separated RGB triplet."), saturate: fraction("Card saturation at the peak."), brightness: ratio("Card brightness at the peak.") })
+    ]),
+    slash: effect(500, "Draw strokes across the card and fade them out.", [
+      group("Strokes", {
+        count: count("Number of strokes.", 12, 1),
+        angle: deg("Angle of each stroke."),
+        length: ratio("Length relative to the card."),
+        spacing: fraction("Gap between strokes relative to card width."),
+        colour: text("Stroke colour as a comma-separated RGB triplet."),
+        width: px("Outer width of the stroke.", 0.1, 40),
+        alpha: fraction("Opacity of the outer stroke."),
+        coreColour: text("Core colour as a comma-separated RGB triplet."),
+        coreWidth: fraction("Core width relative to the outer stroke."),
+        coreAlpha: fraction("Opacity of the core.")
+      }),
+      group("Timing", { stagger: ms("Gap between stroke starts."), drawMs: ms("Time to draw a stroke."), fade: pair(ms, "Fade start after each stroke starts.", "Fade end after each stroke starts.") })
+    ]),
+    crumple: effect(2e3, "Fold the card into a ball and throw it to the target.", [
+      group("Timing", { foldMs: number(" ms", 0, 1200, 10, "Time to fold the card."), holdMs: number(" ms", 0, 500, 10, "Time to hold before throwing."), throwMs: number(" ms", 0, 1200, 10, "Time to fly to the target.") }),
+      group("Fold", { creases: count("Number of ridges and valleys that form in the card.", 24) }),
+      group("Throw", { arc: ratio("Peak arc height relative to card height."), endScale: ratio("Size at landing relative to the original card."), fadeOut: flag("Hide the folded card after landing.") })
+    ], { route: true, canvas: true, base: () => ({ image: neutralImage }) })
+  });
   return __toCommonJS(effect_library_settings_exports);
 })();
 
@@ -8905,7 +8990,7 @@ const table = $('table'), card = $('card'), cv = $('cv');
 const verbs = MOTION.createVerbs();
 const layer = FX.registerEffects(verbs, {
   parent: table,
-  resolve: (id) => id === 'card' ? card : id === 'target' ? $('target') : id === 'token' ? $('token-source') : undefined,
+  resolve: (id) => id === 'card' ? card : (id === 'target' || id === 'destination') ? $('target') : id === 'token' ? $('token-source') : undefined,
 });
 layer.el.style.position = 'absolute';
 layer.el.style.zIndex = '1';
@@ -8926,12 +9011,61 @@ const player = MOTION.createMotionPlayer({
 const P = (g, k, label, min, max, step, unit, help, def, o = {}) => ({ g, k, label, min, max, step, unit, help, def, type: 'range', ...o });
 const SEL = (g, k, label, choices, help, def) => ({ g, k, label, choices, help, def, type: 'select' });
 const CHK = (g, k, label, help, def, o = {}) => ({ g, k, label, help, def, type: 'check', ...o });
+const CSS = (g, k, label, help, def) => ({ g, k, label, help, def, type: 'text' });
 const RGB = (g, k, label, help, def, comma) => ({ g, k, label, help, def, type: 'rgb', comma });
 const G = DEMO.portalSizes;
 const orb = FX.orbGeometry;
 const OG = (k, label, min, max, step, help) => P('Shape', 'geometry.' + k, label, min, max, step, '×', help, orb[k]);
 
+const sheen = [
+  P('Band', 'angle', 'Angle', -180, 360, 1, '°', 'Angle of the band across the face.', FX.SHEEN_DEFAULTS.angle),
+  P('Band', 'bandWidth', 'Width', 1, 100, 1, '%', 'Band width relative to the card.', FX.SHEEN_DEFAULTS.bandWidth),
+  CSS('Band', 'colour', 'Colour', 'CSS colour of the light band, including its opacity.', FX.SHEEN_DEFAULTS.colour),
+  P('Sweep', 'travel.0', 'Start offset', -250, 0, 1, '%', 'Where the band starts, in band widths.', FX.SHEEN_DEFAULTS.travel[0]),
+  P('Sweep', 'travel.1', 'End offset', 0, 300, 1, '%', 'Where the band finishes, in band widths.', FX.SHEEN_DEFAULTS.travel[1]),
+  P('Sweep', 'sweep.0', 'Start of sweep', 0, .5, .01, '', 'Fraction of the cycle before it starts moving.', FX.SHEEN_DEFAULTS.sweep[0]),
+  P('Sweep', 'sweep.1', 'End of sweep', .5, 1, .01, '', 'Fraction of the cycle when it stops moving.', FX.SHEEN_DEFAULTS.sweep[1]),
+];
+const period = (def) => P('Timing', 'period', 'Cycle length', 100, 5000, 10, ' ms', 'Time to complete one cycle.', def);
+
 const E = {
+  'dash-line': { verb: 'dash-line', dur: 1600, route: true, note: 'Dashes march from the source to the target.', params: [
+    P('Line', 'dash', 'Dash length', 1, 36, 1, 'px', 'Length of a single dash.'),
+    P('Line', 'gap', 'Gap length', 0, 24, 1, 'px', 'Space between dashes.'),
+    P('Line', 'width', 'Stroke width', .5, 12, .1, 'px', 'Thickness of each dash.'),
+    P('Line', 'speed', 'Speed', -100, 160, 1, ' px/s', 'Positive moves towards the target.'),
+    CSS('Line', 'colour', 'Colour', 'CSS colour of the dashes.'),
+    SEL('Line', 'cap', 'Dash ends', [['round', 'Rounded'], ['butt', 'Flat'], ['square', 'Square']], 'Shape of each dash end.'),
+  ] },
+  debris: { verb: 'debris', dur: 1500, note: 'Small pieces scatter outwards before falling and fading.', params: [
+    P('Pieces', 'count', 'Pieces', 0, 80, 1, '', 'Number of pieces thrown.'),
+    P('Pieces', 'gravity', 'Drop', 0, 240, 1, 'px', 'Distance added by gravity at the end of the motion.'),
+    P('Pieces', 'spread.0', 'Spread across', 0, 150, 1, 'px', 'Horizontal spread. Set both spread values to override the kit.'),
+    P('Pieces', 'spread.1', 'Spread up', 0, 120, 1, 'px', 'Vertical spread. Set both spread values to override the kit.'),
+    P('Pieces', 'spin', 'Spin', 0, 540, 1, '°', 'Maximum rotation of each piece.'),
+    P('Pieces', 'unit', 'Scale', .1, 3, .01, '×', 'Scales pieces, travel and gravity.'),
+    P('Timing', 'ms', 'Travel time', 100, 1500, 10, ' ms', 'Time the fragments move before disappearing.'),
+    CSS('Pieces', 'colour', 'Colour', 'CSS fill colour of the debris.'),
+  ], fix: (s) => { if (s.spread?.includes(undefined) || s.spread?.length === 1) delete s.spread; } },
+  'light-sweep': { verb: 'light-sweep', dur: 1600, note: 'A band of light crosses the face of the card.', params: [
+    ...sheen,
+    CHK('Timing', 'loop', 'Repeat during step', 'Repeats the sweep until the step ends.'),
+    period(),
+  ] },
+  'spark-burst': { verb: 'spark-burst', dur: 1600, note: 'Glowing sparks fly out from the middle of the card.', params: [
+    P('Sparks', 'count', 'Sparks', 0, 80, 1, '', 'Number of individual sparks.'),
+    P('Sparks', 'reach', 'Reach', 0, 200, 1, 'px', 'Distance the sparks fly from the centre.'),
+    P('Sparks', 'size', 'Size', 1, 24, 1, 'px', 'Diameter before random size variation.'),
+    P('Sparks', 'fall', 'Drop', -60, 160, 1, 'px', 'Vertical offset at the end of travel.'),
+    CSS('Sparks', 'colour', 'Colour', 'CSS colour of the sparks and their glow.'),
+    P('Timing', 'ms', 'Lifetime', 50, 1600, 10, ' ms', 'Longest time a spark stays visible.'),
+  ] },
+  startSweep: { loop: 'startSweep', note: 'A band of light repeats until you press Stop.', params: [...sheen, period()] },
+  startFlicker: { loop: 'startFlicker', note: 'A tinted overlay flashes until you press Stop.', params: [
+    period(),
+    P('Flicker', 'times', 'Flashes', 1, 12, 1, '', 'Number of flashes in a cycle.'),
+    CSS('Flicker', 'colour', 'Colour', 'CSS overlay colour, including its opacity.'),
+  ] },
   'column-beam': { verb: 'column-beam', dur: 1000, note: 'A column of light reveals or removes the card.', params: [
     SEL('Column', 'way', 'Direction', [['out', 'Out (card vanishes)'], ['in', 'In (card appears)']], 'Whether the card is revealed or removed.', FX.COLUMN_BEAM_DEFAULTS.way),
     P('Column', 'tuck', 'Tuck', 0, 80, 1, 'px', 'Amount of the card hidden at its base.', FX.COLUMN_BEAM_DEFAULTS.tuck),
@@ -9066,10 +9200,21 @@ const E = {
     P('Shards', 'emberEvery', 'Ember every', 1, 8, 1, ' shards', 'Every Nth shard carries a spark.', 3),
   ] },
 };
-const ORDER = ['column-beam', 'curved-beam', 'rotating-beam', 'warp-transfer', 'spiral-transfer', 'projectile', 'shield-bubble', 'plasma-orb', 'reticle', 'drift-cloud'];
-for (const id of ORDER) $('verb').append(new Option(id, id));
+const ORDER = ['column-beam', 'curved-beam', 'rotating-beam', 'warp-transfer', 'spiral-transfer', 'projectile', 'shield-bubble', 'plasma-orb', 'reticle', 'drift-cloud',
+  'dash-line', 'debris', 'light-sweep', 'spark-burst', 'startSweep', 'startFlicker'];
+const picker = $('verb');
+const marked = new Map([...picker.options].map((option) => [option.value, option]));
+for (const id of ORDER) {
+  picker.add(marked.get(id) ?? new Option(id, id));
+  marked.delete(id);
+}
+for (const option of marked.values()) picker.add(option);
+picker.selectedIndex = 0;
+const current = () => E[picker.selectedOptions[0].dataset.preview ?? picker.value];
+const preset = () => JSON.parse(picker.selectedOptions[0].dataset.settings ?? '{}');
+const isDefault = () => JSON.stringify(vals) === JSON.stringify(preset());
 const initial = new URLSearchParams(location.search).get('fx');
-if (E[initial]) $('verb').value = initial;
+if ([...picker.options].some(({ value }) => value === initial)) picker.value = initial;
 
 const setp = (o, path, v) => {
   const ks = path.split('.');
@@ -9079,9 +9224,9 @@ const setp = (o, path, v) => {
 const getp = (o, path) => path.split('.').reduce((c, k) => c?.[k], o);
 const ctx = () => ({ w: table.clientWidth, h: table.clientHeight });
 const defOf = (p) => typeof p.def === 'function' ? p.def(ctx()) : p.def;
-let vals = {}, stop;
+let vals = preset(), stop;
 
-function settingsFor(e, only) {
+function settingsFor(e) {
   const step = e.base ? structuredClone(e.base(ctx())) : {};
   for (const [k, v] of Object.entries(vals)) if (!e.params.find((p) => p.k === k)?.arg) setp(step, k, v);
   for (const p of e.params) {
@@ -9093,7 +9238,8 @@ function settingsFor(e, only) {
   return step;
 }
 
-function code(e, id, step) {
+function code(e, step) {
+  if (e.loop) return `const stop = ${e.loop}(card, ${JSON.stringify(step, null, 2)});\n// Call stop() when the card leaves.`;
   if (e.custom === 'orb') {
     const s = JSON.stringify(step, null, 2).replace('"geometry": {', '"geometry": {\n    ...orbGeometry,');
     return `drawPlasmaOrb(ctx, x, y, ${vals.r ?? 40}, t, ${vals.empty ?? false}, boost, ${s});`;
@@ -9104,8 +9250,8 @@ function code(e, id, step) {
 }
 
 function render() {
-  const e = E[$('verb').value];
-  $('reset').setAttribute('aria-pressed', String(Object.keys(vals).length === 0));
+  const e = current();
+  $('reset').setAttribute('aria-pressed', String(isDefault()));
   const out = $('ctls');
   out.replaceChildren();
   const groups = new Map();
@@ -9116,27 +9262,37 @@ function render() {
     d.className = 'ctl';
     const id = 'p-' + p.k.replaceAll('.', '-');
     const v = vals[p.k], def = defOf(p), cur = v ?? def, kit = v === undefined;
-    const fmt = (x) => p.type === 'check' ? (x ? 'On' : 'Off') : p.type === 'select' ? '' : p.type === 'rgb' ? x : `${Math.round(x * 1000) / 1000}${p.unit}`;
-    let inner = `<label for="${id}">${p.label}</label><output id="o-${id}" class="${kit ? 'kit' : ''}">${fmt(cur)}${kit ? ' · kit' : ''}</output>`;
-    if (p.type === 'range') inner += `<input id="${id}" class="${kit ? 'kit' : ''}" type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${cur}">`;
+    const fmt = (x) => x === undefined ? 'Kit default' : p.type === 'check' ? (x ? 'On' : 'Off') : p.type === 'select' ? '' : p.type === 'rgb' || p.type === 'text' ? x : `${Math.round(x * 1000) / 1000}${p.unit}`;
+    let inner = `<label for="${id}">${p.label}</label><output id="o-${id}" class="${kit ? 'kit' : ''}">${fmt(cur)}${kit && cur !== undefined ? ' · kit' : ''}</output>`;
+    if (p.type === 'range') inner += `<input id="${id}" class="${kit ? 'kit' : ''}" type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${cur ?? (p.min + p.max) / 2}">`;
     if (p.type === 'select') inner += `<select id="${id}">${p.choices.map(([c, l]) => `<option value="${c}"${String(c) === String(cur) ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+    if (p.type === 'select' && cur === undefined) inner = inner.replace(`<select id="${id}">`, `<select id="${id}"><option selected disabled>Kit default</option>`);
+    if (p.type === 'text') inner += `<input type="text" id="${id}" placeholder="Kit default">`;
     if (p.type === 'check') inner += `<input id="${id}" type="checkbox"${cur ? ' checked' : ''}>`;
     if (p.type === 'rgb') inner += `<input id="${id}" type="color" value="#${String(cur).split(/[ ,]/).map((n) => Number(n).toString(16).padStart(2, '0')).join('')}">`;
     inner += `<small>${p.help}</small>`;
     d.innerHTML = inner;
     box.append(d);
     const input = d.querySelector('input,select');
+    if (p.type === 'text') input.value = cur ?? '';
+    if (p.type === 'range' && cur === undefined) {
+      input.dataset.kitDefault = '';
+      input.setAttribute('aria-valuetext', 'Kit default');
+    }
     input.addEventListener('input', () => {
       let x = input.value;
       if (p.type === 'range') x = Number(x);
       if (p.type === 'check') x = input.checked;
       if (p.type === 'select') x = isNaN(Number(x)) ? x : Number(x);
       if (p.type === 'rgb') x = [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)).join(p.comma ? ',' : ' ');
-      vals[p.k] = x;
+      if (p.type === 'text' && x === '') delete vals[p.k];
+      else vals[p.k] = x;
       const o = $('o-' + id);
       o.className = '';
       o.textContent = fmt(x);
       input.classList.remove('kit');
+      delete input.dataset.kitDefault;
+      input.removeAttribute('aria-valuetext');
       $('reset').setAttribute('aria-pressed', 'false');
       if (p.k === 'mode') render();
       replay();
@@ -9153,16 +9309,22 @@ function play() {
   player.skipAll();
   layer.clear();
   for (const n of [card, $('token-source')]) n.classList.remove('fx-source');
-  const id = $('verb').value, e = E[id];
+  const e = current();
   $('note').textContent = e.note;
   const step = settingsFor(e);
-  $('code').textContent = code(e, id, step);
+  $('code').textContent = code(e, step);
   table.toggleAttribute('data-custom', Boolean(e.custom));
+  table.toggleAttribute('data-bump', step.mode === 'bump');
   table.toggleAttribute('data-route', Boolean(e.route));
   table.toggleAttribute('data-token', Boolean(e.token));
   $('target').classList.toggle('tok', Boolean(e.token));
   card.style.setProperty('--cx', e.route ? '28%' : '50%');
   card.style.setProperty('--cy', e.route ? '61%' : '54%');
+  $('stop').hidden = !e.loop;
+  if (e.loop) {
+    stop = FX[e.loop](card, step);
+    return;
+  }
   if (e.custom) {
     const w = cv.width = table.clientWidth, h = cv.height = table.clientHeight;
     stop = CUSTOM[e.custom](cv.getContext('2d'), w, h, step);
@@ -9216,10 +9378,22 @@ const CUSTOM = {
   },
 };
 
-$('verb').addEventListener('change', () => { vals = {}; render(); play(); });
+picker.addEventListener('change', () => { vals = preset(); render(); play(); });
 $('play').addEventListener('click', play);
-$('reset').addEventListener('click', () => { vals = {}; render(); play(); });
-$('copy').addEventListener('click', () => navigator.clipboard?.writeText($('code').textContent));
+$('stop').addEventListener('click', () => { cancelAnimationFrame(queued); stop?.(); stop = undefined; });
+$('reset').addEventListener('click', () => { vals = preset(); render(); play(); });
+$('copy').addEventListener('click', async () => {
+  const button = $('copy'), code = $('code');
+  try { await navigator.clipboard.writeText(code.textContent); button.textContent = 'Copied'; }
+  catch {
+    const range = document.createRange();
+    range.selectNodeContents(code);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    button.textContent = 'Selected for copying';
+  }
+  setTimeout(() => { button.textContent = 'Copy'; }, 1800);
+});
 render();
 play();
 </script>

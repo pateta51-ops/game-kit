@@ -70,6 +70,7 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
 #target-card.demo-target { width: 86px; height: 118px; opacity: .62; }
 #target-card.demo-target.demo-token { width: 44px; height: 36px; }
 .table[data-token] > #card, .table[data-token] > .slot { display: none; }
+.table[data-count] .card { display: grid; place-items: center; font: 700 28px var(--display); }
 .demo-banner { position: absolute; inset: auto 6px 6px; border-radius: 4px; background: #513e59; color: #fff; text-align: center; font: 600 12px/2 var(--body); }
 .demo-meter { display: grid; align-items: center; width: 100%; height: 100%; position: relative; overflow: hidden; border-radius: inherit; background: #294a40; }
 .demo-meter [data-part=fill] { height: 100%; width: 0; }
@@ -167,6 +168,19 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
       <option value="crumple" data-catalog="crumple|Crumples a card into a ball, throws it">crumple</option>
       <option value="pulse" data-catalog="startPulse|Pulses a live element until stopped">pulse</option>
       <option value="idle: bob" data-catalog="startIdle|Keeps a live element bobbing or orbiting">idle: bob</option>
+      <option value="column-beam" data-catalog="light-pillar|Raises a pillar of light over a piece">column-beam</option>
+      <option value="rotating-beam" data-catalog="radar-sweep|Sweeps a turning wedge of light round">rotating-beam</option>
+      <option value="curved-beam" data-catalog="light-pillar|Holds a glowing arc between two pieces">curved-beam</option>
+      <option value="projectile" data-catalog="projectile|Fires a steady beam at another piece">projectile</option>
+      <option value="warp-transfer" data-catalog="light-teleport|Beams a token up here, down there">warp-transfer</option>
+      <option value="spiral" data-catalog="light-teleport|Spirals a ship off the board, trail behind">spiral</option>
+      <option value="shield-bubble" data-catalog="shield-bubble|Flashes a hex shield as a hit lands">shield-bubble</option>
+      <option value="idle: breathe" data-catalog="startIdle|Keeps a live element bobbing or orbiting">idle: breathe</option>
+      <option value="idle: orbit" data-catalog="startIdle|Keeps a live element bobbing or orbiting">idle: orbit</option>
+      <option value="idle: crackle" data-catalog="startIdle|Keeps a live element bobbing or orbiting">idle: crackle</option>
+      <option value="arc-move: via" data-catalog="arc-move|Flies a piece over in an arc">arc-move: via</option>
+      <option value="arc-move: cubic" data-catalog="arc-move|Flies a piece over in an arc">arc-move: cubic</option>
+      <option value="arc-move: quadratic" data-catalog="arc-move|Flies a piece over in an arc">arc-move: quadratic</option>
     </select>
     <button type="button" id="play">Play</button>
     <button type="button" id="stop" hidden>Stop</button>
@@ -909,6 +923,7 @@ function play() {
   $('play').textContent = preview?.loop ? 'Start' : 'Play';
   $('stop').hidden = !preview?.loop;
   $('stop').disabled = !running;
+  table.toggleAttribute('data-count', verb === 'count');
   card.innerHTML = verb === 'banner' || verb === 'count' ? '' : preview?.bar ? '<div class="demo-meter"><div data-part="fill"></div><span class="demo-marker"></span></div>' : cardContent;
   card.toggleAttribute('data-fx-flipped', verb === 'flip' && s.flipFace === 'front');
   card.style.setProperty('--preview-card-x', preview?.route ? '28%' : '50%');
