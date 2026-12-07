@@ -80,10 +80,20 @@ Checks:
     gets a WARN naming the part that closed it (its docs/mechanics.json line, else the row's first backticked name or
     leading "name:");
 
+- shared rules (problems prefixed "shared:"; with --shared-optional they are NOTEs, for a plan written before 6 Dec 2026):
+  the template §4.14 table has the fixed quantities, owner functions, owner phase and first-user batch dependency,
+  kit parts, combination and bypass tests, game sheet and build-own links, and owners in the shared preamble.
+  The catalogue (--catalogue PATH, else cards/catalogue.json beside the plan) supplies icon codes shared by multiple
+  card families and interaction IDs. Use --no-catalogue for a game with no printed card text. --kit PATH checks
+  the kit parts and their names against a checkout or a locked copy; an installed kit is used when available.
+  --pending-ok accepts pending owners. --links-optional accepts a table written before 7 Dec 2026 with the older
+  columns and checks.
+
 Extraction (prints and exits, no checks):
   --section 5.3   one numbered section
   --batch S4      a worker's order: the shared preamble, the batch block, its phase blocks, and the line ranges of
                   the sections those phases list under "Read first"
+  --owners        the shared rule owner lines for the shared preamble
 
 Checks, continued:
 - with --sessions-optional: a plan with no session-plan heading is not a problem (the session checks still run when
@@ -115,7 +125,8 @@ Usage: python plancheck.py docs/BUILD_PLAN.md [--tsc] [--scenarios TEXT] [--phas
        [--sessions TEXT] [--sessions-optional] [--scenarios-end TEXT] [--cover TEXT] [--cover-rows A,B]
        [--cover-skip A,B] [--tsc-at DIR] [--tsc-prelude FILE] [--tsc-assert FILE] [--cards TEXT] [--done TEXT] [--layers TEXT] [--depth-optional]
        [--cards-optional] [--catalogue PATH] [--max-clauses N] [--max-patterns N] [--kit-optional] [--reuse TEXT] [--kit PATH]
-       [--map PATH] [--sheet-optional] [--applicability PATH]
+       [--map PATH] [--sheet-optional] [--applicability PATH] [--shared-optional] [--links-optional]
+       [--no-catalogue] [--pending-ok]
 Exit code 0 when no problems were found.
 """
 from __future__ import annotations
@@ -879,6 +890,11 @@ def kit_dir() -> Path | None:
         if (c / "docs" / "PLAN.md").is_file() and (c / "components").is_dir() and (c / "kit.mjs").is_file():
             return c
     return None
+
+
+def locked_kit_dir(path: Path) -> Path | None:
+    return next((d for d in (path.resolve().parent.parent / "kit", Path(__file__).resolve().parents[1])
+                 if (d / "kit.lock.json").is_file()), None)
 
 
 def kit_version(tag: str) -> tuple[int, ...]:
