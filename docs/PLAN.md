@@ -648,6 +648,7 @@ A candidate is a part some game wants and nobody builds yet. A second game that 
 | K806 | `sound-player` music table: a minimum hold per state (a state sounds at least its own time before the next state may fade in), with states that leave at once (results, a storm, a stinger), instead of the one global `holdMs`. | S | Dieson Crusoe | done |
 | K827 | `cheat-options`: a `CheatDef` may name a game action (built by the game from the choice) that the store plays as a recorded debug step, instead of path `edits`, so a cheat that moves pieces between finite stocks keeps every piece in one place; `cheatFields`, `cheatsFrom`, `cheatProblem` and the cheated mark unchanged. | S | Civolution | candidate |
 | K877 | a static owner gate for game code: the game lists each shared quantity with its owner files and the patterns that write or compute it in `owners.json`. `kit.mjs check` fails on matches in source files outside the owner, reporting the file, line, quantity and owner function to call. A reasoned allow comment on the matching line or the line above permits an exception. | S | Civolution, SETI | done |
+| K879 | granted action uses per seat: a source grants N uses of a named action, scoped to now, this turn or the current chain; calls grant, offer (the turn menu lists granted uses beside the main actions, each naming its source), spend one, and expire at the end of the scope; nested grants stay inside their chain. | M | Civolution | candidate |
 
 ## Harvest from the existing games (owner, 15 Nov 2026)
 
