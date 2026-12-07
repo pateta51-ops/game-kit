@@ -454,6 +454,7 @@ if (cmd === 'pull') {
           if (typeof rule?.[field] !== 'string' || !rule[field].trim()) throw new Error(entry + field + ' must be a nonempty string')
         }
         const { id, owner, match, flags, hook } = rule
+        if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error(entry + 'id may hold only letters, digits, _ and -')
         if (!Array.isArray(owner) || !owner.length || owner.some((file) => typeof file !== 'string' || !file.trim())) {
           throw new Error(entry + 'owner must be a nonempty array of paths')
         }

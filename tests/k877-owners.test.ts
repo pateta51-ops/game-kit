@@ -145,6 +145,8 @@ it.each([
     `entry 1: ${field}`,
   ]),
   [JSON.stringify([{ ...RULE, match: "[" }]), "entry 1: invalid regex"],
+  [JSON.stringify([{ ...RULE, id: "stock:extra" }]), "entry 1: id may hold only"],
+  [JSON.stringify([{ ...RULE, id: "stock.extra" }]), "entry 1: id may hold only"],
   [JSON.stringify([{ ...RULE, flags: "invalid" }]), "entry 1: invalid regex"],
   [
     JSON.stringify([{ ...RULE, owner: ["src/renamed.ts"] }]),
