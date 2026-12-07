@@ -255,3 +255,61 @@ describe('AnchoredPrompt', () => {
     restore();
   });
 });
+
+describe('clipToWindow (K882)', () => {
+  const rect = (x: number, y: number, w: number, h: number) => () => ({ left: x, top: y, width: w, height: h, x, y, right: x + w, bottom: y + h, toJSON: () => ({}) });
+  // window 1000x800 (client px, scrollbars excluded), box 200x100 in stage units
+  const run = (stageR: [number, number, number, number], stageC: [number, number], card: [number, number], opt: { clip?: boolean | number; area?: [number, number, number, number] }) => {
+    const de = document.documentElement;
+    Object.defineProperty(de, 'clientWidth', { value: 1000, configurable: true });
+    Object.defineProperty(de, 'clientHeight', { value: 800, configurable: true });
+    const sz = [Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth'), Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')];
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 200 });
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 100 });
+    const el = document.createElement('div'), stage = document.createElement('div'), area = document.createElement('div');
+    document.body.append(el, stage, area);
+    el.getBoundingClientRect = rect(card[0], card[1], 100, 40);
+    stage.getBoundingClientRect = rect(...stageR);
+    Object.defineProperty(stage, 'clientWidth', { value: stageC[0] });
+    Object.defineProperty(stage, 'clientHeight', { value: stageC[1] });
+    if (opt.area) area.getBoundingClientRect = rect(...opt.area);
+    const r = render(<AnchoredPrompt target={() => el} stage={() => stage} sides={['right']} {...(opt.area ? { area: () => area } : {})} {...(opt.clip === undefined ? {} : { clipToWindow: opt.clip })}><button>Play</button></AnchoredPrompt>);
+    const box = r.container.querySelector<HTMLElement>('[data-part=anchored-prompt]')!;
+    const out = { x: parseFloat(box.style.left), y: parseFloat(box.style.top) };
+    r.unmount();
+    for (const [i, n] of ['offsetWidth', 'offsetHeight'].entries()) { if (sz[i]) Object.defineProperty(HTMLElement.prototype, n, sz[i]); else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[n]; }
+    delete (de as unknown as Record<string, unknown>)['clientWidth'];
+    delete (de as unknown as Record<string, unknown>)['clientHeight'];
+    return out;
+  };
+  type T4 = [number, number, number, number];
+  type T2 = [number, number];
+  const tall: [number, number, number, number] = [0, 0, 1000, 1200];
+  it('a stage taller than the window, target near the window bottom: the box stays above the window bottom minus the inset', () => {
+    const o = run(tall, [1000, 1200], [400, 760], { clip: true });
+    expect(o.y + 100).toBeLessThanOrEqual(799);
+  });
+  it('without the prop the box goes past the window bottom, as before', () => {
+    const o = run(tall, [1000, 1200], [400, 760], {});
+    expect(o.y + 100).toBeGreaterThan(799);
+    expect(run(tall, [1000, 1200], [400, 760], { clip: false })).toEqual(o);
+  });
+  it('a number is the inset in client px', () => {
+    expect(run(tall, [1000, 1200], [400, 760], { clip: 20 }).y + 100).toBeLessThanOrEqual(780);
+  });
+  it.each<[string, T4, T2, T2, T4, T4?]>([
+    ['target near the bottom of a stage taller than the window', tall, [1000, 1200], [400, 760], [1, 1, 999, 799]],
+    ['target near the top of a stage scrolled up', [0, -300, 1000, 1200], [1000, 1200], [400, 10], [1, 1, 999, 799]],
+    ['a scaled stage', [0, 0, 750, 900], [1000, 1200], [300, 760], [1, 1, 749, 799]],
+    ['an area element', tall, [1000, 1200], [400, 760], [1, 1, 999, 799], [50, 0, 800, 1000]],
+  ])('equals the placement of an area element at the intersection: %s', (_n, sr, sc, card, ix, ar) => {
+    const clipped = run(sr, sc, card, { clip: true, ...(ar ? { area: ar } : {}) });
+    const [x1, y1, x2, y2]: T4 = ar ? [Math.max(ar[0], 1), Math.max(ar[1], 1), Math.min(ar[0] + ar[2], 999), Math.min(ar[1] + ar[3], 799)] : ix;
+    const plain = run(sr, sc, card, { area: [x1, y1, x2 - x1, y2 - y1] });
+    expect(clipped).toEqual(plain);
+  });
+  it('an area outside the window leaves the unclipped area', () => {
+    const a: [number, number, number, number] = [0, 900, 1000, 100];
+    expect(run(tall, [1000, 1200], [400, 920], { clip: true, area: a })).toEqual(run(tall, [1000, 1200], [400, 920], { area: a }));
+  });
+});

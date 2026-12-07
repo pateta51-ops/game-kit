@@ -38,6 +38,8 @@ export interface Occurrence {
   readonly ignored?: boolean;
   /** K94: cards that entered play after it happened (their triggers do not answer it). */
   readonly enteredAfter?: readonly string[];
+  /** K884: the game's facts about it, copied by `would` by reference; absent when the input had none. */
+  readonly detail?: Readonly<Record<string, unknown>>;
 }
 export interface Batch {
   readonly id: number;
@@ -87,6 +89,8 @@ export interface OccurrenceInput {
   readonly keys?: OccurrenceKeys;
   readonly amount?: number;
   readonly unpreventable?: boolean;
+  /** K884: plain JSON facts the game's triggers, replacements and windows read (`occ.detail`). */
+  readonly detail?: Readonly<Record<string, unknown>>;
 }
 export interface TimingPromptInfo {
   readonly why: 'prevent' | 'replace';
@@ -240,6 +244,7 @@ export function would<G extends GameTypes>(
       id, batch: b, kind: it.kind, keys: { ...it.keys },
       ...(it.amount === undefined ? {} : { amount: it.amount }),
       ...(it.unpreventable === true ? { unpreventable: true } : {}),
+      ...(it.detail === undefined ? {} : { detail: it.detail }),
       applied: [], state: 'pending',
     });
     for (const w of opts.order ?? DEFAULT_ORDER) tasks.push({ kind: `timing.${w}`, batch: b, occ: id });

@@ -137,7 +137,7 @@ The catalogue as data, achievements as pure functions over finished-game summari
 A choice box that appears beside the card or piece the player clicked, never on top of it (a popover menu), placed with tutorial `placePanel`, in a fitted stage's own units when given one.
 
 - **Also called:** Choice box beside the clicked card or piece
-- **Words:** place menu on preferred edge, clamp choice popup to board, card action menu, options beside card, popover choice menu, choice next to clicked card, decision panel beside its target, choice box beside several targets, popover beside two zones, prompt preferred side, popup keep clear of targets, prompt follows panned board, prompt covers keep clear, choice box overlaps card, menu covers selectable, popover, anchor, menu, clicked
+- **Words:** place menu on preferred edge, clamp choice popup to board, card action menu, options beside card, popover choice menu, choice next to clicked card, decision panel beside its target, choice box beside several targets, popover beside two zones, prompt preferred side, popup keep clear of targets, prompt follows panned board, prompt covers keep clear, choice box overlaps card, menu covers selectable, prompt box stays inside the visible window, choice box clipped to window edge, prompt goes off screen on a tall stage, popover, anchor, menu, clicked
 - **Release:** 1.0; not seen
 - **The game supplies:** The target element, the stage, the options (prompt-host) and the look.
 - **Use it when:** A choice box beside the card or piece the player clicked, never on it, in stage units on a fitted stage; on a phone the dock.
@@ -965,7 +965,7 @@ The kernel of a game engine: seeded random numbers, canonical JSON and hashes, t
 ### engine-core/timing
 
 - **Also called:** Prevention, replacement and triggers
-- **Words:** prevention consumes offered amount, prevent, replace, instead of, trigger, reaction, window, at once
+- **Words:** prevention consumes offered amount, prevent, replace, instead of, trigger, reaction, window, at once, occurrence detail facts, event carries extra data for triggers, occurrence id numbering
 - **Use it when:** An effect can be prevented, replaced or answered by others: batches of occurrences, the prevention window, the replacement loop, triggers.
 - **Guide:** [timing.md](../components/engine-core/timing.md)
 
