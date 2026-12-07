@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sound Tuner</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+        background: #101614;
+        color: #edf0e7;
+        accent-color: #b9db9f;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        width: min(1120px, calc(100% - 32px));
+        margin: 36px auto 56px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font:
+          500 clamp(42px, 7vw, 68px)/1 Georgia,
+          serif;
+        letter-spacing: -0.055em;
+      }
+      h2 {
+        font:
+          500 27px/1.2 Georgia,
+          serif;
+      }
+      h3 {
+        font-size: 15px;
+      }
+      p,
+      small {
+        color: #b4c0b4;
+      }
+      header {
+        margin-bottom: 24px;
+      }
+      header p {
+        margin-top: 8px;
+      }
+      section {
+        margin-top: 24px;
+        min-width: 0;
+      }
+      .panel {
+        background: #1b2520;
+        border: 1px solid #37473d;
+        border-radius: 12px;
+        padding: 16px;
+        min-width: 0;
+      }
+      .bar,
+      .actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .bar {
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .bar p {
+        font-size: 13px;
+        margin-top: 4px;
+      }
+      #music-status {
+        margin-top: 8px;
+        min-height: 1.5em;
+        font-size: 13px;
+      }
+      .cards,
+      .groups {
+        display: grid;
+        gap: 12px;
+      }
+      .cards {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .groups {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      #sampler,
+      .settings {
+        margin-top: 12px;
+      }
+      .cue {
+        background: #18201c;
+        border-top: 2px solid #70895f;
+      }
+      .cue[data-cue="normal"] {
+        border-top-color: #b9db9f;
+      }
+      .cue[data-cue="loud"] {
+        border-top-color: #e2ab73;
+      }
+      .cue[data-cue="voice"] {
+        border-top-color: #9ec7cc;
+      }
+      .cue p {
+        font-size: 13px;
+      }
+      .cue .actions {
+        margin-block: 12px;
+      }
+      .cue-status {
+        margin-top: 8px;
+        min-height: 2.8em;
+      }
+      button,
+      select {
+        border: 1px solid #506257;
+        border-radius: 6px;
+        background: #27352d;
+        color: inherit;
+        padding: 6px 10px;
+        min-height: 36px;
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+        font-weight: 650;
+      }
+      button:hover {
+        border-color: #b9db9f;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible,
+      pre:focus-visible {
+        outline: 2px solid #b9db9f;
+        outline-offset: 3px;
+      }
+      .play,
+      button[aria-pressed="true"] {
+        background: #b9db9f;
+        border-color: #b9db9f;
+        color: #172217;
+      }
+      #stop {
+        border-color: #a77c5b;
+        color: #f2cba8;
+      }
+      .range {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 8px;
+        margin-top: 13px;
+        align-items: center;
+        font-size: 13px;
+      }
+      .range small,
+      .range input {
+        grid-column: 1 / -1;
+      }
+      .range small {
+        font-size: 12px;
+      }
+      .range input {
+        margin: 3px 0;
+        width: 100%;
+        min-height: 20px;
+        cursor: pointer;
+      }
+      output {
+        color: #d1e7bf;
+        font:
+          12px ui-monospace,
+          monospace;
+      }
+      .select {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-top: 12px;
+        font-size: 13px;
+      }
+      .stop-controls {
+        margin-top: 12px;
+      }
+      .stop-controls .range {
+        margin-top: 0;
+        width: min(270px, 100%);
+      }
+      pre {
+        max-height: 24rem;
+        overflow: auto;
+        background: #101614;
+        border: 1px solid #37473d;
+        border-radius: 6px;
+        padding: 12px;
+        font:
+          13px/1.5 ui-monospace,
+          monospace;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 760px) {
+        .cards,
+        .groups {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 480px) {
+        main {
+          margin-top: 24px;
+        }
+        .groups {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .cue {
+          padding: 12px;
+        }
+        .cue button {
+          padding-inline: 6px;
+          font-size: 12px;
+        }
+        .cue .actions {
+          gap: 5px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Sound Tuner</h1>
+        <p>Audition synth cues and hear how they sit over layered music.</p>
+      </header>
+
+      <section aria-labelledby="music-title" class="panel">
+        <div class="bar">
+          <div>
+            <h2 id="music-title">Music bed</h2>
+            <p>Start a bed, then play Loud or Voice to hear the music duck.</p>
+          </div>
+          <div class="actions" aria-label="Music states" role="group">
+            <button type="button" data-state="pad" aria-pressed="false">
+              Pad
+            </button>
+            <button type="button" data-state="pulse" aria-pressed="false">
+              Pad + pulse
+            </button>
+            <button type="button" data-state="" aria-pressed="true">Off</button>
+          </div>
+        </div>
+        <p id="music-status" role="status">Music off</p>
+      </section>
+
+      <section aria-labelledby="cues-title">
+        <div class="bar">
+          <div>
+            <h2 id="cues-title">Cue sampler</h2>
+            <p>Play ×5 fast overlaps five requests so you can hear the caps.</p>
+          </div>
+          <button type="button" id="stop">Stop cues</button>
+        </div>
+        <div id="sampler" class="cards"></div>
+        <div class="stop-controls" id="stop-controls"></div>
+      </section>
+
+      <section aria-labelledby="settings-title">
+        <div class="bar">
+          <h2 id="settings-title">Player settings</h2>
+          <div class="actions" aria-label="Presets" role="group">
+            <button type="button" id="default">Kit default</button>
+            <button type="button" id="crowded">Crowded mix</button>
+          </div>
+        </div>
+        <div class="groups settings">
+          <div class="panel" id="tiers"><h3>Tier levels</h3></div>
+          <div class="panel" id="caps">
+            <h3>Playback limits</h3>
+            <label class="select">
+              Voice policy
+              <select id="policy">
+                <option value="tier">Tier</option>
+                <option value="priority">Priority</option>
+              </select>
+            </label>
+          </div>
+          <div class="panel" id="duck"><h3>Ducking</h3></div>
+          <div class="panel" id="music"><h3>Music transitions</h3></div>
+          <div class="panel" id="volumes"><h3>Bus volumes</h3></div>
+        </div>
+      </section>
+
+      <section aria-labelledby="cue-settings-title">
+        <h2 id="cue-settings-title">Per-cue settings</h2>
+        <div class="cards settings" id="cue-settings"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="code-title">
+        <div class="bar">
+          <h2 id="code-title">These settings in code</h2>
+          <button type="button" id="copy">Copy</button>
+        </div>
+        <p>Replace the example music paths with your loop files.</p>
+        <pre
+          tabindex="0"
+          aria-label="Sound settings code"
+        ><code id="code"></code></pre>
+        <p id="copy-status" role="status"></p>
+      </section>
+    </main>
+
+    <template id="cue-template">
+      <article class="panel cue">
+        <h3></h3>
+        <p class="description"></p>
+        <div class="actions">
+          <button class="play" type="button">Play</button>
+          <button class="burst" type="button">Play ×5 fast</button>
+        </div>
+        <p class="cue-status" role="status"></p>
+      </article>
+    </template>
+
+    <template id="range-template">
+      <div class="range">
+        <label></label>
+        <output></output>
+        <input type="range" />
+        <small></small>
+      </div>
+    </template>
+
+    <!-- prettier-ignore -->
+    <script>
+      //@kit-js components/sound-player/index.ts as SoundKit
+    </script>
+    <script>
+      const {
+        SOUND_DEFAULTS,
+        MIN_FADE_MS,
+        createSoundPlayer,
+        startSynthVoice,
+      } = SoundKit;
+      const byId = (id) => document.getElementById(id);
+      const samples = {
+        quiet: {
+          title: "Quiet",
+          description: "Soft chime",
+          tier: "quiet",
+          synth: [{ kind: "tone", from: 660, to: 540, dur: 0.64, gain: 0.24 }],
+        },
+        normal: {
+          title: "Normal",
+          description: "Two-note blip",
+          tier: "normal",
+          synth: [
+            { kind: "tone", from: 392, dur: 0.42, gain: 0.32 },
+            { kind: "tone", from: 587, at: 0.14, dur: 0.54, gain: 0.23 },
+          ],
+        },
+        loud: {
+          title: "Loud",
+          description: "Low impact",
+          tier: "loud",
+          synth: [
+            {
+              kind: "tone",
+              wave: "triangle",
+              from: 145,
+              to: 48,
+              dur: 0.82,
+              gain: 0.68,
+            },
+            { kind: "noise", band: 500, q: 0.9, dur: 0.48, gain: 0.45 },
+          ],
+        },
+        voice: {
+          title: "Voice",
+          description: "Synth voice bus",
+          tier: "normal",
+          bus: "voice",
+          synth: [
+            {
+              kind: "tone",
+              wave: "triangle",
+              from: 206,
+              to: 290,
+              dur: 0.55,
+              gain: 0.42,
+            },
+            { kind: "tone", from: 578, to: 410, at: 0.2, dur: 0.73, gain: 0.3 },
+          ],
+        },
+      };
+      const musicFiles = { pad: "music/pad.webm", pulse: "music/pulse.webm" };
+      const { tierDb, maxPerCue, maxVoices, duck, music } = SOUND_DEFAULTS;
+      const table = {
+        tierDb: { ...tierDb },
+        maxPerCue,
+        maxVoices,
+        duck: { ...duck },
+        voicePolicy: "tier",
+        cues: Object.fromEntries(
+          Object.entries(samples).map(([name, { tier, bus, synth }]) => [
+            name,
+            { files: [], synth, tier, bus, gainDb: 0, priority: 2 },
+          ]),
+        ),
+        music: {
+          ...music,
+          bpm: 120,
+          layers: {},
+          states: { pad: { pad: 1 }, pulse: { pad: 0.8, pulse: 0.75 } },
+        },
+      };
+      const pitch = Object.fromEntries(
+        Object.keys(samples).map((name) => [name, 0]),
+      );
+      const volumes = { music: 1, sounds: 1, voice: 1 };
+      const stop = { fadeMs: MIN_FADE_MS };
+      const ranges = [];
+      const bursts = new Set();
+      const results = {};
+      let sound;
+      let musicState = null;
+      let musicLayers;
+      let cueGeneration = 0;
+
+      function getSound() {
+        sound ??= createSoundPlayer({ table, volumes });
+        return sound;
+      }
+
+      function renderCode() {
+        const json = (value) => JSON.stringify(value, null, 2);
+        const settings = {
+          ...table,
+          music: { ...table.music, layers: musicFiles },
+        };
+        byId("code").textContent = [
+          'import { createSoundPlayer, type SoundTable } from "../kit/sound-player/index.ts";',
+          "",
+          "// The game supplies its own loops for music.layers.",
+          "const table: SoundTable = " + json(settings) + ";",
+          "const sound = createSoundPlayer({ table });",
+          "sound.setVolumes(" + json(volumes) + ");",
+          "",
+          "// Call unlock() from your first playback gesture.",
+          "export const pitch = " + json(pitch) + ";",
+          '// sound.play("quiet", { pitch: pitch.quiet });',
+          "// sound.stopCues(" + stop.fadeMs + ");",
+        ].join("\n");
+      }
+
+      function addRange(parent, spec) {
+        const {
+          label,
+          target,
+          key,
+          min,
+          max,
+          step = 1,
+          unit,
+          help,
+          audition,
+          apply,
+          format,
+        } = spec;
+        const row =
+          byId("range-template").content.firstElementChild.cloneNode(true);
+        const input = row.querySelector("input");
+        const value = row.querySelector("output");
+        const caption = row.querySelector("label");
+        const description = row.querySelector("small");
+        input.id = "range-" + ranges.length;
+        caption.htmlFor = input.id;
+        caption.textContent = label;
+        description.id = input.id + "-help";
+        description.textContent = help;
+        input.setAttribute("aria-describedby", description.id);
+        input.min = min;
+        input.max = max;
+        input.step = step;
+        const refresh = () => {
+          input.value = target[key] ?? min;
+          value.textContent = format
+            ? format(target[key])
+            : input.value + (unit ? " " + unit : "");
+          input.setAttribute("aria-valuetext", value.textContent);
+        };
+        ranges.push(refresh);
+        input.addEventListener("input", () => {
+          target[key] =
+            key === "duckDb" && input.valueAsNumber === min
+              ? undefined
+              : input.valueAsNumber;
+          ranges.forEach((update) => update());
+          renderCode();
+        });
+        input.addEventListener("change", () => {
+          apply?.();
+          if (audition) void play(audition);
+        });
+        if (target === volumes)
+          input.addEventListener("input", () => sound?.setVolumes(volumes));
+        parent.append(row);
+      }
+
+      function setCueStatus(name) {
+        const status = results[name];
+        const { ended, faded, dropped } = status.dataset;
+        const count = sound?.count() ?? 0;
+        status.textContent =
+          ended + " ended · " + faded + " faded · " + dropped + " dropped";
+        byId("stop").textContent = count
+          ? "Stop cues (" + count + ")"
+          : "Stop cues";
+      }
+
+      async function play(name, times = 1) {
+        const generation = cueGeneration;
+        const player = getSound();
+        await player.unlock();
+        if (generation !== cueGeneration) return;
+        const request = () => {
+          player.play(name, {
+            pitch: pitch[name],
+            onEnd(how) {
+              results[name].dataset[how] =
+                Number(results[name].dataset[how]) + 1;
+              setCueStatus(name);
+            },
+          });
+          setCueStatus(name);
+        };
+        request();
+        for (let i = 1; i < times; i += 1) {
+          const timer = setTimeout(() => {
+            bursts.delete(timer);
+            request();
+          }, i * 70);
+          bursts.add(timer);
+        }
+      }
+
+      function stopCues() {
+        cueGeneration += 1;
+        for (const timer of bursts) clearTimeout(timer);
+        bursts.clear();
+        sound?.stopCues(stop.fadeMs);
+      }
+
+      function wavUrl(buffer) {
+        const samples = buffer.getChannelData(0);
+        const byteLength = samples.length * 2;
+        const wav = new DataView(new ArrayBuffer(44 + byteLength));
+        wav.setUint32(0, 0x52494646); // RIFF
+        wav.setUint32(4, 36 + byteLength, true);
+        wav.setUint32(8, 0x57415645); // WAVE
+        wav.setUint32(12, 0x666d7420); // fmt
+        wav.setUint32(16, 16, true);
+        wav.setUint16(20, 1, true);
+        wav.setUint16(22, 1, true);
+        wav.setUint32(24, buffer.sampleRate, true);
+        wav.setUint32(28, buffer.sampleRate * 2, true);
+        wav.setUint16(32, 2, true);
+        wav.setUint16(34, 16, true);
+        wav.setUint32(36, 0x64617461); // data
+        wav.setUint32(40, byteLength, true);
+        for (let i = 0; i < samples.length; i += 1) {
+          wav.setInt16(
+            44 + i * 2,
+            Math.round(Math.max(-1, Math.min(1, samples[i])) * 32767),
+            true,
+          );
+        }
+        return URL.createObjectURL(
+          new Blob([wav.buffer], { type: "audio/wav" }),
+        );
+      }
+
+      async function renderLoop(notes, sustain = false) {
+        const beat = 60 / table.music.bpm;
+        const sampleRate = 24000;
+        const length = Math.round(
+          2 * table.music.beatsPerBar * beat * sampleRate,
+        );
+        const offline = new OfflineAudioContext(1, length, sampleRate);
+        for (const [from, at, beats, gain] of notes) {
+          const start = at * beat;
+          const duration = beats * beat;
+          if (sustain) {
+            const osc = offline.createOscillator();
+            const level = offline.createGain();
+            const end = start + duration;
+            osc.frequency.value = from;
+            level.gain.setValueAtTime(0, start);
+            level.gain.linearRampToValueAtTime(gain, start + 0.12);
+            level.gain.setValueAtTime(gain, end - 0.12);
+            level.gain.linearRampToValueAtTime(0, end);
+            osc.connect(level).connect(offline.destination);
+            osc.start(start);
+            osc.stop(end);
+            continue;
+          }
+          startSynthVoice(
+            offline,
+            offline.destination,
+            { kind: "tone", wave: "triangle", from, dur: duration, gain },
+            start,
+          );
+        }
+        return await offline.startRendering();
+      }
+
+      async function makeMusicLayers() {
+        const half = table.music.beatsPerBar;
+        const [pad, pulse] = await Promise.all([
+          renderLoop(
+            [
+              [131, 0, half, 0.12],
+              [165, 0, half, 0.08],
+              [196, 0, half, 0.06],
+              [110, half, half, 0.12],
+              [131, half, half, 0.08],
+              [165, half, half, 0.06],
+            ],
+            true,
+          ),
+          renderLoop(
+            [262, 392, 330, 392, 220, 330, 262, 330].map((hz, i) => [
+              hz,
+              i,
+              0.65,
+              0.19,
+            ]),
+          ),
+        ]);
+        return { pad: wavUrl(pad), pulse: wavUrl(pulse) };
+      }
+
+      async function selectMusic(state) {
+        musicState = state;
+        const buttons = document.querySelectorAll("[data-state]");
+        for (const button of buttons)
+          button.setAttribute(
+            "aria-pressed",
+            String(button.dataset.state === (state ?? "")),
+          );
+        const status = byId("music-status");
+        if (!state) {
+          sound?.setState(null);
+          status.textContent = "Music off requested";
+          return;
+        }
+        const player = getSound();
+        status.textContent = "Preparing music…";
+        try {
+          await player.unlock();
+          musicLayers ??= makeMusicLayers();
+          const layers = await musicLayers;
+          if (sound !== player || musicState !== state) return;
+          table.music.layers = layers;
+          player.setState(state);
+          const selected = [...buttons].find(
+            (button) => button.dataset.state === state,
+          );
+          status.textContent = selected.textContent.trim() + " selected";
+        } catch {
+          musicLayers = undefined;
+          if (sound === player && musicState === state)
+            status.textContent = "Music could not be prepared.";
+        }
+      }
+
+      let activeFade = table.music.fadeMs;
+      function applyMusicFade() {
+        if (activeFade === table.music.fadeMs) return;
+        activeFade = table.music.fadeMs;
+        stopCues();
+        sound?.dispose();
+        sound = undefined;
+        if (musicState) void selectMusic(musicState);
+      }
+
+      for (const [name, sample] of Object.entries(samples)) {
+        const card =
+          byId("cue-template").content.firstElementChild.cloneNode(true);
+        card.dataset.cue = name;
+        card.querySelector("h3").textContent = sample.title;
+        card.querySelector(".description").textContent = sample.description;
+        card
+          .querySelector(".play")
+          .addEventListener("click", () => void play(name));
+        card
+          .querySelector(".burst")
+          .addEventListener("click", () => void play(name, 5));
+        results[name] = card.querySelector(".cue-status");
+        Object.assign(results[name].dataset, {
+          ended: 0,
+          faded: 0,
+          dropped: 0,
+        });
+        setCueStatus(name);
+        addRange(card, {
+          label: "Pitch",
+          target: pitch,
+          key: name,
+          min: -12,
+          max: 12,
+          unit: "st",
+          help: "Shifts the cue in semitones.",
+          audition: name,
+        });
+        byId("sampler").append(card);
+
+        const panel = document.createElement("div");
+        panel.className = "panel";
+        const heading = document.createElement("h3");
+        heading.textContent = sample.title;
+        panel.append(heading);
+        const target = table.cues[name];
+        addRange(panel, {
+          label: "Gain",
+          target,
+          key: "gainDb",
+          min: -24,
+          max: 6,
+          unit: "dB",
+          help: "Adds to this cue’s tier level.",
+          audition: name,
+        });
+        addRange(panel, {
+          label: "Duck override",
+          target,
+          key: "duckDb",
+          min: -1,
+          max: 24,
+          help: "Leftmost follows the policy. 0 dB disables ducking.",
+          format: (db) => (db === undefined ? "Policy" : db + " dB"),
+          audition: name,
+        });
+        addRange(panel, {
+          label: "Priority",
+          target,
+          key: "priority",
+          min: 1,
+          max: 3,
+          help: "1 is highest when Voice policy is Priority.",
+        });
+        byId("cue-settings").append(panel);
+      }
+
+      for (const tier of ["quiet", "normal", "loud"]) {
+        addRange(byId("tiers"), {
+          label: samples[tier].title,
+          target: table.tierDb,
+          key: tier,
+          min: -36,
+          max: 6,
+          unit: "dB",
+          help: "Base gain for this tier.",
+          audition: tier,
+        });
+      }
+      addRange(byId("caps"), {
+        label: "Voices per cue",
+        target: table,
+        key: "maxPerCue",
+        min: 1,
+        max: 8,
+        help: "Fades the oldest voice of the same cue at the cap.",
+      });
+      addRange(byId("caps"), {
+        label: "Total voices",
+        target: table,
+        key: "maxVoices",
+        min: 1,
+        max: 24,
+        help: "Caps overlapping cues across the mix.",
+      });
+      for (const [key, name] of [
+        ["loudDb", "loud"],
+        ["voiceDb", "voice"],
+      ]) {
+        addRange(byId("duck"), {
+          label: samples[name].title,
+          target: table.duck,
+          key,
+          min: 0,
+          max: 24,
+          unit: "dB",
+          help: "Reduces the bed under this cue.",
+          audition: name,
+        });
+      }
+      addRange(byId("music"), {
+        label: "Fade",
+        target: table.music,
+        key: "fadeMs",
+        min: 0,
+        max: 5000,
+        step: 50,
+        unit: "ms",
+        help: "Transition time. Applying it restarts the bed.",
+        apply: applyMusicFade,
+      });
+      addRange(byId("music"), {
+        label: "Minimum hold",
+        target: table.music,
+        key: "holdMs",
+        min: 0,
+        max: 8000,
+        step: 50,
+        unit: "ms",
+        help: "How long a state holds before the next bar change.",
+      });
+
+      for (const [key, label, audition] of [
+        ["music", "Music"],
+        ["sounds", "Sounds", "normal"],
+        ["voice", "Voice", "voice"],
+      ]) {
+        addRange(byId("volumes"), {
+          label,
+          target: volumes,
+          key,
+          min: 0,
+          max: 1,
+          step: 0.01,
+          help: "Volume for the " + key + " bus.",
+          format: (level) => Math.round(level * 100) + "%",
+          audition,
+        });
+      }
+      addRange(byId("stop-controls"), {
+        label: "Stop fade",
+        target: stop,
+        key: "fadeMs",
+        min: MIN_FADE_MS,
+        max: 2000,
+        step: 50,
+        unit: "ms",
+        help: "Fade applied by Stop cues.",
+      });
+
+      function preset(crowded) {
+        Object.assign(
+          table,
+          crowded
+            ? { maxPerCue: 2, maxVoices: 3, voicePolicy: "priority" }
+            : { maxPerCue, maxVoices, voicePolicy: "tier" },
+        );
+        Object.assign(table.tierDb, tierDb);
+        Object.assign(
+          table.duck,
+          duck,
+          crowded ? { loudDb: 14, voiceDb: 12 } : {},
+        );
+        Object.assign(table.music, music, crowded ? { fadeMs: 500 } : {});
+        Object.assign(volumes, { music: 1, sounds: 1, voice: 1 });
+        stop.fadeMs = MIN_FADE_MS;
+        for (const [name, cue] of Object.entries(table.cues)) {
+          Object.assign(cue, {
+            gainDb: 0,
+            duckDb: undefined,
+            priority: crowded && name === "voice" ? 1 : 2,
+          });
+          pitch[name] = 0;
+        }
+        byId("policy").value = table.voicePolicy;
+        ranges.forEach((update) => update());
+        sound?.setVolumes(volumes);
+        applyMusicFade();
+        renderCode();
+      }
+
+      for (const button of document.querySelectorAll("[data-state]")) {
+        button.addEventListener(
+          "click",
+          () => void selectMusic(button.dataset.state || null),
+        );
+      }
+      byId("stop").addEventListener("click", stopCues);
+      byId("default").addEventListener("click", () => preset(false));
+      byId("crowded").addEventListener("click", () => preset(true));
+      byId("policy").addEventListener("change", (event) => {
+        table.voicePolicy = event.target.value;
+        renderCode();
+      });
+      byId("copy").addEventListener("click", async () => {
+        const code = byId("code");
+        try {
+          await navigator.clipboard.writeText(code.textContent);
+          byId("copy-status").textContent = "Copied.";
+        } catch {
+          const selection = window.getSelection();
+          const range = document.createRange();
+          range.selectNodeContents(code);
+          selection.removeAllRanges();
+          selection.addRange(range);
+          byId("copy-status").textContent =
+            "Settings selected. Use your device’s copy command.";
+        }
+      });
+      preset(false);
+    </script>
+  </body>
+</html>

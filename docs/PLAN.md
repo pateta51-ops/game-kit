@@ -260,6 +260,7 @@ Seeded rng; motion off = no timers. Tests: angle in range on exactly one frame; 
 | K644 | finish: the detached WSL run started from Git Bash on Windows starts, or finish fails within a minute saying so and how to run it by hand. | S | unstoppable architect (finish launch from Git Bash never started) | done |
 | K874 | `card-harness`: a `cards:render` command on `renderRecords` that prints one batch's printed clauses with their records in English, and with `--printed` only the printed clauses, for the reading judge's blind first read; the README says `renderRecords` reports unread keys only at a record's top level, so a judge projection keeps its keys there. | S |  | done |
 | K875 | `tuners`: every effect-library catalogue entry has a tuner block with its catalogue key, and `tuners/coverage.mjs` in `components:check` fails an entry with none. | M |  | done |
+| K876 | `tuners`: a sound tuner page on `sound-player` with synth cues, a music bed, ducking, caps and every table setting as sliders; phone width. | M |  | done |
 | K283 | `card-pile` `hitTitle={false}` drops the native title on the stack button (STCC draws its own pile tooltip) | S |  | done |
 | K284 | `layout-editor` Reset button (in-page confirmation): restores the starting doc, backdrops (`LAYOUT_EDITOR_BG_INIT`), zoom and screen; `layoutEditor.reset()` | S |  | done |
 | K285 | `plan-checker` `--tsc-at DIR` compiles the plan's type blocks inside a game folder, so relative `kit/` imports resolve | S |  | done |

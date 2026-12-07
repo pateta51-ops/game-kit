@@ -1,0 +1,1786 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sound Tuner</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+        background: #101614;
+        color: #edf0e7;
+        accent-color: #b9db9f;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        width: min(1120px, calc(100% - 32px));
+        margin: 36px auto 56px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font:
+          500 clamp(42px, 7vw, 68px)/1 Georgia,
+          serif;
+        letter-spacing: -0.055em;
+      }
+      h2 {
+        font:
+          500 27px/1.2 Georgia,
+          serif;
+      }
+      h3 {
+        font-size: 15px;
+      }
+      p,
+      small {
+        color: #b4c0b4;
+      }
+      header {
+        margin-bottom: 24px;
+      }
+      header p {
+        margin-top: 8px;
+      }
+      section {
+        margin-top: 24px;
+        min-width: 0;
+      }
+      .panel {
+        background: #1b2520;
+        border: 1px solid #37473d;
+        border-radius: 12px;
+        padding: 16px;
+        min-width: 0;
+      }
+      .bar,
+      .actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .bar {
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .bar p {
+        font-size: 13px;
+        margin-top: 4px;
+      }
+      #music-status {
+        margin-top: 8px;
+        min-height: 1.5em;
+        font-size: 13px;
+      }
+      .cards,
+      .groups {
+        display: grid;
+        gap: 12px;
+      }
+      .cards {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .groups {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      #sampler,
+      .settings {
+        margin-top: 12px;
+      }
+      .cue {
+        background: #18201c;
+        border-top: 2px solid #70895f;
+      }
+      .cue[data-cue="normal"] {
+        border-top-color: #b9db9f;
+      }
+      .cue[data-cue="loud"] {
+        border-top-color: #e2ab73;
+      }
+      .cue[data-cue="voice"] {
+        border-top-color: #9ec7cc;
+      }
+      .cue p {
+        font-size: 13px;
+      }
+      .cue .actions {
+        margin-block: 12px;
+      }
+      .cue-status {
+        margin-top: 8px;
+        min-height: 2.8em;
+      }
+      button,
+      select {
+        border: 1px solid #506257;
+        border-radius: 6px;
+        background: #27352d;
+        color: inherit;
+        padding: 6px 10px;
+        min-height: 36px;
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+        font-weight: 650;
+      }
+      button:hover {
+        border-color: #b9db9f;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible,
+      pre:focus-visible {
+        outline: 2px solid #b9db9f;
+        outline-offset: 3px;
+      }
+      .play,
+      button[aria-pressed="true"] {
+        background: #b9db9f;
+        border-color: #b9db9f;
+        color: #172217;
+      }
+      #stop {
+        border-color: #a77c5b;
+        color: #f2cba8;
+      }
+      .range {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 8px;
+        margin-top: 13px;
+        align-items: center;
+        font-size: 13px;
+      }
+      .range small,
+      .range input {
+        grid-column: 1 / -1;
+      }
+      .range small {
+        font-size: 12px;
+      }
+      .range input {
+        margin: 3px 0;
+        width: 100%;
+        min-height: 20px;
+        cursor: pointer;
+      }
+      output {
+        color: #d1e7bf;
+        font:
+          12px ui-monospace,
+          monospace;
+      }
+      .select {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-top: 12px;
+        font-size: 13px;
+      }
+      .stop-controls {
+        margin-top: 12px;
+      }
+      .stop-controls .range {
+        margin-top: 0;
+        width: min(270px, 100%);
+      }
+      pre {
+        max-height: 24rem;
+        overflow: auto;
+        background: #101614;
+        border: 1px solid #37473d;
+        border-radius: 6px;
+        padding: 12px;
+        font:
+          13px/1.5 ui-monospace,
+          monospace;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 760px) {
+        .cards,
+        .groups {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 480px) {
+        main {
+          margin-top: 24px;
+        }
+        .groups {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .cue {
+          padding: 12px;
+        }
+        .cue button {
+          padding-inline: 6px;
+          font-size: 12px;
+        }
+        .cue .actions {
+          gap: 5px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Sound Tuner</h1>
+        <p>Audition synth cues and hear how they sit over layered music.</p>
+      </header>
+
+      <section aria-labelledby="music-title" class="panel">
+        <div class="bar">
+          <div>
+            <h2 id="music-title">Music bed</h2>
+            <p>Start a bed, then play Loud or Voice to hear the music duck.</p>
+          </div>
+          <div class="actions" aria-label="Music states" role="group">
+            <button type="button" data-state="pad" aria-pressed="false">
+              Pad
+            </button>
+            <button type="button" data-state="pulse" aria-pressed="false">
+              Pad + pulse
+            </button>
+            <button type="button" data-state="" aria-pressed="true">Off</button>
+          </div>
+        </div>
+        <p id="music-status" role="status">Music off</p>
+      </section>
+
+      <section aria-labelledby="cues-title">
+        <div class="bar">
+          <div>
+            <h2 id="cues-title">Cue sampler</h2>
+            <p>Play ×5 fast overlaps five requests so you can hear the caps.</p>
+          </div>
+          <button type="button" id="stop">Stop cues</button>
+        </div>
+        <div id="sampler" class="cards"></div>
+        <div class="stop-controls" id="stop-controls"></div>
+      </section>
+
+      <section aria-labelledby="settings-title">
+        <div class="bar">
+          <h2 id="settings-title">Player settings</h2>
+          <div class="actions" aria-label="Presets" role="group">
+            <button type="button" id="default">Kit default</button>
+            <button type="button" id="crowded">Crowded mix</button>
+          </div>
+        </div>
+        <div class="groups settings">
+          <div class="panel" id="tiers"><h3>Tier levels</h3></div>
+          <div class="panel" id="caps">
+            <h3>Playback limits</h3>
+            <label class="select">
+              Voice policy
+              <select id="policy">
+                <option value="tier">Tier</option>
+                <option value="priority">Priority</option>
+              </select>
+            </label>
+          </div>
+          <div class="panel" id="duck"><h3>Ducking</h3></div>
+          <div class="panel" id="music"><h3>Music transitions</h3></div>
+          <div class="panel" id="volumes"><h3>Bus volumes</h3></div>
+        </div>
+      </section>
+
+      <section aria-labelledby="cue-settings-title">
+        <h2 id="cue-settings-title">Per-cue settings</h2>
+        <div class="cards settings" id="cue-settings"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="code-title">
+        <div class="bar">
+          <h2 id="code-title">These settings in code</h2>
+          <button type="button" id="copy">Copy</button>
+        </div>
+        <p>Replace the example music paths with your loop files.</p>
+        <pre
+          tabindex="0"
+          aria-label="Sound settings code"
+        ><code id="code"></code></pre>
+        <p id="copy-status" role="status"></p>
+      </section>
+    </main>
+
+    <template id="cue-template">
+      <article class="panel cue">
+        <h3></h3>
+        <p class="description"></p>
+        <div class="actions">
+          <button class="play" type="button">Play</button>
+          <button class="burst" type="button">Play ×5 fast</button>
+        </div>
+        <p class="cue-status" role="status"></p>
+      </article>
+    </template>
+
+    <template id="range-template">
+      <div class="range">
+        <label></label>
+        <output></output>
+        <input type="range" />
+        <small></small>
+      </div>
+    </template>
+
+    <!-- prettier-ignore -->
+    <script>
+      "use strict";
+var SoundKit = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // components/sound-player/index.ts
+  var index_exports = {};
+  __export(index_exports, {
+    MIN_FADE_MS: () => MIN_FADE_MS,
+    SOUND_DEFAULTS: () => SOUND_DEFAULTS,
+    createEventSounds: () => createEventSounds,
+    createSoundPlayer: () => createSoundPlayer,
+    createTrailSounds: () => createTrailSounds,
+    cuesFor: () => cuesFor,
+    mp3Frames: () => mp3Frames,
+    musicTracks: () => musicTracks,
+    pickPlaylistTrack: () => pickPlaylistTrack,
+    pickTrack: () => pickTrack,
+    resolveCue: () => resolveCue,
+    seamLoop: () => seamLoop,
+    startSynthVoice: () => startSynthVoice,
+    synthLength: () => synthLength,
+    trimMp3: () => trimMp3,
+    untitledTracks: () => untitledTracks
+  });
+
+  // components/sound-player/synth.ts
+  var SILENCE = 1e-4;
+  var noises = /* @__PURE__ */ new WeakMap();
+  function noise(ctx) {
+    let b = noises.get(ctx);
+    if (b === void 0) {
+      const n = Math.floor(ctx.sampleRate * 0.5);
+      b = ctx.createBuffer(1, n, ctx.sampleRate);
+      const d = b.getChannelData(0);
+      let seed = 625341585;
+      for (let i = 0; i < n; i += 1) {
+        seed ^= seed << 13;
+        seed ^= seed >>> 17;
+        seed ^= seed << 5;
+        d[i] = ((seed >>> 0) / 4294967296 - 0.5) * 1.8;
+      }
+      noises.set(ctx, b);
+    }
+    return b;
+  }
+  var synthLength = (voices) => Math.max(0, ...voices.map((v) => (v.at ?? 0) + v.dur));
+  function startSynthVoice(ctx, out, v, at, rate = 1) {
+    let g = null;
+    try {
+      const t = at + (v.at ?? 0);
+      const end = t + Math.max(0.01, v.dur);
+      g = ctx.createGain();
+      g.gain.value = SILENCE;
+      g.gain.setValueAtTime(SILENCE, t);
+      g.gain.linearRampToValueAtTime(v.gain, t + 5e-3);
+      g.gain.exponentialRampToValueAtTime(SILENCE, end);
+      let src;
+      if (v.kind === "tone") {
+        const osc = ctx.createOscillator();
+        osc.type = v.wave ?? "sine";
+        osc.frequency.setValueAtTime(v.from * rate, t);
+        if (v.to !== void 0 && v.to !== v.from) osc.frequency.exponentialRampToValueAtTime(v.to * rate, end);
+        osc.connect(g);
+        osc.start(t);
+        src = osc;
+      } else {
+        const s = ctx.createBufferSource();
+        s.buffer = noise(ctx);
+        s.loop = true;
+        const f = ctx.createBiquadFilter();
+        f.type = "bandpass";
+        f.frequency.setValueAtTime(v.band * rate, t);
+        f.Q.setValueAtTime(v.q ?? 1, t);
+        s.connect(f);
+        f.connect(g);
+        s.start(t, Math.abs(v.band) % 97 / 400);
+        src = s;
+      }
+      src.stop(end + 0.02);
+      const stop = src.stop.bind(src);
+      src.stop = (w = 0) => stop(Math.min(w, end + 0.02));
+      g.connect(out);
+      return src;
+    } catch {
+      try {
+        g?.disconnect();
+      } catch {
+      }
+      return null;
+    }
+  }
+
+  // components/sound-player/player.ts
+  var MIN_FADE_MS = 150;
+  function seamLoop(ctx, b, ms) {
+    const x = Math.min(Math.round(ms * b.sampleRate / 1e3), b.length >> 1);
+    if (!(x > 0) || typeof b.getChannelData !== "function") return b;
+    const n = b.length - x;
+    const out = ctx.createBuffer(b.numberOfChannels, n, b.sampleRate);
+    for (let c = 0; c < b.numberOfChannels; c += 1) {
+      const s = b.getChannelData(c);
+      const d = out.getChannelData(c);
+      d.set(s.subarray(0, n));
+      for (let i = 0; i < x; i += 1) d[i] = (s[i] ?? 0) * Math.sin(i / x * Math.PI / 2) + (s[n + i] ?? 0) * Math.cos(i / x * Math.PI / 2);
+    }
+    return out;
+  }
+  var SOUND_DEFAULTS = Object.freeze({
+    tierDb: Object.freeze({ quiet: -12, normal: -6, loud: 0 }),
+    maxPerCue: 3,
+    maxVoices: 12,
+    lateMs: 200,
+    duck: Object.freeze({ loudDb: 8, voiceDb: 8, ambience: false, timing: "immediate" }),
+    music: Object.freeze({ fadeMs: 2e3, holdMs: 0, beatsPerBar: 4 })
+  });
+  var RANK = { quiet: 0, normal: 1, loud: 2 };
+  var BUSES = ["sounds", "voice", "music"];
+  var clamp01 = (v) => Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0;
+  var lin = (db) => 10 ** (db / 20);
+  function fader(ctx, v, out) {
+    const node = ctx.createGain();
+    node.gain.value = v;
+    node.connect(out);
+    let pts = [[0, v]];
+    const at = (t) => {
+      let p = pts[0] ?? [0, v];
+      if (t <= p[0]) return p[1];
+      for (const q of pts) {
+        if (q[0] >= t) return q[0] === p[0] ? q[1] : p[1] + (q[1] - p[1]) * (t - p[0]) / (q[0] - p[0]);
+        p = q;
+      }
+      return p[1];
+    };
+    return {
+      node,
+      at,
+      ramp(target, start, ms) {
+        const now = ctx.currentTime;
+        const s = Math.max(start, now);
+        const next = [[now, at(now)], ...pts.filter((p) => p[0] > now && p[0] < s), [s, at(s)], [s + ms / 1e3, target]];
+        node.gain.cancelScheduledValues(now);
+        node.gain.setValueAtTime(at(now), now);
+        for (const p of next.slice(1)) node.gain.linearRampToValueAtTime(p[1], p[0]);
+        pts = next;
+      }
+    };
+  }
+  function createSoundPlayer(o) {
+    const { table } = o;
+    const base = o.base ?? "";
+    const random = o.random ?? Math.random;
+    const get = o.fetch ?? ((u) => fetch(u));
+    const doc = o.document ?? (typeof document === "undefined" ? void 0 : document);
+    const target = o.target ?? (typeof window === "undefined" ? void 0 : window);
+    let vol = { music: 1, sounds: 1, voice: 1, muted: false, ...o.volumes };
+    let hidden = doc?.hidden ?? false;
+    let wantState = null;
+    let wantAmb = null;
+    const warned = /* @__PURE__ */ new Set();
+    const warn = (what, err) => {
+      if (warned.has(what)) return;
+      warned.add(what);
+      console.warn(`sound: ${what} is silent`, err ?? "");
+    };
+    const live = (ctx2) => {
+      const limiter = ctx2.createDynamicsCompressor();
+      limiter.threshold.value = -3;
+      limiter.ratio.value = 20;
+      limiter.knee.value = 0;
+      limiter.attack.value = 3e-3;
+      limiter.release.value = 0.1;
+      limiter.connect(ctx2.destination);
+      const master = fader(ctx2, vol.muted || hidden ? 0 : 1, limiter);
+      const scheduledDuck = (table.duck?.timing ?? SOUND_DEFAULTS.duck.timing) === "scheduled";
+      const duckAmbience = table.duck?.ambience ?? SOUND_DEFAULTS.duck.ambience;
+      const scheduledDucker = scheduledDuck ? fader(ctx2, 1, master.node) : null;
+      const buses = {
+        sounds: fader(ctx2, clamp01(vol.sounds), master.node),
+        voice: fader(ctx2, clamp01(vol.voice), master.node),
+        music: fader(ctx2, clamp01(vol.music), scheduledDucker?.node ?? master.node)
+      };
+      const ducker = scheduledDucker ?? fader(ctx2, 1, buses.music.node);
+      const duckedMusic = scheduledDuck ? buses.music.node : ducker.node;
+      const unduckedAmbience = scheduledDuck && table.ambience && !duckAmbience ? fader(ctx2, clamp01(vol.music), master.node) : null;
+      const levels = () => {
+        const now = ctx2.currentTime;
+        master.ramp(vol.muted || hidden ? 0 : 1, now, MIN_FADE_MS);
+        for (const k of BUSES) buses[k].ramp(clamp01(vol[k]), now, MIN_FADE_MS);
+        unduckedAmbience?.ramp(clamp01(vol.music), now, MIN_FADE_MS);
+      };
+      const ducks = [];
+      let depth = 0;
+      const reduck = () => {
+        const now = ctx2.currentTime;
+        if (!scheduledDuck) {
+          const d = Math.max(0, ...ducks.map((x) => x.db));
+          if (d !== depth) ducker.ramp(lin(-d), now, d > depth ? MIN_FADE_MS : 500);
+          depth = d;
+          return;
+        }
+        const points = /* @__PURE__ */ new Set([now]);
+        for (const { start, end } of ducks) {
+          if (start > now) points.add(start);
+          if (end > now && Number.isFinite(end)) points.add(end);
+        }
+        let previous;
+        for (const at of [...points].sort((a2, b) => a2 - b)) {
+          const d = Math.max(0, ...ducks.filter((x) => x.start <= at && at < x.end).map((x) => x.db));
+          if (at === now || d !== previous) ducker.ramp(lin(-d), at, lin(-d) < ducker.at(at) ? 40 : 450);
+          previous = d;
+        }
+      };
+      const duck = (db = table.duck?.voiceDb ?? SOUND_DEFAULTS.duck.voiceDb, start = ctx2.currentTime, end = Infinity) => {
+        if (!(db > 0)) return () => void 0;
+        const e = { db, start, end };
+        ducks.push(e);
+        reduck();
+        return () => {
+          const i = ducks.indexOf(e);
+          if (i < 0) return;
+          ducks.splice(i, 1);
+          if (!scheduledDuck || end > ctx2.currentTime) reduck();
+        };
+      };
+      const bed = duckAmbience ? duckedMusic : unduckedAmbience?.node ?? buses.music.node;
+      const fb = o.fallback ?? { ".webm": ".m4a" };
+      const MIME = { ".webm": 'audio/webm; codecs="opus"', ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".opus": 'audio/ogg; codecs="opus"', ".mp3": "audio/mpeg" };
+      const playable = (ext) => {
+        const m2 = MIME[ext];
+        if (m2 === void 0 || typeof Audio === "undefined") return true;
+        try {
+          return new Audio().canPlayType(m2) !== "";
+        } catch {
+          return true;
+        }
+      };
+      const one = async (file) => {
+        const r = await get(base + file);
+        if (!r.ok) throw new Error(`${String(r.status)} ${file}`);
+        return await ctx2.decodeAudioData(await r.arrayBuffer());
+      };
+      const decode = async (file, what) => {
+        const dot = file.lastIndexOf(".");
+        const ext = dot < 0 ? "" : file.slice(dot).toLowerCase();
+        const alt = fb[ext] === void 0 ? void 0 : file.slice(0, dot) + fb[ext];
+        let use = file;
+        try {
+          if (alt !== void 0 && !playable(ext)) use = alt;
+          try {
+            return await one(use);
+          } catch (err) {
+            if (alt === void 0 || use === alt) throw err;
+            use = alt;
+            return await one(alt);
+          }
+        } catch (err) {
+          warn(`${what} (${use})`, err);
+          return null;
+        }
+      };
+      const buffers = /* @__PURE__ */ new Map();
+      const loading = /* @__PURE__ */ new Map();
+      const load = (name) => {
+        let p = loading.get(name);
+        if (p === void 0) {
+          p = Promise.all((table.cues[name]?.files ?? []).map((f) => decode(f, `cue ${name}`))).then((list) => {
+            const ok = list.filter((b) => b !== null);
+            if (ok.length === 0 && !table.cues[name]?.synth?.length) warn(`cue ${name}`, "no file");
+            if (loading.get(name) === p) buffers.set(name, ok);
+          });
+          loading.set(name, p);
+        }
+        return p;
+      };
+      const preload = async (first2) => {
+        await Promise.all(first2.map(load));
+      };
+      const matches = (f, k) => {
+        const d = table.cues[k];
+        if (d === void 0) return false;
+        if (typeof f === "function") return f(k, d);
+        return (f.buses === void 0 || f.buses.includes(d.bus ?? "sounds")) && (f.cues === void 0 || f.cues.includes(k));
+      };
+      const preloadAll = async (f) => {
+        for (const k of Object.keys(table.cues)) if (f ? matches(f, k) : table.cues[k]?.bus !== "music") await load(k);
+      };
+      const release = (f) => {
+        let n = 0;
+        for (const k of Object.keys(table.cues)) if (matches(f, k) && (loading.delete(k) || buffers.has(k))) {
+          buffers.delete(k);
+          n++;
+        }
+        return n;
+      };
+      const asking = /* @__PURE__ */ new Map();
+      const playTrack = (name, opts = {}) => {
+        const def = table.cues[name];
+        if (def === void 0) {
+          warn(`cue ${name}`, "not in the table");
+          return opts.onEnd?.("dropped");
+        }
+        if (asking.has(name) || voices.some((v) => v.cue === name && v.music)) return opts.onEnd?.("dropped");
+        const req = { onEnd: opts.onEnd };
+        asking.set(name, req);
+        void load(name).then(() => buffers.has(name) ? void 0 : load(name)).then(() => {
+          if (asking.get(name) !== req) return;
+          asking.delete(name);
+          let began = false;
+          try {
+            const list = buffers.get(name) ?? [];
+            const skip = list.length > 2 && lastPick.has(name);
+            let n = Math.floor(random() * (list.length - (skip ? 1 : 0)));
+            if (skip && n >= (lastPick.get(name) ?? Infinity)) n += 1;
+            const tk = Number.isInteger(opts.take) && list[opts.take] ? opts.take : n;
+            lastPick.set(name, tk);
+            const buffer = list[tk];
+            if (buffer === void 0 || ctx2.state !== "running" || hidden) return;
+            const level = lin((table.tierDb?.[def.tier] ?? SOUND_DEFAULTS.tierDb[def.tier]) + (def.gainDb ?? 0));
+            const fin = Math.max(0, opts.fadeInMs ?? 0);
+            const v = { cue: name, rank: RANK[def.tier], music: true, fade: fader(ctx2, fin > 0 ? 0 : level, buses.music.node), srcs: [], left: 1, unduck: null, onEnd: opts.onEnd };
+            const src = ctx2.createBufferSource();
+            src.buffer = buffer;
+            if (opts.loop) src.loop = true;
+            src.connect(v.fade.node);
+            src.onended = () => {
+              done(v, "ended");
+              v.fade.node.disconnect();
+            };
+            if (fin > 0) v.fade.ramp(level, ctx2.currentTime, fin);
+            src.start(ctx2.currentTime);
+            v.srcs.push(src);
+            voices.push(v);
+            began = true;
+          } catch (err) {
+            warn(`cue ${name}`, err);
+          } finally {
+            if (!began) opts.onEnd?.("dropped");
+          }
+        }, () => {
+          if (asking.get(name) !== req) return;
+          asking.delete(name);
+          opts.onEnd?.("dropped");
+        });
+      };
+      const voices = [];
+      const lastAt = /* @__PURE__ */ new Map();
+      const lastPick = /* @__PURE__ */ new Map();
+      const done = (v, how) => {
+        const i = voices.indexOf(v);
+        if (i >= 0) voices.splice(i, 1);
+        v.unduck?.();
+        v.unduck = null;
+        const e = v.onEnd;
+        v.onEnd = void 0;
+        e?.(how);
+      };
+      const stop = (v, ms = MIN_FADE_MS) => {
+        const now = ctx2.currentTime;
+        const f = Math.max(MIN_FADE_MS, ms);
+        v.fade.ramp(0, now, f);
+        for (const s of v.srcs) {
+          try {
+            s.stop(now + f / 1e3 + 0.01);
+          } catch {
+          }
+        }
+        done(v, "faded");
+      };
+      const canPlay = (name) => table.cues[name] !== void 0 && ((buffers.get(name)?.length ?? 1) > 0 || !!table.cues[name]?.synth?.length);
+      const play = (name, opts = {}) => {
+        const rate = Number.isFinite(opts.pitch) ? 2 ** (opts.pitch / 12) : 1;
+        let began = false;
+        let deferred = false;
+        try {
+          if (ctx2.state !== "running" || hidden) return;
+          const def = table.cues[name];
+          if (def === void 0) return warn(`cue ${name}`, "not in the table");
+          if (def.bus === "music" && buffers.get(name) === void 0) return deferred = true, playTrack(name, opts.onEnd ? { onEnd: opts.onEnd } : {});
+          const list = def.files.length === 0 && def.synth?.length ? [] : buffers.get(name);
+          if (list === void 0) {
+            const asked2 = ctx2.currentTime;
+            const delay = opts.delayMs ?? 0;
+            deferred = true;
+            const giveUp = setTimeout(() => opts.onEnd?.("dropped"), delay + (table.lateMs ?? SOUND_DEFAULTS.lateMs) + 2e3);
+            return void load(name).then(() => {
+              clearTimeout(giveUp);
+              const ms = (ctx2.currentTime - asked2) * 1e3;
+              if (ms - delay <= (table.lateMs ?? SOUND_DEFAULTS.lateMs)) play(name, { ...opts, delayMs: Math.max(0, delay - ms) });
+              else opts.onEnd?.("dropped");
+            }, () => opts.onEnd?.("dropped"));
+          }
+          const synth = list.length === 0 ? def.synth ?? [] : [];
+          if (list.length === 0 && synth.length === 0) return;
+          const when = ctx2.currentTime + Math.max(0, opts.delayMs ?? 0) / 1e3;
+          const last = lastAt.get(name);
+          if (last !== void 0 && Math.abs(when - last) < (table.dedupeMs ?? 40) / 1e3) return;
+          const priority = table.voicePolicy === "priority";
+          const rank = priority ? 4 - (def.priority ?? 2) : RANK[def.tier];
+          const same = voices.filter((v2) => v2.cue === name);
+          const cap = def.max ?? table.maxPerCue ?? SOUND_DEFAULTS.maxPerCue;
+          const room = voices.length - (same.length >= cap ? 1 : 0) < (table.maxVoices ?? SOUND_DEFAULTS.maxVoices);
+          const victim = room ? void 0 : voices.filter((v2) => !v2.music && (v2.rank < rank || v2.rank === rank && (!priority || rank > 1))).sort((x, y) => x.rank - y.rank || (priority ? (x.at ?? 0) - (y.at ?? 0) : 0))[0];
+          if (!room && victim === void 0) return;
+          if (same[0] !== void 0 && same.length >= cap) stop(same[0]);
+          if (victim !== void 0 && voices.includes(victim)) stop(victim);
+          lastAt.set(name, when);
+          const bus = def.bus ?? "sounds";
+          const db = def.duckDb ?? (bus === "voice" ? table.duck?.voiceDb ?? SOUND_DEFAULTS.duck.voiceDb : def.tier === "loud" ? table.duck?.loudDb ?? SOUND_DEFAULTS.duck.loudDb : 0);
+          const v = {
+            cue: name,
+            rank,
+            at: when,
+            music: bus === "music",
+            fade: fader(ctx2, lin((table.tierDb?.[def.tier] ?? SOUND_DEFAULTS.tierDb[def.tier]) + (def.gainDb ?? 0)), buses[bus].node),
+            srcs: [],
+            left: 0,
+            unduck: !scheduledDuck && db > 0 ? duck(db) : null,
+            onEnd: opts.onEnd
+          };
+          let t = when;
+          const times = Math.max(1, Math.floor(opts.times ?? 1));
+          for (let i = 0; i < times; i += 1)
+            for (const s of synth) {
+              const src = startSynthVoice(ctx2, v.fade.node, s, when + i * synthLength(synth), rate);
+              if (src === null) continue;
+              src.onended = () => {
+                if ((v.left -= 1) > 0) return;
+                done(v, "ended");
+                v.fade.node.disconnect();
+              };
+              v.srcs.push(src);
+              v.left += 1;
+            }
+          for (let i = 0; synth.length === 0 && i < times; i += 1) {
+            const skip = list.length > 2 && lastPick.has(name);
+            let n = Math.floor(random() * (list.length - (skip ? 1 : 0)));
+            if (skip && n >= (lastPick.get(name) ?? Infinity)) n += 1;
+            lastPick.set(name, n);
+            const buffer = list[n];
+            if (buffer === void 0) continue;
+            const src = ctx2.createBufferSource();
+            src.buffer = buffer;
+            if (rate !== 1) src.playbackRate.value = rate;
+            src.connect(v.fade.node);
+            src.onended = () => {
+              if ((v.left -= 1) > 0) return;
+              done(v, "ended");
+              v.fade.node.disconnect();
+            };
+            src.start(t);
+            t += buffer.duration / rate;
+            v.srcs.push(src);
+            v.left += 1;
+          }
+          if (scheduledDuck && db > 0 && bus !== "music" && v.left > 0) {
+            const end = synth.length ? when + times * synthLength(synth) : t;
+            v.unduck = duck(db, when, Math.max(end, when + 0.04));
+          }
+          voices.push(v);
+          began = true;
+          if (v.left === 0) done(v, "dropped");
+        } catch (err) {
+          warn(`cue ${name}`, err);
+        } finally {
+          if (!began && !deferred) opts.onEnd?.("dropped");
+        }
+      };
+      const m = table.music;
+      const bar = m ? (m.beatsPerBar ?? SOUND_DEFAULTS.music.beatsPerBar) * 60 / m.bpm : 1;
+      const fadeMs = m?.fadeMs ?? SOUND_DEFAULTS.music.fadeMs;
+      let layers = null;
+      let epoch = 0;
+      let starting = false;
+      let held = null;
+      let pending = null;
+      let asked;
+      const tunes = /* @__PURE__ */ new Map();
+      let once = null;
+      let shelf = null;
+      const schedule = () => {
+        if (!m || !layers || wantState === asked) return;
+        asked = wantState;
+        const now = ctx2.currentTime;
+        if (pending && pending.at <= now) held = pending;
+        let at = now;
+        if (held) at = epoch + Math.ceil((Math.max(now, held.at + (wantState !== null && m.holdExempt?.includes(wantState) ? 0 : (held.name === null ? void 0 : m.stateHoldMs?.[held.name]) ?? m.holdMs ?? SOUND_DEFAULTS.music.holdMs) / 1e3) - epoch) / bar - 1e-6) * bar;
+        if (wantState !== null && m.states[wantState] === void 0 && m.once?.[wantState] === void 0) warn(`music state ${wantState}`, "not in the table");
+        const gains = wantState === null ? {} : m.states[wantState] ?? {};
+        const fade = (wantState === null ? void 0 : m.stateFadeMs?.[wantState]) ?? fadeMs;
+        for (const [k, f] of layers) f.ramp(clamp01(gains[k] ?? 0), at, fade);
+        if (held) pending = { at, name: wantState };
+        else held = { at, name: wantState };
+        if (once) {
+          const len = tunes.get(once.name)?.duration ?? 0;
+          if (wantState !== null && wantState !== once.name && m.interludes?.includes(wantState) && !m.interludes.includes(once.name) && once.at < at && at - once.at + once.off < len) shelf = { name: once.name, pos: at - once.at + once.off };
+          if (once.at <= now) once.f.ramp(0, at, fade);
+          once.src.stop(once.at <= now ? at + fade / 1e3 + 0.01 : now);
+          once = null;
+        }
+        if (shelf && shelf.name !== wantState && !(wantState !== null && m.interludes?.includes(wantState))) shelf = null;
+        const tune = wantState === null ? void 0 : tunes.get(wantState);
+        if (tune) {
+          const pos = shelf?.name === wantState ? shelf.pos : 0;
+          if (pos > 0) shelf = null;
+          const f = fader(ctx2, 1, duckedMusic);
+          const src = ctx2.createBufferSource();
+          src.buffer = tune;
+          src.connect(f.node);
+          const mine = { f, src, at, off: pos, name: wantState ?? "" };
+          src.onended = () => {
+            f.node.disconnect();
+            if (once !== mine) return;
+            once = null;
+            o.onMusicEnd?.(mine.name);
+            const next = m.then?.[mine.name];
+            if (next === void 0) return;
+            wantState = next;
+            asked = void 0;
+            setState();
+          };
+          src.start(at, pos);
+          once = mine;
+        }
+      };
+      const setState = () => {
+        if (!m) return;
+        if (layers) return schedule();
+        if (starting || wantState === null) return;
+        starting = true;
+        const loops = Promise.all(Object.entries(m.layers).map(async ([k, f]) => [k, await decode(f, `layer ${k}`)]));
+        const ones = Promise.all(Object.entries(m.once ?? {}).map(async ([k, f]) => [k, await decode(f, `music ${k}`)]));
+        void Promise.all([loops, ones]).then(([got, one2]) => {
+          try {
+            for (const [k, b] of one2) if (b) tunes.set(k, b);
+            epoch = ctx2.currentTime + 0.05;
+            layers = /* @__PURE__ */ new Map();
+            for (const [k, b] of got) {
+              if (b === null) continue;
+              const f = fader(ctx2, 0, duckedMusic);
+              const s = ctx2.createBufferSource();
+              s.buffer = b;
+              s.loop = true;
+              s.connect(f.node);
+              s.start(epoch);
+              layers.set(k, f);
+            }
+            schedule();
+          } catch (err) {
+            warn("music", err);
+          }
+        });
+      };
+      let amb = null;
+      const setAmbience = () => {
+        const w = wantAmb;
+        const now = ctx2.currentTime;
+        if (amb && amb.name === w?.name) return amb.f.ramp(clamp01(w.gain), now, fadeMs);
+        if (amb) {
+          const old = amb;
+          amb = null;
+          old.f.ramp(0, now, fadeMs);
+          old.src.onended = () => old.f.node.disconnect();
+          old.src.stop(now + fadeMs / 1e3 + 0.01);
+        }
+        if (!w) return;
+        const file = table.ambience?.[w.name];
+        if (file === void 0) return warn(`ambience ${w.name}`, "not in the table");
+        void decode(file, `ambience ${w.name}`).then((b) => {
+          try {
+            if (b === null || wantAmb?.name !== w.name || amb) return;
+            const f = fader(ctx2, 0, bed);
+            const src = ctx2.createBufferSource();
+            src.buffer = table.ambienceSeamMs ? seamLoop(ctx2, b, table.ambienceSeamMs) : b;
+            src.loop = true;
+            src.connect(f.node);
+            src.start(ctx2.currentTime);
+            f.ramp(clamp01(wantAmb.gain), ctx2.currentTime, fadeMs);
+            amb = { name: w.name, f, src };
+          } catch (err) {
+            warn(`ambience ${w.name}`, err);
+          }
+        });
+      };
+      return {
+        play,
+        stopCues: (ms, cue) => {
+          for (const [k, q] of [...asking]) if (cue === void 0 || k === cue) {
+            asking.delete(k);
+            q.onEnd?.("faded");
+          }
+          for (const v of [...voices]) if (cue === void 0 || v.cue === cue) stop(v, ms);
+        },
+        setState,
+        setAmbience,
+        levels,
+        duck,
+        preload,
+        preloadAll,
+        release,
+        playTrack,
+        count: () => voices.length,
+        canPlay
+      };
+    };
+    let ctx = null;
+    let a = null;
+    let off = () => void 0;
+    let first = [];
+    const unlock = async () => {
+      if (o.silent || a) return;
+      try {
+        ctx ??= (o.context ?? (() => new AudioContext()))();
+        const c = ctx;
+        await c.resume();
+        if (a || c.state !== "running") return;
+        a = live(c);
+        void a.preload(first).then(() => a?.preloadAll(o.autoPreload));
+        a.setState();
+        a.setAmbience();
+      } catch (err) {
+        warn("the audio context", err);
+      }
+    };
+    const tap = () => {
+      if (a && ctx) {
+        if (ctx.state !== "running") void ctx.resume().catch(() => void 0);
+      } else void unlock();
+    };
+    const seen = () => {
+      hidden = doc?.hidden ?? false;
+      if (!hidden && ctx && ctx.state !== "running") void ctx.resume().catch(() => void 0);
+      a?.levels();
+    };
+    if (!o.silent) {
+      const kinds = ["pointerdown", "keydown", "touchend"];
+      for (const k of kinds) target?.addEventListener(k, tap);
+      off = () => {
+        for (const k of kinds) target?.removeEventListener(k, tap);
+      };
+      doc?.addEventListener("visibilitychange", seen);
+    }
+    return {
+      unlock,
+      play(cue, opts) {
+        let fired = false;
+        const onEnd = opts?.onEnd;
+        const o2 = onEnd ? { ...opts, onEnd: (h) => {
+          if (!fired) {
+            fired = true;
+            onEnd(h);
+          }
+        } } : opts;
+        if (a) a.play(cue, o2);
+        else o2?.onEnd?.("dropped");
+      },
+      playTrack(cue, opts) {
+        let fired = false;
+        const onEnd = opts?.onEnd;
+        const o2 = onEnd ? { ...opts, onEnd: (h) => {
+          if (!fired) {
+            fired = true;
+            onEnd(h);
+          }
+        } } : opts;
+        if (a) a.playTrack(cue, o2);
+        else o2?.onEnd?.("dropped");
+      },
+      canPlay: (cue) => a?.canPlay(cue) ?? table.cues[cue] !== void 0,
+      stopCues: (ms, cue) => a?.stopCues(ms, cue),
+      setState(state) {
+        wantState = state;
+        a?.setState();
+      },
+      setAmbience(name, gain = 1) {
+        wantAmb = name === null ? null : { name, gain };
+        a?.setAmbience();
+      },
+      setVolumes(v) {
+        vol = { ...vol, ...v };
+        o.onVolumes?.(vol);
+        a?.levels();
+      },
+      volumes: () => vol,
+      duck: (db) => a?.duck(db) ?? (() => void 0),
+      preload(cues) {
+        first = cues;
+        return a?.preload(cues) ?? Promise.resolve();
+      },
+      preloadAll: (f) => a?.preloadAll(f) ?? Promise.resolve(),
+      release: (f) => a?.release(f) ?? 0,
+      count: () => a?.count() ?? 0,
+      dispose() {
+        off();
+        doc?.removeEventListener("visibilitychange", seen);
+        a?.stopCues();
+        const c = ctx;
+        if (c) setTimeout(() => void c.close().catch(() => void 0), MIN_FADE_MS + 50);
+        a = null;
+        ctx = null;
+      }
+    };
+  }
+
+  // components/sound-player/events.ts
+  function cuesFor(events, plan) {
+    const counts = /* @__PURE__ */ new Map();
+    for (const e of events) {
+      const c = plan.cueOf(e);
+      if (c !== null && c !== void 0) counts.set(c, (counts.get(c) ?? 0) + 1);
+    }
+    for (const k of [...counts.keys()]) for (const h of plan.hides?.[k] ?? []) if (h !== k) counts.delete(h);
+    const hits = [...counts].map(([cue, count]) => ({ cue, count }));
+    const end = plan.alone?.find((c) => counts.has(c));
+    if (end !== void 0) return hits.filter((h) => h.cue === end);
+    const r = (c) => {
+      const i = plan.rank?.indexOf(c) ?? -1;
+      return i < 0 ? 1e9 : i;
+    };
+    const kept = new Set(
+      [...hits].sort((a, b) => r(a.cue) - r(b.cue)).slice(0, Math.max(0, plan.max ?? 3)).map((h) => h.cue)
+    );
+    return hits.filter((h) => kept.has(h.cue));
+  }
+  function createEventSounds(o) {
+    const now = o.now ?? (() => performance.now());
+    const lastAsked = /* @__PURE__ */ new Map();
+    let starts = [];
+    let nextAt = -Infinity;
+    const play = (hits) => {
+      if (hits.length === 0 || o.ready?.() === false) return;
+      const t0 = now();
+      const gap = typeof o.gapMs === "function" ? o.gapMs() : o.gapMs ?? 130;
+      const win = o.windowMs ?? 1e3;
+      for (const hit of hits) {
+        const alone = o.plan.alone?.includes(hit.cue) ?? false;
+        const asked = lastAsked.get(hit.cue);
+        if (!alone && asked !== void 0 && t0 - asked < (o.repeatMs ?? 120)) continue;
+        const at = Math.max(t0, nextAt);
+        starts = starts.filter((t) => t > at - win);
+        if (!alone && (starts.length >= (o.maxPerWindow ?? 6) || at - t0 > (o.maxLagMs ?? 1e3))) continue;
+        try {
+          o.play(hit, at - t0);
+        } catch {
+        }
+        lastAsked.set(hit.cue, t0);
+        starts.push(at);
+        nextAt = at + gap;
+      }
+    };
+    return {
+      playEvents: (events) => play(cuesFor(events, o.plan)),
+      playCue: (cue, count = 1) => play([{ cue, count }])
+    };
+  }
+  function resolveCue(chain, canPlay) {
+    for (const c of chain) if (c !== null && c !== void 0 && canPlay(c)) return c;
+    return null;
+  }
+  function createTrailSounds(o) {
+    let mark = -1;
+    let last;
+    return {
+      feed(trail) {
+        const was = mark;
+        const prev = last;
+        mark = trail.length;
+        last = trail[mark - 1];
+        if (was < 0 || mark <= was) return;
+        const same = o.same ?? Object.is;
+        if (was > 0 && prev !== void 0 && !same(trail[was - 1], prev)) return;
+        o.onNew(trail.slice(was));
+      },
+      reset() {
+        mark = -1;
+        last = void 0;
+      }
+    };
+  }
+
+  // components/sound-player/trimMp3.ts
+  var BR = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+  var SR = [44100, 48e3, 32e3];
+  function mp3Frames(b) {
+    let p = 0;
+    if (b[0] === 73 && b[1] === 68 && b[2] === 51) p = 10 + (((b[6] ?? 0) & 127) << 21) + (((b[7] ?? 0) & 127) << 14) + (((b[8] ?? 0) & 127) << 7) + ((b[9] ?? 0) & 127);
+    const out = [];
+    while (p + 4 <= b.length) {
+      const h = (b[p] ?? 0) << 24 | (b[p + 1] ?? 0) << 16 | (b[p + 2] ?? 0) << 8 | (b[p + 3] ?? 0);
+      const br = BR[h >>> 12 & 15];
+      const sr = SR[h >>> 10 & 3];
+      if (h >>> 21 !== 2047 || (h >>> 19 & 3) !== 3 || (h >>> 17 & 3) !== 1 || !br || !sr) break;
+      const len = Math.floor(144 * br * 1e3 / sr) + (h >>> 9 & 1);
+      if (p + len > b.length) break;
+      out.push([p, len]);
+      p += len;
+    }
+    return out;
+  }
+  function trimMp3(b, front = 0, back = 0) {
+    let f = mp3Frames(b);
+    const first = f[0];
+    if (first) {
+      const t = String.fromCharCode(...b.slice(first[0] + 4, first[0] + 44));
+      if (t.includes("Xing") || t.includes("Info")) f = f.slice(1);
+    }
+    f = f.slice(front, Math.max(front, f.length - back));
+    const out = new Uint8Array(f.reduce((n, s) => n + s[1], 0));
+    let o = 0;
+    for (const [s, n] of f) {
+      out.set(b.subarray(s, s + n), o);
+      o += n;
+    }
+    return out;
+  }
+
+  // components/sound-player/musicChain.ts
+  var stem = (path) => path.replace(/\.[a-z0-9]+$/i, "");
+  var tail = (path) => path.slice(path.lastIndexOf("/") + 1);
+  function musicTracks(files, slot, scopes) {
+    const re = new RegExp(`^${slot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:-(\\d+))?$`);
+    for (const scope of scopes) {
+      const hit = [];
+      for (const [path, url] of Object.entries(files)) {
+        if (path.includes("_pending/") || path.slice(0, path.lastIndexOf("/")) !== scope.replace(/\/$/, "")) continue;
+        const m = re.exec(stem(tail(path)));
+        if (m) hit.push({ n: m[1] === void 0 ? 1 : Number(m[1]), url });
+      }
+      if (hit.length > 0) return hit.sort((a, b) => a.n - b.n).map((h) => h.url);
+    }
+    return [];
+  }
+  function pickTrack(tracks, last, random = Math.random) {
+    const rest = tracks.length > 1 ? tracks.filter((t) => t !== last) : tracks;
+    return rest[Math.min(rest.length - 1, Math.floor(random() * rest.length))];
+  }
+  function pickPlaylistTrack(tracks, seed, position = 0) {
+    let hash = 2166136261;
+    for (let i = 0; i < seed.length; i += 1) {
+      hash ^= seed.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    const step = Number.isFinite(position) ? Math.max(0, Math.floor(position)) : 0;
+    return tracks[((hash >>> 0) + step) % tracks.length];
+  }
+  function untitledTracks(files, titles) {
+    return Object.keys(files).filter((p) => !p.includes("_pending/") && !titles[p]);
+  }
+  return __toCommonJS(index_exports);
+})();
+
+    </script>
+    <script>
+      const {
+        SOUND_DEFAULTS,
+        MIN_FADE_MS,
+        createSoundPlayer,
+        startSynthVoice,
+      } = SoundKit;
+      const byId = (id) => document.getElementById(id);
+      const samples = {
+        quiet: {
+          title: "Quiet",
+          description: "Soft chime",
+          tier: "quiet",
+          synth: [{ kind: "tone", from: 660, to: 540, dur: 0.64, gain: 0.24 }],
+        },
+        normal: {
+          title: "Normal",
+          description: "Two-note blip",
+          tier: "normal",
+          synth: [
+            { kind: "tone", from: 392, dur: 0.42, gain: 0.32 },
+            { kind: "tone", from: 587, at: 0.14, dur: 0.54, gain: 0.23 },
+          ],
+        },
+        loud: {
+          title: "Loud",
+          description: "Low impact",
+          tier: "loud",
+          synth: [
+            {
+              kind: "tone",
+              wave: "triangle",
+              from: 145,
+              to: 48,
+              dur: 0.82,
+              gain: 0.68,
+            },
+            { kind: "noise", band: 500, q: 0.9, dur: 0.48, gain: 0.45 },
+          ],
+        },
+        voice: {
+          title: "Voice",
+          description: "Synth voice bus",
+          tier: "normal",
+          bus: "voice",
+          synth: [
+            {
+              kind: "tone",
+              wave: "triangle",
+              from: 206,
+              to: 290,
+              dur: 0.55,
+              gain: 0.42,
+            },
+            { kind: "tone", from: 578, to: 410, at: 0.2, dur: 0.73, gain: 0.3 },
+          ],
+        },
+      };
+      const musicFiles = { pad: "music/pad.webm", pulse: "music/pulse.webm" };
+      const { tierDb, maxPerCue, maxVoices, duck, music } = SOUND_DEFAULTS;
+      const table = {
+        tierDb: { ...tierDb },
+        maxPerCue,
+        maxVoices,
+        duck: { ...duck },
+        voicePolicy: "tier",
+        cues: Object.fromEntries(
+          Object.entries(samples).map(([name, { tier, bus, synth }]) => [
+            name,
+            { files: [], synth, tier, bus, gainDb: 0, priority: 2 },
+          ]),
+        ),
+        music: {
+          ...music,
+          bpm: 120,
+          layers: {},
+          states: { pad: { pad: 1 }, pulse: { pad: 0.8, pulse: 0.75 } },
+        },
+      };
+      const pitch = Object.fromEntries(
+        Object.keys(samples).map((name) => [name, 0]),
+      );
+      const volumes = { music: 1, sounds: 1, voice: 1 };
+      const stop = { fadeMs: MIN_FADE_MS };
+      const ranges = [];
+      const bursts = new Set();
+      const results = {};
+      let sound;
+      let musicState = null;
+      let musicLayers;
+      let cueGeneration = 0;
+
+      function getSound() {
+        sound ??= createSoundPlayer({ table, volumes });
+        return sound;
+      }
+
+      function renderCode() {
+        const json = (value) => JSON.stringify(value, null, 2);
+        const settings = {
+          ...table,
+          music: { ...table.music, layers: musicFiles },
+        };
+        byId("code").textContent = [
+          'import { createSoundPlayer, type SoundTable } from "../kit/sound-player/index.ts";',
+          "",
+          "// The game supplies its own loops for music.layers.",
+          "const table: SoundTable = " + json(settings) + ";",
+          "const sound = createSoundPlayer({ table });",
+          "sound.setVolumes(" + json(volumes) + ");",
+          "",
+          "// Call unlock() from your first playback gesture.",
+          "export const pitch = " + json(pitch) + ";",
+          '// sound.play("quiet", { pitch: pitch.quiet });',
+          "// sound.stopCues(" + stop.fadeMs + ");",
+        ].join("\n");
+      }
+
+      function addRange(parent, spec) {
+        const {
+          label,
+          target,
+          key,
+          min,
+          max,
+          step = 1,
+          unit,
+          help,
+          audition,
+          apply,
+          format,
+        } = spec;
+        const row =
+          byId("range-template").content.firstElementChild.cloneNode(true);
+        const input = row.querySelector("input");
+        const value = row.querySelector("output");
+        const caption = row.querySelector("label");
+        const description = row.querySelector("small");
+        input.id = "range-" + ranges.length;
+        caption.htmlFor = input.id;
+        caption.textContent = label;
+        description.id = input.id + "-help";
+        description.textContent = help;
+        input.setAttribute("aria-describedby", description.id);
+        input.min = min;
+        input.max = max;
+        input.step = step;
+        const refresh = () => {
+          input.value = target[key] ?? min;
+          value.textContent = format
+            ? format(target[key])
+            : input.value + (unit ? " " + unit : "");
+          input.setAttribute("aria-valuetext", value.textContent);
+        };
+        ranges.push(refresh);
+        input.addEventListener("input", () => {
+          target[key] =
+            key === "duckDb" && input.valueAsNumber === min
+              ? undefined
+              : input.valueAsNumber;
+          ranges.forEach((update) => update());
+          renderCode();
+        });
+        input.addEventListener("change", () => {
+          apply?.();
+          if (audition) void play(audition);
+        });
+        if (target === volumes)
+          input.addEventListener("input", () => sound?.setVolumes(volumes));
+        parent.append(row);
+      }
+
+      function setCueStatus(name) {
+        const status = results[name];
+        const { ended, faded, dropped } = status.dataset;
+        const count = sound?.count() ?? 0;
+        status.textContent =
+          ended + " ended · " + faded + " faded · " + dropped + " dropped";
+        byId("stop").textContent = count
+          ? "Stop cues (" + count + ")"
+          : "Stop cues";
+      }
+
+      async function play(name, times = 1) {
+        const generation = cueGeneration;
+        const player = getSound();
+        await player.unlock();
+        if (generation !== cueGeneration) return;
+        const request = () => {
+          player.play(name, {
+            pitch: pitch[name],
+            onEnd(how) {
+              results[name].dataset[how] =
+                Number(results[name].dataset[how]) + 1;
+              setCueStatus(name);
+            },
+          });
+          setCueStatus(name);
+        };
+        request();
+        for (let i = 1; i < times; i += 1) {
+          const timer = setTimeout(() => {
+            bursts.delete(timer);
+            request();
+          }, i * 70);
+          bursts.add(timer);
+        }
+      }
+
+      function stopCues() {
+        cueGeneration += 1;
+        for (const timer of bursts) clearTimeout(timer);
+        bursts.clear();
+        sound?.stopCues(stop.fadeMs);
+      }
+
+      function wavUrl(buffer) {
+        const samples = buffer.getChannelData(0);
+        const byteLength = samples.length * 2;
+        const wav = new DataView(new ArrayBuffer(44 + byteLength));
+        wav.setUint32(0, 0x52494646); // RIFF
+        wav.setUint32(4, 36 + byteLength, true);
+        wav.setUint32(8, 0x57415645); // WAVE
+        wav.setUint32(12, 0x666d7420); // fmt
+        wav.setUint32(16, 16, true);
+        wav.setUint16(20, 1, true);
+        wav.setUint16(22, 1, true);
+        wav.setUint32(24, buffer.sampleRate, true);
+        wav.setUint32(28, buffer.sampleRate * 2, true);
+        wav.setUint16(32, 2, true);
+        wav.setUint16(34, 16, true);
+        wav.setUint32(36, 0x64617461); // data
+        wav.setUint32(40, byteLength, true);
+        for (let i = 0; i < samples.length; i += 1) {
+          wav.setInt16(
+            44 + i * 2,
+            Math.round(Math.max(-1, Math.min(1, samples[i])) * 32767),
+            true,
+          );
+        }
+        return URL.createObjectURL(
+          new Blob([wav.buffer], { type: "audio/wav" }),
+        );
+      }
+
+      async function renderLoop(notes, sustain = false) {
+        const beat = 60 / table.music.bpm;
+        const sampleRate = 24000;
+        const length = Math.round(
+          2 * table.music.beatsPerBar * beat * sampleRate,
+        );
+        const offline = new OfflineAudioContext(1, length, sampleRate);
+        for (const [from, at, beats, gain] of notes) {
+          const start = at * beat;
+          const duration = beats * beat;
+          if (sustain) {
+            const osc = offline.createOscillator();
+            const level = offline.createGain();
+            const end = start + duration;
+            osc.frequency.value = from;
+            level.gain.setValueAtTime(0, start);
+            level.gain.linearRampToValueAtTime(gain, start + 0.12);
+            level.gain.setValueAtTime(gain, end - 0.12);
+            level.gain.linearRampToValueAtTime(0, end);
+            osc.connect(level).connect(offline.destination);
+            osc.start(start);
+            osc.stop(end);
+            continue;
+          }
+          startSynthVoice(
+            offline,
+            offline.destination,
+            { kind: "tone", wave: "triangle", from, dur: duration, gain },
+            start,
+          );
+        }
+        return await offline.startRendering();
+      }
+
+      async function makeMusicLayers() {
+        const half = table.music.beatsPerBar;
+        const [pad, pulse] = await Promise.all([
+          renderLoop(
+            [
+              [131, 0, half, 0.12],
+              [165, 0, half, 0.08],
+              [196, 0, half, 0.06],
+              [110, half, half, 0.12],
+              [131, half, half, 0.08],
+              [165, half, half, 0.06],
+            ],
+            true,
+          ),
+          renderLoop(
+            [262, 392, 330, 392, 220, 330, 262, 330].map((hz, i) => [
+              hz,
+              i,
+              0.65,
+              0.19,
+            ]),
+          ),
+        ]);
+        return { pad: wavUrl(pad), pulse: wavUrl(pulse) };
+      }
+
+      async function selectMusic(state) {
+        musicState = state;
+        const buttons = document.querySelectorAll("[data-state]");
+        for (const button of buttons)
+          button.setAttribute(
+            "aria-pressed",
+            String(button.dataset.state === (state ?? "")),
+          );
+        const status = byId("music-status");
+        if (!state) {
+          sound?.setState(null);
+          status.textContent = "Music off requested";
+          return;
+        }
+        const player = getSound();
+        status.textContent = "Preparing music…";
+        try {
+          await player.unlock();
+          musicLayers ??= makeMusicLayers();
+          const layers = await musicLayers;
+          if (sound !== player || musicState !== state) return;
+          table.music.layers = layers;
+          player.setState(state);
+          const selected = [...buttons].find(
+            (button) => button.dataset.state === state,
+          );
+          status.textContent = selected.textContent.trim() + " selected";
+        } catch {
+          musicLayers = undefined;
+          if (sound === player && musicState === state)
+            status.textContent = "Music could not be prepared.";
+        }
+      }
+
+      let activeFade = table.music.fadeMs;
+      function applyMusicFade() {
+        if (activeFade === table.music.fadeMs) return;
+        activeFade = table.music.fadeMs;
+        stopCues();
+        sound?.dispose();
+        sound = undefined;
+        if (musicState) void selectMusic(musicState);
+      }
+
+      for (const [name, sample] of Object.entries(samples)) {
+        const card =
+          byId("cue-template").content.firstElementChild.cloneNode(true);
+        card.dataset.cue = name;
+        card.querySelector("h3").textContent = sample.title;
+        card.querySelector(".description").textContent = sample.description;
+        card
+          .querySelector(".play")
+          .addEventListener("click", () => void play(name));
+        card
+          .querySelector(".burst")
+          .addEventListener("click", () => void play(name, 5));
+        results[name] = card.querySelector(".cue-status");
+        Object.assign(results[name].dataset, {
+          ended: 0,
+          faded: 0,
+          dropped: 0,
+        });
+        setCueStatus(name);
+        addRange(card, {
+          label: "Pitch",
+          target: pitch,
+          key: name,
+          min: -12,
+          max: 12,
+          unit: "st",
+          help: "Shifts the cue in semitones.",
+          audition: name,
+        });
+        byId("sampler").append(card);
+
+        const panel = document.createElement("div");
+        panel.className = "panel";
+        const heading = document.createElement("h3");
+        heading.textContent = sample.title;
+        panel.append(heading);
+        const target = table.cues[name];
+        addRange(panel, {
+          label: "Gain",
+          target,
+          key: "gainDb",
+          min: -24,
+          max: 6,
+          unit: "dB",
+          help: "Adds to this cue’s tier level.",
+          audition: name,
+        });
+        addRange(panel, {
+          label: "Duck override",
+          target,
+          key: "duckDb",
+          min: -1,
+          max: 24,
+          help: "Leftmost follows the policy. 0 dB disables ducking.",
+          format: (db) => (db === undefined ? "Policy" : db + " dB"),
+          audition: name,
+        });
+        addRange(panel, {
+          label: "Priority",
+          target,
+          key: "priority",
+          min: 1,
+          max: 3,
+          help: "1 is highest when Voice policy is Priority.",
+        });
+        byId("cue-settings").append(panel);
+      }
+
+      for (const tier of ["quiet", "normal", "loud"]) {
+        addRange(byId("tiers"), {
+          label: samples[tier].title,
+          target: table.tierDb,
+          key: tier,
+          min: -36,
+          max: 6,
+          unit: "dB",
+          help: "Base gain for this tier.",
+          audition: tier,
+        });
+      }
+      addRange(byId("caps"), {
+        label: "Voices per cue",
+        target: table,
+        key: "maxPerCue",
+        min: 1,
+        max: 8,
+        help: "Fades the oldest voice of the same cue at the cap.",
+      });
+      addRange(byId("caps"), {
+        label: "Total voices",
+        target: table,
+        key: "maxVoices",
+        min: 1,
+        max: 24,
+        help: "Caps overlapping cues across the mix.",
+      });
+      for (const [key, name] of [
+        ["loudDb", "loud"],
+        ["voiceDb", "voice"],
+      ]) {
+        addRange(byId("duck"), {
+          label: samples[name].title,
+          target: table.duck,
+          key,
+          min: 0,
+          max: 24,
+          unit: "dB",
+          help: "Reduces the bed under this cue.",
+          audition: name,
+        });
+      }
+      addRange(byId("music"), {
+        label: "Fade",
+        target: table.music,
+        key: "fadeMs",
+        min: 0,
+        max: 5000,
+        step: 50,
+        unit: "ms",
+        help: "Transition time. Applying it restarts the bed.",
+        apply: applyMusicFade,
+      });
+      addRange(byId("music"), {
+        label: "Minimum hold",
+        target: table.music,
+        key: "holdMs",
+        min: 0,
+        max: 8000,
+        step: 50,
+        unit: "ms",
+        help: "How long a state holds before the next bar change.",
+      });
+
+      for (const [key, label, audition] of [
+        ["music", "Music"],
+        ["sounds", "Sounds", "normal"],
+        ["voice", "Voice", "voice"],
+      ]) {
+        addRange(byId("volumes"), {
+          label,
+          target: volumes,
+          key,
+          min: 0,
+          max: 1,
+          step: 0.01,
+          help: "Volume for the " + key + " bus.",
+          format: (level) => Math.round(level * 100) + "%",
+          audition,
+        });
+      }
+      addRange(byId("stop-controls"), {
+        label: "Stop fade",
+        target: stop,
+        key: "fadeMs",
+        min: MIN_FADE_MS,
+        max: 2000,
+        step: 50,
+        unit: "ms",
+        help: "Fade applied by Stop cues.",
+      });
+
+      function preset(crowded) {
+        Object.assign(
+          table,
+          crowded
+            ? { maxPerCue: 2, maxVoices: 3, voicePolicy: "priority" }
+            : { maxPerCue, maxVoices, voicePolicy: "tier" },
+        );
+        Object.assign(table.tierDb, tierDb);
+        Object.assign(
+          table.duck,
+          duck,
+          crowded ? { loudDb: 14, voiceDb: 12 } : {},
+        );
+        Object.assign(table.music, music, crowded ? { fadeMs: 500 } : {});
+        Object.assign(volumes, { music: 1, sounds: 1, voice: 1 });
+        stop.fadeMs = MIN_FADE_MS;
+        for (const [name, cue] of Object.entries(table.cues)) {
+          Object.assign(cue, {
+            gainDb: 0,
+            duckDb: undefined,
+            priority: crowded && name === "voice" ? 1 : 2,
+          });
+          pitch[name] = 0;
+        }
+        byId("policy").value = table.voicePolicy;
+        ranges.forEach((update) => update());
+        sound?.setVolumes(volumes);
+        applyMusicFade();
+        renderCode();
+      }
+
+      for (const button of document.querySelectorAll("[data-state]")) {
+        button.addEventListener(
+          "click",
+          () => void selectMusic(button.dataset.state || null),
+        );
+      }
+      byId("stop").addEventListener("click", stopCues);
+      byId("default").addEventListener("click", () => preset(false));
+      byId("crowded").addEventListener("click", () => preset(true));
+      byId("policy").addEventListener("change", (event) => {
+        table.voicePolicy = event.target.value;
+        renderCode();
+      });
+      byId("copy").addEventListener("click", async () => {
+        const code = byId("code");
+        try {
+          await navigator.clipboard.writeText(code.textContent);
+          byId("copy-status").textContent = "Copied.";
+        } catch {
+          const selection = window.getSelection();
+          const range = document.createRange();
+          range.selectNodeContents(code);
+          selection.removeAllRanges();
+          selection.addRange(range);
+          byId("copy-status").textContent =
+            "Settings selected. Use your device’s copy command.";
+        }
+      });
+      preset(false);
+    </script>
+  </body>
+</html>
