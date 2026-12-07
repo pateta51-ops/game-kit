@@ -20,6 +20,7 @@ import {
   type KernelPrompt,
   type KernelState,
   type KernelTask,
+  type Occurrence,
   type PendingTrigger,
 } from "../components/engine-core/index.ts";
 
@@ -54,6 +55,8 @@ const SPEC: ClockSpec<{ readonly reward: string; readonly n: number }> = {
 };
 const RECIPE =
   "occurrences(r.crossings, 'clock.', true).map((o) => ({ ...o, detail: { data: o.data, space: o.space, how: o.how, way: o.way } }))";
+
+const READ = "occ.detail?.['data']";
 
 describe("clock crossings carry their data to triggers (K884)", () => {
   it("K884 clock rule 9 recipe: a crossing with threshold data arrives at a trigger with detail.data equal to it", () => {
@@ -138,8 +141,12 @@ describe("clock crossings carry their data to triggers (K884)", () => {
           (l) =>
             l.startsWith("9. ") || l.includes("Expecting engine-core to keep"),
         )
-        .every((l) => l.includes(RECIPE)),
-    ).toBe(true);
-    expect(readme.includes(RECIPE)).toBe(true);
+        .map((l) => l.includes(RECIPE)),
+    ).toStrictEqual([true, true]);
+    const read = /a trigger reads `([^`]+)`/.exec(readme)?.[1] ?? "";
+    expect(read).toBe(READ);
+    // The README's read, as written there (type-checked here): occ.detail?.['data']
+    const occ = fired[0]?.occurrences[0] as Occurrence;
+    expect(occ.detail?.["data"]).toBe(SPEC.thresholds[0]?.data);
   });
 });

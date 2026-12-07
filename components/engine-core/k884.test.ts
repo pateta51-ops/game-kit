@@ -1,4 +1,5 @@
 // K884: an occurrence carries the game's `detail` record from `would` to triggers, replacements and prevention; ids are b+1+i.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   applyAction,
@@ -141,6 +142,46 @@ describe("an occurrence carries detail (K884)", () => {
       [5, 6],
       [5, 7],
     ]);
+  });
+
+  it("K884 ids: a would nested in resolveTrigger also gives b+1+i, but its b is not the last batch's b+1+n (trigger ids take numbers too)", () => {
+    const got: [number, number][] = [];
+    const batches: number[] = [];
+    const g = timedGame(
+      {
+        happen: (_ctx, o) => {
+          got.push([o.batch, o.id]);
+        },
+        triggersFor: (_s, o) =>
+          o.batch === 1 ? [{ ability: "more", source: "v", player: "p2" }] : [],
+        resolveTrigger: (ctx) => {
+          batches.push(would(ctx, [HIT, HIT]));
+        },
+      },
+      {
+        chosen: (ctx) => {
+          ctx.then({ kind: "timing.triggers" }, { kind: "end" });
+          batches.push(would(ctx, [HIT]));
+        },
+      },
+    );
+    const s0 = createGame(g, { seed: "k884" }, { items: [] }, null).state;
+    applyAction(g, s0, answer(s0, "hit"), null);
+    expect(batches).toStrictEqual([1, 4]);
+    expect(got).toStrictEqual([
+      [1, 2],
+      [4, 5],
+      [4, 6],
+    ]);
+    const doc = readFileSync(new URL("timing.md", import.meta.url), "utf8");
+    const bullet =
+      doc
+        .split(/\r?\n/)
+        .find((l) => l.includes("**Facts an occurrence carries (K884).**")) ??
+      "";
+    expect(bullet).toContain("`b+1+i`");
+    expect(bullet).toContain("the next batch id is not predictable");
+    expect(bullet).not.toContain("b+1+n");
   });
 
   it("K884 detail survives a save/load round trip and an undo", () => {
