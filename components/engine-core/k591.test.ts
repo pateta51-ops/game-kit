@@ -407,7 +407,7 @@ describe('auto order (K591)', () => {
   it('leaves the same state, hash, trigger ids, RNG and events as manual priority order', () => {
     const setup = (auto: boolean): GameRules<Timed> => {
       const g = game(
-        [add(1), { ...add(1), order: { auto: 'last' } }, { ...add(1), order: 'silent' }],
+        [add(1), add(1), add(1)],
         {
           ...(auto ? { autoOrder: { handlers: () => g.handlers } } : {}),
           checkpoint: {},
@@ -417,7 +417,7 @@ describe('auto order (K591)', () => {
         {
           follow: (ctx) => {
             addEffect(ctx, { kind: 'bonus', source: 'tile', value: 1, duration: { until: 'endOfTurn' } });
-            draftOf(ctx).hp += 1;
+            draftOf(ctx).hp += 1 + ctxEvents(ctx).length;
           },
           after: (ctx) => ctx.emit({ type: 'healed', n: ctx.rng.int(30) }),
         },
@@ -428,7 +428,7 @@ describe('auto order (K591)', () => {
     const manual = setup(false);
     const asked = hit(manual);
     const next = applyAction(manual, asked.state, answer(asked.state, '5'), null);
-    const settled = applyAction(manual, next.state, answer(next.state, '3'), null);
+    const settled = applyAction(manual, next.state, answer(next.state, '4'), null);
     expect(automatic.state.prompt).toBeNull();
     expect(automatic.state).toEqual(settled.state);
     expect(hashValue(automatic.state)).toBe(hashValue(settled.state));

@@ -6,7 +6,7 @@
 import { canonicalJson } from './canonical.ts';
 import { copyState } from './copy.ts';
 import { closeDraft, openDraft } from './cow.ts';
-import { draftOf, forkCtx, noteTriggerCap } from './ctx.ts';
+import { draftOf, forkCtx, noteTriggerCap, startCtxAction } from './ctx.ts';
 import type { Draft } from './draft.ts';
 import { triggersOver } from './durations.ts';
 import { EngineBugError } from './errors.ts';
@@ -55,7 +55,7 @@ interface TriggerTask extends KernelTask {
 }
 
 const undecided = new Error('undecided trigger order');
-const trials = new WeakMap<object, { remaining: number[]; stackFloor: number; done: boolean }>();
+const trials = new WeakMap<object, { remaining: number[]; stack: readonly KernelTask[]; done: boolean }>();
 
 export const pendingTriggers = (s: { readonly timing?: { readonly pending?: readonly PendingTrigger[] } }): readonly PendingTrigger[] => s.timing?.pending ?? [];
 /** K292: the pending triggers `cfg.held` does not hold back (all of them without `held`). */
@@ -141,19 +141,16 @@ function sameOutcome<G extends GameTypes>(
     let first: string | undefined;
     for (const remaining of permutations(group.map((p) => p.id))) {
       const s = copyState(ctx.s) as Draft<G['state']>;
-      const { log, promptSeq } = s;
-      const trial = { remaining, stackFloor: s.stack.length, done: false };
+      const trial = { remaining, stack: [...s.stack], done: false };
       const probe = forkCtx(ctx, s);
       trials.set(probe, trial);
       const prev = openDraft(s, true);
       try {
         probe.then({ kind: 'timing.triggers' });
-        run(probe, table, trial.stackFloor);
+        run(probe, table, trial.stack.length);
         if (s.prompt !== null || remaining.length > 0 || (!trial.done && s.result === null)) return false;
-        // Keep the events visible during the try. Only the comparison ignores them and the simulated order picks.
-        s.log = log;
-        s.promptSeq = promptSeq;
-        const end = canonicalJson(config.view === undefined ? s : config.view(probe.s));
+        const { log: _events, ...state } = s;
+        const end = canonicalJson(config.view === undefined ? state : config.view(probe.s));
         if (first !== undefined && end !== first) return false;
         first = end;
       } finally {
@@ -164,6 +161,22 @@ function sameOutcome<G extends GameTypes>(
   } catch {
     return false;
   }
+}
+
+function orderPrompt<G extends GameTypes>(
+  cfg: TimingConfig<G>,
+  mine: readonly PendingTrigger[],
+  player: string,
+): Omit<G['prompt'], 'id'> {
+  const base: Pick<KernelPrompt, 'options' | 'min' | 'max'> = {
+    options: mine.map((p) => ({ id: String(p.id), enabled: true })),
+    min: 1,
+    max: 1,
+  };
+  return (
+    cfg.orderPrompt?.(base, { player, triggers: mine }) ??
+    ({ ...base, kind: 'timing.order', seat: player } as Omit<G['prompt'], 'id'>)
+  );
 }
 
 export function triggerHandlers<G extends GameTypes>(cfg: TimingConfig<G>): HandlerTable<G> {
@@ -179,7 +192,11 @@ export function triggerHandlers<G extends GameTypes>(cfg: TimingConfig<G>): Hand
       }
       collectTriggers(ctx, cfg);
       const trial = trials.get(ctx);
-      if (trial?.remaining.length === 0 && s.stack.length === trial.stackFloor) {
+      if (
+        trial?.remaining.length === 0 &&
+        s.stack.length === trial.stack.length &&
+        trial.stack.every((task, i) => s.stack[i] === task)
+      ) {
         trial.done = true;
         return;
       }
@@ -213,18 +230,30 @@ export function triggerHandlers<G extends GameTypes>(cfg: TimingConfig<G>): Hand
       const loud = mine.filter((p) => p.order !== 'silent');
       let order = approved.get(ctx);
       if (loud.length > 1 && loud.some((p) => p.order === 'interactive')) {
-        if (trial === undefined && (order?.size !== mine.length || mine.some((p) => !order?.has(p.id)))) {
-          if (!sameOutcome(ctx, cfg, mine)) {
-            const player = (mine[0] as PendingTrigger).player;
+        const player = (mine[0] as PendingTrigger).player;
+        const prompt = cfg.autoOrder === undefined ? undefined : orderPrompt(cfg, mine, player);
+        const canPick =
+          prompt !== undefined &&
+          prompt.min === 1 &&
+          prompt.max === 1 &&
+          prompt.options.every((o) => o.enabled) &&
+          mine.every((p) => prompt.options.some((o) => o.id === String(p.id)));
+        if (trial !== undefined) {
+          if (!canPick) throw undecided;
+        } else {
+          const alreadyApproved = order?.size === mine.length && mine.every((p) => order?.has(p.id));
+          if (!canPick || (!alreadyApproved && !sameOutcome(ctx, cfg, mine))) {
             ctx.then({ kind: 'timing.triggerPick', player } as TriggerTask);
-            const base: Pick<KernelPrompt, 'options' | 'min' | 'max'> = { options: mine.map((p) => ({ id: String(p.id), enabled: true })), min: 1, max: 1 };
-            ctx.ask(cfg.orderPrompt?.(base, { player, triggers: mine }) ?? ({ ...base, kind: 'timing.order', seat: player } as Omit<G['prompt'], 'id'>));
+            ctx.ask(prompt ?? orderPrompt(cfg, mine, player));
             return;
           }
-          order = new Set(mine.map((p) => p.id));
-          approved.set(ctx, order);
+          if (!alreadyApproved) {
+            order = new Set(mine.map((p) => p.id));
+            approved.set(ctx, order);
+          }
         }
         takePromptSeq(s);
+        startCtxAction(ctx);
       }
       const tried = trial?.remaining.shift();
       const table = cfg.priority ?? DEFAULT_PRIORITY;

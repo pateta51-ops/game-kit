@@ -5,7 +5,6 @@
 // `s` is typed as the readonly state. Engine code that writes takes the working draft with `draftOf(ctx)` (the same
 // object, typed as a `Draft`) and writes below the top level only through the copy-on-write barrier of cow.ts.
 import { currentCause } from './cause.ts';
-import { copyState } from './copy.ts';
 import { own } from './cow.ts';
 import type { Draft } from './draft.ts';
 import { EngineBugError } from './errors.ts';
@@ -84,6 +83,7 @@ class RunCtx<G extends GameTypes> implements Ctx<G> {
   readonly s: G['state'];
   readonly content: G['content'];
   readonly events: G['event'][];
+  eventStart = 0;
   readonly stamp: ((s: G['state']) => object) | undefined;
   constructor(
     s: G['state'],
@@ -156,7 +156,7 @@ export function makeCtx<G extends GameTypes>(
 /** A context for a copied draft, with its own emitted events and the same stamping rules. */
 export function forkCtx<G extends GameTypes>(ctx: Ctx<G>, s: Draft<G['state']>): Ctx<G> {
   const source = ctx as RunCtx<G>;
-  const fork = makeCtx<G>(source.stamp === undefined ? {} : { stamp: source.stamp }, s, ctx.content, copyState(source.events));
+  const fork = makeCtx<G>(source.stamp === undefined ? {} : { stamp: source.stamp }, s, ctx.content, []);
   setCtxDebug(fork, source.debug);
   return fork;
 }
@@ -173,8 +173,18 @@ export function readCtx<G extends GameTypes>(
   return new RunCtx<G>(s, content, [], game.stamp?.bind(game));
 }
 
-/** The events emitted so far through a context `makeCtx` built (the full list, not the capped state log). */
-export const ctxEvents = <G extends GameTypes>(ctx: Ctx<G>): readonly G['event'][] => (ctx as RunCtx<G>).events;
+export function startCtxAction<G extends GameTypes>(ctx: Ctx<G>): void {
+  const run = ctx as RunCtx<G>;
+  run.eventStart = run.events.length;
+}
+
+export const allCtxEvents = <G extends GameTypes>(ctx: Ctx<G>): readonly G['event'][] => (ctx as RunCtx<G>).events;
+
+/** The events emitted so far in the current action, including a new action for each skipped order pick. */
+export function ctxEvents<G extends GameTypes>(ctx: Ctx<G>): readonly G['event'][] {
+  const { events, eventStart } = ctx as RunCtx<G>;
+  return eventStart === 0 ? events : events.slice(eventStart);
+}
 
 export function noteTriggerCap<G extends GameTypes>(ctx: Ctx<G>, cap: TriggerCapDiagnostic): void {
   (ctx as RunCtx<G>).triggerCap ??= cap;
