@@ -651,6 +651,7 @@ A candidate is a part some game wants and nobody builds yet. A second game that 
 | K877 | a static owner gate for game code: the game lists each shared quantity with its owner files and the patterns that write or compute it in `owners.json`. `kit.mjs check` fails on matches in source files outside the owner, reporting the file, line, quantity and owner function to call. A reasoned allow comment on the matching line or the line above permits an exception. | S | Civolution, SETI | done |
 | K879 | granted action uses per seat: a source grants N uses of a named action, scoped to now, this turn or the current chain; calls grant, offer (the turn menu lists granted uses beside the main actions, each naming its source), spend one, and expire at the end of the scope; nested grants stay inside their chain. | M | Civolution | candidate |
 | K880 | `anchored-prompt` keep-clear tiers: a never-cover list plus ordered "may cover" tiers; the box tries to clear all of them, then gives up one tier at a time, lowest first, until a side fits, and reports which tier it gave up. Today `keepClear` is all or nothing. | S | SETI | candidate |
+| K881 | a syntax-aware option for the K877 owner gate (`owners.json`, `kit.mjs check`): an entry names guarded fields or calls instead of a regex, and the check parses each source file, so a read through destructuring, a rest spread or an alias fails like a dot or bracket read. Today `match` is a text regex. | M | Civolution | candidate |
 
 ## Harvest from the existing games (owner, 15 Nov 2026)
 
