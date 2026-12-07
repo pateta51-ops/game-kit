@@ -21,6 +21,11 @@ graph LR
   bug_reporter["bug-reporter"] --> state_machines["state-machines"]
   bug_reporter["bug-reporter"] --> small_helpers["small-helpers"]
   bundle_size["bundle-size"]
+  button_feedback["button-feedback"] --> sound_player["sound-player"]
+  button_feedback["button-feedback"] --> controls["controls"]
+  button_feedback["button-feedback"] --> modal_dialog["modal-dialog"]
+  button_feedback["button-feedback"] --> screens["screens"]
+  button_feedback["button-feedback"] --> prompt_host["prompt-host"]
   campaign["campaign"]
   card_attachments["card-attachments"] --> scan_ingest["scan-ingest"]
   card_hand["card-hand"] --> engine_core["engine-core"]
@@ -193,6 +198,7 @@ graph LR
 - `boundary-check`
 - `bug-reporter`
 - `bundle-size`
+- `button-feedback`
 - `campaign`
 - `card-hand`
 - `card-patches`
@@ -205,7 +211,6 @@ graph LR
 - `clock`
 - `combat`
 - `content-pack`
-- `controls`
 - `coverage-report`
 - `debug-console`
 - `dev-autoplay`
@@ -226,7 +231,6 @@ graph LR
 - `llm-playtester`
 - `looked-at`
 - `market-row`
-- `modal-dialog`
 - `offline`
 - `opponent`
 - `perf`

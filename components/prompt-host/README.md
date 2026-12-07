@@ -24,6 +24,7 @@ Shows the engine's open question (an engine-core prompt) through a typed widget 
 8. To preview the picked option in `PickOptions`, pass `readout(option, prompt)` (K803); never smuggle the preview into `look.count`. Read the picks of `PickOptions` through `onChange(picked)` (and pass `picked` to control it); never read them from the DOM.
 9. `useBoardPick` pauses Enter/Escape while a visible, non-inert dialog or alertdialog is open. For a custom overlay pass `overlay: '<selector>'`, or `paused: () => boolean` for another keyboard owner. Typing, modifiers, repeated or already-handled keys do not answer or clear board picks; a focused button keeps its own Enter.
 10. (K872) `button[data-option]` gets `cursor: pointer` and an option with `aria-disabled='true'` or `disabled` gets `cursor: default`. Other prompt buttons (Done, Less, More, Confirm, Cancel) keep the browser's cursor. Set `cursor` on the button in game CSS to override the zero-specificity defaults.
+11. Bind button hover, press, flash and click sound with [button-feedback](../button-feedback/README.md) (`bindPressFeedback`, a game test `checkFeedback(root)` equal to `[]`); a game with its own button skin still binds it.
 
 **Common mistakes:**
 - A chain of forced answers beyond `cap` stops with `capped: true` and an `error`.

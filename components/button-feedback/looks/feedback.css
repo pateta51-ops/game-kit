@@ -1,0 +1,152 @@
+[data-press-feedback]
+  :is(button, [role="button"]):not(
+    :disabled,
+    [aria-disabled="true"],
+    [data-disabled]
+  ) {
+  --_edge: var(
+    --feedback-edge-color,
+    color-mix(in srgb, currentColor 60%, transparent)
+  );
+  --_edge-w: var(--feedback-edge-width, 2px);
+  --_ring: var(--feedback-ring-color, currentColor);
+  --_ring-w: var(--feedback-ring-width, 3px);
+  --_sink: var(--feedback-sink, 2px);
+  --_shade: var(--feedback-shade, 0.8);
+  --_lit: var(--feedback-flash-shade, 1.15);
+  transition:
+    translate 80ms ease-out,
+    filter 80ms ease-out,
+    box-shadow 80ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-press-feedback] :is(button, [role="button"]) {
+    transition: none;
+  }
+}
+@media (hover: hover) {
+  [data-press-feedback]
+    :is(button, [role="button"]):not(
+      :disabled,
+      [aria-disabled="true"],
+      [data-disabled]
+    ):hover {
+    cursor: pointer;
+    box-shadow: inset 0 0 0 var(--_edge-w) var(--_edge);
+    --_on: var(--_edge);
+    --_w: var(--_edge-w);
+  }
+}
+[data-press-feedback]
+  :is(button, [role="button"]):not(
+    :disabled,
+    [aria-disabled="true"],
+    [data-disabled]
+  )[data-pressed] {
+  translate: 0 var(--_sink);
+  filter: brightness(var(--_shade));
+}
+[data-press-feedback]
+  :is(button, [role="button"]):not(
+    :disabled,
+    [aria-disabled="true"],
+    [data-disabled]
+  )[data-flash] {
+  box-shadow: inset 0 0 0 var(--_ring-w) var(--_ring);
+  filter: brightness(var(--_lit));
+  --_on: var(--_ring);
+  --_w: var(--_ring-w);
+}
+/* A clipped button (clip-path) marked data-feedback-clip: the edge and ring are two layers cut to the same silhouette, so they follow its diagonals; the face is --feedback-face, else the button's own background. */
+@media (hover: hover) {
+  [data-press-feedback]
+    [data-feedback-clip]:not(
+      :disabled,
+      [aria-disabled="true"],
+      [data-disabled]
+    ):hover {
+    isolation: isolate;
+    box-shadow: none;
+  }
+  [data-press-feedback]
+    [data-feedback-clip]:not(
+      :disabled,
+      [aria-disabled="true"],
+      [data-disabled]
+    ):hover::before,
+  [data-press-feedback]
+    [data-feedback-clip]:not(
+      :disabled,
+      [aria-disabled="true"],
+      [data-disabled]
+    ):hover::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    clip-path: inherit;
+  }
+  [data-press-feedback]
+    [data-feedback-clip]:not(
+      :disabled,
+      [aria-disabled="true"],
+      [data-disabled]
+    ):hover::before {
+    inset: 0;
+    background: var(--_on);
+  }
+  [data-press-feedback]
+    [data-feedback-clip]:not(
+      :disabled,
+      [aria-disabled="true"],
+      [data-disabled]
+    ):hover::after {
+    inset: var(--_w);
+    background: var(--feedback-face, inherit);
+  }
+}
+[data-press-feedback]
+  [data-feedback-clip]:not(
+    :disabled,
+    [aria-disabled="true"],
+    [data-disabled]
+  )[data-flash] {
+  isolation: isolate;
+  box-shadow: none;
+}
+[data-press-feedback]
+  [data-feedback-clip]:not(
+    :disabled,
+    [aria-disabled="true"],
+    [data-disabled]
+  )[data-flash]::before,
+[data-press-feedback]
+  [data-feedback-clip]:not(
+    :disabled,
+    [aria-disabled="true"],
+    [data-disabled]
+  )[data-flash]::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  clip-path: inherit;
+}
+[data-press-feedback]
+  [data-feedback-clip]:not(
+    :disabled,
+    [aria-disabled="true"],
+    [data-disabled]
+  )[data-flash]::before {
+  inset: 0;
+  background: var(--_on);
+}
+[data-press-feedback]
+  [data-feedback-clip]:not(
+    :disabled,
+    [aria-disabled="true"],
+    [data-disabled]
+  )[data-flash]::after {
+  inset: var(--_w);
+  background: var(--feedback-face, inherit);
+}

@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
+import { checkFeedback } from '../kit/button-feedback/index.ts';
 import { App } from '../src/ui/App.tsx';
 import { game } from '../src/ui/store.ts';
 
@@ -51,6 +52,11 @@ describe('app routes', () => {
     expect(game.get().state.count).toBe(1);
     click(el.querySelector('[data-testid="undo"]'));
     expect(game.get().state.count).toBe(0);
+  });
+
+  it('every button sits inside a bound root (button-feedback; proves binding only)', () => {
+    show('#/');
+    expect(checkFeedback(document.body)).toEqual([]);
   });
 
   it('draws the settings and saves screens', () => {

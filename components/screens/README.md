@@ -27,6 +27,7 @@ Unstyled, data-driven main menu and new-game set-up form, with a pure default an
 10. (K863) Import `looks/menu-setup.css` for menu and setup sizing. Set these variables on the corresponding `data-part` root or an ancestor instead of overriding the kit's classes or children. Remove existing overrides of the same properties so the variables can take effect. The optional stylesheet applies a property only when its variable is set.
     - `--scr-setup-column-width` (CSS `width`) sizes the setup column only when `[data-part="setup"]` generates a form box. Default is the existing form width (normally `auto`). With `display: contents` on the form, the variable has no effect. Size the setup track on the caller's outer grid, for example `.setup-layout { grid-template-columns: 18rem minmax(0, 1fr); }` when setup is the first track.
     - `--scr-menu-button-padding` (CSS `padding` shorthand) sizes the entry buttons of `[data-part="menu"]`. Default is the existing game or browser button padding. Use the wrapped menu for this variable. With `bare`, the game places and styles each button.
+11. Bind button hover, press, flash and click sound with [button-feedback](../button-feedback/README.md) (`bindPressFeedback`, a game test `checkFeedback(root)` equal to `[]`); a game with its own button skin still binds it.
 
 **Common mistakes:**
 - Waiting for `onStart` on an invalid form: it never fires; show what `validateSetup` returns.

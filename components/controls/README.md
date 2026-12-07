@@ -10,6 +10,7 @@ Plain behaviour parts for four controls (Segmented, Toggle, Slider, TextField) t
 3. Style states from the attributes (`data-selected`, `data-checked`, `data-disabled`, `data-sub`) and the slider's `--fill`.
 4. Mark a nested sub-setting with `<Toggle sub>`; the indent is `--controls-sub-indent`.
 5. Use these parts instead of native browser selects, checkboxes and ranges where the look must be the game's own.
+6. Bind button hover, press, flash and click sound with [button-feedback](../button-feedback/README.md) (`bindPressFeedback`, a game test `checkFeedback(root)` equal to `[]`); a game with its own button skin still binds it.
 
 **Common mistakes:**
 - Replacing the inner `data-part` elements with your own markup: the slider drag and the CSS hooks depend on them.

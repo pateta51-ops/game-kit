@@ -1518,5 +1518,8 @@
   { "q": "does the order matter triggers", "first": "engine-core" },
   { "q": "no direct write outside the owner", "first": "K877" },
   { "q": "one owner per shared quantity", "first": "K877" },
-  { "q": "owner bypass test game code", "first": "K877" }
+  { "q": "owner bypass test game code", "first": "K877" },
+  { "q": "button hover press feedback", "first": "button-feedback", "row": "K885" },
+  { "q": "button pressed flash click sound", "first": "button-feedback", "row": "K885" },
+  { "q": "button feels clickable", "first": "button-feedback", "row": "K885" }
 ]
