@@ -440,23 +440,73 @@ if (cmd === 'pull') {
     }
   }
   // K675: each pulled component's component.json `bypass` patterns, run over the game's src/ (not kit/, not tests)
-  const pats = Object.keys(lock.components).flatMap((n) => { const cj = 'kit/' + n + '/component.json'; return fs.existsSync(cj) ? (JSON.parse(fs.readFileSync(cj, 'utf8')).bypass ?? []).map((p) => ({ ...p, from: n })) : [] })
+  const pats = Object.keys(lock.components).flatMap((n) => { const cj = 'kit/' + n + '/component.json'; return fs.existsSync(cj) ? (JSON.parse(fs.readFileSync(cj, 'utf8')).bypass ?? []).map((p) => ({ ...p, from: n, owners: undefined })) : [] })
+  // K877: a game's own bypass patterns skip owner paths instead of requiring a kit import.
+  if (fs.existsSync('owners.json')) {
+    try {
+      const contents = fs.readFileSync('owners.json', 'utf8')
+      let rules
+      try { rules = JSON.parse(contents) } catch { throw new Error('invalid JSON') }
+      if (!Array.isArray(rules)) throw new Error('expected an array')
+      for (const [i, rule] of rules.entries()) {
+        const entry = 'entry ' + (i + 1) + ': '
+        for (const field of ['id', 'match', 'hook']) {
+          if (typeof rule?.[field] !== 'string' || !rule[field].trim()) throw new Error(entry + field + ' must be a nonempty string')
+        }
+        const { id, owner, match, flags, hook } = rule
+        if (!Array.isArray(owner) || !owner.length || owner.some((file) => typeof file !== 'string' || !file.trim())) {
+          throw new Error(entry + 'owner must be a nonempty array of paths')
+        }
+        if (flags !== undefined && typeof flags !== 'string') throw new Error(entry + 'flags must be a string')
+        let pattern
+        try {
+          pattern = new RegExp(match, flags?.includes('g') ? flags : 'g' + (flags ?? ''))
+        } catch (error) {
+          throw new Error(entry + 'invalid regex: ' + error.message.split('\n')[0])
+        }
+        const owners = owner.map((raw) => {
+          const normalized = posix.normalize(raw.replace(/\\/g, '/'))
+          if (/^(?:\/|[a-z]:|\.\.(?:\/|$))/i.test(normalized)) throw new Error(entry + 'owner path must be relative to the game root: ' + JSON.stringify(raw))
+          const folder = normalized.endsWith('/')
+          const file = normalized.replace(/\/$/, '')
+          const stat = fs.statSync(file, { throwIfNoEntry: false })
+          if (!stat) throw new Error(entry + 'owner path does not exist: ' + JSON.stringify(raw))
+          if (folder ? !stat.isDirectory() : !stat.isFile()) {
+            throw new Error(entry + 'owner path must name ' + (folder ? 'a folder' : 'a file (use a trailing / for folders)') + ': ' + JSON.stringify(raw))
+          }
+          return { file, folder }
+        })
+        const allowId = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        pats.push({ id, hook, from: 'owner', owners, pattern, allowId })
+      }
+    } catch (error) {
+      console.error('owners.json: ' + error.message.split('\n')[0])
+      process.exit(1)
+    }
+  }
   if (pats.length && fs.existsSync('src')) {
-    const hits = []
+    const hits = [], ownerHits = []
     const files = walk('src').filter((f) => /\.(m?[jt]sx?|cjs|vue|svelte)$/.test(f) && !/(^|\/)(node_modules|kit|tests?|__tests__)\//.test(f.slice(4)) && !/\.(test|spec)\.[^/]+$/.test(f))
     for (const f of files) {
       const t = fs.readFileSync(f, 'utf8'), lines = t.split(/\r?\n/)
       for (const p of pats) {
-        if (!(p.imports ?? [p.from]).some((m) => new RegExp('(from|import|require)\\s*\\(?\\s*[\'"]([^\'"\\n]*/)?' + m + '(/[^\'"\\n]*)?[\'"]').test(t))) continue
-        for (const m of t.matchAll(new RegExp(p.match, 'g' + (p.flags ?? '')))) {
+        if (p.owners) {
+          if (p.owners.some(({ file, folder }) => folder ? file === '.' || f.startsWith(file + '/') : f === file)) continue
+        } else if (!(p.imports ?? [p.from]).some((m) => new RegExp('(from|import|require)\\s*\\(?\\s*[\'"]([^\'"\\n]*/)?' + m + '(/[^\'"\\n]*)?[\'"]').test(t))) continue
+        const pattern = p.owners ? p.pattern : new RegExp(p.match, 'g' + (p.flags ?? ''))
+        const allowId = p.owners ? p.allowId : p.id
+        const violations = p.owners ? ownerHits : hits
+        for (const m of t.matchAll(pattern)) {
           const ln = t.slice(0, m.index).split('\n').length
-          const al = [lines[ln - 1], lines[ln - 2] ?? ''].map((l) => l.match(new RegExp('kit-allow\\s+' + p.id + '(?![\\w-])(:\\s*(\\S.*))?'))).find(Boolean)
+          const al = [lines[ln - 1], lines[ln - 2] ?? ''].map((l) => l.match(new RegExp('kit-allow\\s+' + allowId + '(?![\\w-])(:\\s*(\\S.*))?'))).find(Boolean)
           if (al && al[2]) continue
-          hits.push(f + ':' + ln + ' ' + p.id + ' (' + p.from + '): ' + (al ? 'kit-allow ' + p.id + ' needs a reason (// kit-allow ' + p.id + ': <reason>); ' : '') + p.hook)
+          violations.push(f + ':' + ln + ' ' + p.id + ' (' + p.from + '): ' + (al ? 'kit-allow ' + p.id + ' needs a reason (// kit-allow ' + p.id + ': <reason>); ' : '') + p.hook)
         }
       }
     }
-    if (hits.length) { console.error('src/ goes around a kit part. Use the hook named, or put // kit-allow <id>: <reason> on the line.\n' + hits.join('\n')); process.exit(1) }
+    if (hits.length) console.error('src/ goes around a kit part. Use the hook named, or put // kit-allow <id>: <reason> on the line.\n' + hits.join('\n'))
+    if (ownerHits.length) console.error(ownerHits.join('\n'))
+    if (hits.length || ownerHits.length) process.exit(1)
   }
   // K786: guards that need a game setting. package.json kit.rules >= 2 (written by `new`): each unset one fails; below 2: a warning
   const J = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) } catch { return {} } }
@@ -532,7 +582,9 @@ if (cmd === 'pull') {
       const L = o.split(/\r?\n/).filter(Boolean), l0 = L[0] ?? ''
       const miss = o.includes('not in the kit by that name') || L.every((l) => / -> not in the kit/.test(l))
       const part = (n) => n === first || n?.startsWith(first + '/')
-      const names = /^K\d+$/.test(first) ? (l0.match(/candidate (K\d+)/) ?? [])[1] === first : l0.startsWith('mechanic: ') ? part((l0.split(' -> ')[1]?.match(/`([^`]+)`/) ?? [])[1]) : part((l0.match(/\(`([^`]+)`\)/) ?? [])[1]) || l0.startsWith(first + ':') || l0.startsWith(first + ' (')
+      const answer = l0.startsWith('mechanic: ') ? l0.split(' -> ')[1] : undefined
+      const names = /^K\d+$/.test(first) ? (l0.match(/candidate (K\d+)/) ?? [])[1] === first || answer?.startsWith('`' + first + '`: read ')
+        : answer ? part((answer.match(/`([^`]+)`/) ?? [])[1]) : part((l0.match(/\(`([^`]+)`\)/) ?? [])[1]) || l0.startsWith(first + ':') || l0.startsWith(first + ' (')
       const ok = first === 'none' ? miss && !/candidate K\d+/.test(o) : !o.includes('not in the kit by that name') && names
       if (!ok) bad.push('search "' + q + '": want ' + (first === 'none' ? 'nothing (not in the kit, no candidate)' : first + ' on the first line, and a hit') + '; got: ' + (first === 'none' && miss ? L.find((l) => /candidate K\d+/.test(l)) ?? l0 : l0).slice(0, 160) + (o.includes('not in the kit by that name') ? ' ... not in the kit by that name' : ''))
     }
