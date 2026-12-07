@@ -26,6 +26,7 @@ export function LogPanel({ lines, seats, seatName = (s) => s, turnName = (t) => 
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(measure);
     if (el.parentElement) ro.observe(el.parentElement);
+    for (const x of el.querySelectorAll('h4, li')) ro.observe(x); // K886: a row that changes height with no change in line count (icons swap in, text changes) re-fits; measure writes the box height, not the rows
     return () => ro.disconnect();
   }, [wholeLines, shown.length, newest]);
   useEffect(toNewest, [shown.length, newest, fit]);
