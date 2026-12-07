@@ -18,12 +18,13 @@ await build({
   bundle: true,
   outdir: site,
   jsx: "automatic",
+  format: "esm",
   define: { "process.env.NODE_ENV": '"production"' },
 });
 copyFileSync(join(here, "../looks/feedback.css"), join(site, "feedback.css"));
 writeFileSync(
   join(site, "index.html"),
-  '<meta charset=utf-8><meta name=viewport content="width=device-width"><link rel=stylesheet href=main.css><script>if(location.search.includes("css=1"))document.write("<link rel=stylesheet href=feedback.css>")</script><div id=root></div><script src=main.js></script>',
+  '<meta charset=utf-8><meta name=viewport content="width=device-width"><link rel=stylesheet href=main.css><script>if(location.search.includes("css=1"))document.write("<link rel=stylesheet href=feedback.css>")</script><div id=root></div><script type=module src=main.js></script>',
 );
 const types = {
   ".html": "text/html",
@@ -55,7 +56,8 @@ for (const [name, type] of [
   ["webkit", webkit],
 ]) {
   const browser = await type.launch();
-  const page = await browser.newPage({ viewport: { width: 500, height: 520 } });
+  const page = await browser.newPage({ viewport: { width: 500, height: 520 } })
+  page.on('pageerror', (e) => console.log('pageerror', String(e)));
   const open = async (qs) => {
     await page.goto(URL0 + "?" + qs);
     await page.waitForSelector("button,[role=button]");
