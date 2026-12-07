@@ -19,6 +19,9 @@
       "prompt covers keep clear",
       "choice box overlaps card",
       "menu covers selectable",
+      "prompt box stays inside the visible window",
+      "choice box clipped to window edge",
+      "prompt goes off screen on a tall stage",
       "popover",
       "anchor",
       "menu",
@@ -2673,6 +2676,9 @@
     "not": "Any look, layout or game text; the log data itself (game-log); the opponent's decisions (opponent).",
     "title": "Log, turn banner and game-over panels",
     "tags": [
+      "log panel last row cut off",
+      "log rows whole lines refit when row grows",
+      "log panel clips latest entry",
       "opponent turn panel with storyboard",
       "solo game over screen",
       "add results panel button after home",
@@ -3145,7 +3151,7 @@
       "reaction",
       "window",
       "at once"
-    ],
+    , "occurrence detail facts", "event carries extra data for triggers", "occurrence id numbering"],
     "use": "An effect can be prevented, replaced or answered by others: batches of occurrences, the prevention window, the replacement loop, triggers.",
     "guide": "timing.md"
   },

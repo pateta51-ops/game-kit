@@ -6,6 +6,8 @@ export interface AnchoredPromptProps {
   readonly target: () => Element | readonly (Element | null)[] | null;
   /** Where the box may go (default: the window, or the stage). */
   readonly area?: () => Element | null;
+  /** Cut the area to the visible window (inset in client px, `true` = 1), so the box slides along the window edge when its stage is taller than the window (K882). */
+  readonly clipToWindow?: boolean | number;
   /** A CSS-scaled fitted stage the box is mounted inside: placing is done in its own units. */
   readonly stage?: () => Element | null;
   readonly gap?: number;
@@ -53,7 +55,13 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
     const org = o ? { x: o.left + (op ?? st!).clientLeft, y: o.top + (op ?? st!).clientTop, w: o.width, h: o.height } : null;
     const loc = (r: Rect): Rect => (org ? toStageRect(r, org, { x: kx, y: ky }) : r);
     const a = q.area?.();
-    const area = a ? loc(rectOf(a)) : st && sr ? loc({ x: sr.left + st.clientLeft * kx, y: sr.top + st.clientTop * ky, w: st.clientWidth * kx, h: st.clientHeight * ky }) : { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
+    let ar: Rect = a ? rectOf(a) : st && sr ? { x: sr.left + st.clientLeft * kx, y: sr.top + st.clientTop * ky, w: st.clientWidth * kx, h: st.clientHeight * ky } : { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
+    if (q.clipToWindow) {
+      const i = q.clipToWindow === true ? 1 : q.clipToWindow, de = document.documentElement;
+      const x1 = Math.max(ar.x, i), y1 = Math.max(ar.y, i), x2 = Math.min(ar.x + ar.w, de.clientWidth - i), y2 = Math.min(ar.y + ar.h, de.clientHeight - i);
+      if (x2 > x1 && y2 > y1) ar = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+    }
+    const area = a || (st && sr) ? loc(ar) : ar;
     const size = { w: el.offsetWidth, h: el.offsetHeight };
     const kel = q.keepClear?.() ?? [];
     const kc = q.keepClear ? kel.map(rectOf).map(loc) : undefined;
