@@ -2,24 +2,14 @@ An opt-in hover, press, flash and click-sound look for every button, bound once 
 
 ## Rules for agents
 
-<!-- hooks: written by scripts/catalog.mjs from docs/catalog-notes.json; do not edit -->
-
-**Hooks a game calls:**
-
-- `bindPressFeedback` + `usePressFeedback`: give every button hover, press, flash and click-sound states from one listener
-- `checkFeedback`: list the buttons a game forgot to bind
-- `checkFeedbackStyles`: list the bound buttons whose press or flash looks the same as at rest (browser)
-
-<!-- /hooks -->
-
 **What it does:** `bindPressFeedback(root, opts?)` is one delegated listener on `root` for every `button` and `[role=button]` inside it (also ones added later): it sets `data-pressed` while the pointer is held on a button, `data-flash` for `flashMs` after a click, and plays one cue on the click. `looks/feedback.css` draws those states. Nothing changes until a root is bound.
 
 **You must:**
 
 1. Call `bindPressFeedback` once on the game's root (`usePressFeedback(ref, opts)` in React) and import `looks/feedback.css` (it is keyed only on `[data-press-feedback]`, `data-pressed`, `data-flash` and `:hover`). The scaffold template does both.
 2. A game that skins its own buttons instead of importing `looks/feedback.css` still gives hover, press, tap, flash and click sound, and calls `bindPressFeedback` so `checkFeedback` passes.
-3. Keep a game test `expect(checkFeedback(root)).toEqual([])` (node/jsdom). It proves binding only: that every button sits inside a bound root, not that anything is drawn.
-4. In the game's browser e2e keep `expect(checkFeedbackStyles(root)).toEqual([])`: it sets `data-pressed`, then `data-flash`, on each enabled button and lists those whose computed `transform`, `translate`, `box-shadow`, `outline`, `filter`, `background-color` or `border-color` stays the same as at rest. A game that binds but styles nothing fails. Hover cannot be forced from script: check hover by eye in the browser smoke.
+3. Keep a game test `expect(checkFeedback(root)).toEqual({ unbound: [], exempt: [] })` (node/jsdom; list the `data-no-feedback` paths you expect in `exempt`, so a new opt-out shows in review). It proves binding only: that every button sits inside a bound root, not that anything is drawn.
+4. In the game's browser e2e keep `expect(checkFeedbackStyles(root)).toEqual({ unstyled: [], exempt: [...] })`: it sets `data-pressed`, then `data-flash`, on each enabled button and lists those whose computed `transform`, `translate`, `box-shadow`, `outline`, `filter`, `background-color` or `border-color` stays the same as at rest. A game that binds but styles nothing fails. Hover cannot be forced from script: check hover by eye in the browser smoke.
 5. Portals: modal-dialog renders through `createPortal` into `document.body`, outside a game's app root. Bind `document.body` (the choice made here), not the app root, when the game has a dialog; the marker then sits on `body`, an ancestor of the portal. Binding both is harmless to the look but sounds twice per click on the inner buttons: bind one.
 6. Pass `player` (sound-player, any `{ play(cue) }`) so a click plays `opts.cue` (default `'ui-click'`; a cue not in the game's table is silent, sound-player's rule). `cue: null` is silent, and no `player` plays nothing. A game that already plays its own cue on every button click passes `cue: null`, or it gets two sounds. Per-kind sounds (confirm, deny) are not here.
 7. `speed: 0` (settings) gives no `data-flash`: the still look only. `flashMs` defaults to 200.
@@ -64,10 +54,10 @@ const unbind = bindPressFeedback(document.body, {
   flashMs: 200,
   speed: 1,
 });
-checkFeedback(document.body); // [] when every button is inside a bound root
+checkFeedback(document.body); // { unbound: [], exempt: [] } when every button is inside a bound root
 unbind();
 ```
 
 - Flash and sound are keyed to `click`, so Enter and Space work and a release off the button does neither. Press is `pointerdown` (primary button).
-- `checkFeedback(root)` returns a short CSS path per button not inside `[data-press-feedback]`; `checkFeedbackStyles(root)` runs in a real browser.
+- `checkFeedback(root)` returns `{ unbound, exempt }`: a short CSS path per button not inside `[data-press-feedback]`, and per button opted out with `data-no-feedback`; `checkFeedbackStyles(root)` runs in a real browser and returns `{ unstyled, exempt }`.
 - Demo and browser smoke (Chromium and WebKit): `demo/`, `node demo/smoke.mjs <outdir>` through `heavy run`.

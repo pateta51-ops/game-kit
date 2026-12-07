@@ -177,7 +177,7 @@ describe("bindPressFeedback", () => {
       (b) => b.textContent === "Ok",
     ) as HTMLElement;
     expect(el.contains(ok)).toBe(false);
-    expect(checkFeedback(document.body)).toEqual([]);
+    expect(checkFeedback(document.body)).toEqual({ unbound: [], exempt: [] });
     ev(ok, "pointerdown");
     expect(ok.hasAttribute("data-pressed")).toBe(true);
     click(ok);
@@ -213,25 +213,35 @@ describe("data-no-feedback", () => {
   });
   it("checkFeedback skips them", () => {
     add();
-    expect(checkFeedback(host)).toHaveLength(5);
+    const r = checkFeedback(host);
+    expect(r.unbound).toHaveLength(5);
+    expect(r.exempt).toHaveLength(2);
+    expect(r.exempt[0]).toMatch(/button#n$/);
+    expect(r.exempt[1]).toMatch(/span#c$/);
+    const un = bindPressFeedback(host);
+    expect(checkFeedback(host)).toEqual({ unbound: [], exempt: r.exempt });
+    un();
   });
-  it("checkFeedbackStyles skips them (no look loaded here, so the others are listed)", () => {
+  it("checkFeedbackStyles skips them and reports them as exempt (no look loaded here, so the others are unstyled)", () => {
     add();
-    const bad = checkFeedbackStyles(host);
-    expect(bad.some((p) => p.endsWith("button#a"))).toBe(true);
-    expect(bad.some((p) => p.endsWith("button#n") || p.includes("#c"))).toBe(
-      false,
-    );
+    const r = checkFeedbackStyles(host);
+    expect(r.unstyled.some((p) => p.endsWith("button#a"))).toBe(true);
+    expect(
+      r.unstyled.some((p) => p.endsWith("button#n") || p.includes("#c")),
+    ).toBe(false);
+    expect(r.exempt).toHaveLength(2);
   });
 });
 
 describe("checkFeedback", () => {
   it("lists an unbound button as a short path and passes a bound one", () => {
-    expect(checkFeedback(host)).toHaveLength(4 + 1);
-    expect(checkFeedback(host)[0]).toMatch(/^div > button#a$|button#a$/);
+    expect(checkFeedback(host).unbound).toHaveLength(4 + 1);
+    expect(checkFeedback(host).unbound[0]).toMatch(
+      /^div > button#a$|button#a$/,
+    );
     const un = bindPressFeedback(host);
-    expect(checkFeedback(host)).toEqual([]);
+    expect(checkFeedback(host)).toEqual({ unbound: [], exempt: [] });
     un();
-    expect(checkFeedback(host)).toHaveLength(5);
+    expect(checkFeedback(host).unbound).toHaveLength(5);
   });
 });

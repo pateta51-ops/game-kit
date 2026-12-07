@@ -91,13 +91,14 @@ for (const [name, type] of [
       await page.evaluate(() =>
         window.__check.checkFeedbackStyles(document.body),
       ),
-    ) === "[]",
-    `${name}: checkFeedbackStyles is [] on the bound demo with the look`,
+    ) === '{"unstyled":[],"exempt":["span#nofb"]}',
+    `${name}: checkFeedbackStyles is unstyled [] and exempt [#nofb] on the bound demo with the look`,
   );
   say(
-    (await page.evaluate(() => window.__check.checkFeedback(document.body)))
-      .length === 0,
-    `${name}: checkFeedback is [] on the bound demo`,
+    JSON.stringify(
+      await page.evaluate(() => window.__check.checkFeedback(document.body)),
+    ) === '{"unbound":[],"exempt":["span#nofb"]}',
+    `${name}: checkFeedback is unbound [] and exempt [#nofb] on the bound demo`,
   );
   await open("css=0");
   const enabled = await page.evaluate(
@@ -109,9 +110,9 @@ for (const [name, type] of [
           !x.closest("[data-no-feedback]"),
       ).length,
   );
-  const listed = await page.evaluate(() =>
-    window.__check.checkFeedbackStyles(document.body),
-  );
+  const listed = (
+    await page.evaluate(() => window.__check.checkFeedbackStyles(document.body))
+  ).unstyled;
   say(
     listed.length === enabled && enabled > 0,
     `${name}: bound without the look lists all ${enabled} enabled buttons (got ${listed.length})`,

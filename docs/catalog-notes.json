@@ -1869,11 +1869,6 @@
     "visible": true,
     "release": 1,
     "gameSupplies": "The colours and widths, as CSS variables, or its own button skin.",
-    "hooks": [
-      "bindPressFeedback + usePressFeedback: give every button hover, press, flash and click-sound states from one listener",
-      "checkFeedback: list the buttons a game forgot to bind",
-      "checkFeedbackStyles: list the bound buttons whose press or flash looks the same as at rest (browser)"
-    ],
     "entry": ["ui.ts"]
   },
   "picked-state": {

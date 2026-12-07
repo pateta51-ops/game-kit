@@ -111,10 +111,17 @@ const buttonsIn = (root: Element | Document) => [
   ...root.querySelectorAll(BUTTONS),
 ];
 
-export const checkFeedback = (root: Element | Document): string[] =>
-  buttonsIn(root)
+const exemptIn = (root: Element | Document) =>
+  buttonsIn(root).filter((b) => b.closest("[data-no-feedback]"));
+
+export const checkFeedback = (
+  root: Element | Document,
+): { unbound: string[]; exempt: string[] } => ({
+  unbound: buttonsIn(root)
     .filter((b) => !b.closest("[data-no-feedback]") && !b.closest(`[${MARK}]`))
-    .map(pathOf);
+    .map(pathOf),
+  exempt: exemptIn(root).map(pathOf),
+});
 
 const PROPS = [
   "transform",
@@ -126,7 +133,10 @@ const PROPS = [
   "border-color",
 ];
 
-export function checkFeedbackStyles(root: Element | Document): string[] {
+export function checkFeedbackStyles(root: Element | Document): {
+  unstyled: string[];
+  exempt: string[];
+} {
   const bad: string[] = [];
   for (const b of buttonsIn(root)) {
     if (off(b) || !(b instanceof HTMLElement)) continue;
@@ -152,5 +162,5 @@ export function checkFeedbackStyles(root: Element | Document): string[] {
     else b.style.removeProperty("transition");
     if (!pressed || !flash) bad.push(pathOf(b));
   }
-  return bad;
+  return { unstyled: bad, exempt: exemptIn(root).map(pathOf) };
 }
