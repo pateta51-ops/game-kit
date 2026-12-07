@@ -126,6 +126,24 @@ it("accepts allow reasons on either line and fails a missing reason", () => {
   );
 });
 
+it("does not take an allow for a longer hyphenated id as one for its prefix", () => {
+  const config = JSON.stringify([
+    RULE,
+    { ...RULE, id: "stock-extra", match: "state\\.extra \\+=" },
+  ]);
+  const other = check({
+    "owners.json": config,
+    "src/turn.ts": `${WRITE} // kit-allow stock-extra: x\n`,
+  });
+  expect(other.status).toBe(1);
+  expect(other.stderr).toContain("src/turn.ts:1 stock (owner): ");
+  const above = check({
+    "owners.json": config,
+    "src/turn.ts": `// kit-allow stock: init\n${WRITE} // kit-allow stock-extra: x\n`,
+  });
+  expect(above.status).toBe(0);
+});
+
 it("uses optional regex flags and reports all matches", () => {
   const config = JSON.stringify([{ ...RULE, flags: "gi" }]);
   const result = check({
@@ -145,8 +163,14 @@ it.each([
     `entry 1: ${field}`,
   ]),
   [JSON.stringify([{ ...RULE, match: "[" }]), "entry 1: invalid regex"],
-  [JSON.stringify([{ ...RULE, id: "stock:extra" }]), "entry 1: id may hold only"],
-  [JSON.stringify([{ ...RULE, id: "stock.extra" }]), "entry 1: id may hold only"],
+  [
+    JSON.stringify([{ ...RULE, id: "stock:extra" }]),
+    "entry 1: id may hold only",
+  ],
+  [
+    JSON.stringify([{ ...RULE, id: "stock.extra" }]),
+    "entry 1: id may hold only",
+  ],
   [JSON.stringify([{ ...RULE, flags: "invalid" }]), "entry 1: invalid regex"],
   [
     JSON.stringify([{ ...RULE, owner: ["src/renamed.ts"] }]),

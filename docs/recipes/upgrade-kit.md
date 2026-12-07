@@ -26,7 +26,7 @@ Add `owners.json` at the game root to enforce write or calculation rules for sha
 ]
 ```
 
-List owner paths relative to the game root. End a folder path with `/` to cover its files and subfolders. Set `match` to a JavaScript regex string and add `flags` if needed. Both CLI copies scan the same `src/` files as the component bypass check, which skips tests and kit code. Each match outside the listed owners fails as `file:line id (owner): hook`. An exception needs `// kit-allow <id>: <reason>` on the matching line or the line above. Invalid configuration or missing owner paths fail the check.
+List owner paths relative to the game root. End a folder path with `/` to cover its files and subfolders. Set `match` to a JavaScript regex string and add `flags` if needed. Both CLI copies scan the same `src/` files as the component bypass check, which skips tests and kit code. Each match outside the listed owners fails as `file:line id (owner): hook`. An exception needs `// kit-allow <id>: <reason>` on the matching line or the line above. An `id` holds only letters, digits, `_` and `-`. Invalid configuration or missing owner paths fail the check.
 
 ## Support files and legacy locks
 
