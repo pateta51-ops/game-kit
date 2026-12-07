@@ -647,6 +647,7 @@ A candidate is a part some game wants and nobody builds yet. A second game that 
 | K794 | `scan-ingest`: printed_edge thick pieces lose their cast shadow and keep their size; a mark on the backing touching a piece is not cut with it. | S | Unstoppable (28 Nov 2026) | done |
 | K806 | `sound-player` music table: a minimum hold per state (a state sounds at least its own time before the next state may fade in), with states that leave at once (results, a storm, a stinger), instead of the one global `holdMs`. | S | Dieson Crusoe | done |
 | K827 | `cheat-options`: a `CheatDef` may name a game action (built by the game from the choice) that the store plays as a recorded debug step, instead of path `edits`, so a cheat that moves pieces between finite stocks keeps every piece in one place; `cheatFields`, `cheatsFrom`, `cheatProblem` and the cheated mark unchanged. | S | Civolution | candidate |
+| K877 | a static owner gate for game code: the game lists each shared quantity with its owner files and the patterns that write or compute it; a test fails every src line outside the owner files that matches, naming the file, line, quantity and the owner function to call, unless the line carries an allow comment with a reason (the kit check `bypass` shape, for a game's own owners). | S | Civolution, SETI | candidate |
 
 ## Harvest from the existing games (owner, 15 Nov 2026)
 
