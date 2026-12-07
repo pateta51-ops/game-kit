@@ -1815,7 +1815,7 @@ A Web Audio player driven by one table of data. It knows no game. No packages.
 - **The game supplies:** The table of sounds and the audio files.
 - **Use it when:** Release 1.2 sound and music from one data table on Web Audio.
 - **Not for:** Voice lines (voice) or making audio (audio-gen).
-- **Key exports:** `MIN_FADE_MS`, `seamLoop`, `createSoundPlayer`, `synthLength`, `startSynthVoice`, `cuesFor`, `createEventSounds`, `resolveCue`, `createTrailSounds`, `mp3Frames`, `trimMp3`, `musicTracks`, `pickTrack`, `pickPlaylistTrack`, and 17 more
+- **Key exports:** `MIN_FADE_MS`, `seamLoop`, `SOUND_DEFAULTS`, `createSoundPlayer`, `synthLength`, `startSynthVoice`, `cuesFor`, `createEventSounds`, `resolveCue`, `createTrailSounds`, `mp3Frames`, `trimMp3`, `musicTracks`, `pickTrack`, and 18 more
 - **Hook:** createSoundPlayer: one player for every sound, voice and music cue, from a table
 - **Hook:** play: play a sound cue by name
 - **Hook:** playTrack: play background music
