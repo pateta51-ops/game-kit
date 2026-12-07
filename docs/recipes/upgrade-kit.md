@@ -11,6 +11,23 @@
 
 If an interrupted upgrade leaves `kit.old/`, keep it as the recovery copy and inspect the pull error before retrying. Pull refuses to overwrite that backup.
 
+## Owner gate (K877)
+
+Add `owners.json` at the game root to enforce write or calculation rules for shared quantities through `kit.mjs check`.
+
+```json
+[
+  {
+    "id": "stock",
+    "owner": ["src/engine/stock.ts"],
+    "match": "state\\.stock\\s*\\+=",
+    "hook": "call grantStock / takeStock in src/engine/stock.ts"
+  }
+]
+```
+
+List owner paths relative to the game root. End a folder path with `/` to cover its files and subfolders. Set `match` to a JavaScript regex string and add `flags` if needed. Both CLI copies scan the same `src/` files as the component bypass check, which skips tests and kit code. Each match outside the listed owners fails as `file:line id (owner): hook`. An exception needs `// kit-allow <id>: <reason>` on the matching line or the line above. An `id` holds only letters, digits, `_` and `-`. Invalid configuration or missing owner paths fail the check.
+
 ## Support files and legacy locks
 
 New locks cover the CLI, worker script, catalog, recipes, component files, and the managed worker-rules block in `AGENTS.md` when the pin provides one. Game instructions outside that block are editable. The support manifest records source paths, source and installed SHA-256 digests, and the renderer version. Installed text hashes tolerate CRLF checkouts. Links to installed files use their game paths, and links to available components and checkout-only docs use the pinned source commit. The renderer handles simple relative Markdown link destinations and reference definitions. The checkout files keep their original links.

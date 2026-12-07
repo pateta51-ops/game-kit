@@ -1509,5 +1509,8 @@
   { "q": "pile cursor", "first": "card-pile", "row": "K872" },
   { "q": "hand cards slide when one leaves", "first": "card-hand", "row": "K873" },
   { "q": "hand refan glide", "first": "card-hand", "row": "K873" },
-  { "q": "remaining hand cards move smoothly", "first": "card-hand", "row": "K873" }
+  { "q": "remaining hand cards move smoothly", "first": "card-hand", "row": "K873" },
+  { "q": "no direct write outside the owner", "first": "K877" },
+  { "q": "one owner per shared quantity", "first": "K877" },
+  { "q": "owner bypass test game code", "first": "K877" }
 ]
