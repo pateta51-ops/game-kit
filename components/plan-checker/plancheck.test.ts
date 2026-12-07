@@ -209,7 +209,7 @@ describe('plancheck.py flags (K68)', () => {
     it('keeps the existing --tsc exit code and output without the new flags', () => {
       const result = compile('invalid TypeScript', []);
       expect(result.status).toBe(0);
-      expect(result.output.replace(/^NOTE shared:.*\n/gm, '')).toMatchInlineSnapshot(`
+      expect(result.output.replace(/^NOTE shared:.*\r?\n/gm, '')).toMatchInlineSnapshot(`
         "PLAN.md: 44 lines, 4 defined IDs, 2 scenarios
         NOTE cards: no catalogue (<game>/docs/cards/catalogue.json): stage 5b
         NOTE cards: no heading contains 'Modifier order'
