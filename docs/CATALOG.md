@@ -1866,7 +1866,7 @@ The panels every game writes around its table, as logic plus unstyled slots: log
 
 - **Also called:** Log, turn banner and game-over panels
 - **Looks like:** The log, the turn banner, the opponent-turn notice and the game-over panel.
-- **Words:** opponent turn panel with storyboard, solo game over screen, add results panel button after home, log, banner, turn, game, over, opponent, panel, table, log newest first, game log whole lines no cut line, log panel order, final score breakdown, end game bonus points, game over summary screen, score breakdown
+- **Words:** log panel last row cut off, log rows whole lines refit when row grows, log panel clips latest entry, opponent turn panel with storyboard, solo game over screen, add results panel button after home, log, banner, turn, game, over, opponent, panel, table, log newest first, game log whole lines no cut line, log panel order, final score breakdown, end game bonus points, game over summary screen, score breakdown
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The words, layout and look.
 - **Use it when:** The panels around the table, unstyled: log (event words with slots, by turn, seat filter), banner (turn, seat, phase, fires on change), game over (result, breakdown slot, rematch, review log, home), opponent turn (paced-view steps or event storyboard progress, what the viewer may see, skip to end).

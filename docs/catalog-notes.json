@@ -2665,6 +2665,9 @@
     "not": "Any look, layout or game text; the log data itself (game-log); the opponent's decisions (opponent).",
     "title": "Log, turn banner and game-over panels",
     "tags": [
+      "log panel last row cut off",
+      "log rows whole lines refit when row grows",
+      "log panel clips latest entry",
       "opponent turn panel with storyboard",
       "solo game over screen",
       "add results panel button after home",
