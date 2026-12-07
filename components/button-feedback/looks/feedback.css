@@ -150,3 +150,6 @@
   inset: var(--_w);
   background: var(--feedback-face, inherit);
 }
+:where([data-press-feedback] [data-feedback-clip]) {
+  position: relative;
+}
