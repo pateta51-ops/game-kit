@@ -273,7 +273,7 @@ describe('clipToWindow (K882)', () => {
     Object.defineProperty(stage, 'clientWidth', { value: stageC[0] });
     Object.defineProperty(stage, 'clientHeight', { value: stageC[1] });
     if (opt.area) area.getBoundingClientRect = rect(...opt.area);
-    const r = render(<AnchoredPrompt target={() => el} stage={() => stage} area={opt.area ? () => area : undefined} sides={['right']} clipToWindow={opt.clip}><button>Play</button></AnchoredPrompt>);
+    const r = render(<AnchoredPrompt target={() => el} stage={() => stage} sides={['right']} {...(opt.area ? { area: () => area } : {})} {...(opt.clip === undefined ? {} : { clipToWindow: opt.clip })}><button>Play</button></AnchoredPrompt>);
     const box = r.container.querySelector<HTMLElement>('[data-part=anchored-prompt]')!;
     const out = { x: parseFloat(box.style.left), y: parseFloat(box.style.top) };
     r.unmount();
@@ -282,6 +282,8 @@ describe('clipToWindow (K882)', () => {
     delete (de as unknown as Record<string, unknown>)['clientHeight'];
     return out;
   };
+  type T4 = [number, number, number, number];
+  type T2 = [number, number];
   const tall: [number, number, number, number] = [0, 0, 1000, 1200];
   it('a stage taller than the window, target near the window bottom: the box stays above the window bottom minus the inset', () => {
     const o = run(tall, [1000, 1200], [400, 760], { clip: true });
@@ -295,15 +297,15 @@ describe('clipToWindow (K882)', () => {
   it('a number is the inset in client px', () => {
     expect(run(tall, [1000, 1200], [400, 760], { clip: 20 }).y + 100).toBeLessThanOrEqual(780);
   });
-  it.each([
+  it.each<[string, T4, T2, T2, T4, T4?]>([
     ['target near the bottom of a stage taller than the window', tall, [1000, 1200], [400, 760], [1, 1, 999, 799]],
     ['target near the top of a stage scrolled up', [0, -300, 1000, 1200], [1000, 1200], [400, 10], [1, 1, 999, 799]],
     ['a scaled stage', [0, 0, 750, 900], [1000, 1200], [300, 760], [1, 1, 749, 799]],
     ['an area element', tall, [1000, 1200], [400, 760], [1, 1, 999, 799], [50, 0, 800, 1000]],
-  ] as const)('equals the placement of an area element at the intersection: %s', (_n, sr, sc, card, ix, ar) => {
-    const clipped = run([...sr], [...sc], [...card], { clip: true, ...(ar ? { area: [...ar] as [number, number, number, number] } : {}) });
-    const [x1, y1, x2, y2] = ar ? [Math.max(ar[0], 1), Math.max(ar[1], 1), Math.min(ar[0] + ar[2], 999), Math.min(ar[1] + ar[3], 799)] : ix;
-    const plain = run([...sr], [...sc], [...card], { area: [x1, y1, x2 - x1, y2 - y1] });
+  ])('equals the placement of an area element at the intersection: %s', (_n, sr, sc, card, ix, ar) => {
+    const clipped = run(sr, sc, card, { clip: true, ...(ar ? { area: ar } : {}) });
+    const [x1, y1, x2, y2]: T4 = ar ? [Math.max(ar[0], 1), Math.max(ar[1], 1), Math.min(ar[0] + ar[2], 999), Math.min(ar[1] + ar[3], 799)] : ix;
+    const plain = run(sr, sc, card, { area: [x1, y1, x2 - x1, y2 - y1] });
     expect(clipped).toEqual(plain);
   });
   it('an area outside the window leaves the unclipped area', () => {
