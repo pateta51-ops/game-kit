@@ -68,7 +68,17 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
     <p class="sub">The kit's camera moves, banners, board viewport, dialogs, sheet, card zoom, achievement toast and card stacks, each on a small stage. Every stage runs the kit's own code (inlined by tuners/build.mjs). Press Play for a one-shot motion; it replays when a slider moves.</p>
     <nav id="nav"></nav>
   </header>
-  <div id="parts" style="display:grid;gap:26px"></div>
+  <div id="parts" style="display:grid;gap:26px">
+    <section id="typewriter" data-catalog="text|Types out text word by word"></section>
+    <section id="camera-pull" data-catalog="cameraPull|Zooms the board in and dims around it"></section>
+    <section id="camera-push" data-catalog="cameraPush|Pushes the camera in and back"></section>
+    <section id="letterbox" data-catalog="letterboxBanner|Slides in cinema bars with a caption"></section>
+    <section id="pile-lift" data-catalog="pileLift|Raises the deck while a card leaves it"></section>
+    <section id="flight" data-catalog="flight|Moves a dialog card to its board spot"></section>
+    <section id="count-up" data-catalog="countUp|Counts a number up in the game&#x27;s text"></section>
+    <section id="banner-at" data-catalog="bannerAt|Shows banner lines one after another"></section>
+    <section id="shake-at" data-catalog="shakeAt|Shakes the screen harder for bigger hits"></section>
+  </div>
 </div>
 
 <script>
