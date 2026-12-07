@@ -334,12 +334,12 @@
     </template>
 
     <template id="range-template">
-      <label class="range">
-        <span></span>
+      <div class="range">
+        <label></label>
         <output></output>
         <input type="range" />
         <small></small>
-      </label>
+      </div>
     </template>
 
     <!-- prettier-ignore -->
@@ -475,8 +475,14 @@
           byId("range-template").content.firstElementChild.cloneNode(true);
         const input = row.querySelector("input");
         const value = row.querySelector("output");
-        row.querySelector("span").textContent = label;
-        row.querySelector("small").textContent = help;
+        const caption = row.querySelector("label");
+        const description = row.querySelector("small");
+        input.id = "range-" + ranges.length;
+        caption.htmlFor = input.id;
+        caption.textContent = label;
+        description.id = input.id + "-help";
+        description.textContent = help;
+        input.setAttribute("aria-describedby", description.id);
         input.min = min;
         input.max = max;
         input.step = step;
@@ -578,7 +584,7 @@
         );
       }
 
-      async function renderLoop(notes) {
+      async function renderLoop(notes, sustain = false) {
         const beat = 60 / table.music.bpm;
         const sampleRate = 24000;
         const length = Math.round(
@@ -586,11 +592,27 @@
         );
         const offline = new OfflineAudioContext(1, length, sampleRate);
         for (const [from, at, beats, gain] of notes) {
+          const start = at * beat;
+          const duration = beats * beat;
+          if (sustain) {
+            const osc = offline.createOscillator();
+            const level = offline.createGain();
+            const end = start + duration;
+            osc.frequency.value = from;
+            level.gain.setValueAtTime(0, start);
+            level.gain.linearRampToValueAtTime(gain, start + 0.12);
+            level.gain.setValueAtTime(gain, end - 0.12);
+            level.gain.linearRampToValueAtTime(0, end);
+            osc.connect(level).connect(offline.destination);
+            osc.start(start);
+            osc.stop(end);
+            continue;
+          }
           startSynthVoice(
             offline,
             offline.destination,
-            { kind: "tone", wave: "triangle", from, dur: beats * beat, gain },
-            at * beat,
+            { kind: "tone", wave: "triangle", from, dur: duration, gain },
+            start,
           );
         }
         return await offline.startRendering();
@@ -599,14 +621,17 @@
       async function makeMusicLayers() {
         const half = table.music.beatsPerBar;
         const [pad, pulse] = await Promise.all([
-          renderLoop([
-            [131, 0, half, 0.18],
-            [165, 0, half, 0.12],
-            [196, 0, half, 0.1],
-            [110, half, half, 0.18],
-            [131, half, half, 0.12],
-            [165, half, half, 0.1],
-          ]),
+          renderLoop(
+            [
+              [131, 0, half, 0.12],
+              [165, 0, half, 0.08],
+              [196, 0, half, 0.06],
+              [110, half, half, 0.12],
+              [131, half, half, 0.08],
+              [165, half, half, 0.06],
+            ],
+            true,
+          ),
           renderLoop(
             [262, 392, 330, 392, 220, 330, 262, 330].map((hz, i) => [
               hz,
