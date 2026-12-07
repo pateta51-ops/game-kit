@@ -467,14 +467,14 @@ var SoundKit = (() => {
     }
     return out;
   }
-  var SOUND_DEFAULTS = {
-    tierDb: { quiet: -12, normal: -6, loud: 0 },
+  var SOUND_DEFAULTS = Object.freeze({
+    tierDb: Object.freeze({ quiet: -12, normal: -6, loud: 0 }),
     maxPerCue: 3,
     maxVoices: 12,
     lateMs: 200,
-    duck: { loudDb: 8, voiceDb: 8, ambience: false, timing: "immediate" },
-    music: { fadeMs: 2e3, holdMs: 0, beatsPerBar: 4 }
-  };
+    duck: Object.freeze({ loudDb: 8, voiceDb: 8, ambience: false, timing: "immediate" }),
+    music: Object.freeze({ fadeMs: 2e3, holdMs: 0, beatsPerBar: 4 })
+  });
   var RANK = { quiet: 0, normal: 1, loud: 2 };
   var BUSES = ["sounds", "voice", "music"];
   var clamp01 = (v) => Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0;
@@ -1269,9 +1269,13 @@ var SoundKit = (() => {
           ],
         },
       };
-      const musicFiles = { pad: "pad.wav", pulse: "pulse.wav" };
+      const musicFiles = { pad: "music/pad.webm", pulse: "music/pulse.webm" };
+      const { tierDb, maxPerCue, maxVoices, duck, music } = SOUND_DEFAULTS;
       const table = {
-        ...structuredClone(SOUND_DEFAULTS),
+        tierDb: { ...tierDb },
+        maxPerCue,
+        maxVoices,
+        duck: { ...duck },
         voicePolicy: "tier",
         cues: Object.fromEntries(
           Object.entries(samples).map(([name, { tier, bus, synth }]) => [
@@ -1280,7 +1284,7 @@ var SoundKit = (() => {
           ]),
         ),
         music: {
-          ...SOUND_DEFAULTS.music,
+          ...music,
           bpm: 120,
           layers: {},
           states: { pad: { pad: 1 }, pulse: { pad: 0.8, pulse: 0.75 } },
@@ -1311,12 +1315,15 @@ var SoundKit = (() => {
           music: { ...table.music, layers: musicFiles },
         };
         byId("code").textContent = [
-          "const table = " + json(settings) + ";",
+          'import { createSoundPlayer, type SoundTable } from "../kit/sound-player/index.ts";',
+          "",
+          "// The game supplies its own loops for music.layers.",
+          "const table: SoundTable = " + json(settings) + ";",
           "const sound = createSoundPlayer({ table });",
           "sound.setVolumes(" + json(volumes) + ");",
           "",
           "// Call unlock() from your first playback gesture.",
-          "const pitch = " + json(pitch) + ";",
+          "export const pitch = " + json(pitch) + ";",
           '// sound.play("quiet", { pitch: pitch.quiet });',
           "// sound.stopCues(" + stop.fadeMs + ");",
         ].join("\n");
@@ -1649,17 +1656,6 @@ var SoundKit = (() => {
         max: 24,
         help: "Caps overlapping cues across the mix.",
       });
-      addRange(byId("caps"), {
-        label: "Late window",
-        target: table,
-        key: "lateMs",
-        min: 0,
-        max: 1000,
-        step: 10,
-        unit: "ms",
-        help: "Grace period for file decoding. Synth cues play immediately.",
-      });
-
       for (const [key, name] of [
         ["loudDb", "loud"],
         ["voiceDb", "voice"],
@@ -1726,13 +1722,11 @@ var SoundKit = (() => {
       });
 
       function preset(crowded) {
-        const { tierDb, duck, music, ...limits } = SOUND_DEFAULTS;
         Object.assign(
           table,
-          limits,
           crowded
             ? { maxPerCue: 2, maxVoices: 3, voicePolicy: "priority" }
-            : { voicePolicy: "tier" },
+            : { maxPerCue, maxVoices, voicePolicy: "tier" },
         );
         Object.assign(table.tierDb, tierDb);
         Object.assign(

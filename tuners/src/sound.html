@@ -404,9 +404,13 @@
           ],
         },
       };
-      const musicFiles = { pad: "pad.wav", pulse: "pulse.wav" };
+      const musicFiles = { pad: "music/pad.webm", pulse: "music/pulse.webm" };
+      const { tierDb, maxPerCue, maxVoices, duck, music } = SOUND_DEFAULTS;
       const table = {
-        ...structuredClone(SOUND_DEFAULTS),
+        tierDb: { ...tierDb },
+        maxPerCue,
+        maxVoices,
+        duck: { ...duck },
         voicePolicy: "tier",
         cues: Object.fromEntries(
           Object.entries(samples).map(([name, { tier, bus, synth }]) => [
@@ -415,7 +419,7 @@
           ]),
         ),
         music: {
-          ...SOUND_DEFAULTS.music,
+          ...music,
           bpm: 120,
           layers: {},
           states: { pad: { pad: 1 }, pulse: { pad: 0.8, pulse: 0.75 } },
@@ -446,12 +450,15 @@
           music: { ...table.music, layers: musicFiles },
         };
         byId("code").textContent = [
-          "const table = " + json(settings) + ";",
+          'import { createSoundPlayer, type SoundTable } from "../kit/sound-player/index.ts";',
+          "",
+          "// The game supplies its own loops for music.layers.",
+          "const table: SoundTable = " + json(settings) + ";",
           "const sound = createSoundPlayer({ table });",
           "sound.setVolumes(" + json(volumes) + ");",
           "",
           "// Call unlock() from your first playback gesture.",
-          "const pitch = " + json(pitch) + ";",
+          "export const pitch = " + json(pitch) + ";",
           '// sound.play("quiet", { pitch: pitch.quiet });',
           "// sound.stopCues(" + stop.fadeMs + ");",
         ].join("\n");
@@ -784,17 +791,6 @@
         max: 24,
         help: "Caps overlapping cues across the mix.",
       });
-      addRange(byId("caps"), {
-        label: "Late window",
-        target: table,
-        key: "lateMs",
-        min: 0,
-        max: 1000,
-        step: 10,
-        unit: "ms",
-        help: "Grace period for file decoding. Synth cues play immediately.",
-      });
-
       for (const [key, name] of [
         ["loudDb", "loud"],
         ["voiceDb", "voice"],
@@ -861,13 +857,11 @@
       });
 
       function preset(crowded) {
-        const { tierDb, duck, music, ...limits } = SOUND_DEFAULTS;
         Object.assign(
           table,
-          limits,
           crowded
             ? { maxPerCue: 2, maxVoices: 3, voicePolicy: "priority" }
-            : { voicePolicy: "tier" },
+            : { maxPerCue, maxVoices, voicePolicy: "tier" },
         );
         Object.assign(table.tierDb, tierDb);
         Object.assign(

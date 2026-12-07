@@ -144,14 +144,14 @@ export interface SoundPlayer {
   dispose: () => void;
 }
 
-export const SOUND_DEFAULTS = {
-  tierDb: { quiet: -12, normal: -6, loud: 0 },
+export const SOUND_DEFAULTS = Object.freeze({
+  tierDb: Object.freeze({ quiet: -12, normal: -6, loud: 0 }),
   maxPerCue: 3,
   maxVoices: 12,
   lateMs: 200,
-  duck: { loudDb: 8, voiceDb: 8, ambience: false, timing: 'immediate' },
-  music: { fadeMs: 2000, holdMs: 0, beatsPerBar: 4 },
-} as const;
+  duck: Object.freeze({ loudDb: 8, voiceDb: 8, ambience: false, timing: 'immediate' }),
+  music: Object.freeze({ fadeMs: 2000, holdMs: 0, beatsPerBar: 4 }),
+});
 const RANK: Record<Tier, number> = { quiet: 0, normal: 1, loud: 2 };
 const BUSES = ['sounds', 'voice', 'music'] as const;
 const clamp01 = (v: number): number => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
