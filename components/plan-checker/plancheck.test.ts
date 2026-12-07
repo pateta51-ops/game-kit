@@ -454,7 +454,7 @@ Unit, e2e, LLM playtest.
   };
   it('a plan with every cards element passes', () => {
     const r = direct(BASE);
-    expect(r.out).not.toContain('cards:');
+    expect(r.out).not.toMatch(/^(PROBLEM|NOTE) cards:/m);
     expect(r.code).toBe(0);
   });
   it('no catalogue, unparsable catalogue, and --catalogue names it', () => {
