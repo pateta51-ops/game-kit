@@ -1,4 +1,5 @@
 import { navigate, routeHref } from '../../kit/app-frame/index.ts';
+import { usePressFeedback } from '../../kit/button-feedback/ui.ts';
 import { AppFrame, type RouteDef } from '../../kit/app-frame/ui.ts';
 import { SavesScreen } from '../../kit/saves/ui.ts';
 import { MainMenu, SetupForm } from '../../kit/screens/ui.ts';
@@ -38,6 +39,10 @@ const ROUTES: Record<Name, RouteDef<Name>> = {
   saves: { screen: Saves },
 };
 
+// The page root: body, so a dialog's portal is inside it. Pass the game's sound player once it has one, with a `ui-click` cue in its table (`cue: null` if the game plays its own cue on a click).
+const pageRoot = { get current() { return document.body; } };
+
 export function App() {
+  usePressFeedback(pageRoot);
   return <AppFrame routes={ROUTES} home="menu" />;
 }

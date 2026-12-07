@@ -37,3 +37,4 @@ Proof: the component tests' pattern (`ui.test.tsx` with jsdom) in your game; `no
 - Summarize finished-game records and track play time. [`play-stats`](../../components/play-stats/README.md)
 - Evaluate feats against finished-game summaries. [`achievements`](../../components/achievements/README.md)
 - Offer a setup restriction and its triggered penalties as a content item. [`challenges`](../../components/challenges/README.md)
+- Give every button hover, press, flash and a click sound, and keep a test that every button is bound. [`button-feedback`](../../components/button-feedback/README.md)

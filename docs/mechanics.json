@@ -1,5 +1,6 @@
 {
   "lines": [
+    { "words": "button hover, press, flash and click sound for every button", "searchQueries": ["button hover press feedback", "button pressed flash click sound", "button feels clickable"], "part": "button-feedback", "read": "its README for `bindPressFeedback` and `checkFeedback`, and the opt-in look file", "sheet": "content" },
     { "words": "save format on an issue attachment", "searchQueries": ["bug report saves replay version"], "part": "bug-reporter", "read": "its README for providing the replay in snapshot", "sheet": "content" },
     { "words": "add results panel button after home", "searchQueries": ["game over extra action after home"], "part": "table-panels", "read": "its README for the extra end-of-game action slot", "sheet": "objectives" },
     {"words": "reserve a game port block, serve game to a handset on the network, find game serving status", "searchQueries": ["reserve a game port block", "serve game on a phone", "find phone serving status", "relocate game repositories for phone serving"], "tool": "game-server", "read": "the [game-server README](../../tools/game-server/README.md) for port blocks, status and checkout location overrides", "sheet": "content"},

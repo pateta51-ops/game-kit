@@ -1,0 +1,15 @@
+{
+  "name": "button-feedback",
+  "source": {
+    "game": "none",
+    "commit": "none",
+    "paths": [
+      "none: a game's button mock was the reference for the looks; no code was copied"
+    ]
+  },
+  "looks": {
+    "looks/feedback.css": "hover edge, pressed sink and shade, flash ring; opt-in, keyed on data-press-feedback"
+  },
+  "needs": [],
+  "packages": ["react", "react-dom"]
+}

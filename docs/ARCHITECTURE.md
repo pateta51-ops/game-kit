@@ -21,6 +21,7 @@ graph LR
   bug_reporter["bug-reporter"] --> state_machines["state-machines"]
   bug_reporter["bug-reporter"] --> small_helpers["small-helpers"]
   bundle_size["bundle-size"]
+  button_feedback["button-feedback"]
   campaign["campaign"]
   card_attachments["card-attachments"] --> scan_ingest["scan-ingest"]
   card_hand["card-hand"] --> engine_core["engine-core"]
@@ -193,6 +194,7 @@ graph LR
 - `boundary-check`
 - `bug-reporter`
 - `bundle-size`
+- `button-feedback`
 - `campaign`
 - `card-hand`
 - `card-patches`
