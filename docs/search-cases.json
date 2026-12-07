@@ -1509,5 +1509,8 @@
   { "q": "pile cursor", "first": "card-pile", "row": "K872" },
   { "q": "hand cards slide when one leaves", "first": "card-hand", "row": "K873" },
   { "q": "hand refan glide", "first": "card-hand", "row": "K873" },
-  { "q": "remaining hand cards move smoothly", "first": "card-hand", "row": "K873" }
+  { "q": "remaining hand cards move smoothly", "first": "card-hand", "row": "K873" },
+  { "q": "skip order prompt when order does not matter", "first": "engine-core" },
+  { "q": "auto order simultaneous triggers same result", "first": "engine-core" },
+  { "q": "does the order matter triggers", "first": "engine-core" }
 ]
