@@ -78,7 +78,7 @@ describe('plancheck.py flags (K68)', () => {
     writeFileSync(f, text, 'utf-8');
     return f;
   };
-  const run = (text: string, ...flags: string[]): number => main(['--plan', plan(text), '--depth-optional', '--cards-optional', '--kit-optional', ...flags]);
+  const run = (text: string, ...flags: string[]): number => main(['--plan', plan(text), '--depth-optional', '--cards-optional', '--kit-optional', '--shared-optional', ...flags]);
   const full = PLAN.replace('\nSC-01\n', '\nSC-01, SC-02\n');
   const end = ['--sessions-optional', '--scenarios-end', 'Property tests'];
   afterEach(() => vi.unstubAllEnvs());
@@ -159,7 +159,7 @@ describe('plancheck.py flags (K68)', () => {
       writeFileSync(join(game, 'prelude.ts'), prelude);
       writeFileSync(join(game, 'assertions.ts'), assertions);
       const wrapper = fileURLToPath(new URL('./plancheck.ts', import.meta.url));
-      const result = spawnSync(process.execPath, [wrapper, '--plan', path, '--depth-optional', '--cards-optional', '--kit-optional',
+      const result = spawnSync(process.execPath, [wrapper, '--plan', path, '--depth-optional', '--cards-optional', '--kit-optional', '--shared-optional',
         ...end, '--tsc', '--tsc-at', engineFolder, ...extra], { cwd: game, encoding: 'utf8', env: {
         ...process.env, PATH: `${join(process.cwd(), 'node_modules', '.bin')}${delimiter}${process.env['PATH'] ?? ''}`,
       } });
@@ -209,7 +209,7 @@ describe('plancheck.py flags (K68)', () => {
     it('keeps the existing --tsc exit code and output without the new flags', () => {
       const result = compile('invalid TypeScript', []);
       expect(result.status).toBe(0);
-      expect(result.output).toMatchInlineSnapshot(`
+      expect(result.output.replace(/^NOTE shared:.*\n/gm, '')).toMatchInlineSnapshot(`
         "PLAN.md: 44 lines, 4 defined IDs, 2 scenarios
         NOTE cards: no catalogue (<game>/docs/cards/catalogue.json): stage 5b
         NOTE cards: no heading contains 'Modifier order'
@@ -267,7 +267,7 @@ describe('plancheck.py kit warnings (K207)', () => {
   };
   const py = candidates(process.env, process.platform)[0] ?? ['python'];
   const out = (f: string, ...a: string[]): string =>
-    spawnSync(py[0] ?? 'python', [...py.slice(1), fileURLToPath(new URL('./plancheck.py', import.meta.url)), f, '--sessions-optional', '--depth-optional', '--cards-optional', '--kit-optional', ...a], { encoding: 'utf-8' }).stdout;
+    spawnSync(py[0] ?? 'python', [...py.slice(1), fileURLToPath(new URL('./plancheck.py', import.meta.url)), f, '--sessions-optional', '--depth-optional', '--cards-optional', '--kit-optional', '--shared-optional', ...a], { encoding: 'utf-8' }).stdout;
   it('warns on a pin 5+ minor versions behind and on a done K row, without failing', () => {
     const o = out(plan('v0.3.0', 'Targets K25 and K26.'), '--kit', kit);
     expect(o).toContain('WARN kit pin v0.3.0 is far behind the latest kit tag v0.9.0');
@@ -326,7 +326,7 @@ Unit, e2e, LLM playtest.
   const direct = (text: string, ...flags: string[]): { code: number | null; out: string } => {
     const f = join(dir, `p${n++}.md`);
     writeFileSync(f, text, 'utf-8');
-    const base = ['--sessions-optional', '--scenarios-end', 'Property tests', '--cards-optional', '--kit-optional', ...flags];
+    const base = ['--sessions-optional', '--scenarios-end', 'Property tests', '--cards-optional', '--kit-optional', '--shared-optional', ...flags];
     const r = spawnSync(py[0] ?? 'python', [...py.slice(1), fileURLToPath(new URL('./plancheck.py', import.meta.url)), f, ...base], { encoding: 'utf-8' });
     expect(main(['--plan', f, ...base])).toBe(r.status);
     return { code: r.status, out: r.stdout };
@@ -438,7 +438,7 @@ Unit, e2e, LLM playtest.
   const direct = (text: string, ...flags: string[]): { code: number | null; out: string } => {
     const f = join(dir, `p${n++}.md`);
     writeFileSync(f, text, 'utf-8');
-    const base = ['--scenarios-end', 'Property tests', '--kit-optional', ...(flags.includes('--catalogue') ? [] : ['--catalogue', cat]), ...flags];
+    const base = ['--scenarios-end', 'Property tests', '--kit-optional', '--shared-optional', ...(flags.includes('--catalogue') ? [] : ['--catalogue', cat]), ...flags];
     const r = spawnSync(py[0] ?? 'python', [...py.slice(1), fileURLToPath(new URL('./plancheck.py', import.meta.url)), f, ...base], { encoding: 'utf-8' });
     expect(main(['--plan', f, ...base])).toBe(r.status);
     return { code: r.status, out: r.stdout };
@@ -635,7 +635,7 @@ x
       writeFileSync(join(dirname(d), 'kit', 'recipes', 'mechanics.md'), mapText, 'utf-8');
     }
     if (lockKit) lockKit(join(dirname(d), 'kit'));
-    const args = ['--sessions-optional', '--scenarios-end', 'Property tests', '--depth-optional', '--cards-optional', ...(extra.includes('--kit') ? [] : ['--kit', kit]), ...extra];
+    const args = ['--sessions-optional', '--scenarios-end', 'Property tests', '--depth-optional', '--cards-optional', '--shared-optional', ...(extra.includes('--kit') ? [] : ['--kit', kit]), ...extra];
     const r = spawnSync(py[0] ?? 'python', [...py.slice(1), '-X', 'utf8', fileURLToPath(new URL('./plancheck.py', import.meta.url)), f, ...args], { encoding: 'utf-8' });
     return { code: r.status, out: r.stdout, f, args };
   };
@@ -822,7 +822,7 @@ x
     it('keeps the output from the reviewed base when no pull is declared', () => {
       const r = exec(GOOD);
       expect(r.code).toBe(0);
-      expect(r.out.replaceAll(dirname(dirname(r.f)), '<game>').replaceAll(kit, '<kit>').replaceAll('\\', '/').replaceAll('\r\n', '\n')).toMatchInlineSnapshot(`
+      expect(r.out.replaceAll(dirname(dirname(r.f)), '<game>').replaceAll(kit, '<kit>').replaceAll('\\', '/').replaceAll('\r\n', '\n').replace(/^NOTE shared:.*\n/gm, '')).toMatchInlineSnapshot(`
         "<game>/docs/P.md: 93 lines, 4 defined IDs, 2 scenarios
         NOTE cards: no catalogue (<game>/docs/cards/catalogue.json): stage 5b
         NOTE cards: no heading contains 'Screen-text scan'

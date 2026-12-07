@@ -86,7 +86,7 @@ function fixture(options: FixtureOptions = {}) {
     mkdirSync(join(dir, 'docs', 'cards'));
     writeFileSync(join(dir, 'docs', 'cards', 'catalogue.json'), JSON.stringify(options.catalogue));
   }
-  const args = ['docs/PLAN.md', '--kit', join(dir, 'no-checkout'), ...(options.noProfile === true ? [] : ['--applicability', 'docs/check-applicability.json']), ...(options.flags ?? [])];
+  const args = ['docs/PLAN.md', '--shared-optional', '--kit', join(dir, 'no-checkout'), ...(options.noProfile === true ? [] : ['--applicability', 'docs/check-applicability.json']), ...(options.flags ?? [])];
   return { dir, args };
 }
 function run(options: FixtureOptions = {}) {

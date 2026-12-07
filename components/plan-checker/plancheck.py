@@ -1008,6 +1008,320 @@ def tsc_input_output(output: str, sources: dict[Path, str], problems: list[str])
     return output[diagnostic.start():] if diagnostic else ""
 
 
+SHARED_FIXED = ("free actions available now", "once-per limits", "what counts as a visit or a target", "modified costs",
+                "opponent gains", "lasting effects", "triggers and their order", "final scoring", "hidden information")
+SHARED_COLUMNS = ("quantity (codes)", "source kinds", "owner module: write; read", "owner phase", "first user", "kit part",
+                  "combination test", "bypass test")
+SHARED_LINKS = ("game sheet line", "build-own row")
+SHARED_EMPTY = ("", "—", "-", "none")
+
+
+def shared_tables(text: str):
+    visible, fence = [], ""
+    for line in text.splitlines():
+        run = re.match(r"\s*(`{3,})", line)
+        if run and not fence:
+            fence = run[1]
+        elif run and len(run[1]) >= len(fence) and line.strip() == run[1]:
+            fence = ""
+        visible.append("" if fence or run else line)
+    i = 0
+    while i + 1 < len(visible):
+        if not visible[i].startswith("|") or not re.match(r"\|\s*:?-", visible[i + 1]):
+            i += 1
+            continue
+        header = [cell.strip().lower() for cell in table_cells(visible[i])]
+        rows = []
+        i += 2
+        while i < len(visible) and visible[i].startswith("|"):
+            rows.append([cell.strip() for cell in table_cells(visible[i])])
+            i += 1
+        yield header, rows
+
+
+def shared_table(tables, match):
+    return next(((header, rows) for header, rows in tables if match(header)), ([], []))
+
+
+def shared_quantities(tables):
+    return shared_table(tables, lambda h: h[0].startswith("quantity") and "bypass test" in h)
+
+
+def shared_ticks(cell: str) -> list[str]:
+    return re.findall(r"`([^`]+)`", cell)
+
+
+def shared_owners(text: str) -> int:
+    header, raw = shared_quantities(shared_tables(text))
+    for cells in raw:
+        row = dict(zip(header, cells))
+        owner = row.get("owner module: write; read", "")
+        if not owner.lower().startswith(("not in this game", "pending")):
+            quantity = re.split(r"[`({]", row.get("quantity (codes)", ""), maxsplit=1)[0].strip()
+            print(f"  {quantity}: {owner}")
+    return 0
+
+
+def shared_dependencies(tables):
+    header, rows = shared_table(tables, lambda h: h[0] == "batch" and any("depends on" in c for c in h)
+                                and any("phase" in c for c in h))
+    deps, phase_batches = {}, {}
+    if header:
+        phase = next(i for i, c in enumerate(header) if "phase" in c)
+        depends = next(i for i, c in enumerate(header) if "depends on" in c)
+        for row in rows:
+            if len(row) <= max(phase, depends):
+                continue
+            batch = row[0].strip("`* ")
+            deps[batch] = set(re.findall(r"\b([A-Z]+\d+[a-z]?)\b", row[depends]))
+            for token in re.split(r"[,\s]+", row[phase]):
+                if token.strip("`*."):
+                    phase_batches.setdefault(token.strip("`*."), batch)
+    return header, deps, phase_batches
+
+
+def shared_chain(batch: str, deps: dict[str, set[str]]) -> set[str]:
+    seen = set()
+    remaining = list(deps.get(batch, ()))
+    while remaining:
+        item = remaining.pop()
+        if item not in seen:
+            seen.add(item)
+            remaining.extend(deps.get(item, ()))
+    return seen
+
+
+def shared_block(text: str, kind: str, name: str) -> str | None:
+    match = re.search(r"^#### " + kind + " " + re.escape(name) + r"(?!\w).*?(?=^#{1,4} |\Z)", text, re.M | re.S)
+    return match[0] if match else None
+
+
+def shared_components(kit: Path | None) -> dict[str, Path] | None:
+    if kit is None:
+        return None
+    checkout = (kit / "components").is_dir()
+    root = kit / "components" if checkout else kit
+    try:
+        return {d.name: d for d in root.iterdir() if d.is_dir() and (checkout or (d / "component.json").is_file())}
+    except OSError:
+        return None
+
+
+def shared_export(path: Path, name: str, cache: dict[Path, str]) -> bool:
+    if path not in cache:
+        sources = []
+        for root, dirs, files in os.walk(path):
+            if "node_modules" in dirs:
+                dirs.remove("node_modules")
+            for filename in files:
+                file = Path(root) / filename
+                if file.suffix in (".ts", ".tsx", ".mjs", ".js", ".py", ".md"):
+                    with contextlib.suppress(OSError):
+                        sources.append(file.read_text(encoding="utf-8", errors="ignore"))
+        cache[path] = "\n".join(sources)
+    return re.search(r"\b" + re.escape(name) + r"\b", cache[path]) is not None
+
+
+def shared_catalogue(cat: Path, named: str, links_optional: bool) -> list[str]:
+    try:
+        data = json.loads(cat.read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return [f"{cat}: cannot read catalogue as JSON"]
+    codes: dict[str, set[str]] = {}
+    clause_count = 0
+    pending = [data]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, dict):
+            if isinstance(value.get("text"), str) and "family" in value:
+                clause_count += 1
+                for code in re.findall(r"\{([a-z0-9:-]+)\}", value["text"]):
+                    codes.setdefault(code, set()).add(str(value["family"]).split(" / ")[0])
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
+
+    problems = []
+    if not clause_count:
+        problems.append(f'{cat}: no clause read (each clause needs "text" and "family": cards:catalogue adds the family; stage 5b)')
+    for code, families in sorted(codes.items()):
+        if len(families) > 1 and "{" + code + "}" not in named:
+            problems.append(f'{{{code}}} comes from {len(families)} families ({", ".join(sorted(families))}) and has no Shared rules row')
+    if links_optional:
+        return problems
+
+    interactions = data.get("interactions") if isinstance(data, dict) else None
+    if not isinstance(interactions, list):
+        problems.append(f'{cat}: no "interactions" list (stage 5b)')
+        return problems
+    valid = [e for e in interactions if isinstance(e, dict) and re.fullmatch(r"IX-\d+", str(e.get("id", "")))
+             and (e.get("quantity") or e.get("changes"))]
+    if len(valid) != len(interactions):
+        problems.append(f'{cat}: {len(interactions) - len(valid)} interaction(s) without id "IX-nn" and "quantity" (one group per quantity; stage 5b)')
+    cited = set(re.findall(r"IX-\d+", named))
+    ranges = []
+    for a, b in re.findall(r"IX-(\d+)\s*(?:\.\.|to)\s*IX-(\d+)", named):
+        with contextlib.suppress(ValueError):
+            ranges.append((int(a), int(b), len(a)))
+    for e in valid:
+        interaction = e["id"]
+        if interaction in cited:
+            continue
+        with contextlib.suppress(ValueError):
+            number = int(interaction[3:])
+            if any(a <= number <= b and interaction == f"IX-{number:0{width}d}" for a, b, width in ranges):
+                continue
+        quantity = str(e.get("quantity") or e.get("changes"))[:40]
+        problems.append(f"{interaction} ({quantity}) is cited by no Shared rules row")
+    return problems
+
+
+def shared_rules(text: str, cat: Path | None, kit: Path | None, pending_ok: bool, links_optional: bool,
+                 no_catalogue: bool) -> list[str]:
+    tables = list(shared_tables(text))
+    problems = []
+    report = problems.append
+    header, raw = shared_quantities(tables)
+    if not header:
+        report('no Shared rules table (first header cell "Quantity (codes)", with "Bypass test"; template §4.14)')
+    for column in SHARED_COLUMNS + (() if links_optional else SHARED_LINKS):
+        if header and column not in header:
+            suffix = "; a plan whose table was written before 7 Dec 2026 passes --links-optional" if column in SHARED_LINKS else ""
+            report(f'the table has no "{column}" column (template §4.14{suffix})')
+    for cells in raw:
+        if len(cells) != len(header):
+            report(f"{cells[0][:50]}: {len(cells)} cells, the header has {len(header)}")
+    rows = [dict(zip(header, cells)) for cells in raw]
+    batch_header, deps, phase_batches = shared_dependencies(tables)
+    if not batch_header:
+        report('no batch table (header "Batch | Phases | ... | Depends on"; §11.4)')
+    sheet = shared_table(tables, lambda h: h[0] == "game sheet line")[1]
+    build_own = shared_table(tables, lambda h: "what the game builds" in h[0])[1]
+    components = shared_components(kit)
+    sources: dict[Path, str] = {}
+    preamble = re.search(r"^#{2,4} [^\n]*Shared preamble.*?(?=^#{1,4} |\Z)", text, re.M | re.S)
+    if not links_optional:
+        if components is None:
+            report("pass --kit <game-kit folder>: the kit part cells and the game sheet lines are checked against it")
+        if not sheet:
+            report('no game sheet table (first header cell "Game sheet line"; §4.11)')
+        if not build_own:
+            report('no build-own table (first header cell "What the game builds"; §4.11)')
+        if not preamble:
+            report('no "Shared preamble" section (§11.2)')
+
+    seen = set()
+    for row in rows:
+        quantity = row.get("quantity (codes)", "?")
+        q = quantity[:50]
+        owner = row.get("owner module: write; read", "")
+        title = next((f for f in SHARED_FIXED if quantity.lower().lstrip("*` ").startswith(f)), None)
+        if title:
+            seen.add(title)
+        if owner.lower().startswith("not in this game"):
+            if not title:
+                report(f'{q}: only the nine fixed rows may say "not in this game"')
+            elif len(re.findall(r"\w+", owner.partition(":")[2])) < 6:
+                report(f'{q}: "not in this game" gives no reason of six words or more')
+            continue
+        if owner.lower().startswith("pending"):
+            if not pending_ok:
+                report(f"{q}: owner pending ({owner})")
+            continue
+        match = re.match(r"(.*?):(.*?);(.*)$", owner, re.S)
+        modules, writes, reads = [shared_ticks(cell) for cell in match.groups()] if match else ([], [], [])
+        if not (modules and writes and reads):
+            report(f"{q}: owner needs `module`: `write function`; `read function`")
+        test = [name for name in shared_ticks(row.get("combination test", "")) if "test" in name.lower()][:1]
+        if not test:
+            report(f"{q}: the combination test names no test file in backticks")
+        bypass = row.get("bypass test", "")
+        bypass_names = []
+        if bypass.lower() in SHARED_EMPTY or len(bypass.split()) < 2:
+            report(f"{q}: no bypass test")
+        elif not links_optional:
+            bypass_names = [name for name in shared_ticks(bypass) if name != "owners.json"]
+            if bypass.lower().startswith("spy"):
+                if not any("test" in name.lower() for name in bypass_names):
+                    report(f"{q}: the spy bypass test names no test file in backticks")
+            elif "owners.json" not in bypass or not bypass_names:
+                report(f"{q}: the bypass test names its entry as `owners.json` `<id>`, or a spy test as spy: `<test file>`")
+        phase = row.get("owner phase", "").strip("` ")
+        user = row.get("first user", "").strip("` ")
+        batch = phase_batches.get(phase)
+        if batch_header and not batch:
+            report(f"{q}: owner phase {phase!r} is in no batch of §11.4")
+        if batch_header and user not in deps:
+            report(f"{q}: first user {user!r} is not a batch id of §11.4 (the cell holds the id and nothing else)")
+        elif batch and batch not in shared_chain(user, deps):
+            report(f"{q}: owner batch {batch} is not before {user} in its dependency chain")
+        block = shared_block(text, "Phase", phase)
+        if block is None:
+            report(f'{q}: no "#### Phase {phase}" block')
+        else:
+            for name in writes + reads + test + bypass_names[:1]:
+                if name.rstrip("()*") not in block:
+                    report(f"{q}: Phase {phase} does not name {name}")
+
+        kit_cell = row.get("kit part", "")
+        ticks = shared_ticks(kit_cell)
+        parts = [part for part in ticks if re.fullmatch(r"[a-z0-9-]+:[A-Za-z0-9_]+", part)]
+        if kit_cell.lower().strip("` ") not in SHARED_EMPTY[1:] and (not parts or len(parts) != len(ticks)):
+            report(f"{q}: kit part {kit_cell!r} is not `component:export` parts or none")
+        must_use = re.search(r"^Must use: (.*)$", shared_block(text, "Batch", batch) or "", re.M) if batch else None
+        for part in parts:
+            if batch and part not in (must_use[1] if must_use else ""):
+                report(f"{q}: {part} missing from Batch {batch} Must use")
+            component, export = part.split(":")
+            if components is not None:
+                if component not in components:
+                    report(f"{q}: the kit has no component {component}")
+                elif not shared_export(components[component], export, sources):
+                    report(f"{q}: kit component {component} has no {export}")
+
+        if links_optional:
+            continue
+        own_row, own_text = row.get("build-own row", "").strip("` "), ""
+        if own_row.lower() in SHARED_EMPTY:
+            if any(not module.startswith("kit/") for module in modules):
+                report(f"{q}: the owner is game code and cites no build-own row (its kit searches and the steward's verdict live there)")
+        else:
+            hit = next((r for r in build_own if r[0].lower().strip("`* ").startswith(own_row.lower())), None)
+            if hit:
+                own_text = " | ".join(hit)
+            else:
+                report(f"{q}: build-own row {own_row!r} is not a first cell of the build-own table")
+        lines = [line.strip() for line in row.get("game sheet line", "").split(";") if line.strip().lower() not in SHARED_EMPTY]
+        if not lines:
+            report(f"{q}: no game sheet line")
+        for line in lines:
+            hits = [r for r in sheet if r[0].lower().startswith(line.lower())]
+            if not hits:
+                report(f"{q}: {line!r} is not a line of the game sheet (§4.11)")
+            elif components is not None:
+                if all(len(r) > 1 and r[1].lower().startswith("not in this game") for r in hits):
+                    report(f'{q}: game sheet line {line!r} answers "not in this game"')
+                    continue
+                names = [[c for c in shared_ticks(r[2] if len(r) > 2 else "") if c in components] for r in hits]
+                if all(group and not any(c in kit_cell or c in own_text for c in group) for group in names):
+                    report(f'{q}: game sheet line {line!r} names {", ".join(names[0])}; the kit part cell and the build-own row name none of them')
+        if preamble:
+            for name in writes + reads:
+                if name.rstrip("()*") not in preamble[0]:
+                    report(f"{q}: the shared preamble does not name {name} (sharedrules.py owners <plan> prints the lines)")
+
+    if not links_optional and header:
+        for title in SHARED_FIXED:
+            if title not in seen:
+                report(f'no row for "{title}" (a row whose Quantity cell starts with it; "not in this game: <reason>" in its owner cell when the game has none)')
+    if cat is not None:
+        named = " ".join(row.get("quantity (codes)", "") for row in rows)
+        problems.extend(shared_catalogue(cat, named, links_optional))
+    elif not no_catalogue:
+        report("pass --catalogue docs/cards/catalogue.json, or --no-catalogue for a game with no printed card text")
+    return problems
+
+
 def main() -> int:
     safe_console()
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -1021,12 +1335,16 @@ def main() -> int:
     if not args:
         print(__doc__)
         return 2
+    path = Path(args[0])
+    if "--owners" in sys.argv:
+        with contextlib.suppress(AttributeError, ValueError):
+            sys.stdout.reconfigure(encoding="utf-8")
+        return shared_owners(path.read_text(encoding="utf-8"))
     if any(flag in sys.argv for flag in TSC_INPUTS) and (
         "--tsc" not in sys.argv or "--section" in sys.argv or "--batch" in sys.argv
     ):
         print("PROBLEM --tsc-prelude and --tsc-assert require --tsc validation")
         return 1
-    path = Path(args[0])
     try:
         profile = applicability()
     except (ValueError, OSError) as error:
@@ -1034,7 +1352,7 @@ def main() -> int:
         return 1
     cards_required = profile is None or profile["cards"]["mode"] == "required"
     llm_required = profile is None or profile["llmPlaytest"]["mode"] == "required"
-    src = path.read_text(encoding="utf-8")
+    raw_src = src = path.read_text(encoding="utf-8")
     lines = src.split("\n")
     original = None
     fences: list[tuple[int, str, str]] = []
@@ -1381,6 +1699,16 @@ def main() -> int:
         else:
             problems += [f"cards: {d}" for d in cd]
 
+    no_catalogue = "--no-catalogue" in sys.argv
+    shared_cat = cat if "--catalogue" in sys.argv or (not no_catalogue and cat.exists()) else None
+    shared_kit = Path(opt("--kit", "")) if "--kit" in sys.argv else locked_kit_dir(path)
+    shared = shared_rules(raw_src, shared_cat, shared_kit, "--pending-ok" in sys.argv,
+                          "--links-optional" in sys.argv, no_catalogue)
+    if "--shared-optional" in sys.argv:
+        notes |= {f"shared: {problem}" for problem in shared}
+    else:
+        problems += [f"shared: {problem}" for problem in shared]
+
     # --- game-kit reuse: Pull rows, the game sheet, the build-own table, the kit-fit review ---
     kd: list[str] = []
     norm = lambda c: re.sub(r"\s+", " ", re.sub(r"[*`]", "", c)).strip().lower()
@@ -1456,7 +1784,7 @@ def main() -> int:
                 else:
                     unchecked_tags.append(t)
                     notes.add(f"kit: Pull rows: {kit_unchecked_tag(kit, ref, f'planned pull tag {t}')}")
-    locked = None if kit else next((d for d in (path.resolve().parent.parent / "kit", Path(__file__).resolve().parents[1]) if (d / "kit.lock.json").is_file()), None)
+    locked = None if kit else locked_kit_dir(path)
     if locked and tag:
         with contextlib.suppress(Exception):
             lk = json.loads((locked / "kit.lock.json").read_text(encoding="utf-8"))

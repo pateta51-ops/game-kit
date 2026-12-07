@@ -409,7 +409,9 @@ describe.skipIf(python === undefined)("shared rules (K878)", () => {
     expect(result.stderr).toBe("");
     return {
       status: result.status,
-      output: result.stdout.replaceAll("\r\n", "\n"),
+      output: result.stdout
+        .replaceAll("\r\n", "\n")
+        .replaceAll("docs\\explicit.json", "docs/explicit.json"),
     };
   }
 
@@ -604,5 +606,50 @@ describe.skipIf(python === undefined)("shared rules (K878)", () => {
       `PROBLEM shared: ${firstUserBlank}`,
       "PROBLEM shared: docs/explicit.json: cannot read catalogue as JSON",
     ]);
+  });
+
+  it("--shared-optional makes every shared problem a note and lets an otherwise passing plan exit 0", () => {
+    const plan = `# Plan
+
+## 1. Rules
+
+- **SET-01** The stock starts empty.
+
+## 2. Scenario catalogue
+
+| ID | Rules | Expected |
+|---|---|---|
+| SC-01 | SET-01 | Stock is empty. |
+
+## 3. Implementation phases
+
+#### Phase 1 — Stock
+
+SC-01
+`;
+    const flags = ["--sessions-optional"];
+    const strict = run(plan, { catalogue: null, flags });
+    const optional = run(plan, {
+      catalogue: null,
+      flags: [...flags, "--shared-optional"],
+    });
+    expect(strict.status).toBe(1);
+    expect(problems(strict.output)).toContain(
+      `PROBLEM shared: ${missingTable}`,
+    );
+    expect(problems(strict.output)).toContain(
+      `PROBLEM shared: ${missingCatalogue}`,
+    );
+    expect(optional.status, optional.output).toBe(0);
+    expect(problems(optional.output)).toEqual([]);
+    expect(
+      optional.output
+        .split("\n")
+        .filter((line) => line.startsWith("NOTE shared:")),
+    ).toEqual(
+      problems(strict.output)
+        .map((line) => line.replace("PROBLEM", "NOTE"))
+        .sort(),
+    );
   });
 });
