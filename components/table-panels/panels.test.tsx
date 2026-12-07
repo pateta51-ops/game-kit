@@ -270,4 +270,34 @@ describe('log order and whole lines (K710)', () => {
       expect(box.style.height).toBe('78px');
     } finally { un1(); vi.unstubAllGlobals(); if (rect) Object.defineProperty(Element.prototype, 'getBoundingClientRect', rect); }
   });
+  it('K886 wholeLines re-fits and observes a replaced entry (count unchanged, undo or regrouping) and a later growth of it', async () => {
+    const un1 = stub('clientHeight', () => 110);
+    const heights = [20, 29, 29, 29, 29];
+    const rect = Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect');
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const all = [...(this.closest('[data-part=log-lines]')?.querySelectorAll('h4, li') ?? [])];
+      const i = all.indexOf(this);
+      if (i < 0) return { top: 0, bottom: 200, left: 0, right: 0, width: 0, height: 200, x: 0, y: 0, toJSON() {} };
+      const top = heights.slice(0, i).reduce((a, b) => a + b, 0), h = heights[i] ?? 29;
+      return { top, bottom: top + h, left: 0, right: 0, width: 0, height: h, x: 0, y: top, toJSON() {} };
+    };
+    const made: { cb: () => void; obs: Element[] }[] = [];
+    vi.stubGlobal('ResizeObserver', class { o = { cb: () => {}, obs: [] as Element[] }; constructor(cb: () => void) { this.o.cb = cb; made.push(this.o); } observe(e: Element) { this.o.obs.push(e); } unobserve() {} disconnect() {} });
+    try {
+      const four = [1, 2, 3, 4].map((id) => ({ id, turn: 1, text: `row ${id}` }));
+      const { container } = render(<LogPanel lines={four} wholeLines order="newest-first" />);
+      const box = container.querySelector('[data-part=log-lines]') as HTMLElement;
+      expect(box.style.height).toBe('107px');
+      heights[3] = 60;
+      const old = box.querySelectorAll('li')[3]!, fresh = document.createElement('li');
+      fresh.textContent = 'row 4 again';
+      old.replaceWith(fresh);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(box.style.height).toBe('78px');
+      expect(made[0]!.obs).toContain(fresh);
+      heights[2] = 29 + 60;
+      made[0]!.cb();
+      expect(box.style.height).toBe('49px');
+    } finally { un1(); vi.unstubAllGlobals(); if (rect) Object.defineProperty(Element.prototype, 'getBoundingClientRect', rect); }
+  });
 });
