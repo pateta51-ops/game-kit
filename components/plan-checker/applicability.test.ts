@@ -70,7 +70,8 @@ ${sheet}
 |---|---|---|---|---|
 | Movement policy | legal movement; wall refusal | \`grid-map\` | game code | The authored fixture owns movement meaning and refusal expectations; steward not asked |
 `;
-const NONE = { version: 1, cards: { mode: 'none', reason: 'This original movement fixture has no cards.' }, llmPlaytest: { mode: 'none', reason: 'The acceptance is deterministic and uses no model player.' } };
+const LEGACY = { version: 1, cards: { mode: 'none', reason: 'This original movement fixture has no cards.' }, llmPlaytest: { mode: 'none', reason: 'The acceptance is deterministic and uses no model player.' } };
+const NONE = { ...LEGACY, sharedRules: { mode: 'none', reason: 'Only the movement rule owns the position and no rule modifies it.' } };
 interface FixtureOptions { text?: string; profile?: unknown; rawProfile?: string; catalogue?: unknown; scripts?: Record<string, string>; rawPackage?: string; fit?: string; flags?: string[]; noProfile?: boolean }
 function fixture(options: FixtureOptions = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'plan-applicability-'));
@@ -86,7 +87,7 @@ function fixture(options: FixtureOptions = {}) {
     mkdirSync(join(dir, 'docs', 'cards'));
     writeFileSync(join(dir, 'docs', 'cards', 'catalogue.json'), JSON.stringify(options.catalogue));
   }
-  const args = ['docs/PLAN.md', '--kit', join(dir, 'no-checkout'), ...(options.noProfile === true ? [] : ['--applicability', 'docs/check-applicability.json']), ...(options.flags ?? [])];
+  const args = ['docs/PLAN.md', '--kit', join(dir, 'no-checkout'), ...(options.noProfile === true ? ['--shared-optional'] : ['--applicability', 'docs/check-applicability.json']), ...(options.flags ?? [])];
   return { dir, args };
 }
 function run(options: FixtureOptions = {}) {
@@ -136,6 +137,27 @@ describe('explicit plan applicability', () => {
     expect(result.output).toContain('applicability: cards none');
     expect(result.output).not.toContain('NOTE cards:');
     expect(result.output).not.toContain('NOTE depth:');
+    expect(result.output).not.toMatch(/^(PROBLEM|NOTE) shared:/m);
+  });
+
+  it.each([
+    ['required', { ...LEGACY, sharedRules: { mode: 'required' } }],
+    ['omitted', LEGACY],
+  ])('requires a Shared rules table when sharedRules is %s', (_label, profile) => {
+    fails({ profile }, 'PROBLEM shared: no Shared rules table');
+  });
+
+  it.each([
+    ['a blank reason', { mode: 'none', reason: '  ' }, 'needs a nonblank reason'],
+    ['an unknown mode', { mode: 'optional' }, 'needs mode required or none'],
+  ])('rejects sharedRules with %s', (_label, sharedRules, expected) => {
+    fails({ profile: { ...LEGACY, sharedRules } }, `PROBLEM applicability: sharedRules ${expected}`);
+  });
+
+  it.each(['cards', 'llmPlaytest'] as const)('requires %s even when sharedRules is declared', key => {
+    const profile: Partial<typeof NONE> = { ...NONE };
+    delete profile[key];
+    fails({ profile }, 'PROBLEM applicability: expected version 1 with cards and llmPlaytest');
   });
 
   it('counts SC-10 and SC-10b separately with an applicability profile', () => {
@@ -148,7 +170,7 @@ describe('explicit plan applicability', () => {
   it('keeps default card behavior and supports an explicitly required card and LLM profile', () => {
     const normal = run({ text: CARD_PLAN, catalogue: CATALOGUE, noProfile: true });
     expect(normal.code, normal.output).toBe(0);
-    const required = { version: 1, cards: { mode: 'required' }, llmPlaytest: { mode: 'required' } };
+    const required = { ...NONE, cards: { mode: 'required' }, llmPlaytest: { mode: 'required' } };
     const explicit = run({ text: CARD_PLAN, catalogue: CATALOGUE, profile: required });
     expect(explicit.code, explicit.output).toBe(0);
     fails({ text: CARD_PLAN.replace('expectNotOffered', 'missing-helper'), catalogue: CATALOGUE, profile: required }, 'expectNotOffered');
@@ -185,8 +207,12 @@ describe('explicit plan applicability', () => {
     fails({ flags: [flag, ...(flag === '--cover-skip' ? ['MOVE'] : [])] }, 'cannot combine');
   });
 
+  it.each(['--shared-optional', '--links-optional'])('refuses %s with explicit strict applicability', flag => {
+    fails({ flags: [flag] }, `cannot combine --applicability with ${flag}`);
+  });
+
   it.each([
-    ['unknown top key', { ...NONE, skipAll: true }],
+    ['unknown top key', { ...NONE, skipAll: { mode: 'required' } }],
     ['missing cards', { version: 1, llmPlaytest: NONE.llmPlaytest }],
     ['missing LLM', { version: 1, cards: NONE.cards }],
     ['unknown mode', { ...NONE, cards: { mode: 'optional', reason: 'no' } }],
