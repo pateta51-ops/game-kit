@@ -17,7 +17,8 @@ export function LogPanel({ lines, seats, seatName = (s) => s, turnName = (t) => 
     const measure = () => {
       el.style.height = '';
       const r = el.getBoundingClientRect(), s = r.height && el.offsetHeight && Math.abs(r.height - el.offsetHeight) >= 1 ? r.height / el.offsetHeight : 1;
-      const h = typeof wholeLines === 'number' ? (wholeLines > 0 ? wholeLinesHeight(el.clientHeight, wholeLines) : null) : wholeEntriesHeight(el.clientHeight, [...el.querySelectorAll('h4, li')].map((x) => { const b = x.getBoundingClientRect(); return { top: (b.top - r.top) / s + el.scrollTop, bottom: (b.bottom - r.top) / s + el.scrollTop }; }), !newest, el.scrollHeight);
+      const ch = el.clientHeight + 1 - 1e-6; // K882: clientHeight is rounded, entry bottoms are not: a bottom under one px past it is whole
+      const h = typeof wholeLines === 'number' ? (wholeLines > 0 ? wholeLinesHeight(ch, wholeLines) : null) : wholeEntriesHeight(ch, [...el.querySelectorAll('h4, li')].map((x) => { const b = x.getBoundingClientRect(); return { top: (b.top - r.top) / s + el.scrollTop, bottom: (b.bottom - r.top) / s + el.scrollTop }; }), !newest, el.scrollHeight);
       el.style.height = h === null ? '' : `${h}px`;
       setFit(h);
       toNewest();

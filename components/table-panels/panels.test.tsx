@@ -246,4 +246,19 @@ describe('log order and whole lines (K710)', () => {
     const { container } = render(<LogPanel lines={lines} />);
     expect((container.querySelector('[data-part=log-lines]') as HTMLElement).style.height).toBe('');
   });
+  it.each([[1, 355, '355.125px'], [0.375, 355, '355.125px'], [1, 354, '236.75px'], [0.375, 354, '236.75px']])('K882 wholeLines={true}: three 118.375 px entries in a content-height box, scale %d, clientHeight %d, snaps to %s (a bottom under 1 px past the rounded clientHeight is kept, 1 px or more is dropped)', (z, ch, want) => {
+    const un1 = stub('clientHeight', () => ch), un0 = stub('offsetHeight', () => 355.125);
+    const rect = Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect');
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const all = [...(this.closest('[data-part=log-lines]')?.querySelectorAll('h4, li') ?? [])];
+      const i = all.indexOf(this);
+      const top = i <= 0 ? 0 : (i - 1) * 118.375 * z, h = i < 0 ? 355.125 * z : i === 0 ? 0 : 118.375 * z;
+      return { top, bottom: top + h, left: 0, right: 0, width: 0, height: h, x: 0, y: top, toJSON() {} };
+    };
+    try {
+      const three = [1, 2, 3].map((id) => ({ id, turn: 1, text: `row ${id}` }));
+      const { container } = render(<LogPanel lines={three} wholeLines order="newest-first" />);
+      expect((container.querySelector('[data-part=log-lines]') as HTMLElement).style.height).toBe(want);
+    } finally { un1(); un0(); if (rect) Object.defineProperty(Element.prototype, 'getBoundingClientRect', rect); }
+  });
 });
