@@ -76,15 +76,15 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
     <nav id="nav"></nav>
   </header>
   <div id="parts" style="display:grid;gap:26px">
-    <section id="typewriter" data-catalog="text|Types out text word by word"></section>
-    <section id="camera-pull" data-catalog="cameraPull|Zooms the board in and dims around it"></section>
-    <section id="camera-push" data-catalog="cameraPush|Pushes the camera in and back"></section>
-    <section id="letterbox" data-catalog="letterboxBanner|Slides in cinema bars with a caption"></section>
-    <section id="pile-lift" data-catalog="pileLift|Raises the deck while a card leaves it"></section>
-    <section id="flight" data-catalog="flight|Moves a dialog card to its board spot"></section>
-    <section id="count-up" data-catalog="countUp|Counts a number up in the game&#x27;s text"></section>
-    <section id="banner-at" data-catalog="bannerAt|Shows banner lines one after another"></section>
-    <section id="shake-at" data-catalog="shakeAt|Shakes the screen harder for bigger hits"></section>
+    <section id="typewriter" data-catalog="text|Types out text word by word"><button type="button" class="play">Play</button></section>
+    <section id="camera-pull" data-catalog="cameraPull|Zooms the board in and dims around it"><button type="button" class="play">Play</button></section>
+    <section id="camera-push" data-catalog="cameraPush|Pushes the camera in and back"><button type="button" class="play">Play</button></section>
+    <section id="letterbox" data-catalog="letterboxBanner|Slides in cinema bars with a caption"><button type="button" class="play">Play</button></section>
+    <section id="pile-lift" data-catalog="pileLift|Raises the deck while a card leaves it"><button type="button" class="play">Play</button></section>
+    <section id="flight" data-catalog="flight|Moves a dialog card to its board spot"><button type="button" class="play">Play</button></section>
+    <section id="count-up" data-catalog="countUp|Counts a number up in the game&#x27;s text"><button type="button" class="play">Play</button></section>
+    <section id="banner-at" data-catalog="bannerAt|Shows banner lines one after another"><button type="button" class="play">Play</button></section>
+    <section id="shake-at" data-catalog="shakeAt|Shakes the screen harder for bigger hits"><button type="button" class="play">Play</button></section>
   </div>
 </div>
 
@@ -235,7 +235,7 @@ const bannerOptions = ({ stepMs, holdMs, enterMs, enterScale }) => ({
 });
 P.push({ id: 'banner-at', title: 'Banner lines', parts: 'effect-library bannerAt', about: 'Reveal banner lines in order and hold the finished list.',
   html: '<div class="stage"><div class="tw"><div data-r></div></div></div>',
-  kit: { stepMs: bannerStep, holdMs: bannerHold, enterMs: 0, enterScale: 1 },
+  kit: { stepMs: bannerStep, holdMs: bannerHold, enterMs: 240, enterScale: .75 },
   ctls: [['stepMs', 'Line interval', 100, 2000, 10, ' ms', 'Time between successive lines.'], ['holdMs', 'Hold', 0, 6000, 50, ' ms', 'Time the complete banner stays after the line sequence.'],
     ['enterMs', 'Fade-in time', 0, 600, 10, ' ms', 'Time for the newest line to fade in. Zero leaves the kit’s optional keyframes unset.'],
     ['enterScale', 'Entry scale', .5, 1.5, .01, '×', 'Starting size of the newest line when fade-in is on.']],
@@ -258,13 +258,16 @@ P.push({ id: 'banner-at', title: 'Banner lines', parts: 'effect-library bannerAt
   },
   code: (s) => `const lines = ${JSON.stringify(lines)};\n// On each frame, t is the time since the banner started.\nconst { shown, done, opacity, scale } = bannerAt(lines, t, ${JSON.stringify(bannerOptions(s), null, 2)});` });
 
+// At 100 ms this sine is at its peak, so x is the fraction left after linear decay.
+const shakeEnvelope = K.shakeAt(100, 1, { sine: { amplitude: 1, frequency: 2.5, decay: 1 } }).x;
+const shakeDecay = Math.round(100 / (1 - shakeEnvelope));
 const shakeOptions = ({ damage, sine, amplitude, frequency, ...options }) => ({
   ...options, ...(sine === 'on' && { sine: { amplitude, frequency } }),
 });
 P.push({ id: 'shake-at', title: 'Screen shake', parts: 'effect-library shakeAt, trauma', about: 'Shake the board after a hit. Increase damage for a stronger shake.',
   html: `<div class="stage"><div data-r>${fill('Board')}</div></div>`,
-  kit: { damage: 4, sine: 'off', amplitude: 12, frequency: 10 },
-  ctls: [['damage', 'Damage', 0, 20, 1, '', 'Hit strength passed to trauma. Used in the default shake mode.'],
+  kit: { damage: 2, decayMs: shakeDecay, sine: 'off', amplitude: 12, frequency: 10 },
+  ctls: [['damage', 'Damage', 0, 4, 1, '', 'Hit strength passed to trauma. Four is full strength.'],
     ['max', 'Maximum offset', 0, 60, 1, 'px', 'Maximum travel at full strength.'], ['rot', 'Maximum rotation', 0, 12, .1, '°', 'Maximum tilt at full strength.'],
     ['decayMs', 'Decay', 100, 1500, 10, ' ms', 'Time for full-strength trauma to subside.'], ['seed', 'Seed', 0, 99, 1, '', 'Changes the repeatable shake pattern.'],
     ['sine', 'Mode', 'select', [['off', 'Trauma'], ['on', 'Sine']], 'Use a repeatable impact pattern or a horizontal oscillation.'],
@@ -277,7 +280,7 @@ P.push({ id: 'shake-at', title: 'Screen shake', parts: 'effect-library shakeAt, 
       cancel?.();
       const options = shakeOptions(s);
       const strength = K.trauma(s.damage);
-      cancel = loop(s.decayMs ?? 1500, (t) => {
+      cancel = loop(s.decayMs, (t) => {
         const { x, y, rot } = K.shakeAt(t, strength, options);
         board.style.transform = `translate(${x}px, ${y}px) rotate(${rot}deg)`;
       }, () => { board.style.transform = ''; });
@@ -315,10 +318,12 @@ for (const p of P) {
   p.s = { ...p.kit };
   nav.insertAdjacentHTML('beforeend', `<a href="#${p.id}">${p.title}</a>`);
   const sec = document.getElementById(p.id) ?? document.createElement('section'); sec.className = 'part'; sec.id = p.id;
+  const play = $('.play', sec) ?? Object.assign(document.createElement('button'), { type: 'button', className: 'play', textContent: 'Play' });
   sec.innerHTML = `<h2>${p.title}</h2><p class="what">${p.about} <span class="note">(${p.parts})</span></p>${p.html}
-  <div class="bar"><span>Start from</span><button type="button" data-p="kit" aria-pressed="true">Kit default</button>${(p.presets || []).map((x) => `<button type="button" data-p="${x[0]}">${x[1]}</button>`).join('')}${p.replay === false && p.id === 'card-zoom' ? '' : ''}<button type="button" class="play">Play</button></div>
+  <div class="bar"><span>Start from</span><button type="button" data-p="kit" aria-pressed="true">Kit default</button>${(p.presets || []).map((x) => `<button type="button" data-p="${x[0]}">${x[1]}</button>`).join('')}</div>
   <div class="ctls"></div>
   <div><div class="codebar"><h3>These settings in code</h3><button type="button" data-copy>Copy</button></div><pre class="code"></pre></div>`;
+  $('.bar', sec).append(play);
   root.append(sec);
   p.api = p.mount(sec);
   const ctls = $('.ctls', sec), code = $('.code', sec);
@@ -337,7 +342,7 @@ for (const p of P) {
     $('input,select', d).addEventListener('input', (e) => { p.s[k] = kind === 'range' ? Number(e.target.value) : e.target.value; sec.querySelectorAll('[data-p]').forEach((x) => x.setAttribute('aria-pressed', 'false')); act(true); });
   }
   sec.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => { p.s = { ...p.kit, ...(p.presets || []).find((x) => x[0] === b.dataset.p)?.[2] }; sec.querySelectorAll('[data-p]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); act(true); }));
-  $('.play', sec).addEventListener('click', () => p.api.play(p.s));
+  play.addEventListener('click', () => p.api.play(p.s));
   $('[data-copy]', sec).addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     try { await navigator.clipboard.writeText(code.textContent); btn.textContent = 'Copied'; }

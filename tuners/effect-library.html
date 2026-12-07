@@ -241,10 +241,10 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
       <option value="settle" data-catalog="settle|Sets a raised piece back down">settle</option>
       <option value="flip" data-catalog="flip|Turns a card over by squashing it flat">flip</option>
       <option value="flip: 3D" data-preview="flip" data-settings='{"flipDirection":"1"}' data-catalog="flip|Turns a card over in 3D">flip: 3D</option>
-      <option value="scale" data-catalog="scale|Grows or shrinks a piece and holds">scale</option>
-      <option value="scale: pulse" data-preview="scale" data-settings='{"pulseScale":true}' data-catalog="scale|Swells a piece once and back">scale: pulse</option>
+      <option value="scale" data-settings='{"scale":1.25}' data-catalog="scale|Grows or shrinks a piece and holds">scale</option>
+      <option value="scale: pulse" data-preview="scale" data-settings='{"scale":1.25,"pulseScale":true}' data-catalog="scale|Swells a piece once and back">scale: pulse</option>
       <option value="spin" data-catalog="spin|Spins a piece round a few turns">spin</option>
-      <option value="spin: endless" data-preview="spin" data-settings='{"endless":true}' data-catalog="spin|Keeps a piece spinning until the step ends">spin: endless</option>
+      <option value="spin: endless" data-preview="spin" data-settings='{"endless":true,"dur":1600,"period":400}' data-catalog="spin|Keeps a piece spinning until the step ends">spin: endless</option>
       <option value="tap" data-catalog="tap|Turns a card sideways to show it used">tap</option>
       <option value="untap" data-catalog="untap|Turns a sideways card upright again">untap</option>
       <option value="collapse-jump" data-catalog="flash-jump|Vanishes in a flash, bursts out at target">collapse-jump</option>
@@ -8294,7 +8294,7 @@ var DEMO = (() => {
         coreAlpha: fraction("Opacity of the core.")
       }),
       group("Timing", { stagger: ms("Gap between stroke starts."), drawMs: ms("Time to draw a stroke."), fade: pair(ms, "Fade start after each stroke starts.", "Fade end after each stroke starts.") })
-    ]),
+    ], { base: () => ({ fade: [120, 260] }) }),
     crumple: effect(2e3, "Fold the card into a ball and throw it to the target.", [
       group("Timing", { foldMs: number(" ms", 0, 1200, 10, "Time to fold the card."), holdMs: number(" ms", 0, 500, 10, "Time to hold before throwing."), throwMs: number(" ms", 0, 1200, 10, "Time to fly to the target.") }),
       group("Fold", { creases: count("Number of ridges and valleys that form in the card.", 24) }),
@@ -9999,10 +9999,12 @@ let rects;
 const player = MOTION.createMotionPlayer({
   specs: {}, stages: { default: (id) => rects[id] }, verbs, speed: previewSpeed, context: layer,
   onBeatStart: (run) => {
+    const verb = currentVerb();
+    const replacesCard = verb === 'fade-in' || verb === 'show' || (verb === 'crumple' && previewSpeed() !== 'instant');
     for (const actor of run.timeline.actors) {
-      if (actor.id === 'card' && !actor.hidden) card.classList.add('fx-source');
+      if (actor.id === 'card' && (!actor.hidden || replacesCard)) card.classList.add('fx-source');
       if (actor.id === 'target-card') $('target-card').classList.add('fx-source');
-      if (actor.id === 'token' && !actor.hidden && DEMO.previews[currentVerb()]?.token) $('token-source').classList.add('fx-source');
+      if (actor.id === 'token' && !actor.hidden && DEMO.previews[verb]?.token) $('token-source').classList.add('fx-source');
     }
     layer.start(run);
   },
@@ -10152,7 +10154,7 @@ function play() {
     const actors = step.actor === 'caption'
       ? [{ id: 'caption', at: 'caption' }]
       : [{ id: 'card', at: 'home', hidden: verb === 'show' || verb === 'fade-in' }];
-    const steps = [{ t: 0, ...step }];
+    const steps = [{ t: verb === 'show' ? 150 : 0, ...step }];
     if (sequence) {
       if (step.actor === 'caption') actors.unshift({ id: 'card', at: 'home' });
       if (verb === 'hide' || (verb === 'move' && s.hideAfter) || verb === 'fade-out') {

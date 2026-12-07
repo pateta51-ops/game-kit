@@ -49,9 +49,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .table > .fx-source { visibility: hidden; }
 .flight-token { box-sizing: border-box; width: 44px; height: 36px; border: 2px solid #ffe3a0; border-radius: 10px; background: #a97938; display: none; place-items: center; box-shadow: 0 3px 9px #0e1f1b; position: absolute; translate: -50% -50%; }
 .flight-token::after { content: ''; width: 0; height: 0; border-block: 7px solid transparent; border-left: 12px solid #fff2c6; }
-#token-source { left: 28%; top: 61%; }
-#token-source span, .table[data-bump] .flight-token::after { display: none; }
-.table[data-bump] #token-source span { display: block; font-weight: 700; }
+#token-source { left: var(--cx, 28%); top: var(--cy, 61%); }
+.flight-token span, .table[data-bump] .flight-token::after { display: none; }
+.table[data-bump] .flight-token span { display: block; font-weight: 700; }
 #target { display: none; position: absolute; left: 72%; top: 46%; translate: -50% -50%; opacity: .62; border: 1px solid #a3bfae; background: #294a40; border-radius: 8px; width: 86px; height: 118px; }
 #target.tok { width: 44px; height: 36px; }
 .table[data-route] #target, .table[data-token] #token-source { display: grid; }
@@ -7900,7 +7900,7 @@ var DEMO = (() => {
         coreAlpha: fraction("Opacity of the core.")
       }),
       group("Timing", { stagger: ms("Gap between stroke starts."), drawMs: ms("Time to draw a stroke."), fade: pair(ms, "Fade start after each stroke starts.", "Fade end after each stroke starts.") })
-    ]),
+    ], { base: () => ({ fade: [120, 260] }) }),
     crumple: effect(2e3, "Fold the card into a ball and throw it to the target.", [
       group("Timing", { foldMs: number(" ms", 0, 1200, 10, "Time to fold the card."), holdMs: number(" ms", 0, 500, 10, "Time to hold before throwing."), throwMs: number(" ms", 0, 1200, 10, "Time to fly to the target.") }),
       group("Fold", { creases: count("Number of ridges and valleys that form in the card.", 24) }),
@@ -8991,6 +8991,11 @@ const verbs = MOTION.createVerbs();
 const layer = FX.registerEffects(verbs, {
   parent: table,
   resolve: (id) => id === 'card' ? card : (id === 'target' || id === 'destination') ? $('target') : id === 'token' ? $('token-source') : undefined,
+  onActor: (_, clone, id, run) => {
+    if (id === 'token' && table.hasAttribute('data-bump')) run.onActorStart((actor) => {
+      if (actor === id) clone.querySelector('span').textContent = '13';
+    });
+  },
 });
 layer.el.style.position = 'absolute';
 layer.el.style.zIndex = '1';
@@ -9040,18 +9045,18 @@ const E = {
   debris: { verb: 'debris', dur: 1500, note: 'Small pieces scatter outwards before falling and fading.', params: [
     P('Pieces', 'count', 'Pieces', 0, 80, 1, '', 'Number of pieces thrown.'),
     P('Pieces', 'gravity', 'Drop', 0, 240, 1, 'px', 'Distance added by gravity at the end of the motion.'),
-    P('Pieces', 'spread.0', 'Spread across', 0, 150, 1, 'px', 'Horizontal spread. Set both spread values to override the kit.'),
-    P('Pieces', 'spread.1', 'Spread up', 0, 120, 1, 'px', 'Vertical spread. Set both spread values to override the kit.'),
+    P('Pieces', 'spread.0', 'Spread across', 0, 150, 1, 'px', 'Horizontal spread.', 60),
+    P('Pieces', 'spread.1', 'Spread up', 0, 120, 1, 'px', 'Vertical spread.', 24),
     P('Pieces', 'spin', 'Spin', 0, 540, 1, '°', 'Maximum rotation of each piece.'),
     P('Pieces', 'unit', 'Scale', .1, 3, .01, '×', 'Scales pieces, travel and gravity.'),
     P('Timing', 'ms', 'Travel time', 100, 1500, 10, ' ms', 'Time the fragments move before disappearing.'),
     CSS('Pieces', 'colour', 'Colour', 'CSS fill colour of the debris.'),
-  ], fix: (s) => { if (s.spread?.includes(undefined) || s.spread?.length === 1) delete s.spread; } },
+  ] },
   'light-sweep': { verb: 'light-sweep', dur: 1600, note: 'A band of light crosses the face of the card.', params: [
     ...sheen,
     CHK('Timing', 'loop', 'Repeat during step', 'Repeats the sweep until the step ends.'),
-    period(),
-  ] },
+    { ...period(), help: 'Time for each cycle when the sweep repeats.' },
+  ], fix: (s) => { if (!s.loop) delete s.period; } },
   'spark-burst': { verb: 'spark-burst', dur: 1600, note: 'Glowing sparks fly out from the middle of the card.', params: [
     P('Sparks', 'count', 'Sparks', 0, 80, 1, '', 'Number of individual sparks.'),
     P('Sparks', 'reach', 'Reach', 0, 200, 1, 'px', 'Distance the sparks fly from the centre.'),
@@ -9093,7 +9098,11 @@ const E = {
     RGB('Colour', 'colour', 'Beam colour', 'Colour of the beam and glow.', '255 255 255'),
   ] },
   'warp-transfer': { verb: 'warp-transfer', dur: 2600, route: true, token: true, note: 'Tokens move from one anchor to the other.',
-    fix: (s) => { if (s.mode === 'portal') s.portal = { ...G }; },
+    fix: (s) => {
+      if (s.mode === 'portal') s.portal = { ...G };
+      if (s.mode === 'grey') s.afterLook = { opacity: .55, filter: 'grayscale(1)' };
+      if (s.mode === 'bump') s.counterColour = '#ffd166';
+    },
     params: [
       SEL('Transfer', 'mode', 'Mode', ['column', 'zip', 'rise', 'portal', 'crossing', 'pop', 'grey', 'bump'].map((v) => [v, v]), 'How the tokens travel.', FX.WARP_TRANSFER_DEFAULTS.mode),
       P('Transfer', 'count', 'Tokens', 1, 9, 1, '', 'Number of tokens sent.', FX.WARP_TRANSFER_DEFAULTS.count),
@@ -9238,15 +9247,14 @@ function settingsFor(e) {
   return step;
 }
 
-function code(e, step) {
+function code(e, step, beatStep) {
   if (e.loop) return `const stop = ${e.loop}(card, ${JSON.stringify(step, null, 2)});\n// Call stop() when the card leaves.`;
   if (e.custom === 'orb') {
     const s = JSON.stringify(step, null, 2).replace('"geometry": {', '"geometry": {\n    ...orbGeometry,');
     return `drawPlasmaOrb(ctx, x, y, ${vals.r ?? 40}, t, ${vals.empty ?? false}, boost, ${s});`;
   }
   if (e.custom === 'drift') return `const settings = ${JSON.stringify(step, null, 2)};\nconst cohorts = syncDriftCloud(prev, ids, new Set(), now, 1, false, settings);\ndrawDriftCloud(ctx, { w, h, u: ${vals.u ?? 6}, now, scale: 1, cohorts, art, empty: false, settings });`;
-  const beat = { t: 0, dur: e.dur, actor: e.token ? 'token' : 'card', do: e.verb, ...(e.route && { to: 'destination' }), ...step };
-  return `const step = ${JSON.stringify(beat, null, 2)};`;
+  return (step.mode === 'bump' ? '// Update the counter value when the bump starts.\n' : '') + `const step = ${JSON.stringify(beatStep, null, 2)};`;
 }
 
 function render() {
@@ -9274,6 +9282,7 @@ function render() {
     d.innerHTML = inner;
     box.append(d);
     const input = d.querySelector('input,select');
+    if (p.k === 'period' && e.verb === 'light-sweep') input.disabled = !vals.loop;
     if (p.type === 'text') input.value = cur ?? '';
     if (p.type === 'range' && cur === undefined) {
       input.dataset.kitDefault = '';
@@ -9294,7 +9303,7 @@ function render() {
       delete input.dataset.kitDefault;
       input.removeAttribute('aria-valuetext');
       $('reset').setAttribute('aria-pressed', 'false');
-      if (p.k === 'mode') render();
+      if (p.k === 'mode' || p.k === 'loop') render();
       replay();
     });
   }
@@ -9310,16 +9319,21 @@ function play() {
   layer.clear();
   for (const n of [card, $('token-source')]) n.classList.remove('fx-source');
   const e = current();
-  $('note').textContent = e.note;
   const step = settingsFor(e);
-  $('code').textContent = code(e, step);
+  const bump = step.mode === 'bump', grey = step.mode === 'grey';
+  const route = e.route && !bump && !grey;
+  const actor = e.token ? 'token' : 'card';
+  const lead = bump ? 150 : 0;
+  const beatStep = { t: lead, dur: e.dur, actor, do: e.verb, ...(route && { to: 'destination' }), ...step };
+  $('note').textContent = bump ? 'The counter changes as it bumps.' : grey ? 'The token flashes and dims in place.' : e.note;
+  $('code').textContent = code(e, step, beatStep);
   table.toggleAttribute('data-custom', Boolean(e.custom));
-  table.toggleAttribute('data-bump', step.mode === 'bump');
-  table.toggleAttribute('data-route', Boolean(e.route));
+  table.toggleAttribute('data-bump', bump);
+  table.toggleAttribute('data-route', Boolean(route));
   table.toggleAttribute('data-token', Boolean(e.token));
   $('target').classList.toggle('tok', Boolean(e.token));
-  card.style.setProperty('--cx', e.route ? '28%' : '50%');
-  card.style.setProperty('--cy', e.route ? '61%' : '54%');
+  table.style.setProperty('--cx', route ? '28%' : '50%');
+  table.style.setProperty('--cy', route ? '61%' : '54%');
   $('stop').hidden = !e.loop;
   if (e.loop) {
     stop = FX[e.loop](card, step);
@@ -9332,11 +9346,9 @@ function play() {
   }
   const src = e.token ? $('token-source') : card, to = $('target');
   const w = src.offsetWidth, h = src.offsetHeight, tw = table.clientWidth, th = table.clientHeight;
-  const fx = e.route ? tw * .28 : tw / 2, fy = e.route ? th * .61 : th * .54;
+  const fx = route ? tw * .28 : tw / 2, fy = route ? th * .61 : th * .54;
   rects = { home: [fx - w / 2, fy - h / 2, w, h], destination: [tw * .72 - to.offsetWidth / 2, th * .46 - to.offsetHeight / 2, to.offsetWidth, to.offsetHeight] };
-  const actor = e.token ? 'token' : 'card';
-  player.play({ id: 'preview', maxMs: e.dur, actors: [{ id: actor, at: 'home', ...(e.canvas && { hidden: true }) }],
-    steps: [{ t: 0, dur: e.dur, actor, do: e.verb, ...(e.route && { to: 'destination' }), ...step }] });
+  player.play({ id: 'preview', maxMs: lead + e.dur, actors: [{ id: actor, at: 'home', ...(e.canvas && { hidden: true }) }], steps: [beatStep] });
 }
 
 const art = (() => {

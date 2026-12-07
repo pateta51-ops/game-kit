@@ -445,7 +445,7 @@ Object.assign(previews, {
       coreColour: text('Core colour as a comma-separated RGB triplet.'), coreWidth: fraction('Core width relative to the outer stroke.'), coreAlpha: fraction('Opacity of the core.'),
     }),
     group('Timing', { stagger: ms('Gap between stroke starts.'), drawMs: ms('Time to draw a stroke.'), fade: pair(ms, 'Fade start after each stroke starts.', 'Fade end after each stroke starts.') }),
-  ]),
+  ], { base: () => ({ fade: [120, 260] }) }),
   crumple: effect(2000, 'Fold the card into a ball and throw it to the target.', [
     group('Timing', { foldMs: number(' ms', 0, 1200, 10, 'Time to fold the card.'), holdMs: number(' ms', 0, 500, 10, 'Time to hold before throwing.'), throwMs: number(' ms', 0, 1200, 10, 'Time to fly to the target.') }),
     group('Fold', { creases: count('Number of ridges and valleys that form in the card.', 24) }),
