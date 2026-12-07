@@ -33,7 +33,7 @@ For the phone to reach it before anyone logs in, Tailscale itself must stay up w
 
 ## Use
 
-Phone or PC: `https://<host>:8440` (host from `kit.local.json`) (panel port from `ports.json`). Per game: **Update & serve**, **Stop**, **Open**, expandable log. The panel listens on 127.0.0.1 only; Tailscale fronts it (tailnet only).
+Phone or PC: `https://<host>:8440` (host from `kit.local.json`) (panel port from `ports.json`). Per game: **Update & serve**, **Stop**, **Open**, expandable log. **Sessions** lists the Claude desktop app's open (not archived) Claude Code sessions with how full each one's context is: the last main-chain turn's input + cache tokens over 1M, `~` before the number right after a compaction with no turn since (estimate); red from 80%; refreshed every 10 s (`/api/sessions`, `sessions.mjs`; it reads the app's session files under `%LOCALAPPDATA%/Claude-Data` and the transcripts under `~/.claude/projects`, on the PC, at request time). The panel listens on 127.0.0.1 only; Tailscale fronts it (tailnet only).
 
 CLI: `node tools/game-server/server.mjs update <id> | stop <id> | status`.
 
