@@ -4,11 +4,15 @@ import { answer, HIT, startTimed, timedGame, type Timed } from './fake/timed.ts'
 import {
   addEffect,
   applyAction,
+  cancelBatch,
+  ctxEvents,
   draftOf,
   hashValue,
+  pendingTriggers,
   randomInt,
   seedRng,
   would,
+  type Ctx,
   type GameRules,
   type TimingConfig,
   type TriggerOrder,
@@ -79,6 +83,29 @@ function hit(g: GameRules<Timed>) {
 
 const promptKind = (effects: readonly Effect[], cfg: Partial<TimingConfig<Timed>> = { autoOrder: {} }) =>
   hit(game(effects, cfg)).state.prompt?.kind;
+
+const pick = (g: GameRules<Timed>, state: Timed['state'], id: string) =>
+  applyAction(g, state, answer(state, id), null).state;
+
+function askChoice(ctx: Ctx<Timed>, id: string): void {
+  ctx.ask(
+    {
+      kind: 'may',
+      min: 1,
+      max: 1,
+      options: [
+        { id, enabled: true },
+        { id: 'skip', enabled: true },
+      ],
+    },
+    { kind: 'end' },
+  );
+}
+
+function askLastTrigger(ctx: Ctx<Timed>): void {
+  const last = ctxEvents(ctx).findLast((event) => event.type === 'healed');
+  askChoice(ctx, String(last?.n));
+}
 
 describe('auto order (K591)', () => {
   it('skips the prompt for additive triggers and reaches the same state as a manual pick', () => {
@@ -202,6 +229,125 @@ describe('auto order (K591)', () => {
       }),
     );
     expect(state.prompt?.kind).toBe('timing.order');
+  });
+
+  it('starts trial action events empty, as a manual order pick does', () => {
+    const setup = (auto: boolean) =>
+      game(addTwo, {
+        ...(auto ? { autoOrder: {} } : {}),
+        resolveTrigger: (ctx, p) => {
+          const s = draftOf(ctx);
+          if (p.ability === '1') {
+            if (!ctxEvents(ctx).some((event) => event.type === 'damaged')) s.used = { stock: 1 };
+          } else if (s.used['stock'] === 1) {
+            s.hp += 1;
+            s.used = { stock: 0 };
+          }
+        },
+      });
+    const manual = setup(false);
+    const { state } = hit(manual);
+    expect(pick(manual, state, '4')).toMatchObject({ hp: 8, used: { stock: 0 } });
+    expect(pick(manual, state, '3')).toMatchObject({ hp: 7, used: { stock: 1 } });
+    expect(hit(setup(true)).state.prompt?.kind).toBe('timing.order');
+  });
+
+  it('asks the order when cancelling a batch leaves an optional follow-up above it', () => {
+    const setup = (auto: boolean): GameRules<Timed> => {
+      const g = game(
+        addTwo,
+        {
+          ...(auto ? { autoOrder: { handlers: () => g.handlers } } : {}),
+          resolveTrigger: (ctx, p) => {
+            ctx.emit({ type: 'healed', n: Number(p.ability) });
+            if (pendingTriggers(ctx.s).length === 0) {
+              cancelBatch(ctx, p.batch);
+              ctx.then({ kind: 'timing.triggers' }, { kind: 'later' });
+            }
+          },
+        },
+        {
+          chosen: (ctx) => {
+            ctx.then({ kind: 'timing.triggers' }, { kind: 'end', batch: 1 }, { kind: 'end', batch: 1 });
+            would(ctx, [HIT]);
+          },
+          later: askLastTrigger,
+        },
+      );
+      return g;
+    };
+    const manual = setup(false);
+    const { state } = hit(manual);
+    expect(pick(manual, state, '4').prompt).toMatchObject({ kind: 'may', options: [{ id: '2' }, { id: 'skip' }] });
+    expect(pick(manual, state, '3').prompt).toMatchObject({ kind: 'may', options: [{ id: '1' }, { id: 'skip' }] });
+    expect(hit(setup(true)).state.prompt?.kind).toBe('timing.order');
+  });
+
+  it('asks the order when the prompt disables the priority trigger', () => {
+    const setup = (auto: boolean) =>
+      game(
+        addTwo,
+        {
+          ...(auto ? { autoOrder: {} } : {}),
+          orderPrompt: (base, { player, triggers }) => ({
+            ...base,
+            kind: 'timing.order',
+            seat: player,
+            options: base.options.map((option) => ({
+              ...option,
+              enabled: !triggers.some((p) => p.ability === '2') || option.id !== '4',
+            })),
+          }),
+          resolveTrigger: (ctx, p) => {
+            draftOf(ctx).hp += 1;
+            ctx.emit({ type: 'healed', n: Number(p.ability) });
+          },
+        },
+        { end: askLastTrigger },
+      );
+    const manual = setup(false);
+    const { state } = hit(manual);
+    expect(pick(manual, state, '3').prompt).toMatchObject({ kind: 'may', options: [{ id: '1' }, { id: 'skip' }] });
+    const automatic = setup(true);
+    const asked = hit(automatic).state;
+    expect(asked.prompt).toEqual(state.prompt);
+    expect(asked.prompt?.options).toEqual([{ id: '3', enabled: true }, { id: '4', enabled: false }]);
+    expect(pick(automatic, asked, '3').prompt).toEqual(pick(manual, state, '3').prompt);
+  });
+
+  it('asks the order when taking a silent trigger first changes a later prompt id', () => {
+    const setup = (auto: boolean) =>
+      game(
+        [add(1), add(1), { ...add(1), order: 'silent' }],
+        auto ? { autoOrder: {} } : {},
+        { end: (ctx) => askChoice(ctx, 'yes') },
+      );
+    const manual = setup(false);
+    const { state } = hit(manual);
+    expect(pick(manual, state, '3').prompt).toMatchObject({ kind: 'may', id: 3 });
+    expect(pick(manual, pick(manual, state, '5'), '3').prompt).toMatchObject({ kind: 'may', id: 4 });
+    expect(hit(setup(true)).state.prompt?.kind).toBe('timing.order');
+  });
+
+  it('asks the order when the final trigger flush opens a choice on an empty stack', () => {
+    const base = game(addTwo, { autoOrder: { handlers: () => g.handlers } });
+    const g: GameRules<Timed> = {
+      ...base,
+      handlers: {
+        ...base.handlers,
+        chosen: (ctx) => {
+          ctx.then({ kind: 'timing.triggers' });
+          would(ctx, [HIT]);
+        },
+        'timing.triggers': (ctx, task) => {
+          base.handlers['timing.triggers']?.(ctx, task);
+          if (ctx.s.stack.length === 0) askChoice(ctx, 'yes');
+        },
+      },
+    };
+    const { state } = hit(g);
+    expect(state.prompt?.kind).toBe('timing.order');
+    expect(pick(g, state, '3').prompt?.kind).toBe('may');
   });
 
   it('asks when a follow-up queues another trigger, even if the view hides it', () => {
