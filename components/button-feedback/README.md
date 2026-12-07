@@ -18,6 +18,7 @@ An opt-in hover, press, flash and click-sound look for every button, bound once 
 10. A button with a `clip-path` (arrow, chamfer) keeps its shape in every state. Mark it `data-feedback-clip` and the hover edge and the flash ring are drawn by two layers cut to the same silhouette, so they follow its diagonals (the layers use the button's `::before` and `::after` while hovered or flashing, `isolation: isolate`, and the button gets `position: relative` unless the game sets its own position). The inner face is the button's own `background`; with a transparent one set `--feedback-face`. Without the marker the edge and ring are an inset box-shadow, clipped to the shape (nothing leaks, diagonals have none).
 11. Set the look with the variables on `body` or any ancestor: `--feedback-edge-color`, `--feedback-edge-width` (2px), `--feedback-ring-color`, `--feedback-ring-width` (3px), `--feedback-sink` (2px), `--feedback-shade` (.8, the held darkening), `--feedback-flash-shade` (1.15), `--feedback-face`. `prefers-reduced-motion` drops the transition.
 12. Bind once per root: a second binding on the same root (or a nested bound root) plays the cue twice, and unbinding one removes the shared `data-press-feedback` marker.
+13. The ring shows from the press (`data-pressed`, with the sink and the shade) and stays about 200 ms after release (`data-flash`). The held look is `data-pressed`, never `:active`: on a phone tap Chrome keeps `:active` after the finger lifts.
 
 **Common mistakes:**
 

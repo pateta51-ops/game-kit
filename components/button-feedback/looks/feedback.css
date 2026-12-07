@@ -59,9 +59,8 @@
     [data-disabled],
     [data-no-feedback],
     [data-no-feedback] *
-  )[data-flash] {
+  ):is([data-flash], [data-pressed]) {
   box-shadow: inset 0 0 0 var(--_ring-w) var(--_ring);
-  filter: brightness(var(--_lit));
   --_on: var(--_ring);
   --_w: var(--_ring-w);
 }
@@ -130,7 +129,7 @@
     [data-disabled],
     [data-no-feedback],
     [data-no-feedback] *
-  )[data-flash] {
+  ):is([data-flash], [data-pressed]) {
   isolation: isolate;
   box-shadow: none;
 }
@@ -141,7 +140,7 @@
     [data-disabled],
     [data-no-feedback],
     [data-no-feedback] *
-  )[data-flash]::before,
+  ):is([data-flash], [data-pressed])::before,
 [data-press-feedback]
   [data-feedback-clip]:not(
     :disabled,
@@ -149,7 +148,7 @@
     [data-disabled],
     [data-no-feedback],
     [data-no-feedback] *
-  )[data-flash]::after {
+  ):is([data-flash], [data-pressed])::after {
   content: "";
   position: absolute;
   z-index: -1;
@@ -163,7 +162,7 @@
     [data-disabled],
     [data-no-feedback],
     [data-no-feedback] *
-  )[data-flash]::before {
+  ):is([data-flash], [data-pressed])::before {
   inset: 0;
   background: var(--_on);
 }
@@ -174,10 +173,20 @@
     [data-disabled],
     [data-no-feedback],
     [data-no-feedback] *
-  )[data-flash]::after {
+  ):is([data-flash], [data-pressed])::after {
   inset: var(--_w);
   background: var(--feedback-face, inherit);
 }
 :where([data-press-feedback] [data-feedback-clip]) {
   position: relative;
+}
+[data-press-feedback]
+  :is(button, [role="button"]):not(
+    :disabled,
+    [aria-disabled="true"],
+    [data-disabled],
+    [data-no-feedback],
+    [data-no-feedback] *
+  )[data-flash] {
+  filter: brightness(var(--_lit));
 }
