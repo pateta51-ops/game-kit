@@ -7,8 +7,9 @@ export const WINDOW = 1_000_000;
 const usageOf = (l) => {
   if (!l.includes('"usage"') || l.includes('"isSidechain":true')) return 0;
   let r; try { r = JSON.parse(l); } catch { return 0; }
-  const u = r.message?.usage;
+  let u = r.message?.usage;
   if (!u || r.message.model === '<synthetic>') return 0;
+  u = u.iterations?.filter((x) => x.type === 'message').at(-1) ?? u;
   return (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
 };
 // head: start of the transcript (for the first turn's size), tail: its end. Returns { tokens, est } or null.

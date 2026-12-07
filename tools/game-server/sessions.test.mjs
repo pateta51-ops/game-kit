@@ -24,6 +24,11 @@ describe('fullness', () => {
     const t = [turn(0, 800000), boundary, turn(0, 60000)].join('\n');
     expect(fullness(t, t)).toEqual({ tokens: 60000, est: false });
   });
+  it('counts the last request of a turn that ran several (advisor), not their sum', () => {
+    const req = (r, type = 'message') => ({ type, input_tokens: 2, cache_read_input_tokens: r, cache_creation_input_tokens: 0 });
+    const l = JSON.stringify({ type: 'assistant', message: { model: 'm', usage: { input_tokens: 4, cache_read_input_tokens: 1570000, cache_creation_input_tokens: 0, iterations: [req(783000), req(784000, "advisor_message"), req(786000)] } } });
+    expect(fullness(l, l)).toEqual({ tokens: 786002, est: false });
+  });
   it('is null with no turn', () => expect(fullness('', '')).toBeNull());
 });
 
