@@ -407,3 +407,48 @@ Object.assign(previews, {
   'idle: crackle': effect(0, 'Stars circle the card and electric arcs fire at intervals until stopped.', [...orbit, ...crackle],
     { loop: 'startIdle', base: () => ({ kind: 'orbit', orbit: { crackle: { period: 1500, at: 150, duration: 480 } } }) }),
 });
+
+const text = (help) => ({ value: undefined, type: 'text', help });
+const stepLoop = ({ groups, base }, dur, verb) => effect(dur, 'Repeats until the step ends.', groups, { base, verb });
+Object.assign(previews, {
+  banner: effect(1600, 'Unroll a banner, show its text and fade out.', [
+    group('Banner', {
+      text: text('Message inside the banner.'), axis: choose([['x', 'Horizontal'], ['y', 'Vertical']], 'Direction in which the banner opens.'),
+      unrollMs: ms('Time to open. The kit uses 30% of the step.'), fadeMs: ms('Time to fade out. The kit uses 30% of the step.'),
+      textAt: ms('When the message appears. The kit uses the end of the unroll.'),
+    }),
+  ], { base: () => ({ text: 'Ready' }) }),
+  count: effect(700, 'Count to a new value within the step.', [
+    group('Number', {
+      from: number('', -25, 50, 1, 'Starting number.'), to: number('', -25, 50, 1, 'Final number.'),
+      prefix: text('Text before the number.'), suffix: text('Text after the number.'), colour: text('CSS colour of the number.'),
+    }),
+  ], { base: () => ({ to: 12 }) }),
+  'pulse (step)': stepLoop(previews.pulse, 3000, 'pulse'),
+  'idle: bob (step)': stepLoop(previews['idle: bob'], 4800, 'idle'),
+  'idle: breathe (step)': stepLoop(previews['idle: breathe'], 4800, 'idle'),
+  'idle: orbit (step)': stepLoop(previews['idle: orbit'], 4400, 'idle'),
+  'idle: drift (step)': effect(5000, 'Drift away from the starting point and back.', [
+    group('Drift', {
+      period: number(' ms', 100, 60000, 100, 'Time to drift out and back. The preview supplies a shorter cycle so you can see it return.'),
+      drift: { x: px('Horizontal movement.', -100), y: px('Vertical movement.', -100), scale: ratio('Size at the far end of the drift.') },
+    }),
+  ], { verb: 'idle', base: () => ({ kind: 'drift', period: 5000, drift: { x: 20, y: -8, scale: 1.05 } }) }),
+  fizzle: effect(1000, 'The card shakes and desaturates as static sputters over its face.', [
+    group('Timing', { shakeMs: ms('Time for the card to shake.'), greyMs: ms('Time for the card to lose and regain colour.'), sputterMs: ms('Time for the static to sputter.') }),
+    group('Static and card', { colour: text('Static colour as a space-separated RGB triplet.'), saturate: fraction('Card saturation at the peak.'), brightness: ratio('Card brightness at the peak.') }),
+  ]),
+  slash: effect(500, 'Draw strokes across the card and fade them out.', [
+    group('Strokes', {
+      count: count('Number of strokes.', 12, 1), angle: deg('Angle of each stroke.'), length: ratio('Length relative to the card.'), spacing: fraction('Gap between strokes relative to card width.'),
+      colour: text('Stroke colour as a comma-separated RGB triplet.'), width: px('Outer width of the stroke.', .1, 40), alpha: fraction('Opacity of the outer stroke.'),
+      coreColour: text('Core colour as a comma-separated RGB triplet.'), coreWidth: fraction('Core width relative to the outer stroke.'), coreAlpha: fraction('Opacity of the core.'),
+    }),
+    group('Timing', { stagger: ms('Gap between stroke starts.'), drawMs: ms('Time to draw a stroke.'), fade: pair(ms, 'Fade start after each stroke starts.', 'Fade end after each stroke starts.') }),
+  ], { base: () => ({ fade: [120, 260] }) }),
+  crumple: effect(2000, 'Fold the card into a ball and throw it to the target.', [
+    group('Timing', { foldMs: number(' ms', 0, 1200, 10, 'Time to fold the card.'), holdMs: number(' ms', 0, 500, 10, 'Time to hold before throwing.'), throwMs: number(' ms', 0, 1200, 10, 'Time to fly to the target.') }),
+    group('Fold', { creases: count('Number of ridges and valleys that form in the card.', 24) }),
+    group('Throw', { arc: ratio('Peak arc height relative to card height.'), endScale: ratio('Size at landing relative to the original card.'), fadeOut: flag('Hide the folded card after landing.') }),
+  ], { route: true, canvas: true, base: () => ({ image: neutralImage }) }),
+});

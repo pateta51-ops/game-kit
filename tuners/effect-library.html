@@ -70,6 +70,7 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
 #target-card.demo-target { width: 86px; height: 118px; opacity: .62; }
 #target-card.demo-target.demo-token { width: 44px; height: 36px; }
 .table[data-token] > #card, .table[data-token] > .slot { display: none; }
+.table[data-count] .card { display: grid; place-items: center; font: 700 28px var(--display); }
 .demo-banner { position: absolute; inset: auto 6px 6px; border-radius: 4px; background: #513e59; color: #fff; text-align: center; font: 600 12px/2 var(--body); }
 .demo-meter { display: grid; align-items: center; width: 100%; height: 100%; position: relative; overflow: hidden; border-radius: inherit; background: #294a40; }
 .demo-meter [data-part=fill] { height: 100%; width: 0; }
@@ -231,7 +232,81 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
   </div>
   <div class="toolbar">
     <label for="verb">Effect</label>
-    <select id="verb"></select>
+    <select id="verb">
+      <option value="radial-streaks" data-catalog="streak-burst|Bursts streaks of light from a point">radial-streaks</option>
+      <option value="move" data-catalog="move|Slides a piece straight to a place">move</option>
+      <option value="arc-move: three keyframes" data-catalog="arc-move|Flies a piece over in an arc">arc-move: three keyframes</option>
+      <option value="multi-stop-path" data-catalog="round-trip|Flies to each stop, then back home">multi-stop-path</option>
+      <option value="lift" data-catalog="lift|Raises one piece and holds it up">lift</option>
+      <option value="settle" data-catalog="settle|Sets a raised piece back down">settle</option>
+      <option value="flip" data-catalog="flip|Turns a card over by squashing it flat">flip</option>
+      <option value="flip: 3D" data-preview="flip" data-settings='{"flipDirection":"1"}' data-catalog="flip|Turns a card over in 3D">flip: 3D</option>
+      <option value="scale" data-settings='{"scale":1.25}' data-catalog="scale|Grows or shrinks a piece and holds">scale</option>
+      <option value="scale: pulse" data-preview="scale" data-settings='{"scale":1.25,"pulseScale":true}' data-catalog="scale|Swells a piece once and back">scale: pulse</option>
+      <option value="spin" data-catalog="spin|Spins a piece round a few turns">spin</option>
+      <option value="spin: endless" data-preview="spin" data-settings='{"endless":true,"dur":1600,"period":400}' data-catalog="spin|Keeps a piece spinning until the step ends">spin: endless</option>
+      <option value="tap" data-catalog="tap|Turns a card sideways to show it used">tap</option>
+      <option value="untap" data-catalog="untap|Turns a sideways card upright again">untap</option>
+      <option value="collapse-jump" data-catalog="flash-jump|Vanishes in a flash, bursts out at target">collapse-jump</option>
+      <option value="fade-in" data-catalog="fade-in|Fades a piece into view">fade-in</option>
+      <option value="fade-in: large" data-preview="fade-in" data-settings='{"entryFrom":2}' data-catalog="fade-in|Drops in large and shrinks into place">fade-in: large</option>
+      <option value="fade-out" data-catalog="fade-out|Fades a piece out of view">fade-out</option>
+      <option value="show" data-catalog="show|Shows a piece at once">show</option>
+      <option value="hide" data-catalog="hide|Hides a piece at once">hide</option>
+      <option value="unroll" data-catalog="unroll|Unrolls a panel open from one edge">unroll</option>
+      <option value="unroll: reverse" data-preview="unroll" data-settings='{"reverse":true}' data-catalog="unroll|Shuts a panel down to a glowing line">unroll: reverse</option>
+      <option value="banner" data-catalog="banner|Unrolls a banner with text, then fades">banner</option>
+      <option value="text" data-catalog="text|Fades in text rising into place">text</option>
+      <option value="count" data-catalog="count|Counts a number up to its new value">count</option>
+      <option value="glow" data-catalog="glow|Glows once, then fades back">glow</option>
+      <option value="glow: latch" data-preview="glow" data-settings='{"latch":true}' data-catalog="glow|Lights a piece and keeps it lit">glow: latch</option>
+      <option value="glow: dim to dark" data-preview="glow" data-settings='{"end":"dark"}' data-catalog="glow|Dims a lit piece to dark">glow: dim to dark</option>
+      <option value="glow: flash" data-preview="glow" data-settings='{"end":"dark","start":"dark"}' data-catalog="glow|Flashes once and goes dark">glow: flash</option>
+      <option value="shake" data-catalog="shake|Shakes a piece side to side">shake</option>
+      <option value="shake-group" data-catalog="shake-group|Shakes several pieces together">shake-group</option>
+      <option value="trail" data-catalog="trail|Leaves a thin line behind a flying piece">trail</option>
+      <option value="bolt" data-catalog="projectile|Shoots a fast bolt with a tail">bolt</option>
+      <option value="bolt: ribbon" data-preview="bolt" data-settings='{"bolt":"ribbon"}' data-catalog="projectile|Lobs a shot along a fading arc">bolt: ribbon</option>
+      <option value="dissolve" data-catalog="burn-away|Heats up, breaks apart, embers rise">dissolve</option>
+      <option value="dissolve: lift" data-preview="dissolve" data-settings='{"lift":true}' data-catalog="burn-away|Card tilts, lifts and burns to smoke">dissolve: lift</option>
+      <option value="shatter" data-catalog="shatter|Breaks the piece itself into flying shards">shatter</option>
+      <option value="shimmer" data-catalog="shimmer|Flashes an oval glint over a hit piece">shimmer</option>
+      <option value="ring-pulse" data-catalog="ring-pulse|Sends a ring outward from a piece">ring-pulse</option>
+      <option value="ring-pulse: shockwaves" data-preview="ring-pulse" data-settings='{"shockwaves":[{}]}' data-catalog="ring-pulse|Blasts wide rings far beyond the piece">ring-pulse: shockwaves</option>
+      <option value="shield-bubble: breaks" data-preview="shield-bubble" data-settings='{"breaks":true}' data-catalog="shield-bubble|Shield cracks away, the piece stays whole">shield-bubble: breaks</option>
+      <option value="shield-bubble: recharge" data-preview="shield-bubble" data-settings='{"recharge":{}}' data-catalog="shield-bubble|Builds a hex shield up cell by cell">shield-bubble: recharge</option>
+      <option value="stamp" data-catalog="stamp|Stamps a label onto a piece">stamp</option>
+      <option value="stamp: cracked" data-preview="stamp" data-settings='{"cracked":true}' data-catalog="stamp|Stamps a cracked label onto a piece">stamp: cracked</option>
+      <option value="motes" data-catalog="particles-rise|Floats small lights up from a piece">motes</option>
+      <option value="flicker" data-catalog="flicker|Flickers a colour over a piece">flicker</option>
+      <option value="flicker: buzz" data-preview="flicker" data-settings='{"buzz":{}}' data-catalog="flicker|Buzzes a piece like a bad signal">flicker: buzz</option>
+      <option value="bar-fill" data-catalog="bar-fill|Fills a bar from one level to another">bar-fill</option>
+      <option value="bar-fill: pin" data-preview="bar-fill" data-settings='{"pin":{}}' data-catalog="bar-fill|Moves a numbered pin along a track">bar-fill: pin</option>
+      <option value="refresh" data-catalog="refresh|Clears a used card back to ready">refresh</option>
+      <option value="pulse (step)" data-catalog="pulse|Pulses a piece in a steady rhythm">pulse (step)</option>
+      <option value="idle: bob (step)" data-catalog="idle|Bobs a piece gently up and down">idle: bob (step)</option>
+      <option value="idle: breathe (step)" data-catalog="idle|Breathes a piece softly in and out">idle: breathe (step)</option>
+      <option value="idle: orbit (step)" data-catalog="idle|Circles little stars round a piece">idle: orbit (step)</option>
+      <option value="idle: drift (step)" data-catalog="idle|Drifts a piece slowly away and back">idle: drift (step)</option>
+      <option value="fizzle" data-catalog="fizzle|Fizzles a piece out with grey static">fizzle</option>
+      <option value="slash" data-catalog="slash|Slashes strokes across a piece">slash</option>
+      <option value="crumple" data-catalog="crumple|Crumples a card into a ball, throws it">crumple</option>
+      <option value="pulse" data-catalog="startPulse|Pulses a live element until stopped">pulse</option>
+      <option value="idle: bob" data-catalog="startIdle|Keeps a live element bobbing or orbiting">idle: bob</option>
+      <option value="column-beam" data-catalog="light-pillar|Raises a pillar of light over a piece">column-beam</option>
+      <option value="rotating-beam" data-catalog="radar-sweep|Sweeps a turning wedge of light round">rotating-beam</option>
+      <option value="curved-beam" data-catalog="light-pillar|Holds a glowing arc between two pieces">curved-beam</option>
+      <option value="projectile" data-catalog="projectile|Fires a steady beam at another piece">projectile</option>
+      <option value="warp-transfer" data-catalog="light-teleport|Beams a token up here, down there">warp-transfer</option>
+      <option value="spiral" data-catalog="light-teleport|Spirals a ship off the board, trail behind">spiral</option>
+      <option value="shield-bubble" data-catalog="shield-bubble|Flashes a hex shield as a hit lands">shield-bubble</option>
+      <option value="idle: breathe" data-catalog="startIdle|Keeps a live element bobbing or orbiting">idle: breathe</option>
+      <option value="idle: orbit" data-catalog="startIdle|Keeps a live element bobbing or orbiting">idle: orbit</option>
+      <option value="idle: crackle" data-catalog="startIdle|Keeps a live element bobbing or orbiting">idle: crackle</option>
+      <option value="arc-move: via" data-catalog="arc-move|Flies a piece over in an arc">arc-move: via</option>
+      <option value="arc-move: cubic" data-catalog="arc-move|Flies a piece over in an arc">arc-move: cubic</option>
+      <option value="arc-move: quadratic" data-catalog="arc-move|Flies a piece over in an arc">arc-move: quadratic</option>
+    </select>
     <button type="button" id="play">Play</button>
     <button type="button" id="stop" hidden>Stop</button>
     <label><input type="checkbox" id="sequence"> Play a sequence</label>
@@ -245,12 +320,12 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
     <div class="codebar"><h2>These settings in code</h2><button type="button" id="copy">Copy</button></div>
     <pre class="code" id="code"></pre>
   </section>
-  <section class="gl-sec" id="glitch">
+  <section class="gl-sec" id="glitch" data-catalog="createGlitch|Glitches a logo with split colour bursts">
     <h2>Glitch</h2>
     <p class="sub">createGlitch on a wordmark: a two-colour split, slices, a dropout frame and an optional repeat. Burst plays one now; Tear is the longer victory or defeat version.</p>
     <div class="gl-stage"><h1 id="gl-word">SIGNAL</h1></div>
     <div class="gl-bar">
-      <button type="button" id="gl-burst">Burst</button><button type="button" id="gl-tear">Tear</button>
+      <button type="button" id="gl-burst" aria-label="Play glitch burst">Burst</button><button type="button" id="gl-tear">Tear</button>
       <label>Seed <input type="number" id="gl-seed" value="7" step="1"></label>
     </div>
     <div class="presets" role="group" aria-label="Glitch presets"><span>Start from</span><button type="button" id="gl-reset" aria-pressed="true">Kit default</button></div>
@@ -8170,6 +8245,62 @@ var DEMO = (() => {
       { loop: "startIdle", base: () => ({ kind: "orbit", orbit: { crackle: { period: 1500, at: 150, duration: 480 } } }) }
     )
   });
+  var text = (help) => ({ value: void 0, type: "text", help });
+  var stepLoop = ({ groups, base }, dur, verb) => effect(dur, "Repeats until the step ends.", groups, { base, verb });
+  Object.assign(previews, {
+    banner: effect(1600, "Unroll a banner, show its text and fade out.", [
+      group("Banner", {
+        text: text("Message inside the banner."),
+        axis: choose([["x", "Horizontal"], ["y", "Vertical"]], "Direction in which the banner opens."),
+        unrollMs: ms("Time to open. The kit uses 30% of the step."),
+        fadeMs: ms("Time to fade out. The kit uses 30% of the step."),
+        textAt: ms("When the message appears. The kit uses the end of the unroll.")
+      })
+    ], { base: () => ({ text: "Ready" }) }),
+    count: effect(700, "Count to a new value within the step.", [
+      group("Number", {
+        from: number("", -25, 50, 1, "Starting number."),
+        to: number("", -25, 50, 1, "Final number."),
+        prefix: text("Text before the number."),
+        suffix: text("Text after the number."),
+        colour: text("CSS colour of the number.")
+      })
+    ], { base: () => ({ to: 12 }) }),
+    "pulse (step)": stepLoop(previews.pulse, 3e3, "pulse"),
+    "idle: bob (step)": stepLoop(previews["idle: bob"], 4800, "idle"),
+    "idle: breathe (step)": stepLoop(previews["idle: breathe"], 4800, "idle"),
+    "idle: orbit (step)": stepLoop(previews["idle: orbit"], 4400, "idle"),
+    "idle: drift (step)": effect(5e3, "Drift away from the starting point and back.", [
+      group("Drift", {
+        period: number(" ms", 100, 6e4, 100, "Time to drift out and back. The preview supplies a shorter cycle so you can see it return."),
+        drift: { x: px("Horizontal movement.", -100), y: px("Vertical movement.", -100), scale: ratio("Size at the far end of the drift.") }
+      })
+    ], { verb: "idle", base: () => ({ kind: "drift", period: 5e3, drift: { x: 20, y: -8, scale: 1.05 } }) }),
+    fizzle: effect(1e3, "The card shakes and desaturates as static sputters over its face.", [
+      group("Timing", { shakeMs: ms("Time for the card to shake."), greyMs: ms("Time for the card to lose and regain colour."), sputterMs: ms("Time for the static to sputter.") }),
+      group("Static and card", { colour: text("Static colour as a space-separated RGB triplet."), saturate: fraction("Card saturation at the peak."), brightness: ratio("Card brightness at the peak.") })
+    ]),
+    slash: effect(500, "Draw strokes across the card and fade them out.", [
+      group("Strokes", {
+        count: count("Number of strokes.", 12, 1),
+        angle: deg("Angle of each stroke."),
+        length: ratio("Length relative to the card."),
+        spacing: fraction("Gap between strokes relative to card width."),
+        colour: text("Stroke colour as a comma-separated RGB triplet."),
+        width: px("Outer width of the stroke.", 0.1, 40),
+        alpha: fraction("Opacity of the outer stroke."),
+        coreColour: text("Core colour as a comma-separated RGB triplet."),
+        coreWidth: fraction("Core width relative to the outer stroke."),
+        coreAlpha: fraction("Opacity of the core.")
+      }),
+      group("Timing", { stagger: ms("Gap between stroke starts."), drawMs: ms("Time to draw a stroke."), fade: pair(ms, "Fade start after each stroke starts.", "Fade end after each stroke starts.") })
+    ], { base: () => ({ fade: [120, 260] }) }),
+    crumple: effect(2e3, "Fold the card into a ball and throw it to the target.", [
+      group("Timing", { foldMs: number(" ms", 0, 1200, 10, "Time to fold the card."), holdMs: number(" ms", 0, 500, 10, "Time to hold before throwing."), throwMs: number(" ms", 0, 1200, 10, "Time to fly to the target.") }),
+      group("Fold", { creases: count("Number of ridges and valleys that form in the card.", 24) }),
+      group("Throw", { arc: ratio("Peak arc height relative to card height."), endScale: ratio("Size at landing relative to the original card."), fadeOut: flag("Hide the folded card after landing.") })
+    ], { route: true, canvas: true, base: () => ({ image: neutralImage }) })
+  });
   return __toCommonJS(effect_library_settings_exports);
 })();
 
@@ -9506,7 +9637,17 @@ Object.assign(KIT, {
 
 let s = { ...KIT };
 const picker = $('verb');
-for (const key of [...Object.keys(options), ...Object.keys(flightGroups), ...Object.keys(DEMO.previews)]) picker.add(new Option(key, key));
+const marked = new Map([...picker.options].map((option) => [option.value, option]));
+for (const key of [...Object.keys(options), ...Object.keys(flightGroups), ...Object.keys(DEMO.previews)]) {
+  picker.add(marked.get(key) ?? new Option(key, key));
+  marked.delete(key);
+}
+for (const option of marked.values()) picker.add(option);
+picker.selectedIndex = 0;
+const currentVerb = () => picker.selectedOptions[0].dataset.preview ?? picker.value;
+const preset = () => JSON.parse(picker.selectedOptions[0].dataset.settings ?? '{}');
+let normalSettings = s;
+const variantSettings = new Map();
 
 const initialEffect = new URLSearchParams(location.search).get('effect');
 if ([...picker.options].some(({ value }) => value === initialEffect)) picker.value = initialEffect;
@@ -9514,10 +9655,10 @@ if ([...picker.options].some(({ value }) => value === initialEffect)) picker.val
 const overrides = new Map();
 let stopLoop;
 let running = false;
-const isLoop = () => Boolean(DEMO.previews[picker.value]?.loop);
+const isLoop = () => Boolean(DEMO.previews[currentVerb()]?.loop);
 const cardContent = card.innerHTML;
 const previewValues = () => {
-  if (!overrides.has(picker.value)) overrides.set(picker.value, {});
+  if (!overrides.has(picker.value)) overrides.set(picker.value, preset());
   return overrides.get(picker.value);
 };
 
@@ -9607,6 +9748,10 @@ function buildPreview(preview) {
         input.add(unset);
         for (const [option, title] of field.choices) input.add(new Option(title, String(option)));
         input.value = value === undefined ? '' : String(value);
+      } else if (field.type === 'text') {
+        input.type = 'text';
+        input.value = value ?? '';
+        input.placeholder = 'Kit default';
       } else {
         input.type = 'range';
         Object.assign(input, {
@@ -9631,7 +9776,7 @@ function buildPreview(preview) {
       control.append(name, output, input, help);
       group.append(control);
       input.addEventListener('input', () => {
-        const next = input.type === 'range' ? input.valueAsNumber
+        const next = input.type === 'range' ? input.valueAsNumber : field.type === 'text' ? input.value
           : field.choices.find(([option]) => String(option) === input.value)[0];
         if (arrayPath && !at(values, arrayPath)) {
           put(drafts, keys, next);
@@ -9660,7 +9805,7 @@ function buildPreview(preview) {
 }
 
 function build() {
-  const verb = picker.value;
+  const verb = currentVerb();
   const instant = verb === 'show' || verb === 'hide';
   const timing = [row('speed', 'Motion scale', 0, 2, .05, '×', 'Multiplies time. 0 leaves the preview still.')];
   const preview = DEMO.previews[verb];
@@ -9726,6 +9871,7 @@ function build() {
 function settings(verb) {
   const css = {};
   const step = { dur: s.dur, actor: 'card', do: verb, ease: s.ease };
+  if (verb === 'glow') Object.assign(step, preset());
   switch (verb) {
     case 'move':
     case 'fade-in':
@@ -9853,10 +9999,12 @@ let rects;
 const player = MOTION.createMotionPlayer({
   specs: {}, stages: { default: (id) => rects[id] }, verbs, speed: previewSpeed, context: layer,
   onBeatStart: (run) => {
+    const verb = currentVerb();
+    const replacesCard = verb === 'fade-in' || verb === 'show' || (verb === 'crumple' && previewSpeed() !== 'instant');
     for (const actor of run.timeline.actors) {
-      if (actor.id === 'card' && !actor.hidden) card.classList.add('fx-source');
+      if (actor.id === 'card' && (!actor.hidden || replacesCard)) card.classList.add('fx-source');
       if (actor.id === 'target-card') $('target-card').classList.add('fx-source');
-      if (actor.id === 'token' && !actor.hidden && DEMO.previews[picker.value]?.token) $('token-source').classList.add('fx-source');
+      if (actor.id === 'token' && !actor.hidden && DEMO.previews[verb]?.token) $('token-source').classList.add('fx-source');
     }
     layer.start(run);
   },
@@ -9903,14 +10051,18 @@ function previewBeat(verb, preview, speed) {
     destination: [table.clientWidth * .72 - to.offsetWidth / 2, table.clientHeight * .46 - to.offsetHeight / 2, to.offsetWidth, to.offsetHeight],
   };
   const actor = preview.token ? 'token' : 'card';
-  const canvasOnly = ['curved-beam', 'radial-streaks', 'spiral'].includes(verb);
+  const canvasOnly = preview.canvas || ['curved-beam', 'radial-streaks', 'spiral'].includes(verb);
   const actors = [{ id: actor, at: 'home', ...(canvasOnly && { hidden: true }) }];
   if (preview.group) actors.push({ id: 'target-card', at: 'destination' });
   const beat = {
     id: 'preview', maxMs: dur, actors,
     steps: [{ t: 0, dur, actor, do: preview.verb ?? verb, ...(preview.route && { to: 'destination' }), ...settings }],
   };
-  player.play(beat);
+  if (verb === 'crumple' && matchMedia('(max-width: 600px), (pointer: coarse)').matches) {
+    $('note').textContent = 'Crumple uses WebGL. Play this preview on a desktop.';
+  } else {
+    player.play(beat);
+  }
   $('code').textContent = `const beat = ${JSON.stringify(beat, null, 2)};
 --motion-scale: ${s.speed};`;
 }
@@ -9932,12 +10084,13 @@ function play() {
   $('token-source').classList.remove('fx-source');
   $('target-card').classList.remove('fx-source');
   card.querySelector('.fx-rise-pulse')?.remove();
-  const verb = picker.value;
+  const verb = currentVerb();
   const preview = DEMO.previews[verb];
   $('play').textContent = preview?.loop ? 'Start' : 'Play';
   $('stop').hidden = !preview?.loop;
   $('stop').disabled = !running;
-  card.innerHTML = preview?.bar ? '<div class="demo-meter"><div data-part="fill"></div><span class="demo-marker"></span></div>' : cardContent;
+  table.toggleAttribute('data-count', verb === 'count');
+  card.innerHTML = verb === 'banner' || verb === 'count' ? '' : preview?.bar ? '<div class="demo-meter"><div data-part="fill"></div><span class="demo-marker"></span></div>' : cardContent;
   card.toggleAttribute('data-fx-flipped', verb === 'flip' && s.flipFace === 'front');
   card.style.setProperty('--preview-card-x', preview?.route ? '28%' : '50%');
   card.style.setProperty('--preview-card-y', preview?.route ? '61%' : '54%');
@@ -10001,7 +10154,7 @@ function play() {
     const actors = step.actor === 'caption'
       ? [{ id: 'caption', at: 'caption' }]
       : [{ id: 'card', at: 'home', hidden: verb === 'show' || verb === 'fade-in' }];
-    const steps = [{ t: 0, ...step }];
+    const steps = [{ t: verb === 'show' ? 150 : 0, ...step }];
     if (sequence) {
       if (step.actor === 'caption') actors.unshift({ id: 'card', at: 'home' });
       if (verb === 'hide' || (verb === 'move' && s.hideAfter) || verb === 'fade-out') {
@@ -10029,12 +10182,21 @@ function play() {
 }
 
 function markPreset() {
-  $('reset').setAttribute('aria-pressed', String(DEMO.previews[picker.value] ? !Object.keys(previewValues()).length && !Object.keys(previewDrafts()).length && s.speed === KIT.speed : Object.keys(KIT).every((key) => s[key] === KIT[key])));
+  const preview = DEMO.previews[currentVerb()];
+  const original = preset();
+  $('reset').setAttribute('aria-pressed', String(preview
+    ? JSON.stringify(previewValues()) === JSON.stringify(original) && !Object.keys(previewDrafts()).length && s.speed === KIT.speed
+    : Object.keys(KIT).every((key) => s[key] === (original[key] ?? KIT[key]))));
 }
 function selectEffect() {
   running = false;
+  s = normalSettings;
+  if (picker.selectedOptions[0].hasAttribute('data-settings') && !DEMO.previews[currentVerb()]) {
+    if (!variantSettings.has(picker.value)) variantSettings.set(picker.value, { ...KIT, ...preset() });
+    s = variantSettings.get(picker.value);
+  }
   markPreset();
-  $('sequence').disabled = Boolean(DEMO.previews[picker.value]) || picker.value === 'rise-pulse' || Boolean(flightGroups[picker.value]);
+  $('sequence').disabled = Boolean(DEMO.previews[currentVerb()]) || currentVerb() === 'rise-pulse' || Boolean(flightGroups[currentVerb()]);
   build();
   play();
 }
@@ -10042,7 +10204,15 @@ picker.addEventListener('change', selectEffect);
 $('sequence').addEventListener('change', () => { build(); play(); });
 $('play').addEventListener('click', () => { running = isLoop(); play(); });
 $('stop').addEventListener('click', () => { running = false; play(); });
-$('reset').addEventListener('click', () => { s = { ...KIT }; overrides.delete(picker.value); draftsByEffect.delete(picker.value); markPreset(); build(); play(); });
+$('reset').addEventListener('click', () => {
+  if (s === normalSettings) normalSettings = { ...KIT };
+  variantSettings.delete(picker.value);
+  overrides.delete(picker.value);
+  draftsByEffect.delete(picker.value);
+  const wasRunning = running;
+  selectEffect();
+  if (wasRunning) { running = true; play(); }
+});
 $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($('code').textContent); $('copy').textContent = 'Copied'; }
   catch {
