@@ -12,6 +12,7 @@ const FLASH = "data-flash";
 const MARK = "data-press-feedback";
 
 const off = (b: Element) =>
+  b.closest("[data-no-feedback]") !== null ||
   b.hasAttribute("disabled") ||
   b.getAttribute("aria-disabled") === "true" ||
   b.hasAttribute("data-disabled");
@@ -112,7 +113,7 @@ const buttonsIn = (root: Element | Document) => [
 
 export const checkFeedback = (root: Element | Document): string[] =>
   buttonsIn(root)
-    .filter((b) => !b.closest(`[${MARK}]`))
+    .filter((b) => !b.closest("[data-no-feedback]") && !b.closest(`[${MARK}]`))
     .map(pathOf);
 
 const PROPS = [

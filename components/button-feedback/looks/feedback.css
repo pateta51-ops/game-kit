@@ -2,7 +2,9 @@
   :is(button, [role="button"]):not(
     :disabled,
     [aria-disabled="true"],
-    [data-disabled]
+    [data-disabled],
+    [data-no-feedback],
+    [data-no-feedback] *
   ) {
   --_edge: var(
     --feedback-edge-color,
@@ -29,7 +31,9 @@
     :is(button, [role="button"]):not(
       :disabled,
       [aria-disabled="true"],
-      [data-disabled]
+      [data-disabled],
+      [data-no-feedback],
+      [data-no-feedback] *
     ):hover {
     cursor: pointer;
     box-shadow: inset 0 0 0 var(--_edge-w) var(--_edge);
@@ -41,7 +45,9 @@
   :is(button, [role="button"]):not(
     :disabled,
     [aria-disabled="true"],
-    [data-disabled]
+    [data-disabled],
+    [data-no-feedback],
+    [data-no-feedback] *
   )[data-pressed] {
   translate: 0 var(--_sink);
   filter: brightness(var(--_shade));
@@ -50,7 +56,9 @@
   :is(button, [role="button"]):not(
     :disabled,
     [aria-disabled="true"],
-    [data-disabled]
+    [data-disabled],
+    [data-no-feedback],
+    [data-no-feedback] *
   )[data-flash] {
   box-shadow: inset 0 0 0 var(--_ring-w) var(--_ring);
   filter: brightness(var(--_lit));
@@ -63,7 +71,9 @@
     [data-feedback-clip]:not(
       :disabled,
       [aria-disabled="true"],
-      [data-disabled]
+      [data-disabled],
+      [data-no-feedback],
+      [data-no-feedback] *
     ):hover {
     isolation: isolate;
     box-shadow: none;
@@ -72,13 +82,17 @@
     [data-feedback-clip]:not(
       :disabled,
       [aria-disabled="true"],
-      [data-disabled]
+      [data-disabled],
+      [data-no-feedback],
+      [data-no-feedback] *
     ):hover::before,
   [data-press-feedback]
     [data-feedback-clip]:not(
       :disabled,
       [aria-disabled="true"],
-      [data-disabled]
+      [data-disabled],
+      [data-no-feedback],
+      [data-no-feedback] *
     ):hover::after {
     content: "";
     position: absolute;
@@ -90,7 +104,9 @@
     [data-feedback-clip]:not(
       :disabled,
       [aria-disabled="true"],
-      [data-disabled]
+      [data-disabled],
+      [data-no-feedback],
+      [data-no-feedback] *
     ):hover::before {
     inset: 0;
     background: var(--_on);
@@ -99,7 +115,9 @@
     [data-feedback-clip]:not(
       :disabled,
       [aria-disabled="true"],
-      [data-disabled]
+      [data-disabled],
+      [data-no-feedback],
+      [data-no-feedback] *
     ):hover::after {
     inset: var(--_w);
     background: var(--feedback-face, inherit);
@@ -109,7 +127,9 @@
   [data-feedback-clip]:not(
     :disabled,
     [aria-disabled="true"],
-    [data-disabled]
+    [data-disabled],
+    [data-no-feedback],
+    [data-no-feedback] *
   )[data-flash] {
   isolation: isolate;
   box-shadow: none;
@@ -118,13 +138,17 @@
   [data-feedback-clip]:not(
     :disabled,
     [aria-disabled="true"],
-    [data-disabled]
+    [data-disabled],
+    [data-no-feedback],
+    [data-no-feedback] *
   )[data-flash]::before,
 [data-press-feedback]
   [data-feedback-clip]:not(
     :disabled,
     [aria-disabled="true"],
-    [data-disabled]
+    [data-disabled],
+    [data-no-feedback],
+    [data-no-feedback] *
   )[data-flash]::after {
   content: "";
   position: absolute;
@@ -136,7 +160,9 @@
   [data-feedback-clip]:not(
     :disabled,
     [aria-disabled="true"],
-    [data-disabled]
+    [data-disabled],
+    [data-no-feedback],
+    [data-no-feedback] *
   )[data-flash]::before {
   inset: 0;
   background: var(--_on);
@@ -145,7 +171,9 @@
   [data-feedback-clip]:not(
     :disabled,
     [aria-disabled="true"],
-    [data-disabled]
+    [data-disabled],
+    [data-no-feedback],
+    [data-no-feedback] *
   )[data-flash]::after {
   inset: var(--_w);
   background: var(--feedback-face, inherit);

@@ -6,8 +6,9 @@ import { mkdirSync, writeFileSync, copyFileSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
-import { chromium, webkit } from "playwright-core";
+const dyn = (m) => import(m);
+const { build } = await dyn("esbuild");
+const { chromium, webkit } = await dyn("playwright-core");
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = process.argv[2] ?? "/tmp/button-feedback";
@@ -56,8 +57,8 @@ for (const [name, type] of [
   ["webkit", webkit],
 ]) {
   const browser = await type.launch();
-  const page = await browser.newPage({ viewport: { width: 500, height: 520 } })
-  page.on('pageerror', (e) => console.log('pageerror', String(e)));
+  const page = await browser.newPage({ viewport: { width: 500, height: 520 } });
+  page.on("pageerror", (e) => console.log("pageerror", String(e)));
   const open = async (qs) => {
     await page.goto(URL0 + "?" + qs);
     await page.waitForSelector("button,[role=button]");
@@ -102,7 +103,10 @@ for (const [name, type] of [
   const enabled = await page.evaluate(
     () =>
       [...document.querySelectorAll("button,[role=button]")].filter(
-        (x) => !x.disabled && x.getAttribute("aria-disabled") !== "true",
+        (x) =>
+          !x.disabled &&
+          x.getAttribute("aria-disabled") !== "true" &&
+          !x.closest("[data-no-feedback]"),
       ).length,
   );
   const listed = await page.evaluate(() =>
@@ -117,12 +121,14 @@ for (const [name, type] of [
   for (const mode of ["page", "modal"]) {
     await open(`css=1&flashMs=3000${mode === "modal" ? "&modal=1" : ""}`);
     const n = await page
-      .locator("button:not([disabled]),[role=button]:not([aria-disabled=true])")
+      .locator(
+        "button:not([disabled]),[role=button]:not([aria-disabled=true]):not([data-no-feedback])",
+      )
       .count();
     for (let i = 0; i < n; i++) {
       const el = page
         .locator(
-          "button:not([disabled]),[role=button]:not([aria-disabled=true])",
+          "button:not([disabled]),[role=button]:not([aria-disabled=true]):not([data-no-feedback])",
         )
         .nth(i);
       const label = `${name} ${mode} #${i} "${((await el.textContent()) ?? "").trim()}"`;
@@ -206,6 +212,37 @@ for (const [name, type] of [
     );
   }
 
+  // data-no-feedback: no pixel change on hover or press, no attribute, no sound.
+  await open("css=1&flashMs=3000");
+  {
+    const el = page.locator("#nofb");
+    const bb = await el.boundingBox();
+    const clip = {
+      x: bb.x - 8,
+      y: bb.y - 8,
+      width: bb.width + 16,
+      height: bb.height + 16,
+    };
+    const rest = await shot(clip);
+    await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
+    await page.waitForTimeout(250);
+    const hover = await shot(clip);
+    await page.mouse.down();
+    await page.waitForTimeout(200);
+    const held = await shot(clip);
+    await page.mouse.up();
+    const st = await page.evaluate(() => ({
+      attrs: document.getElementById("nofb").getAttributeNames().join(),
+      plays: window.__plays.length,
+    }));
+    say(
+      rest.equals(hover) &&
+        rest.equals(held) &&
+        st.plays === 0 &&
+        !/pressed|flash/.test(st.attrs),
+      `${name}: data-no-feedback element: no pixel change, attributes [${st.attrs}], ${st.plays} sounds`,
+    );
+  }
   // Sound count and flash length, default flashMs.
   await open("css=1");
   const r = await page.evaluate(async () => {

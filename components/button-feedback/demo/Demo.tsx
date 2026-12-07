@@ -95,6 +95,15 @@ export function Demo() {
       >
         Arrow
       </button>
+      <span
+        role="button"
+        tabIndex={0}
+        data-no-feedback
+        id="nofb"
+        style={{ padding: 8, background: "#ddd" }}
+      >
+        Card
+      </span>
     </main>
   );
 }

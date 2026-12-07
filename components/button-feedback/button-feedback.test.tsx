@@ -5,7 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Toggle } from "../controls/ui.ts";
 import { Modal } from "../modal-dialog/ui.tsx";
 import { createSoundPlayer } from "../sound-player/index.ts";
-import { bindPressFeedback, checkFeedback } from "./index.ts";
+import {
+  bindPressFeedback,
+  checkFeedback,
+  checkFeedbackStyles,
+} from "./index.ts";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -184,6 +188,40 @@ describe("bindPressFeedback", () => {
     un();
     act(() => root.unmount());
     el.remove();
+  });
+});
+
+describe("data-no-feedback", () => {
+  const add = () => {
+    host.insertAdjacentHTML(
+      "beforeend",
+      '<button id="n" data-no-feedback>N</button><div data-no-feedback><span role="button" id="c"><i id="ci">c</i></span></div>',
+    );
+  };
+  it("bindPressFeedback sets no attribute and plays no sound on the element or inside the container", () => {
+    add();
+    const player = mk();
+    const play = vi.spyOn(player, "play");
+    bindPressFeedback(host, { player });
+    for (const id of ["n", "c", "ci"]) {
+      ev($(id), "pointerdown");
+      click($(id));
+      expect($(id).hasAttribute("data-pressed")).toBe(false);
+      expect($(id).hasAttribute("data-flash")).toBe(false);
+    }
+    expect(play).not.toHaveBeenCalled();
+  });
+  it("checkFeedback skips them", () => {
+    add();
+    expect(checkFeedback(host)).toHaveLength(5);
+  });
+  it("checkFeedbackStyles skips them (no look loaded here, so the others are listed)", () => {
+    add();
+    const bad = checkFeedbackStyles(host);
+    expect(bad.some((p) => p.endsWith("button#a"))).toBe(true);
+    expect(bad.some((p) => p.endsWith("button#n") || p.includes("#c"))).toBe(
+      false,
+    );
   });
 });
 

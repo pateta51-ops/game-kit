@@ -3,10 +3,13 @@ An opt-in hover, press, flash and click-sound look for every button, bound once 
 ## Rules for agents
 
 <!-- hooks: written by scripts/catalog.mjs from docs/catalog-notes.json; do not edit -->
+
 **Hooks a game calls:**
+
 - `bindPressFeedback` + `usePressFeedback`: give every button hover, press, flash and click-sound states from one listener
 - `checkFeedback`: list the buttons a game forgot to bind
 - `checkFeedbackStyles`: list the bound buttons whose press or flash looks the same as at rest (browser)
+
 <!-- /hooks -->
 
 **What it does:** `bindPressFeedback(root, opts?)` is one delegated listener on `root` for every `button` and `[role=button]` inside it (also ones added later): it sets `data-pressed` while the pointer is held on a button, `data-flash` for `flashMs` after a click, and plays one cue on the click. `looks/feedback.css` draws those states. Nothing changes until a root is bound.
@@ -20,6 +23,7 @@ An opt-in hover, press, flash and click-sound look for every button, bound once 
 5. Portals: modal-dialog renders through `createPortal` into `document.body`, outside a game's app root. Bind `document.body` (the choice made here), not the app root, when the game has a dialog; the marker then sits on `body`, an ancestor of the portal. Binding both is harmless to the look but sounds twice per click on the inner buttons: bind one.
 6. Pass `player` (sound-player, any `{ play(cue) }`) so a click plays `opts.cue` (default `'ui-click'`; a cue not in the game's table is silent, sound-player's rule). `cue: null` is silent, and no `player` plays nothing. A game that already plays its own cue on every button click passes `cue: null`, or it gets two sounds. Per-kind sounds (confirm, deny) are not here.
 7. `speed: 0` (settings) gives no `data-flash`: the still look only. `flashMs` defaults to 200.
+   8a. `data-no-feedback` on an element, or on a container (everything inside), opts out: no attribute, no sound, no look, and `checkFeedback` and `checkFeedbackStyles` skip it. Use it for a text link that acts as a button or a `span role="button"` card.
 8. A disabled button (`disabled`, `aria-disabled="true"`, `data-disabled`) gets no attribute, no sound and no look.
 9. A button with a `clip-path` (arrow, chamfer) keeps its shape in every state. Mark it `data-feedback-clip` and the hover edge and the flash ring are drawn by two layers cut to the same silhouette, so they follow its diagonals (the layers use the button's `::before` and `::after` while hovered or flashing, `isolation: isolate`, and the button gets `position: relative` unless the game sets its own position). The inner face is the button's own `background`; with a transparent one set `--feedback-face`. Without the marker the edge and ring are an inset box-shadow, clipped to the shape (nothing leaks, diagonals have none).
 10. Set the look with the variables on `body` or any ancestor: `--feedback-edge-color`, `--feedback-edge-width` (2px), `--feedback-ring-color`, `--feedback-ring-width` (3px), `--feedback-sink` (2px), `--feedback-shade` (.8, the held darkening), `--feedback-flash-shade` (1.15), `--feedback-face`. `prefers-reduced-motion` drops the transition.
