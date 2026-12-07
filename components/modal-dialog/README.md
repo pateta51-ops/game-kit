@@ -17,7 +17,7 @@ A React modal over the board and a confirm dialog built on it.
 5. Use `closeOnBackdrop={false}` where an accidental click must not dismiss.
 6. Keep nested dialogs in opening order. The last visible, non-inert dialog with `aria-modal="true"` owns Escape and Tab. Nonmodal dialogs leave this ownership with the modal. Escape also closes the modal from same-origin frames in its content, including nested frames and frames in open shadow roots. Cross-origin and sandboxed opaque-origin frames handle their own key events. Background prompt/play keys and armed board picks pause while it is open.
 7. Let child handlers consume their own keys first. Call `preventDefault()` in a child key handler to keep Escape from closing the modal or Tab from moving editor focus. Stopping propagation also prevents the modal fallback. The panel contains these keys before React ancestors and document shortcuts; events originating outside the panel use the active modal's capture fallback. The same child-first Escape handling applies inside same-origin frames.
-8. Bind button hover, press, flash and click sound with [button-feedback](../button-feedback/README.md) (`bindPressFeedback`, a game test `checkFeedback(root)` equal to `[]`); a game with its own button skin still binds it.
+8. Bind button hover, press, flash and click sound with [button-feedback](../button-feedback/README.md) (`bindPressFeedback`, a game test as in button-feedback README rule 3: `checkFeedback(root)` returns `{ unbound, exempt }`, pin both); a game with its own button skin still binds it.
 
 **Common mistakes:**
 - Leaving `open` true after `onConfirm`, `onCancel` or `onClose`: neither dialog closes itself, so it stays up.

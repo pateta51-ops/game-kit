@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bindPressFeedback,
@@ -174,6 +175,19 @@ describe("data-no-feedback", () => {
       r.unstyled.some((p) => p.endsWith("button#n") || p.includes("#c")),
     ).toBe(false);
     expect(r.exempt).toHaveLength(2);
+  });
+});
+
+describe("looks/feedback.css", () => {
+  it("prefers-reduced-motion beats the transition rule (!important, since its selector is less specific)", () => {
+    const css = readFileSync(
+      new URL("./looks/feedback.css", import.meta.url),
+      "utf8",
+    );
+    const block = css.match(
+      /@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/,
+    );
+    expect(block?.[1]).toMatch(/transition:\s*none\s*!important/);
   });
 });
 

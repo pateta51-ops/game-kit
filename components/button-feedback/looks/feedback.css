@@ -23,7 +23,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   [data-press-feedback] :is(button, [role="button"]) {
-    transition: none;
+    transition: none !important;
   }
 }
 @media (hover: hover) {
