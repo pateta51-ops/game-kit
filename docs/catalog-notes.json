@@ -1958,6 +1958,9 @@
     "not": "Anything but the plan file format.",
     "title": "Check a build plan document",
     "tags": [
+      "shared rules table check",
+      "plan check shared quantity owners",
+      "owners of shared quantities in the plan",
       "plan pull row newer kit tag",
       "plan checker planned pull",
       "pull part not yet in lock",
