@@ -1,4 +1,4 @@
-export type FeedbackPlayer = { play: (cue: string) => void };
+export type FeedbackPlayer = { play: (cue: string) => unknown };
 export type FeedbackOptions = {
   player?: FeedbackPlayer | undefined;
   cue?: string | null | undefined;

@@ -10,12 +10,6 @@
   "looks": {
     "looks/feedback.css": "hover edge, pressed sink and shade, flash ring; opt-in, keyed on data-press-feedback"
   },
-  "needs": [
-    "sound-player",
-    "controls",
-    "modal-dialog",
-    "screens",
-    "prompt-host"
-  ],
+  "needs": [],
   "packages": ["react", "react-dom"]
 }

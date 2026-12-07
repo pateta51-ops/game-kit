@@ -1,33 +1,18 @@
 // @vitest-environment jsdom
-import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Toggle } from "../controls/ui.ts";
-import { Modal } from "../modal-dialog/ui.tsx";
-import { createSoundPlayer } from "../sound-player/index.ts";
 import {
   bindPressFeedback,
   checkFeedback,
   checkFeedbackStyles,
 } from "./index.ts";
 
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
-
-const mk = () =>
-  createSoundPlayer({
-    table: { cues: { "ui-click": { files: [], tier: "quiet" } } },
-    silent: true,
-  });
+const mk = () => ({ play: (_cue: string): unknown => undefined });
 const ev = (el: Element, type: string, init: PointerEventInit = {}) =>
   el.dispatchEvent(
     new PointerEvent(type, { bubbles: true, button: 0, ...init }),
   );
 const click = (el: Element): void => {
-  act(() => {
-    el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  });
+  el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 };
 let host: HTMLElement;
 beforeEach(() => {
@@ -106,7 +91,7 @@ describe("bindPressFeedback", () => {
     u3();
     bindPressFeedback(host);
     expect(() => click($("a"))).not.toThrow();
-    act(() => $("a").click());
+    $("a").click();
     expect($("a").hasAttribute("data-flash")).toBe(true);
   });
   it("a disabled, aria-disabled or data-disabled button gets no attribute and no sound", () => {
@@ -147,47 +132,6 @@ describe("bindPressFeedback", () => {
       $("a").hasAttribute("data-flash") || $("a").hasAttribute("data-pressed"),
     ).toBe(false);
     expect(play).toHaveBeenCalledTimes(1);
-  });
-  it("on document.body it covers a kit Modal (portal) and a kit Toggle", () => {
-    const player = mk();
-    const play = vi.spyOn(player, "play");
-    const un = bindPressFeedback(document.body, { player });
-    const el = document.createElement("div");
-    document.body.append(el);
-    const root = createRoot(el);
-    act(() =>
-      root.render(
-        <>
-          <Toggle checked={false} onChange={() => undefined}>
-            Sound
-          </Toggle>
-          <Modal
-            open
-            onClose={() => undefined}
-            title="T"
-            actions={<button>Ok</button>}
-          >
-            Body
-          </Modal>
-        </>,
-      ),
-    );
-    const toggle = el.querySelector('[data-part="toggle"]') as HTMLElement;
-    const ok = [...document.querySelectorAll('[role="dialog"] button')].find(
-      (b) => b.textContent === "Ok",
-    ) as HTMLElement;
-    expect(el.contains(ok)).toBe(false);
-    expect(checkFeedback(document.body)).toEqual({ unbound: [], exempt: [] });
-    ev(ok, "pointerdown");
-    expect(ok.hasAttribute("data-pressed")).toBe(true);
-    click(ok);
-    click(toggle);
-    expect(ok.hasAttribute("data-flash")).toBe(true);
-    expect(toggle.hasAttribute("data-flash")).toBe(true);
-    expect(play).toHaveBeenCalledTimes(2);
-    un();
-    act(() => root.unmount());
-    el.remove();
   });
 });
 

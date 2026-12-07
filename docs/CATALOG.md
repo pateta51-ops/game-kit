@@ -354,7 +354,7 @@ An opt-in hover, press, flash and click-sound look for every button, bound once 
 - **Use it when:** An opt-in hover, press, flash and click-sound look for every button, bound once on a root (bindPressFeedback), with a check that every button is bound.
 - **Not for:** A game's own button look, or a different sound per button kind.
 - **Key exports:** `usePressFeedback`
-- **Needs:** [`sound-player`](#sound-player), [`controls`](#controls), [`modal-dialog`](#modal-dialog), [`screens`](#screens), [`prompt-host`](#prompt-host)
+- **Needs:** nothing
 - **Came from:** none
 - **Docs:** [README](../components/button-feedback/README.md) ([rules for agents](../components/button-feedback/README.md#rules-for-agents))
 
