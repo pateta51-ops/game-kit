@@ -88,6 +88,9 @@ Checks:
   the kit parts and their names against a checkout or a locked copy; an installed kit is used when available.
   --pending-ok accepts pending owners. --links-optional accepts a table written before 7 Dec 2026 with the older
   columns and checks.
+- strict applicability (--applicability PATH): a version 1 JSON profile requires cards and llmPlaytest and accepts
+  optional sharedRules. Each entry has mode "required" or "none". Mode "none" needs a nonblank reason.
+  sharedRules with mode "none" excludes the shared-rules checks. If omitted, shared-rules checks run by default.
 
 Extraction (prints and exits, no checks):
   --section 5.3   one numbered section
@@ -178,7 +181,7 @@ def applicability() -> dict | None:
     if "--applicability" not in sys.argv:
         return None
     incompatible = {"--cards-optional", "--depth-optional", "--kit-optional", "--sessions-optional", "--sheet-optional",
-                    "--cover-skip", "--skip-without-python", "--section", "--batch"} & set(sys.argv)
+                    "--shared-optional", "--links-optional", "--cover-skip", "--skip-without-python", "--section", "--batch"} & set(sys.argv)
     if incompatible:
         raise ValueError("cannot combine --applicability with " + ", ".join(sorted(incompatible)))
     value = opt("--applicability", "")
@@ -192,10 +195,11 @@ def applicability() -> dict | None:
             out[key] = val
         return out
     data = json.loads(Path(value).read_text(encoding="utf-8"), object_pairs_hook=unique)
-    if (not isinstance(data, dict) or set(data) != {"version", "cards", "llmPlaytest"}
+    required = {"version", "cards", "llmPlaytest"}
+    if (not isinstance(data, dict) or not required <= data.keys() <= required | {"sharedRules"}
             or type(data["version"]) is not int or data["version"] != 1):
-        raise ValueError("expected version 1 with exactly cards and llmPlaytest")
-    for key in ("cards", "llmPlaytest"):
+        raise ValueError("expected version 1 with cards and llmPlaytest and optionally sharedRules")
+    for key in sorted(data.keys() - {"version"}):
         part = data[key]
         if (not isinstance(part, dict) or "mode" not in part or set(part) - {"mode", "reason"}
                 or part["mode"] not in ("required", "none")):
@@ -1369,7 +1373,7 @@ def main() -> int:
     problems: list[str] = []
     notes: set[str] = set()
     if profile is not None:
-        for name in ("cards", "llmPlaytest"):
+        for name in profile.keys() - {"version"}:
             part = profile[name]
             notes.add(f"applicability: {name} {part['mode']}" + (f" — {part['reason']}" if "reason" in part else ""))
 
@@ -1699,15 +1703,16 @@ def main() -> int:
         else:
             problems += [f"cards: {d}" for d in cd]
 
-    no_catalogue = "--no-catalogue" in sys.argv
-    shared_cat = cat if "--catalogue" in sys.argv or (not no_catalogue and cat.exists()) else None
-    shared_kit = Path(opt("--kit", "")) if "--kit" in sys.argv else locked_kit_dir(path)
-    shared = shared_rules(raw_src, shared_cat, shared_kit, "--pending-ok" in sys.argv,
-                          "--links-optional" in sys.argv, no_catalogue)
-    if "--shared-optional" in sys.argv:
-        notes |= {f"shared: {problem}" for problem in shared}
-    else:
-        problems += [f"shared: {problem}" for problem in shared]
+    if profile is None or profile.get("sharedRules", {}).get("mode") != "none":
+        no_catalogue = "--no-catalogue" in sys.argv
+        shared_cat = cat if "--catalogue" in sys.argv or (not no_catalogue and cat.exists()) else None
+        shared_kit = Path(opt("--kit", "")) if "--kit" in sys.argv else locked_kit_dir(path)
+        shared = shared_rules(raw_src, shared_cat, shared_kit, "--pending-ok" in sys.argv,
+                              "--links-optional" in sys.argv, no_catalogue)
+        if "--shared-optional" in sys.argv:
+            notes |= {f"shared: {problem}" for problem in shared}
+        else:
+            problems += [f"shared: {problem}" for problem in shared]
 
     # --- game-kit reuse: Pull rows, the game sheet, the build-own table, the kit-fit review ---
     kd: list[str] = []
