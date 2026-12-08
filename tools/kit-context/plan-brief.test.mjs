@@ -40,7 +40,7 @@ const fixture=(body=plan(),files={},tag='v1')=>{
   return {game,run};
 };
 
-describe('K902 plan-derived worker briefs',()=>{
+describe('K904 plan-derived worker briefs',()=>{
   it('composes exact source selections with verified API type, rule and guide closure',()=>{
     const {run}=fixture();
     const result=run();expect(result.status,result.stderr).toBe(0);

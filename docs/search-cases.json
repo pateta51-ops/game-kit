@@ -830,7 +830,7 @@
   { "q": "defineGame focused dependency reads", "first": "kit-context" },
   { "q": "assembly worker brief owned files", "first": "kit-context" },
   { "q": "worker brief changed input detection", "first": "kit-context" },
-  { "q": "plan-derived worker brief", "first": "kit-context", "row": "K902" },
+  { "q": "plan-derived worker brief", "first": "kit-context", "row": "K904" },
   { "q": "compose exact sources with API context", "first": "kit-context" },
   { "q": "worker packet budget overflow", "first": "kit-context" },
   { "q": "reference-cards task decisions", "first": "kit-context" },
