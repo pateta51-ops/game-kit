@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { reachability } from './index.ts';
 
 // fake book: key = node|held|visits(of n2)
-const links: Record<string, string[]> = { n1: ['n2', 'n3'], n2: ['n1', 'n4'], n3: ['n5'], n4: [], n5: ['n6'], n6: [] };
+const links: Record<string, string[]> = { n1: ['n2', 'n3'], n2: ['n1', 'n4'], n3: ['n5'], n4: ['n1'], n5: ['n6'], n6: [] };
 const next = (key: string): string[] => {
   const [node = '', held = '', visits = '0'] = key.split('|');
   const v = Number(visits);
@@ -14,7 +14,7 @@ const next = (key: string): string[] => {
     if (to === 'n6' && v < 2) continue; // opens at 2 visits
     const nv = to === 'n2' ? Math.min(v + 1, 2) : v;
     let nh = held;
-    if (to === 'n4') nh = ''; // one-way loss of the item
+    if (to === 'n4' && held === 'k') nh = 'x'; // one-way loss of the item
     out.push(`${to}|${nh}|${nv}`);
   }
   if (node === 'n2' && held === '') out.push(`n2|k|${v}`); // pick up
@@ -26,7 +26,9 @@ describe('reachability (K891)', () => {
   it('finds winnable keys, the count and doom steps on a fake book', () => {
     const r = reachability('n1||0', next, goal, 1000);
     expect(r.winnable).toContain('n1||0');
-    expect(r.winnable).not.toContain('n4||2');
+    expect(r.winnable).not.toContain('n1|x|2');
+    expect(r.winnable).toContain('n4||2');
+    expect(r.doom).toContainEqual({ from: 'n2|k|2', to: 'n4|x|2' });
     expect(r.doom.some((d) => d.to.startsWith('n4|'))).toBe(true);
     expect(r.doom.every((d) => r.winnable.includes(d.from) && !r.winnable.includes(d.to))).toBe(true);
     expect(r.reached).toBeGreaterThan(r.winnable.length);
@@ -42,7 +44,7 @@ describe('reachability (K891)', () => {
     expect(reachability('n5|k|2', next, goal, 100).winnable).toEqual(['n5|k|2', 'n6|k|2']);
   });
   it('a start with no way to the goal gives nothing winnable', () => {
-    expect(reachability('n4||0', next, goal, 100)).toEqual({ winnable: [], reached: 1, doom: [] });
+    expect(reachability('n4|x|0', next, goal, 100)).toMatchObject({ winnable: [], doom: [] });
   });
   it('throws naming the limit only when over it', () => {
     const chain = (k: string) => (Number(k) < 9 ? [String(Number(k) + 1)] : []);

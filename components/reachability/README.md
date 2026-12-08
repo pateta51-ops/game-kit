@@ -27,7 +27,7 @@ Not here: the game's own rules for items, visits or money; board spaces (board-m
 ```ts
 import { reachability } from '../kit/reachability/index'
 
-// key = "room|has key"; the door needs the key, the pit loses it
+// key = "room|has key"; the door needs the key, the pit is a dead end
 const next = (k: string) => ({ 'a|0': ['b|0', 'p|0'], 'b|0': ['a|1'], 'a|1': ['goal|1'], 'p|0': [] } as Record<string, string[]>)[k] ?? []
 const r = reachability('a|0', next, (k) => k.startsWith('goal'), 100)
 console.log(JSON.stringify(r.doom))
