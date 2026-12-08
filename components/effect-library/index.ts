@@ -19,6 +19,7 @@ export type { CollapseSettings } from './collapse.ts';
 export type { TransferSettings } from './transfer.ts';
 export type { SpiralSettings } from './spiral.ts';
 export type { StampSettings } from './signal-stamp.ts';
+export type { InkBleedSettings, PageTurnSettings } from './page-ink.ts';
 export type { MotesSettings } from './signal-motes.ts';
 export type { FlickerSettings } from './signal-flicker.ts';
 export type { BarFillSettings } from './signal-bar.ts';

@@ -1534,7 +1534,19 @@
   { "q": "button hover press feedback", "first": "button-feedback", "row": "K885" },
   { "q": "button pressed flash click sound", "first": "button-feedback", "row": "K885" },
   { "q": "button feels clickable", "first": "button-feedback", "row": "K885" },
+  { "q": "page turn between sections", "first": "page-turn", "row": "K893" },
+  { "q": "book page turning", "first": "page-turn", "row": "K893" },
+  { "q": "ink bleeds into paper", "first": "ink-bleed", "row": "K894" },
+  { "q": "opponent driver same rng as the store", "first": "game-store", "row": "K892" },
+  { "q": "computer seat rng under alias or bySeat", "first": "game-store", "row": "K892" },
+  { "q": "bot driver seat view callback", "first": "game-store", "row": "K892" },
   { "q": "gamebook win condition check", "first": "reachability", "row": "K891" },
   { "q": "can the game still be won", "first": "reachability", "row": "K891" },
-  { "q": "winnable state search", "first": "reachability", "row": "K891" }
+  { "q": "winnable state search", "first": "reachability", "row": "K891" },
+  { "q": "repo gate several content folders", "first": "repo-gate", "row": "K895" },
+  { "q": "card names in engine check nested content", "first": "repo-gate", "row": "K895" },
+  { "q": "content folder list repository gate", "first": "repo-gate", "row": "K895" },
+  { "q": "static ability of a card in play", "first": "engine-core/statics", "row": "K596" },
+  { "q": "card ability while installed", "first": "engine-core/statics", "row": "K596" },
+  { "q": "continuous ability read from card records", "first": "engine-core/statics", "row": "K596" }
 ]
