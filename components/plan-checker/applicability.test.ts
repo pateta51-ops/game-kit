@@ -710,6 +710,9 @@ describe('K890 cards none accepts a reuse map naming the verb-table exports', ()
     ['inventory', '`card-language` (`VerbTable`, `inventory`)', 'names inventory'],
     ['mutations', '`card-language` (`VerbTable`, `mutations`)', 'names mutations'],
     ['no allowed export', '`card-language`', 'names no verb-table export'],
+    ['plain-word optional', '`card-language`, optional later', 'names no verb-table export'],
+    ['plain-word Verb', '`card-language`: Verb words come later', 'names no verb-table export'],
+    ['plain-word str, int and bool', '`card-language` for str and int and bool things', 'names no verb-table export'],
   ])('K890 fails a card-language row naming %s', (_label, cell, why) => {
     const result = runNoCards(noCards(`| Section effects | Pull | ${cell} |`));
     expect(result.code, result.output).toBe(1);
