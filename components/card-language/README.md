@@ -28,7 +28,8 @@ Standalone `paymentPlans` and `preferredPayment` callers follow the complete rul
 2. Start from `template/verbs.ts` and `template/verbs.test.ts`.
 3. Wire the run: put `VerbTask<Step, Env>` in the task union, spread `{ verb: verbHandler<G>(VERBS) }` into `GameRules.handlers`, and push `ctx.then(...effectTasks(card.effect, env))`.
 4. A verb that asks uses `askVerb(ctx, prompt, step, env)` and a `resume(ctx, step, env, answer)` for the answer; a verb answered without `resume` throws.
-5. Use the standard `cardPack(cfg)`: spread its `verbs`, call its `happen` in timing's `cfg.happen`, and pass `{ seat }` as env (a verb run with no env throws); `choosePlayer` and `eachPlayer` need `cfg.seats`.
+5. A game with cards uses the standard `cardPack(cfg)`: spread its `verbs`, call its `happen` in timing's `cfg.happen`, and pass `{ seat }` as env (a verb run with no env throws); `choosePlayer` and `eachPlayer` need `cfg.seats`.
+5b. A game with no cards (one seat, no card zones) writes its own verbs and skips `cardPack`: rules 1-4, 6-8 and `expectVerbs` / `validateEffect` / `describeEffect` apply as written; its test positions are card-harness `Scenario` over a `ScenarioGame` with its own `put` (K890, recipe "A game with no cards").
 6. Print card words with `describeEffect`; keep rule ids in code comments, never in text.
 7. Test with `expectVerbs(VERBS, examples)`: it fails on a verb without handler, text or example, an invalid example, or empty text or text holding a rule id; validate card data with `validateEffect`.
 8. Keep value expressions out of bare lists of steps: only objects in a step position are read as steps.
@@ -200,6 +201,33 @@ const exState = { coins: 0 };
 runOp(EX, { state: exState, log: () => undefined }, { op: 'gain', coins: 2 }) // exState.coins === 2
 console.log(describeOps(EX, [{ op: 'gain', coins: 2 }])) // "Gain 2 coins."
 console.log(validateOps(EX, { purse: [{ op: 'gain' }, { op: 'fly' }] })) // missing-field coins, unknown-op fly
+```
+
+## A game with no cards (K890)
+
+A game with no cards (a gamebook: one seat, no card zones, no `cardPack`) writes its own `VerbTable` and runs it the same way: `verbHandler`, `effectTasks`, `askVerb` with `resume`, `validateEffect`, `describeEffect`, `expectVerbs`. Its test positions come from card-harness `Scenario` over a `ScenarioGame` whose `put` is its own. Nothing here needs card-zones or a seat list.
+
+```ts
+import { askVerb, describeEffect, effectTasks, expectVerbs, posInt, str, validateEffect, verbHandler, type VerbTable } from '../kit/card-language/index'
+import { Scenario, type ScenarioGame } from '../kit/card-harness/index'
+const VERBS: VerbTable<G, Step> = {
+  lose: { fields: { stamina: posInt }, run: (ctx, s) => void (draftOf(ctx).stamina -= s.stamina), text: (s) => `Lose ${String(s.stamina)} stamina.` },
+  take: { fields: { item: str }, run: (ctx, s) => void (draftOf(ctx).items = [...ctx.s.items, s.item]), text: (s) => `Take the ${s.item}.` },
+  turnTo: {
+    fields: { a: posInt, b: posInt },
+    run: (ctx, s) => askVerb(ctx, { kind: 'turnTo', seat: 'reader', min: 1, max: 1, options: [s.a, s.b].map((n) => ({ id: String(n), enabled: true })) }, s),
+    resume: (ctx, _s, _env, answer) => ctx.then({ kind: 'read', section: Number(answer[0]) }),
+    text: (s) => `Turn to ${String(s.a)} or ${String(s.b)}.`,
+  },
+};
+// handlers: { verb: verbHandler<G>(VERBS), read: (ctx, t) => ctx.then(...effectTasks(ctx.content.sections[t.section] ?? [])) }
+expectVerbs(VERBS, [{ op: 'lose', stamina: 2 }, { op: 'take', item: 'rope' }, { op: 'turnTo', a: 12, b: 40 }]);
+expect(describeEffect(VERBS, content.sections[1] ?? [])).toBe('Take the lantern. Turn to 12 or 40.');
+put: (s, item) => ((s.items = [...s.items, item]), item),
+const sc = new Scenario(BOOK, { strict: true });
+sc.run({ kind: 'read', section: 1 });
+sc.answer('40').done();
+// run by k890.test.ts: every line above is in it
 ```
 
 ## Additional API
