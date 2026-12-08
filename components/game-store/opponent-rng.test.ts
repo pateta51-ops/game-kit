@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { draftOf, hashValue, seedRng, type AnswerAction, type Draft, type GameRules, type KernelPrompt, type KernelState } from '../engine-core/index.ts';
-import { bySeat, playOne, randomDriver, type Bot, type Driver, type SimGame } from '../sim-pool/index.ts';
+import { bySeat, DriverRng, legalAnswers, playOne, randomDriver, type Bot, type Driver, type SimGame } from '../sim-pool/index.ts';
 import { botOpponent, createGameStore, defineGame } from './index.ts';
 import { botDriverOf, opponentDriverOf, simGameOf } from './sim.ts';
 
@@ -88,6 +88,19 @@ describe('K892 the store stream under any run name', () => {
       expect(simPicks(big, DRIVERS[name]!, run)).toEqual(storePicks(big));
     });
   }
+  for (const name of Object.keys(DRIVERS)) it(`K892 ${name} called directly without a run context draws the rng it is given`, () => {
+    const def = defOf(true);
+    const p = { id: 2, seat: 'b' as const, kind: 'pick', min: 0, max: 12, options: ids(12) };
+    const s = { ...createGameStore(def, { seat: 'a', seed: SEED }).get().state, prompt: p };
+    const d = DRIVERS[name]!(def);
+    const given = legalAnswers(p, new DriverRng('list'));
+    const picks = (rng: DriverRng) => (d.choose(s, given, rng) as AnswerAction).picks;
+    const r = new DriverRng('other');
+    // opponentDriverOf: def.opponent (botOpponent) builds its own list from the rng; botDriverOf: the bot picks from the list given.
+    const from = name === 'opponentDriverOf' ? legalAnswers(p, r) : given;
+    expect(picks(new DriverRng('other'))).toEqual(from[r.int(from.length)]!.picks);
+    expect(picks(new DriverRng('other'))).not.toEqual(picks(new DriverRng(`${SEED}|opponent|2`)));
+  });
   for (const name of Object.keys(DRIVERS)) it(`K892 ${name} small prompt run opponent: the picks recorded from main`, () => {
     expect(simPicks(false, DRIVERS[name]!, 'opponent')).toEqual(MAIN_SMALL_OPPONENT[name]);
   });
