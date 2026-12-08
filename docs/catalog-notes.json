@@ -2893,10 +2893,13 @@
   },
   "traceability": {
     "mechanics": "none: test tooling",
-    "use": "Test titles must cite the game's rule ids; gate configured in `trace.config.json`.",
+    "use": "Gate rule citations, pending obligations owned by future batches, and executable scenario evidence from the existing catalogue; configured in `trace.config.json`.",
     "not": "Showing ids on screen (plain-text forbids it).",
     "title": "Tests must cite rule ids",
     "tags": [
+      "completed batch pending rule evidence",
+      "overdue pending rule owner",
+      "scenario evidence rule catalogue",
       "check scenario catalogue against test run",
       "scenario rule id suffix in test titles",
       "rule",
