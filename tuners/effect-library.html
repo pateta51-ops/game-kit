@@ -48,6 +48,7 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
 [data-fx-flipped] .card-back { display: grid; background: #533f55; }
 [data-fx-label] .card-back::after { content: attr(data-fx-label); }
 .table > .fx-source { visibility: hidden; }
+.table[data-verb="page-turn"] > #card { background: #6b4a2b; }
 .table[data-route] > .slot { display: none; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
 .toolbar select, .toolbar button { font: 600 13px var(--body); color: var(--fg); background: #232b2e; border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; }
@@ -546,6 +547,7 @@ var FX = (() => {
     MISSION_MS: () => MISSION_MS,
     MISSION_SHINE: () => MISSION_SHINE,
     OLD_IDS: () => OLD_IDS,
+    PAGE_TURN_DEFAULTS: () => PAGE_TURN_DEFAULTS,
     PLASMA_ORB_DEFAULTS: () => PLASMA_ORB_DEFAULTS,
     PROJECTILE_DEFAULTS: () => PROJECTILE_DEFAULTS,
     RETICLE_DEFAULTS: () => RETICLE_DEFAULTS,
@@ -1703,6 +1705,7 @@ var FX = (() => {
   };
   var CURVED_BEAM_DEFAULTS = { colour: "255,255,255", moteColour: "255,255,255", sparkColour: "white", unit: 1, size: [40, 34], tuck: true };
   var INK_BLEED_DEFAULTS = { at: [50, 50], across: false, blur: 30, fill: true, ink: "#1b1511" };
+  var PAGE_TURN_DEFAULTS = { spine: "left", perspective: 1400, shade: "var(--fx-page-shade, rgba(40, 30, 20, .45))", page: "#f4ecd8" };
 
   // components/effect-library/beam-dom.ts
   var px = (n) => `${String(n)}px`;
@@ -3554,13 +3557,13 @@ var FX = (() => {
 
   // components/effect-library/page-ink.ts
   var pageTurn = ({ call, el, animate }) => {
-    const { spine = "left", perspective = 1400, shade = "var(--fx-page-shade, rgba(40, 30, 20, .45))" } = call.step;
+    const { spine = PAGE_TURN_DEFAULTS.spine, perspective = PAGE_TURN_DEFAULTS.perspective, shade = PAGE_TURN_DEFAULTS.shade } = call.step;
     const left2 = spine !== "right";
     const turn = (deg2) => `perspective(${String(perspective)}px) rotateY(${String(left2 ? -deg2 : deg2)}deg)`;
     el.style.transformOrigin = left2 ? "left center" : "right center";
     el.style.backfaceVisibility = "hidden";
     const cs = getComputedStyle(el);
-    if (/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor) && cs.backgroundImage === "none") el.style.background = "var(--fx-page, #f4ecd8)";
+    if (/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor) && cs.backgroundImage === "none") el.style.background = `var(--fx-page, ${PAGE_TURN_DEFAULTS.page})`;
     animate(
       [
         { transform: turn(0), boxShadow: "inset 0 0 0 999px transparent" },
@@ -9510,7 +9513,12 @@ const options = {
   settle: [rise],
   'fade-in': enter,
   'fade-out': [row('opacity', 'Final opacity', 0, 1, .01, '', '0 is transparent and 1 is opaque.')],
-  'page-turn': [],
+  'page-turn': [
+    { ...option('turnSpine', 'Spine side', 'select', 'The page swings away from this side.'), choices: [['left', 'Left'], ['right', 'Right']] },
+    row('turnPerspective', 'Perspective', 200, 3000, 10, ' px', 'Distance used by the 3D turn. Smaller is more dramatic.'),
+    row('turnShade', 'Shade', 0, 1, .01, '', 'How dark the turning page gets as it goes edge-on. Set as the alpha of --fx-page-shade.'),
+    option('turnShadeColour', 'Shade colour', 'color', 'Colour of the shade, set as --fx-page-shade.'),
+  ],
   'ink-bleed': [
     row('inkAtX', 'Start point across', 0, 100, 1, '%', 'Where the ink starts, from the left edge of the page.'),
     row('inkAtY', 'Start point down', 0, 100, 1, '%', 'Where the ink starts, from the top edge of the page.'),
@@ -9699,6 +9707,11 @@ Object.assign(KIT, {
 
 const INK = FX.INK_BLEED_DEFAULTS;
 Object.assign(KIT, { inkAtX: INK.at[0], inkAtY: INK.at[1], inkAcross: INK.across, inkBlur: INK.blur, inkFill: INK.fill, inkColour: INK.ink });
+
+const PT = FX.PAGE_TURN_DEFAULTS;
+const [, shadeR, shadeG, shadeB, shadeA] = PT.shade.match(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/);
+const shadeHex = (r, g, b) => '#' + [r, g, b].map((n) => Number(n).toString(16).padStart(2, '0')).join('');
+Object.assign(KIT, { turnSpine: PT.spine, turnPerspective: PT.perspective, turnShade: Number(shadeA), turnShadeColour: shadeHex(shadeR, shadeG, shadeB) });
 
 let s = { ...KIT };
 const picker = $('verb');
@@ -9976,6 +9989,14 @@ function settings(verb) {
       if (s.textSize !== KIT.textSize) css['--fx-text-font'] = `${textFont.weight} ${s.textSize}px/${textFont.lineHeight} ${textFont.family}`;
       css['--fx-text-rise'] = s.textRise + 'px';
       break;
+    case 'page-turn':
+      if (s.turnSpine !== KIT.turnSpine) step.spine = s.turnSpine;
+      if (s.turnPerspective !== KIT.turnPerspective) step.perspective = s.turnPerspective;
+      if (s.turnShade !== KIT.turnShade || s.turnShadeColour !== KIT.turnShadeColour) {
+        const [r, g, b] = [1, 3, 5].map((i) => parseInt(s.turnShadeColour.slice(i, i + 2), 16));
+        css['--fx-page-shade'] = `rgba(${r}, ${g}, ${b}, ${s.turnShade})`;
+      }
+      break;
     case 'ink-bleed':
       if (s.inkAtX !== KIT.inkAtX || s.inkAtY !== KIT.inkAtY) step.at = [s.inkAtX, s.inkAtY];
       if (s.inkAcross !== KIT.inkAcross) step.across = s.inkAcross;
@@ -10074,7 +10095,7 @@ const player = MOTION.createMotionPlayer({
     const verb = currentVerb();
     const replacesCard = verb === 'fade-in' || verb === 'show' || (verb === 'crumple' && previewSpeed() !== 'instant');
     for (const actor of run.timeline.actors) {
-      if (actor.id === 'card' && (!actor.hidden || replacesCard) && verb !== 'ink-bleed') card.classList.add('fx-source');
+      if (actor.id === 'card' && (!actor.hidden || replacesCard) && verb !== 'ink-bleed' && verb !== 'page-turn') card.classList.add('fx-source');
       if (actor.id === 'target-card') $('target-card').classList.add('fx-source');
       if (actor.id === 'token' && !actor.hidden && DEMO.previews[verb]?.token) $('token-source').classList.add('fx-source');
     }
@@ -10162,6 +10183,7 @@ function play() {
   $('stop').hidden = !preview?.loop;
   $('stop').disabled = !running;
   table.toggleAttribute('data-count', verb === 'count');
+  table.dataset.verb = verb;
   card.innerHTML = verb === 'banner' || verb === 'count' ? '' : preview?.bar ? '<div class="demo-meter"><div data-part="fill"></div><span class="demo-marker"></span></div>' : cardContent;
   card.toggleAttribute('data-fx-flipped', verb === 'flip' && s.flipFace === 'front');
   card.style.setProperty('--preview-card-x', preview?.route ? '28%' : '50%');

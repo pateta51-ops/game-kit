@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createMotionPlayer, createVerbs, withReducedMotion, type Step } from '../motion-frame/index.ts';
-import { INK_BLEED_DEFAULTS, registerEffects, type EffectCtx } from './index.ts';
+import { INK_BLEED_DEFAULTS, PAGE_TURN_DEFAULTS, registerEffects, type EffectCtx } from './index.ts';
 
 const cancel = vi.fn();
 const animate = vi.fn<HTMLElement['animate']>().mockReturnValue({ cancel, currentTime: 0 } as unknown as Animation);
@@ -124,4 +124,17 @@ it('K894 ink-bleed takes its option defaults and ink fallback from INK_BLEED_DEF
     expect(b?.style.getPropertyValue('mask-image')).toContain('linear-gradient');
     expect(b?.textContent).toBe('old');
   } finally { Object.assign(INK_BLEED_DEFAULTS, saved); }
+});
+
+it('K893 page-turn takes its option defaults and page colour fallback from PAGE_TURN_DEFAULTS', () => {
+  const saved = { ...PAGE_TURN_DEFAULTS };
+  Object.assign(PAGE_TURN_DEFAULTS, { spine: 'right', perspective: 321, shade: 'red', page: '#abcdef' });
+  try {
+    const { actor } = play({ actor: 'a', t: 0, dur: 300, do: 'page-turn' });
+    expect(actor?.style.transformOrigin).toBe('right center');
+    expect(actor?.style.background).toContain('#abcdef');
+    const frames = animate.mock.calls[0]?.[0] as Keyframe[];
+    expect(String(frames[1]?.['transform'])).toContain('perspective(321px)');
+    expect(String(frames[1]?.['boxShadow'])).toContain('red');
+  } finally { Object.assign(PAGE_TURN_DEFAULTS, saved); }
 });

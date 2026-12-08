@@ -17426,6 +17426,7 @@ var PIECES = (() => {
   };
   var CURVED_BEAM_DEFAULTS = { colour: "255,255,255", moteColour: "255,255,255", sparkColour: "white", unit: 1, size: [40, 34], tuck: true };
   var INK_BLEED_DEFAULTS = { at: [50, 50], across: false, blur: 30, fill: true, ink: "#1b1511" };
+  var PAGE_TURN_DEFAULTS = { spine: "left", perspective: 1400, shade: "var(--fx-page-shade, rgba(40, 30, 20, .45))", page: "#f4ecd8" };
 
   // components/effect-library/beam-dom.ts
   var px = (n) => `${String(n)}px`;
@@ -19277,13 +19278,13 @@ var PIECES = (() => {
 
   // components/effect-library/page-ink.ts
   var pageTurn = ({ call, el, animate }) => {
-    const { spine = "left", perspective = 1400, shade = "var(--fx-page-shade, rgba(40, 30, 20, .45))" } = call.step;
+    const { spine = PAGE_TURN_DEFAULTS.spine, perspective = PAGE_TURN_DEFAULTS.perspective, shade = PAGE_TURN_DEFAULTS.shade } = call.step;
     const left2 = spine !== "right";
     const turn = (deg2) => `perspective(${String(perspective)}px) rotateY(${String(left2 ? -deg2 : deg2)}deg)`;
     el.style.transformOrigin = left2 ? "left center" : "right center";
     el.style.backfaceVisibility = "hidden";
     const cs = getComputedStyle(el);
-    if (/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor) && cs.backgroundImage === "none") el.style.background = "var(--fx-page, #f4ecd8)";
+    if (/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor) && cs.backgroundImage === "none") el.style.background = `var(--fx-page, ${PAGE_TURN_DEFAULTS.page})`;
     animate(
       [
         { transform: turn(0), boxShadow: "inset 0 0 0 999px transparent" },

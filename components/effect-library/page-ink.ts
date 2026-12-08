@@ -1,4 +1,4 @@
-import { INK_BLEED_DEFAULTS } from './defaults.ts';
+import { INK_BLEED_DEFAULTS, PAGE_TURN_DEFAULTS } from './defaults.ts';
 import type { Effect } from './effects.ts';
 
 export interface PageTurnSettings {
@@ -11,13 +11,13 @@ export interface PageTurnSettings {
 
 /** K893: the clone is the old page (take it with `layer.start` before the game commits the new text); it turns over the spine and leaves, the live new page is under it. */
 export const pageTurn: Effect = ({ call, el, animate }) => {
-  const { spine = 'left', perspective = 1400, shade = 'var(--fx-page-shade, rgba(40, 30, 20, .45))' } = call.step as PageTurnSettings;
+  const { spine = PAGE_TURN_DEFAULTS.spine, perspective = PAGE_TURN_DEFAULTS.perspective, shade = PAGE_TURN_DEFAULTS.shade } = call.step as PageTurnSettings;
   const left = spine !== 'right';
   const turn = (deg: number): string => `perspective(${String(perspective)}px) rotateY(${String(left ? -deg : deg)}deg)`;
   el.style.transformOrigin = left ? 'left center' : 'right center';
   el.style.backfaceVisibility = 'hidden';
   const cs = getComputedStyle(el);
-  if (/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor) && cs.backgroundImage === 'none') el.style.background = 'var(--fx-page, #f4ecd8)';
+  if (/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor) && cs.backgroundImage === 'none') el.style.background = `var(--fx-page, ${PAGE_TURN_DEFAULTS.page})`;
   animate(
     [
       { transform: turn(0), boxShadow: 'inset 0 0 0 999px transparent' },
