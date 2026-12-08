@@ -1,0 +1,10 @@
+{
+  "name": "reachability",
+  "source": {
+    "game": "deathmoor",
+    "commit": "none (experiment script, not in a repository)",
+    "paths": ["experiment script win.py: forward breadth-first search, backward marking from the goal, doom steps"]
+  },
+  "needs": [],
+  "packages": []
+}
