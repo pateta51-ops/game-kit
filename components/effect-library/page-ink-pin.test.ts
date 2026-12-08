@@ -17,7 +17,7 @@ function out(step: Step) {
   const start = { mask: el.style.getPropertyValue('mask-image'), background: el.style.background, text: el.textContent };
   const frames = animate.mock.calls[0]?.[0];
   vi.advanceTimersByTime(300);
-  return { start, frames, end: { mask: el.style.getPropertyValue('mask-image'), webkit: el.style.getPropertyValue('-webkit-mask-image'), visibility: el.style.visibility, background: el.style.background } };
+  return { start, frames, end: { mask: el.style.getPropertyValue('mask-image'), webkit: el.style.getPropertyValue('-webkit-mask-image'), visibility: el.style.visibility, background: el.style.background, origin: el.style.transformOrigin, backface: el.style.backfaceVisibility, transform: el.style.transform } };
 }
 
 beforeEach(() => {
@@ -115,4 +115,13 @@ it('K894 ink-bleed pins the radial mask with at and blur', () => {
       },
     }
   `);
+});
+
+
+it('K893 page-turn pins what the default options produce', () => {
+  expect(out({ actor: 'a', t: 0, dur: 300, do: 'page-turn' })).toMatchInlineSnapshot();
+});
+
+it('K893 page-turn pins what spine, perspective and shade produce', () => {
+  expect(out({ actor: 'a', t: 0, dur: 300, do: 'page-turn', spine: 'right', perspective: 900, shade: 'rgba(1, 2, 3, .5)' })).toMatchInlineSnapshot();
 });
