@@ -2222,7 +2222,10 @@
       "dependency symlink",
       "several content folders",
       "content folder list",
-      "card names in engine check nested content"
+      "card names in engine check nested content",
+      "required identity sources",
+      "missing card data gate",
+      "canonical pack coverage"
     ],
     "visible": false,
     "release": 1,
