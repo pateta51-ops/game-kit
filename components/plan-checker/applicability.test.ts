@@ -733,5 +733,9 @@ describe('K890 cards none accepts a reuse map naming the verb-table exports', ()
   it('K890 "without cardPack" and a plain-word when pass', () => {
     const result = runNoCards(noCards('| Section effects | Pull | `card-language` (`VerbTable` without cardPack; run when a section is read) |'));
     expect(result.code, result.output).toBe(0);
+    for (const cell of ['`card-language` (`str`, optional later)', '`card-language` (card-language:optional)']) {
+      const ok = runNoCards(noCards(`| Section effects | Pull | ${cell} |`));
+      expect(ok.code, ok.output).toBe(0);
+    }
   });
 });

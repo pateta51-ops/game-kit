@@ -569,7 +569,9 @@ def noncard_language(cell: str) -> str:
     bad += [a or b for a, b in re.findall(r"`(when|offer)`|\bcard-language:(when|offer)\b", cell)]
     if bad:
         return "names " + ", ".join(dict.fromkeys(bad))
-    if not re.search(r"\b(?:" + "|".join(NONCARD_EXPORTS) + r")\b", cell):
+    plain = "Verb|int|str|bool|optional"  # ordinary words: count only in backticks or as card-language:<name>
+    if not re.search(r"\b(?:" + "|".join(n for n in NONCARD_EXPORTS if n not in plain.split("|")) + r")\b|`(?:" + plain
+                     + r")`|\bcard-language:(?:" + plain + r")\b", cell):
         return "names no verb-table export"
     return ""
 
