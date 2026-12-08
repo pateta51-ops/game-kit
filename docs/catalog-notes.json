@@ -2781,7 +2781,10 @@
       "draw from a bag",
       "pieces run out",
       "dice pool",
-      "pool of dice"
+      "pool of dice",
+      "piece ledger",
+      "own piece ids",
+      "where each piece is"
     ],
     "looks": "A bag with a count; a token flies out or the bag shakes in 3D.",
     "visible": true,
