@@ -1530,5 +1530,8 @@
   { "q": "owner bypass test game code", "first": "K877" },
   { "q": "button hover press feedback", "first": "button-feedback", "row": "K885" },
   { "q": "button pressed flash click sound", "first": "button-feedback", "row": "K885" },
-  { "q": "button feels clickable", "first": "button-feedback", "row": "K885" }
+  { "q": "button feels clickable", "first": "button-feedback", "row": "K885" },
+  { "q": "opponent driver same rng as the store", "first": "game-store", "row": "K892" },
+  { "q": "computer seat rng under alias or bySeat", "first": "game-store", "row": "K892" },
+  { "q": "bot driver seat view callback", "first": "game-store", "row": "K892" }
 ]
