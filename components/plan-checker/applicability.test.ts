@@ -772,9 +772,7 @@ describe('K890 noncard_language agrees with an independent model of its reading'
     return [...EXP_ANY.filter(anywhere), ...EXP_CODE.filter((n) => code.has(n))].length ? '' : 'noexport';
   };
   const callPy = (cells: string[]) => {
-    const py = "import sys,json,importlib.util as u
-s=u.spec_from_file_location('pc',sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m)
-print(json.dumps([m.noncard_language(c) for c in json.load(sys.stdin)]))";
+    const py = "import sys,json,importlib.util as u\ns=u.spec_from_file_location('pc',sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m)\nprint(json.dumps([m.noncard_language(c) for c in json.load(sys.stdin)]))";
     const run = spawnSync(python[0]!, [...python.slice(1), '-c', py, script], { input: JSON.stringify(cells), encoding: 'utf8', maxBuffer: 1 << 26 });
     expect(run.status, run.stderr).toBe(0);
     return JSON.parse(run.stdout) as string[];
