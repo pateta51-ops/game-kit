@@ -4,17 +4,20 @@ import { applyAction, hashValue, seedRng, type AnswerAction, type Draft, type Ga
 import type { VerbTask } from './index.ts';
 // README recipe imports (K890): each line below is the README's with its kit path
 import { createGame, draftOf, type Ctx } from '../engine-core/index.ts';
-import { askVerb, describeEffect, effectTasks, expectVerbs, posInt, str, validateEffect, verbHandler, type VerbTable } from './index.ts';
+import { askVerb, effectOf, describeEffect, effectTasks, expectVerbs, posInt, str, validateEffect, verbHandler, type VerbTable } from './index.ts';
 import { Scenario, type ScenarioGame } from '../card-harness/index.ts';
 // K890: a game with no cards (one seat, no card zones, no cardPack): a gamebook whose sections' effects are data.
 type Step =
   | { readonly op: 'lose'; readonly stamina: number }
   | { readonly op: 'take'; readonly item: string }
-  | { readonly op: 'turnTo'; readonly a: number; readonly b: number };
-type Task = VerbTask<Step> | { readonly kind: 'read'; readonly section: number };
+  | { readonly op: 'turnTo'; readonly a: number; readonly b: number }
+  | { readonly op: 'need'; readonly item: string; readonly else: number }
+  | { readonly op: 'choose'; readonly a: readonly Step[]; readonly b: readonly Step[] };
+type Task = VerbTask<Step> | { readonly kind: 'read'; readonly section: number } | { readonly kind: 'next'; readonly steps: readonly Step[]; readonly i: number; readonly visit: number };
 interface S extends KernelState {
   stamina: number;
   section: number;
+  visit: number;
   items: string[];
   stack: readonly Task[];
   log: readonly { readonly seq: number; readonly type: string }[];
@@ -41,8 +44,19 @@ const VERBS: VerbTable<G, Step> = {
     resume: (ctx, _s, _env, answer) => ctx.then({ kind: 'read', section: Number(answer[0]) }),
     text: (s) => `Turn to ${String(s.a)} or ${String(s.b)}.`,
   },
+  need: {
+    fields: { item: str, else: posInt },
+    run: (ctx, s) => void (ctx.s.items.includes(s.item) || ctx.then({ kind: 'read', section: s.else })),
+    text: (s) => `If you have no ${s.item}, turn to ${String(s.else)}.`,
+  },
+  choose: {
+    fields: { a: effectOf(() => VERBS), b: effectOf(() => VERBS) },
+    run: (ctx, s) => askVerb(ctx, { kind: 'choose', seat: 'reader', min: 1, max: 1, options: ['a', 'b'].map((id) => ({ id, enabled: true })) }, s),
+    resume: (ctx, s, _env, answer) => ctx.then({ kind: 'next', steps: answer[0] === 'a' ? s.a : s.b, i: 0, visit: ctx.s.visit }),
+    text: (s) => `Either ${describeEffect(VERBS, s.a)} or ${describeEffect(VERBS, s.b)}`,
+  },
 };
-const EXAMPLES: Step[] = [{ op: 'lose', stamina: 2 }, { op: 'take', item: 'rope' }, { op: 'turnTo', a: 12, b: 40 }];
+const EXAMPLES: Step[] = [{ op: 'lose', stamina: 2 }, { op: 'take', item: 'rope' }, { op: 'turnTo', a: 12, b: 40 }, { op: 'need', item: 'lamp', else: 40 }, { op: 'choose', a: [{ op: 'take', item: 'rope' }], b: [{ op: 'lose', stamina: 1 }] }];
 // the game's content check: every verb tested, every section valid, each section's words from the same data
 function checkBook(verbs: VerbTable<G, Step>, book: G['content']): string[] {
   expectVerbs(verbs, EXAMPLES);
@@ -54,10 +68,17 @@ function checkBook(verbs: VerbTable<G, Step>, book: G['content']): string[] {
 }
 const handlers = {
   verb: verbHandler<G>(VERBS),
+  // a section runs one step at a time, and goes on only while the reader is still in the visit that started it
   read: (ctx: Ctx<G>, t: G['task']) => {
     const section = (t as { section: number }).section;
-    draftOf(ctx).section = section;
-    ctx.then(...effectTasks(ctx.content.sections[section] ?? []));
+    const visit = ctx.s.visit + 1;
+    Object.assign(draftOf(ctx), { section, visit });
+    ctx.then({ kind: 'next', steps: ctx.content.sections[section] ?? [], i: 0, visit });
+  },
+  next: (ctx: Ctx<G>, t: G['task']) => {
+    const { steps, i, visit } = t as Extract<Task, { kind: 'next' }>;
+    if (visit !== ctx.s.visit || i >= steps.length) return;
+    ctx.then(...effectTasks([steps[i] as Step]), { kind: 'next', steps, i: i + 1, visit });
   },
 };
 // README recipe ends
@@ -65,7 +86,7 @@ const RULES: GameRules<G> = {
   handlers,
   blank: ({ seed }): Draft<S> => {
     const [a, b, c, d] = seedRng(seed);
-    return { rng: { a, b, c, d }, stack: [], prompt: null, result: null, seq: 1, promptSeq: 1, log: [], stamina: 10, section: 0, items: [] };
+    return { rng: { a, b, c, d }, stack: [], prompt: null, result: null, seq: 1, promptSeq: 1, log: [], stamina: 10, section: 0, visit: 0, items: [] };
   },
   setup: (ctx: Ctx<G>) => ctx.then({ kind: 'read', section: 1 }),
   contentHash: (c) => hashValue(c),
@@ -102,6 +123,56 @@ describe('K890 card-language and card-harness in a game with no cards', () => {
     sc.answer('40').done();
     // README recipe ends
     expect([sc.history.map((h) => h.prompt?.kind ?? null), sc.s.items, sc.s.section, sc.s.stamina, sc.s.stack]).toEqual([['turnTo', null], ['sword', 'lantern', 'rope'], 40, 10, []]);
+  });
+
+  // each run answers the reader's prompts in order and ends with no prompt and an empty stack
+  const play = (sections: G['content']['sections'], answers: string[], rules: GameRules<G> = RULES) => {
+    const book = { sections };
+    let { state } = createGame(rules, { seed: 's' }, null, book);
+    for (const a of answers) state = applyAction(rules, state, { kind: 'answer', promptId: state.prompt?.id ?? 0, picks: [a] }, book).state;
+    expect([state.prompt, state.stack]).toEqual([null, []]);
+    return [state.section, state.items] as const;
+  };
+  const take = (item: string): Step => ({ op: 'take', item });
+  const to = (a: number, b: number): Step => ({ op: 'turnTo', a, b });
+  const tail: G['content']['sections'] = { 12: [take('twelve')], 40: [take('forty')] };
+
+  it('K890 a move ends the old section: turnTo (either answer), need without the item (skips the last step) and need with it (goes on)', () => {
+    const s = { 1: [take('a'), to(12, 40), take('late')], ...tail };
+    expect(play(s, ['40'])).toEqual([40, ['a', 'forty']]);
+    expect(play(s, ['12'])).toEqual([12, ['a', 'twelve']]);
+    const n = { 1: [{ op: 'need', item: 'lamp', else: 40 } as Step, take('late')], ...tail };
+    expect(play(n, [])).toEqual([40, ['forty']]);
+    expect(play({ ...n, 1: [take('lamp'), ...n[1]] }, [])).toEqual([1, ['lamp', 'late']]);
+  });
+
+  it('K890 a choice runs its list one step at a time: a jump in the middle ends the list and the section; no jump goes on to the next step', () => {
+    const pick = (a: Step[], b: Step[]): Step => ({ op: 'choose', a, b });
+    const s = { 1: [pick([take('x'), to(12, 40), take('y')], [take('z')]), take('end')], ...tail };
+    expect(play(s, ['a', '12'])).toEqual([12, ['x', 'twelve']]);
+    expect(play(s, ['b'])).toEqual([1, ['z', 'end']]);
+    expect(play({ 1: [pick([take('x')], [take('z')]), take('end')] }, ['a'])).toEqual([1, ['x', 'end']]);
+    // the same book with the list run all at once (effectTasks(list)) runs the list's last step after the jump
+    const allAtOnce: GameRules<G> = { ...RULES, handlers: { ...handlers, verb: verbHandler<G>({ ...VERBS, choose: { ...VERBS.choose, resume: (ctx: Ctx<G>, st: Extract<Step, { op: 'choose' }>, _e: unknown, answer: readonly string[]) => ctx.then(...effectTasks(answer[0] === 'a' ? st.a : st.b)) } }) } };
+    expect(play(s, ['a', '12'], allAtOnce)[1]).toContain('y');
+  });
+
+  it('K890 a return to the same section goes on once: the guard is the visit, not the section number', () => {
+    const s = { 1: [to(220, 40)], 220: [take('a'), { op: 'need', item: 'b', else: 259 } as Step, take('after')], 259: [take('b'), to(220, 40)], 40: [take('forty')] };
+    expect(play(s, ['220', '220'])).toEqual([220, ['a', 'b', 'a', 'after']]);
+    // a guard on the section number lets the first visit's last step run again once the reader is back in 220
+    const bySection: GameRules<G> = { ...RULES, handlers: { ...handlers,
+      read: (ctx, t) => {
+        const section = (t as { section: number }).section;
+        draftOf(ctx).section = section;
+        ctx.then({ kind: 'next', steps: ctx.content.sections[section] ?? [], i: 0, visit: section });
+      },
+      next: (ctx, t) => {
+        const { steps, i, visit } = t as Extract<Task, { kind: 'next' }>;
+        if (visit !== ctx.s.section || i >= steps.length) return;
+        ctx.then(...effectTasks([steps[i] as Step]), { kind: 'next', steps, i: i + 1, visit });
+      } } };
+    expect(play(s, ['220', '220'], bySection)[1]).toEqual(['a', 'b', 'a', 'after', 'after']);
   });
 
   it('K890 the README recipe is the code these tests run', () => {

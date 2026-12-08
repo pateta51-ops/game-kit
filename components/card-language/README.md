@@ -209,7 +209,7 @@ A game with no cards (a gamebook: one seat, no card zones, no `cardPack`) writes
 
 ```ts
 import { createGame, draftOf, type Ctx } from '../kit/engine-core/index';
-import { askVerb, describeEffect, effectTasks, expectVerbs, posInt, str, validateEffect, verbHandler, type VerbTable } from '../kit/card-language/index';
+import { askVerb, effectOf, describeEffect, effectTasks, expectVerbs, posInt, str, validateEffect, verbHandler, type VerbTable } from '../kit/card-language/index';
 import { Scenario, type ScenarioGame } from '../kit/card-harness/index';
 const VERBS: VerbTable<G, Step> = {
   lose: { fields: { stamina: posInt }, run: (ctx, s) => void (draftOf(ctx).stamina -= s.stamina), text: (s) => `Lose ${String(s.stamina)} stamina.` },
@@ -220,8 +220,19 @@ const VERBS: VerbTable<G, Step> = {
     resume: (ctx, _s, _env, answer) => ctx.then({ kind: 'read', section: Number(answer[0]) }),
     text: (s) => `Turn to ${String(s.a)} or ${String(s.b)}.`,
   },
+  need: {
+    fields: { item: str, else: posInt },
+    run: (ctx, s) => void (ctx.s.items.includes(s.item) || ctx.then({ kind: 'read', section: s.else })),
+    text: (s) => `If you have no ${s.item}, turn to ${String(s.else)}.`,
+  },
+  choose: {
+    fields: { a: effectOf(() => VERBS), b: effectOf(() => VERBS) },
+    run: (ctx, s) => askVerb(ctx, { kind: 'choose', seat: 'reader', min: 1, max: 1, options: ['a', 'b'].map((id) => ({ id, enabled: true })) }, s),
+    resume: (ctx, s, _env, answer) => ctx.then({ kind: 'next', steps: answer[0] === 'a' ? s.a : s.b, i: 0, visit: ctx.s.visit }),
+    text: (s) => `Either ${describeEffect(VERBS, s.a)} or ${describeEffect(VERBS, s.b)}`,
+  },
 };
-const EXAMPLES: Step[] = [{ op: 'lose', stamina: 2 }, { op: 'take', item: 'rope' }, { op: 'turnTo', a: 12, b: 40 }];
+const EXAMPLES: Step[] = [{ op: 'lose', stamina: 2 }, { op: 'take', item: 'rope' }, { op: 'turnTo', a: 12, b: 40 }, { op: 'need', item: 'lamp', else: 40 }, { op: 'choose', a: [{ op: 'take', item: 'rope' }], b: [{ op: 'lose', stamina: 1 }] }];
 // the game's content check: every verb tested, every section valid, each section's words from the same data
 function checkBook(verbs: VerbTable<G, Step>, book: G['content']): string[] {
   expectVerbs(verbs, EXAMPLES);
@@ -233,10 +244,17 @@ function checkBook(verbs: VerbTable<G, Step>, book: G['content']): string[] {
 }
 const handlers = {
   verb: verbHandler<G>(VERBS),
+  // a section runs one step at a time, and goes on only while the reader is still in the visit that started it
   read: (ctx: Ctx<G>, t: G['task']) => {
     const section = (t as { section: number }).section;
-    draftOf(ctx).section = section;
-    ctx.then(...effectTasks(ctx.content.sections[section] ?? []));
+    const visit = ctx.s.visit + 1;
+    Object.assign(draftOf(ctx), { section, visit });
+    ctx.then({ kind: 'next', steps: ctx.content.sections[section] ?? [], i: 0, visit });
+  },
+  next: (ctx: Ctx<G>, t: G['task']) => {
+    const { steps, i, visit } = t as Extract<Task, { kind: 'next' }>;
+    if (visit !== ctx.s.visit || i >= steps.length) return;
+    ctx.then(...effectTasks([steps[i] as Step]), { kind: 'next', steps, i: i + 1, visit });
   },
 };
 // RULES: the game's GameRules<G> with these handlers, its blank state and setup
@@ -253,7 +271,7 @@ sc.answer('40').done();
 // run by k890.test.ts: checkBook prints each section and throws on a bad one; the game runs on engine-core; the scenario answers the asking verb
 ```
 
-A move to another section in this recipe (`turnTo`'s `resume` pushes `read`) does not end the rest of the current section's steps: `read` puts the new section's steps on top of what is left, so the old section's later steps run after the new section ends. The kit has no way today to end an effect early. Make every move the last step of its section (check it in the game's content check, next to `validateEffect`). A step that may move before its section ends ("if you have no lamp, turn to 40") either ends its section in the data, or the game's own `read` drops the old section's remaining `verb` tasks from `stack` itself (game code that writes engine-core's stack: no kit hook does it).
+The recipe's `read` runs a section one step at a time (`next` schedules one step and then itself) and goes on only while the reader is still in the visit that started it, so a move anywhere in a section (`turnTo`, `need`) ends the rest of the old one. A verb's own list of steps (`choose`'s) runs through the same `next` under the same visit, never all at once with `effectTasks(list)`. Guard by the visit, not the section number: a section the reader comes back to would otherwise go on with its old visit's steps.
 
 ## Additional API
 
