@@ -7124,7 +7124,7 @@
   "pairs": [
    "sheen"
   ],
-  "use": "A book or journal moves on to a new section and the player must see the text change.",
+  "use": "A book or journal turns between sections and the player must see the page change.",
   "tags": [
    "page turn",
    "book",
