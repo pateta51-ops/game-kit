@@ -757,8 +757,20 @@ describe('K890 noncard_language agrees with an independent model of its reading'
   const word = (c: string) => /[A-Za-z0-9_]/u.test(c);
   const model = (cell: string): string => {
     const code = new Set<string>();
-    const parts = cell.split('`');
-    parts.forEach((s, i) => { if (i % 2 === 1 && i < parts.length - 1) s.split(/[^A-Za-z0-9_]+/u).forEach((w) => w && code.add(w)); });
+    for (let i = 0; i < cell.length;) {
+      if (cell[i] !== '`') { i++; continue; }
+      let n = 0; while (cell[i + n] === '`') n++;
+      let j = i + n, close = -1;
+      while (j < cell.length && close < 0) {
+        if (cell[j] !== '`') { j++; continue; }
+        let m = 0; while (cell[j + m] === '`') m++;
+        if (m === n) close = j; else j += m;
+      }
+      if (close < 0) { i += n; continue; }
+      let w = '';
+      for (const c of cell.slice(i + n, close) + ' ') { if (word(c)) w += c; else { if (w) code.add(w); w = ''; } }
+      i = close + n;
+    }
     for (let i = 0; i < cell.length; i++) {
       if (cell[i] !== ':') continue;
       let a = i; while (a > 0 && (word(cell[a - 1]!) || cell[a - 1] === '-')) a--;
@@ -788,12 +800,11 @@ describe('K890 noncard_language agrees with an independent model of its reading'
     expect(callPy(cases.map(([c]) => c))).toEqual(cases.map(([, r]) => r));
   });
   it('K890 every generated cell agrees', () => {
-    const forms = (x: string) => [x, `\`${x}\``, `\`${x}()\``, `\`${x}: y\``, `\`a.${x}\``, `\` ${x} \``, `card-language:${x}`, `card-harness:${x}`, `${x}Items`, `[${x}](README.md#${x})`, `no ${x}`, `without ${x}`, `no \`${x}\``, `without \`${x}\``, `WITHOUT ${x}`];
+    const forms = (x: string) => [x, `\`${x}\``, `\`${x}()\``, `\`${x}: y\``, `\`a.${x}\``, `\` ${x} \``, `card-language:${x}`, `card-harness:${x}`, `${x}Items`, `[${x}](README.md#${x})`, `no ${x}`, `without ${x}`, `no \`${x}\``, `without \`${x}\``, `WITHOUT ${x}`,
+      `a:b:${x}`, `card-language:VerbTable:${x}`, `\`\`${x}\`\``, `\`\` ${x} \`\``, `\`\`\`${x}\`\`\``, `\`${x}\`\``, `\`\`${x}\``, `\`a\`\`${x}\``, `other-part:${x}`, `\`${x}: [...]\``, `Source: ${x}`, `12:30 ${x}`, `https://example.com/${x}`, `\`${x}`,
+      x[0]!.toUpperCase() + x.slice(1), `\`${x[0]!.toUpperCase() + x.slice(1)}\``, `no card-language:${x}`];
     const cells = [...PROG_ANY, ...PROG_CODE, ...EXP_ANY, ...EXP_CODE].flatMap((x) => forms(x).flatMap((f) => [`\`card-language\` (${f})`, `\`card-language\` (\`VerbTable\`, ${f})`, `\`card-language\` (\`str\`; ${f})`]));
-    const py = "import sys,json,importlib.util as u\ns=u.spec_from_file_location('pc',sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m)\nprint(json.dumps([m.noncard_language(c) for c in json.load(sys.stdin)]))";
-    const run = spawnSync(python[0]!, [...python.slice(1), '-c', py, script], { input: JSON.stringify(cells), encoding: 'utf8', maxBuffer: 1 << 26 });
-    expect(run.status, run.stderr).toBe(0);
-    const got = (JSON.parse(run.stdout) as string[]).map((r) => (r === '' ? '' : r === 'names no verb-table export' ? 'noexport' : r.slice(6).split(', ').sort().join(',')));
+    const got = callPy(cells).map((r) => (r === '' ? '' : r === 'names no verb-table export' ? 'noexport' : r.slice(6).split(', ').sort().join(',')));
     const diff = cells.map((c, i) => [c, got[i], model(c)] as const).filter(([, g, m]) => g !== m);
     expect(diff.slice(0, 8)).toEqual([]);
   });

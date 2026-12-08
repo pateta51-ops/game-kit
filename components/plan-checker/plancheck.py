@@ -566,8 +566,8 @@ def noncard_language(cell: str) -> str:
     bad = [m.group(0) for m in re.finditer(r"\bcardPack\b", cell)
            if not re.search(r"\b(?:no|without)\s*`?$", cell[:m.start()], re.I)]
     bad += re.findall(r"\b(?:cardTriggers|cardCase|contentGate|cardsCheck)\b", cell)
-    # code names: identifiers inside any backtick span, and every <part>:<name>
-    code = {w for span in re.findall(r"`([^`]*)`", cell) for w in re.findall(r"\w+", span)} | set(re.findall(r"[\w-]+:(\w+)", cell))
+    # code names: identifiers inside any code span (N backticks to the next run of exactly N), and every name after a colon that follows [A-Za-z0-9_-]
+    code = {w for span in re.finditer(r"(?<!`)(`+)(?!`)(.*?)(?<!`)\1(?!`)", cell, re.S) for w in re.findall(r"\w+", span.group(2))} | set(re.findall(r"(?<=[A-Za-z0-9_-]):([A-Za-z0-9_]+)", cell))
     bad += [n for n in ("when", "offer", "inventory", "mutations") if n in code]
     if bad:
         return "names " + ", ".join(dict.fromkeys(bad))
