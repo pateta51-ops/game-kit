@@ -7181,7 +7181,7 @@
   "id": "ink-bleed",
   "was": [],
   "title": "Spreads ink outward into the paper",
-  "looks": "Ink grows from a point, or runs across the element, with a soft wet edge that sharpens, and stays.",
+  "looks": "Ink grows from a point, or runs across the element, its soft wet front sharpening as it soaks into the paper.",
   "notThis": [
    {
     "id": "fade-in",
@@ -7218,7 +7218,7 @@
     50
    ],
    "across": false,
-   "blur": 6,
+   "blur": 30,
    "fill": true
   },
   "since": "untagged",

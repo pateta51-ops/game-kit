@@ -53,15 +53,6 @@ it('K893 page-turn: the end style of the animate callback is applied when the st
   expect(actor?.style.visibility).toBe('hidden');
 });
 
-it('K894 ink-bleed ends fully spread and visible', () => {
-  const { actor } = play({ actor: 'a', t: 0, dur: 300, do: 'ink-bleed', at: [20, 30], fill: true });
-  const frames = animate.mock.calls[0]?.[0] as Keyframe[];
-  expect(frames[0]?.['clipPath']).toBe('circle(0% at 20% 30%)');
-  vi.advanceTimersByTime(300);
-  expect(actor?.style.clipPath).toContain('circle(150% at 20% 30%)');
-  expect(actor?.style.filter).toBe('none');
-  expect(actor?.style.background).toContain('--fx-ink');
-});
 
 it.each(['page-turn', 'ink-bleed'])('K893 K894 %s runs no verb and makes no clone under reduced motion or speed 0', (id) => {
   const a = play({ actor: 'a', t: 0, dur: 300, do: id }, 1, true);
@@ -84,12 +75,37 @@ it('K894 ink-bleed covers the clone content by default and keeps it with fill fa
   expect(play({ actor: 'a', t: 0, dur: 300, do: 'ink-bleed', fill: false }).actor?.textContent).toBe('old');
 });
 
+
+it('K894 ink-bleed front is a soft mask band that narrows to a sharp edge, from the point', () => {
+  const { actor } = play({ actor: 'a', t: 0, dur: 300, do: 'ink-bleed', at: [20, 30], blur: 40 });
+  const mask = actor?.style.getPropertyValue('mask-image') ?? '';
+  expect(mask).toContain('radial-gradient(circle farthest-corner at 20% 30%');
+  expect(mask).toContain('calc(var(--fx-ink-r) - var(--fx-ink-s))');
+  const [a, b] = animate.mock.calls[0]?.[0] as Keyframe[];
+  expect(a?.['--fx-ink-s']).toBe('40%');
+  expect(b?.['--fx-ink-s']).toBe('0%');
+  expect(a?.['--fx-ink-r']).toBe('0%');
+  expect(b?.['--fx-ink-r']).toBe('140%');
+});
+
+it('K894 ink-bleed across runs a linear soft front', () => {
+  const { actor } = play({ actor: 'a', t: 0, dur: 300, do: 'ink-bleed', across: true });
+  expect(actor?.style.getPropertyValue('mask-image')).toContain('linear-gradient(to right');
+});
+
+it('K894 ink-bleed ends with the mask gone: fully spread, visible, painted --fx-ink', () => {
+  const { actor } = play({ actor: 'a', t: 0, dur: 300, do: 'ink-bleed' });
+  vi.advanceTimersByTime(300);
+  expect(actor?.style.getPropertyValue('mask-image')).toBe('none');
+  expect(actor?.style.background).toContain('--fx-ink');
+});
+
 it('K894 ink-bleed skipped mid-run jumps to the spread end, the ink stays until the beat ends, no clone is left', () => {
   const { actor, player, layer } = play({ actor: 'a', t: 0, dur: 300, do: 'ink-bleed', at: [20, 30] });
   vi.advanceTimersByTime(150);
-  expect(actor?.style.clipPath).not.toContain('150%');
+  expect(actor?.style.getPropertyValue('mask-image')).toContain('radial-gradient');
   player.skipAll();
-  expect(actor?.style.clipPath).toContain('circle(150% at 20% 30%)');
+  expect(actor?.style.getPropertyValue('mask-image')).toBe('none');
   expect(actor?.style.visibility).toBe('visible');
   expect(layer.el.children).toHaveLength(0);
 });

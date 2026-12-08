@@ -32,24 +32,38 @@ export interface InkBleedSettings {
   at?: readonly [number, number];
   /** ink runs across the element from the left instead of spreading from a point */
   across?: boolean;
-  /** the soft edge in px that sharpens as the ink soaks in */
+  /** the width of the soft front, in percent of the spread, narrowing to a sharp edge as the ink soaks in (default 30) */
   blur?: number;
   /** paints the actor with --fx-ink, so the ink covers what is under it (default true; false keeps the actor's own look) */
   fill?: boolean;
 }
 
-/** K894: the clone is the ink, over the live page; it spreads and stays until the beat ends. */
+let registered = false;
+const registerInk = (): void => {
+  if (registered || typeof CSS === 'undefined' || typeof CSS.registerProperty !== 'function') return;
+  registered = true;
+  for (const name of ['--fx-ink-r', '--fx-ink-s']) {
+    try { CSS.registerProperty({ name, syntax: '<percentage>', inherits: false, initialValue: '0%' }); } catch { /* already registered */ }
+  }
+};
+
+/** K894: the clone is the ink, over the live page; its front is a soft mask band that narrows as the ink spreads, and it stays until the beat ends. */
 export const inkBleed: Effect = ({ call, el, animate }) => {
-  const { at = [50, 50], across = false, blur = 6, fill = true } = call.step as InkBleedSettings;
+  const { at = [50, 50], across = false, blur = 30, fill = true } = call.step as InkBleedSettings;
+  registerInk();
   if (fill) {
     el.replaceChildren();
     el.style.background = 'var(--fx-ink, #1b1511)';
   }
-  const from = across ? 'inset(0 100% 0 0)' : `circle(0% at ${String(at[0])}% ${String(at[1])}%)`;
-  const to = across ? 'inset(0 0 0 0)' : `circle(150% at ${String(at[0])}% ${String(at[1])}%)`;
+  const r = 'var(--fx-ink-r)';
+  const mask = across
+    ? `linear-gradient(to right, #000 calc(${r} - var(--fx-ink-s)), transparent ${r})`
+    : `radial-gradient(circle farthest-corner at ${String(at[0])}% ${String(at[1])}%, #000 calc(${r} - var(--fx-ink-s)), transparent ${r})`;
+  el.style.setProperty('mask-image', mask);
+  el.style.setProperty('-webkit-mask-image', mask);
   animate(
-    [{ clipPath: from, filter: `blur(${String(blur)}px)`, opacity: .6 }, { clipPath: to, filter: 'blur(0px)', opacity: 1 }],
-    { clipPath: to, filter: 'none', opacity: '1', visibility: 'visible' },
+    [{ '--fx-ink-r': '0%', '--fx-ink-s': `${String(blur)}%` }, { '--fx-ink-r': `${String(100 + blur)}%`, '--fx-ink-s': '0%' }],
+    { maskImage: 'none', webkitMaskImage: 'none', visibility: 'visible' },
   );
   return undefined;
 };

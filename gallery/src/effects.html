@@ -38,7 +38,7 @@ button:hover { border-color: var(--accent); }
 .world > .card.B { left: 520px; top: 120px; }
 .playing .world > .card { visibility: hidden; }
 .tile[data-key^="page-turn"] .world > .card.A { background: var(--b); }
-.tile[data-key^="page-turn"].playing .world > .card.A { visibility: visible; }
+.tile[data-key^="page-turn"].playing .world > .card.A, .tile[data-key^="ink-bleed"].playing .world > .card.A { visibility: visible; }
 .hint { position: absolute; right: 8px; bottom: 8px; font-size: 11px; color: var(--muted); background: rgb(0 0 0 / .5); padding: 2px 7px; border-radius: 4px; pointer-events: none; }
 .playing .hint { opacity: 0; }
 .body { padding: 10px 14px 4px; display: grid; gap: 6px; align-content: start; }
