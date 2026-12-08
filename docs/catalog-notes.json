@@ -3177,6 +3177,22 @@
     "use": "An effect stays for a while and changes numbers or rules until a boundary or a named event the game fires ends it (`addEffect`, `boundary`, `eventOver`, `waitingOn`, `effectsOf`, `sumEffects`).",
     "guide": "timing.md"
   },
+  "engine-core/statics": {
+    "title": "Static abilities read from card data",
+    "tags": [
+      "static ability",
+      "static ability of a card in play",
+      "card ability while installed",
+      "continuous ability read from card records",
+      "passive ability",
+      "restriction as card data",
+      "cannot as card data",
+      "always on while in a zone",
+      "aura"
+    ],
+    "use": "A card in play has an always-on ability or restriction in its data (a stat bonus, a rule it switches on, a \"cannot\"): read it while the card is in effect, never stored (`staticsOf`, `hasStatic`, `staticModifiers` into `numberParts`).",
+    "guide": "README.md"
+  },
   "engine-core/layers": {
     "title": "Layers for continuous effects",
     "tags": [
