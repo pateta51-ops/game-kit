@@ -13,6 +13,7 @@ The engine speed budget: plays whole driver games, times every `applyAction`, an
 4. A budgeted bucket with no timed call fails, and a limit counts as exceeded when reached, not only passed.
 5. Run `capture-cli.ts` from the game folder (it resolves `playwright` from the game's `node_modules`), with a url on the game's port from `ports.json`.
 6. Compare captures with `compare-cli.ts`: counters are exact, any increase fails; bundle sizes are `bundle-size`'s job.
+7. (K892) Perf runs pass drivers no run context, so game-store's `botDriverOf` and `opponentDriverOf` keep the pre-K892 stream here, not the store's; the games played can differ from `playOne`'s under another driver name.
 
 **Common mistakes:**
 - `NODE_PATH` does not make `playwright` resolve for the capture (ESM).

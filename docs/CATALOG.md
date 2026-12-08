@@ -1065,7 +1065,7 @@ The game's log, derived from engine events by one table. Cards and rules write n
 One game store and one game object (K234): `defineGame` is what the game writes once; `createGameStore` joins engine-core step undo, prompt-host forced answers, paced-view steps, autosave and the opponent seat. Needs engine-core, prompt-host, paced-view (and sim-pool, replay-cli for `sim.ts`). Recipe: [game-store](recipes/game-store.md).
 
 - **Also called:** One store tying the game together
-- **Words:** validate seat snapshots simulation, reject stale prompt answers, mount game store with prompt host, undo used flag carried in view, game store actions for storyboard, per action views after answer, action trail redacted views, store per action events for storyboard, accepted action views after an answer, store, state, game, undo, prompt, view, screen, GameDef opponent bot views
+- **Words:** opponent driver same rng as the store, computer seat rng under alias or bySeat, bot driver seat view callback, validate seat snapshots simulation, reject stale prompt answers, mount game store with prompt host, undo used flag carried in view, game store actions for storyboard, per action views after answer, action trail redacted views, store per action events for storyboard, accepted action views after an answer, store, state, game, undo, prompt, view, screen, GameDef opponent bot views
 - **Release:** 1.0; not seen
 - **The game supplies:** One defineGame object: rules, content, seats, start.
 - **Use it when:** Every game with a screen: one store over the game's one `defineGame` object (rules, content, seats, start, view, forced, opponent, words): an answer, the forced answers and the opponent's turn after it are one undo step and one paced step; step undo and redo, autosave, load with the undo steps rebuilt; `sim.ts` makes the same object sim-pool's game module, the opponent driver and replay-cli's engine. It validates the spec's named registrations and adapts GameDef into per-seat observations with game-owned secrecy assertions. Recipe: docs/recipes/game-store.md.
@@ -1656,7 +1656,7 @@ Headless replays, golden games and a determinism check across two checkouts. Nee
 The repository gate: file sizes, raw scans, secrets, session URLs, tailnet hosts, runner names, card ids and names in rules code, art and repository budgets (the list is at the top of `repo-gate.ts`). Use it as pulled:
 
 - **Also called:** Repository safety check
-- **Words:** reject tracked node modules symlink, repository, safety, check, size, secrets, scans, names, budget, staged node_modules, tracked dependency link, dependency symlink
+- **Words:** reject tracked node modules symlink, repository, safety, check, size, secrets, scans, names, budget, staged node_modules, tracked dependency link, dependency symlink, several content folders, content folder list, card names in engine check nested content
 - **Release:** 1.0; not seen
 - **The game supplies:** The limits and the scan lists in its config file.
 - **Use it when:** A repository gate for file sizes, staged dependency links, secrets, session URLs, runner names, card ids in rules code and art budgets.
@@ -1806,7 +1806,7 @@ Plays N whole games of a `GameRules<G>` or a game's own `EnginePort<G>` with a d
 - **The game supplies:** GameRules or a full-game EnginePort factory, explicit legal answers for a port, and a driver.
 - **Use it when:** Playing many whole games with drivers on worker threads, fuzzing, sanity bands, sweeps, the K200 weight tuner and paired validation; the whole-game check of unreached clauses (proof from counted full-resolve tests, with a trace input built from the game's own log so a static clause applied with an effect counts as proven), coverage rounds and a findings file to replay a failing seed; K737 random debug edits (randomDebug hook, debug N) applied every N actions in a fuzz run, and a driver or hasten returning a debug action. Validate public seat views as JSON, detect hidden information leaks, and check registered driver names before a batch runs. Opt-in EnginePort factories let games with their own engines use fuzzing and whole-game reports with explicit legal answers and completion rules.
 - **Not for:** Strategy beyond one nested public choice (the game or opponent supplies it).
-- **Key exports:** `DriverRng`, `ANSWER_CAP`, `CRASH_HASH`, `DriverRegistrationError`, `breakAt`, `bySeat`, `crashRecord`, `legalAnswers`, `playOne`, `randomDriver`, `readDriverView`, `botDriver`, `replayStep`, `formatReport`, and 90 more
+- **Key exports:** `DriverRng`, `ANSWER_CAP`, `CRASH_HASH`, `DriverRegistrationError`, `breakAt`, `bySeat`, `crashRecord`, `legalAnswers`, `playOne`, `randomDriver`, `readDriverView`, `botDriver`, `replayStep`, `formatReport`, and 91 more
 - **Hook:** simGame: the module that plays one game for the pool
 - **Hook:** runGames: play many whole games on worker threads
 - **Hook:** fuzzMain: fuzz games with invariants and report each finding with a seed

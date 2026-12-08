@@ -78,6 +78,7 @@ export function timeGame<G extends GameTypes>(game: PerfGame<G>, content: G['con
     if (i >= cap) throw new Error(`seed ${spec.seed}: no result after ${String(cap)} actions`);
     const rng = new DriverRng(`${spec.seed}|${spec.driver}|${String(p.id)}`);
     const answers = game.answers ? game.answers(s, content, rng) : (legalAnswers(p, rng) as G['action'][]);
+    // K892: no run context, so game-store's botDriverOf/opponentDriverOf keep the pre-K892 stream here (not the store's).
     const a = driver.choose(s, answers, rng);
     const before = s;
     let t = now();

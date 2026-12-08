@@ -1449,6 +1449,9 @@
     "not": "A per-action undo (engine-core undo.ts); hot-seat play with no opponent (prompt-host answerWithForced with seat 'all' in the game's own store). Coordinating projected board and log commits from accepted events (event-storyboard).",
     "title": "One store tying the game together",
     "tags": [
+      "opponent driver same rng as the store",
+      "computer seat rng under alias or bySeat",
+      "bot driver seat view callback",
       "validate seat snapshots simulation",
       "reject stale prompt answers",
       "mount game store with prompt host",
@@ -2216,7 +2219,10 @@
       "budget",
       "staged node_modules",
       "tracked dependency link",
-      "dependency symlink"
+      "dependency symlink",
+      "several content folders",
+      "content folder list",
+      "card names in engine check nested content"
     ],
     "visible": false,
     "release": 1,
