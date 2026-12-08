@@ -7217,7 +7217,7 @@
    ],
    "across": false,
    "blur": 6,
-   "fill": false
+   "fill": true
   },
   "since": "untagged",
   "usedBy": [],

@@ -8,11 +8,11 @@ const animate = vi.fn<HTMLElement['animate']>().mockReturnValue({ cancel, curren
 const actors = [{ id: 'a', at: [100, 50], w: 80, h: 40 }] as const;
 let src: HTMLElement;
 
-function play(step: Step, speed: number | 'instant' = 1) {
+function play(step: Step, speed = 1, reduced = false) {
   const verbs = createVerbs<EffectCtx>();
   const layer = registerEffects(verbs, { resolve: () => src });
   const player = createMotionPlayer({
-    specs: {}, stages: { default: () => undefined }, verbs, context: layer, speed: () => withReducedMotion(speed),
+    specs: {}, stages: { default: () => undefined }, verbs, context: layer, speed: () => withReducedMotion(speed, reduced),
     onBeatStart: (run) => layer.start(run, actors), onBeatEnd: (run) => layer.end(run),
   });
   player.play({ id: 'k893', actors, steps: [step, { actor: 'a', t: 900, dur: 100, do: 'move', to: [0, 0] }] });
@@ -42,6 +42,7 @@ it('K893 page-turn keeps the old text in the clone and ends hidden over the new 
   const frames = animate.mock.calls[0]?.[0] as Keyframe[];
   expect(String(frames[1]?.['transform'])).toContain('rotateY(90deg)');
   player.skipAll();
+  expect(actor?.style.visibility).toBe('hidden');
   expect(layer.el.children).toHaveLength(0);
   expect(cancel).toHaveBeenCalled();
 });
@@ -52,7 +53,7 @@ it('K893 page-turn: the end style of the animate callback is applied when the st
   expect(actor?.style.visibility).toBe('hidden');
 });
 
-it('K893 ink-bleed ends fully spread and visible', () => {
+it('K894 ink-bleed ends fully spread and visible', () => {
   const { actor } = play({ actor: 'a', t: 0, dur: 300, do: 'ink-bleed', at: [20, 30], fill: true });
   const frames = animate.mock.calls[0]?.[0] as Keyframe[];
   expect(frames[0]?.['clipPath']).toBe('circle(0% at 20% 30%)');
@@ -62,11 +63,23 @@ it('K893 ink-bleed ends fully spread and visible', () => {
   expect(actor?.style.background).toContain('--fx-ink');
 });
 
-it.each(['page-turn', 'ink-bleed'])('K893 %s runs no verb and makes no clone under reduced motion or speed 0', (id) => {
-  const a = play({ actor: 'a', t: 0, dur: 300, do: id }, 'instant');
+it.each(['page-turn', 'ink-bleed'])('K893 K894 %s runs no verb and makes no clone under reduced motion or speed 0', (id) => {
+  const a = play({ actor: 'a', t: 0, dur: 300, do: id }, 1, true);
   expect(animate).not.toHaveBeenCalled();
   expect(a.actor).toBeNull();
   const b = play({ actor: 'a', t: 0, dur: 300, do: id }, 0);
   expect(animate).not.toHaveBeenCalled();
   expect(b.actor).toBeNull();
+});
+
+it('K893 page-turn keeps the page\'s own background', () => {
+  src.style.background = 'rgb(0, 128, 0)';
+  const { actor } = play({ actor: 'a', t: 0, dur: 300, do: 'page-turn' });
+  expect(actor?.style.background).toBe('rgb(0, 128, 0)');
+});
+
+it('K894 ink-bleed covers the clone content by default and keeps it with fill false', () => {
+  expect(play({ actor: 'a', t: 0, dur: 300, do: 'ink-bleed' }).actor?.textContent).toBe('');
+  document.body.replaceChildren();
+  expect(play({ actor: 'a', t: 0, dur: 300, do: 'ink-bleed', fill: false }).actor?.textContent).toBe('old');
 });

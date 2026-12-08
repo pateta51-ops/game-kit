@@ -3194,7 +3194,8 @@ var FX = (() => {
     const turn = (deg2) => `perspective(${String(perspective)}px) rotateY(${String(left2 ? -deg2 : deg2)}deg)`;
     el.style.transformOrigin = left2 ? "left center" : "right center";
     el.style.backfaceVisibility = "hidden";
-    if (!el.style.background) el.style.background = "var(--fx-page, #f4ecd8)";
+    const cs = getComputedStyle(el);
+    if (/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor) && cs.backgroundImage === "none") el.style.background = "var(--fx-page, #f4ecd8)";
     animate(
       [
         { transform: turn(0), boxShadow: "inset 0 0 0 999px transparent" },
@@ -3205,8 +3206,11 @@ var FX = (() => {
     return void 0;
   };
   var inkBleed = ({ call, el, animate }) => {
-    const { at: at2 = [50, 50], across = false, blur = 6, fill = false } = call.step;
-    if (fill) el.style.background = "var(--fx-ink, #1b1511)";
+    const { at: at2 = [50, 50], across = false, blur = 6, fill = true } = call.step;
+    if (fill) {
+      el.replaceChildren();
+      el.style.background = "var(--fx-ink, #1b1511)";
+    }
     const from = across ? "inset(0 100% 0 0)" : `circle(0% at ${String(at2[0])}% ${String(at2[1])}%)`;
     const to = across ? "inset(0 0 0 0)" : `circle(150% at ${String(at2[0])}% ${String(at2[1])}%)`;
     animate(

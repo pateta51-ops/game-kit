@@ -15,7 +15,8 @@ export const pageTurn: Effect = ({ call, el, animate }) => {
   const turn = (deg: number): string => `perspective(${String(perspective)}px) rotateY(${String(left ? -deg : deg)}deg)`;
   el.style.transformOrigin = left ? 'left center' : 'right center';
   el.style.backfaceVisibility = 'hidden';
-  if (!el.style.background) el.style.background = 'var(--fx-page, #f4ecd8)';
+  const cs = getComputedStyle(el);
+  if (/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor) && cs.backgroundImage === 'none') el.style.background = 'var(--fx-page, #f4ecd8)';
   animate(
     [
       { transform: turn(0), boxShadow: 'inset 0 0 0 999px transparent' },
@@ -33,14 +34,17 @@ export interface InkBleedSettings {
   across?: boolean;
   /** the soft edge in px that sharpens as the ink soaks in */
   blur?: number;
-  /** paints the actor with `--fx-ink` (default: the actor keeps its own look) */
+  /** paints the actor with --fx-ink, so the ink covers what is under it (default true; false keeps the actor's own look) */
   fill?: boolean;
 }
 
-/** K893: the clone is the ink, over the live page; it spreads and stays until the beat ends. */
+/** K894: the clone is the ink, over the live page; it spreads and stays until the beat ends. */
 export const inkBleed: Effect = ({ call, el, animate }) => {
-  const { at = [50, 50], across = false, blur = 6, fill = false } = call.step as InkBleedSettings;
-  if (fill) el.style.background = 'var(--fx-ink, #1b1511)';
+  const { at = [50, 50], across = false, blur = 6, fill = true } = call.step as InkBleedSettings;
+  if (fill) {
+    el.replaceChildren();
+    el.style.background = 'var(--fx-ink, #1b1511)';
+  }
   const from = across ? 'inset(0 100% 0 0)' : `circle(0% at ${String(at[0])}% ${String(at[1])}%)`;
   const to = across ? 'inset(0 0 0 0)' : `circle(150% at ${String(at[0])}% ${String(at[1])}%)`;
   animate(
