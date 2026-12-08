@@ -1365,6 +1365,9 @@
   { "q": "plan checker scenario", "first": "plan-checker" },
   { "q": "plan check scenario rows", "first": "plan-checker" },
   { "q": "plan checker fenced", "first": "plan-checker" },
+  { "q": "plan public export at pinned tag", "first": "plan-checker" },
+  { "q": "shared rule export after planned upgrade", "first": "plan-checker" },
+  { "q": "reject private function as kit export", "first": "plan-checker" },
   { "q": "shared rules table check", "first": "plan-checker" },
   { "q": "plan check shared quantity owners", "first": "plan-checker" },
   { "q": "owners of shared quantities in the plan", "first": "plan-checker" },
@@ -1545,5 +1548,8 @@
   { "q": "content folder list repository gate", "first": "repo-gate", "row": "K895" },
   { "q": "static ability of a card in play", "first": "engine-core/statics", "row": "K596" },
   { "q": "card ability while installed", "first": "engine-core/statics", "row": "K596" },
-  { "q": "continuous ability read from card records", "first": "engine-core/statics", "row": "K596" }
+  { "q": "continuous ability read from card records", "first": "engine-core/statics", "row": "K596" },
+  { "q": "source qualified worker packet", "first": "plan-checker", "row": "K899" },
+  { "q": "required reading manifest", "first": "plan-checker", "row": "K899" },
+  { "q": "batch context provenance", "first": "plan-checker", "row": "K899" }
 ]
