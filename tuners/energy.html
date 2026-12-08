@@ -147,9 +147,11 @@ var FX = (() => {
     EFFECT_NAMES: () => EFFECT_NAMES,
     GLITCH_DEFAULTS: () => GLITCH_DEFAULTS,
     HOLD: () => HOLD,
+    INK_BLEED_DEFAULTS: () => INK_BLEED_DEFAULTS,
     MISSION_MS: () => MISSION_MS,
     MISSION_SHINE: () => MISSION_SHINE,
     OLD_IDS: () => OLD_IDS,
+    PAGE_TURN_DEFAULTS: () => PAGE_TURN_DEFAULTS,
     PLASMA_ORB_DEFAULTS: () => PLASMA_ORB_DEFAULTS,
     PROJECTILE_DEFAULTS: () => PROJECTILE_DEFAULTS,
     RETICLE_DEFAULTS: () => RETICLE_DEFAULTS,
@@ -1306,6 +1308,8 @@ var FX = (() => {
     sparks: { count: 16, life: 380, speed: 0.7, spread: 0.7, width: 2 }
   };
   var CURVED_BEAM_DEFAULTS = { colour: "255,255,255", moteColour: "255,255,255", sparkColour: "white", unit: 1, size: [40, 34], tuck: true };
+  var INK_BLEED_DEFAULTS = { at: [50, 50], across: false, blur: 30, fill: true, ink: "#1b1511" };
+  var PAGE_TURN_DEFAULTS = { spine: "left", perspective: 1400, shade: "var(--fx-page-shade, rgba(40, 30, 20, .45))", page: "#f4ecd8" };
 
   // components/effect-library/beam-dom.ts
   var px = (n) => `${String(n)}px`;
@@ -3153,6 +3157,53 @@ var FX = (() => {
         crack?.remove();
       }
     };
+  };
+
+  // components/effect-library/page-ink.ts
+  var pageTurn = ({ call, el, animate }) => {
+    const { spine = PAGE_TURN_DEFAULTS.spine, perspective = PAGE_TURN_DEFAULTS.perspective, shade = PAGE_TURN_DEFAULTS.shade } = call.step;
+    const left2 = spine !== "right";
+    const turn = (deg2) => `perspective(${String(perspective)}px) rotateY(${String(left2 ? -deg2 : deg2)}deg)`;
+    el.style.transformOrigin = left2 ? "left center" : "right center";
+    el.style.backfaceVisibility = "hidden";
+    const cs = getComputedStyle(el);
+    if (/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor) && cs.backgroundImage === "none") el.style.background = `var(--fx-page, ${PAGE_TURN_DEFAULTS.page})`;
+    animate(
+      [
+        { transform: turn(0), boxShadow: "inset 0 0 0 999px transparent" },
+        { transform: turn(90), boxShadow: `inset 0 0 0 999px ${shade}` }
+      ],
+      { visibility: "hidden", transform: turn(90) }
+    );
+    return void 0;
+  };
+  var registered = false;
+  var registerInk = () => {
+    if (registered || typeof CSS === "undefined" || typeof CSS.registerProperty !== "function") return;
+    registered = true;
+    for (const name of ["--fx-ink-r", "--fx-ink-s"]) {
+      try {
+        CSS.registerProperty({ name, syntax: "<percentage>", inherits: false, initialValue: "0%" });
+      } catch {
+      }
+    }
+  };
+  var inkBleed = ({ call, el, animate }) => {
+    const { at: at2 = INK_BLEED_DEFAULTS.at, across = INK_BLEED_DEFAULTS.across, blur = INK_BLEED_DEFAULTS.blur, fill = INK_BLEED_DEFAULTS.fill } = call.step;
+    registerInk();
+    if (fill) {
+      el.replaceChildren();
+      el.style.background = `var(--fx-ink, ${INK_BLEED_DEFAULTS.ink})`;
+    }
+    const r = "var(--fx-ink-r)";
+    const mask = across ? `linear-gradient(to right, #000 calc(${r} - var(--fx-ink-s)), transparent ${r})` : `radial-gradient(circle farthest-corner at ${String(at2[0])}% ${String(at2[1])}%, #000 calc(${r} - var(--fx-ink-s)), transparent ${r})`;
+    el.style.setProperty("mask-image", mask);
+    el.style.setProperty("-webkit-mask-image", mask);
+    animate(
+      [{ "--fx-ink-r": "0%", "--fx-ink-s": `${String(blur)}%` }, { "--fx-ink-r": `${String(100 + blur)}%`, "--fx-ink-s": "0%" }],
+      { maskImage: "none", webkitMaskImage: "none", visibility: "visible" }
+    );
+    return void 0;
   };
 
   // components/effect-library/signal-motes.ts
@@ -5266,6 +5317,8 @@ void main() {
       return () => animations.forEach((a) => a.cancel());
     });
     registerEffect(verbs, "stamp", stamp);
+    registerEffect(verbs, "page-turn", pageTurn);
+    registerEffect(verbs, "ink-bleed", inkBleed);
     registerEffect(verbs, "particles-rise", motes);
     registerEffect(verbs, "flicker", flicker);
     registerEffect(verbs, "bar-fill", barFill);
@@ -5288,7 +5341,7 @@ void main() {
     for (const [id, v] of own) verbs.register(id, v);
     return createEffectLayer(o);
   }
-  var EFFECT_NAMES = ["arc-move", "banner", "bar-fill", "burn-away", "collapse-jump", "column-beam", "count", "crumple", "dash-line", "debris", "dissolve", "fade-in", "fade-out", "fizzle", "flash-jump", "flicker", "flip", "glow", "hide", "idle", "lift", "light-pillar", "light-sweep", "light-teleport", "motes", "move", "multi-stop-path", "particles-rise", "projectile", "pulse", "radar-sweep", "radial-streaks", "refresh", "reticle", "ring-pulse", "rotating-beam", "round-trip", "scale", "settle", "shake", "shake-group", "shatter", "sheen", "shield-bubble", "shimmer", "show", "slash", "spark-burst", "spin", "stamp", "streak-burst", "tap", "target-brackets", "text", "trail", "unroll", "untap", "warp-transfer"];
+  var EFFECT_NAMES = ["arc-move", "banner", "bar-fill", "burn-away", "collapse-jump", "column-beam", "count", "crumple", "dash-line", "debris", "dissolve", "fade-in", "fade-out", "fizzle", "flash-jump", "flicker", "flip", "glow", "hide", "idle", "ink-bleed", "lift", "light-pillar", "light-sweep", "light-teleport", "motes", "move", "multi-stop-path", "page-turn", "particles-rise", "projectile", "pulse", "radar-sweep", "radial-streaks", "refresh", "reticle", "ring-pulse", "rotating-beam", "round-trip", "scale", "settle", "shake", "shake-group", "shatter", "sheen", "shield-bubble", "shimmer", "show", "slash", "spark-burst", "spin", "stamp", "streak-burst", "tap", "target-brackets", "text", "trail", "unroll", "untap", "warp-transfer"];
 
   // components/effect-library/ambience.ts
   function createAmbience(o) {

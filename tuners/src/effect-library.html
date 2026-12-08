@@ -48,6 +48,7 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
 [data-fx-flipped] .card-back { display: grid; background: #533f55; }
 [data-fx-label] .card-back::after { content: attr(data-fx-label); }
 .table > .fx-source { visibility: hidden; }
+.table[data-verb="page-turn"] > #card { background: #6b4a2b; }
 .table[data-route] > .slot { display: none; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
 .toolbar select, .toolbar button { font: 600 13px var(--body); color: var(--fg); background: #232b2e; border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; }
@@ -123,6 +124,8 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
       <option value="tap" data-catalog="tap|Turns a card sideways to show it used">tap</option>
       <option value="untap" data-catalog="untap|Turns a sideways card upright again">untap</option>
       <option value="collapse-jump" data-catalog="flash-jump|Vanishes in a flash, bursts out at target">collapse-jump</option>
+      <option value="page-turn" data-catalog="page-turn|Turns the old page over its spine">page-turn</option>
+      <option value="ink-bleed" data-catalog="ink-bleed|Spreads ink outward into the paper">ink-bleed</option>
       <option value="fade-in" data-catalog="fade-in|Fades a piece into view">fade-in</option>
       <option value="fade-in: large" data-preview="fade-in" data-settings='{"entryFrom":2}' data-catalog="fade-in|Drops in large and shrinks into place">fade-in: large</option>
       <option value="fade-out" data-catalog="fade-out|Fades a piece out of view">fade-out</option>
@@ -293,6 +296,20 @@ const options = {
   settle: [rise],
   'fade-in': enter,
   'fade-out': [row('opacity', 'Final opacity', 0, 1, .01, '', '0 is transparent and 1 is opaque.')],
+  'page-turn': [
+    { ...option('turnSpine', 'Spine side', 'select', 'The page swings away from this side.'), choices: [['left', 'Left'], ['right', 'Right']] },
+    row('turnPerspective', 'Perspective', 200, 3000, 10, ' px', 'Distance used by the 3D turn. Smaller is more dramatic.'),
+    row('turnShade', 'Shade', 0, 1, .01, '', 'How dark the turning page gets as it goes edge-on. Set as the alpha of --fx-page-shade.'),
+    option('turnShadeColour', 'Shade colour', 'color', 'Colour of the shade, set as --fx-page-shade.'),
+  ],
+  'ink-bleed': [
+    row('inkAtX', 'Start point across', 0, 100, 1, '%', 'Where the ink starts, from the left edge of the page.'),
+    row('inkAtY', 'Start point down', 0, 100, 1, '%', 'Where the ink starts, from the top edge of the page.'),
+    option('inkAcross', 'Across', 'checkbox', 'The ink runs across from the left instead of spreading from the start point.'),
+    row('inkBlur', 'Soft edge', 0, 100, 1, '%', 'Width of the soft front as a percent of the spread; it narrows to a sharp edge as the ink soaks in.'),
+    option('inkFill', 'Fill with ink colour', 'checkbox', 'Paints the ink over what is under it. Off keeps the page’s own look.'),
+    option('inkColour', 'Ink colour', 'color', 'The ink colour, set as --fx-ink.'),
+  ],
   show: [],
   hide: [],
   flip: [
@@ -470,6 +487,14 @@ const tokenWidth = parseFloat(getComputedStyle($('token-source')).width);
 Object.assign(KIT, {
   viaWidth: tokenWidth, colour: colorHex('200,208,224'),
 });
+
+const INK = FX.INK_BLEED_DEFAULTS;
+Object.assign(KIT, { inkAtX: INK.at[0], inkAtY: INK.at[1], inkAcross: INK.across, inkBlur: INK.blur, inkFill: INK.fill, inkColour: INK.ink });
+
+const PT = FX.PAGE_TURN_DEFAULTS;
+const [, shadeR, shadeG, shadeB, shadeA] = PT.shade.match(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/);
+const shadeHex = (r, g, b) => '#' + [r, g, b].map((n) => Number(n).toString(16).padStart(2, '0')).join('');
+Object.assign(KIT, { turnSpine: PT.spine, turnPerspective: PT.perspective, turnShade: Number(shadeA), turnShadeColour: shadeHex(shadeR, shadeG, shadeB) });
 
 let s = { ...KIT };
 const picker = $('verb');
@@ -747,6 +772,21 @@ function settings(verb) {
       if (s.textSize !== KIT.textSize) css['--fx-text-font'] = `${textFont.weight} ${s.textSize}px/${textFont.lineHeight} ${textFont.family}`;
       css['--fx-text-rise'] = s.textRise + 'px';
       break;
+    case 'page-turn':
+      if (s.turnSpine !== KIT.turnSpine) step.spine = s.turnSpine;
+      if (s.turnPerspective !== KIT.turnPerspective) step.perspective = s.turnPerspective;
+      if (s.turnShade !== KIT.turnShade || s.turnShadeColour !== KIT.turnShadeColour) {
+        const [r, g, b] = [1, 3, 5].map((i) => parseInt(s.turnShadeColour.slice(i, i + 2), 16));
+        css['--fx-page-shade'] = `rgba(${r}, ${g}, ${b}, ${s.turnShade})`;
+      }
+      break;
+    case 'ink-bleed':
+      if (s.inkAtX !== KIT.inkAtX || s.inkAtY !== KIT.inkAtY) step.at = [s.inkAtX, s.inkAtY];
+      if (s.inkAcross !== KIT.inkAcross) step.across = s.inkAcross;
+      if (s.inkBlur !== KIT.inkBlur) step.blur = s.inkBlur;
+      if (s.inkFill !== KIT.inkFill) step.fill = s.inkFill;
+      if (s.inkColour !== KIT.inkColour) css['--fx-ink'] = s.inkColour;
+      break;
     case 'rise-pulse': css['--buff-ms'] = s.buffMs + 'ms'; css['--card-w'] = s.cardW + 'px'; break;
   }
   return { css, step };
@@ -838,7 +878,7 @@ const player = MOTION.createMotionPlayer({
     const verb = currentVerb();
     const replacesCard = verb === 'fade-in' || verb === 'show' || (verb === 'crumple' && previewSpeed() !== 'instant');
     for (const actor of run.timeline.actors) {
-      if (actor.id === 'card' && (!actor.hidden || replacesCard)) card.classList.add('fx-source');
+      if (actor.id === 'card' && (!actor.hidden || replacesCard) && verb !== 'ink-bleed' && verb !== 'page-turn') card.classList.add('fx-source');
       if (actor.id === 'target-card') $('target-card').classList.add('fx-source');
       if (actor.id === 'token' && !actor.hidden && DEMO.previews[verb]?.token) $('token-source').classList.add('fx-source');
     }
@@ -926,6 +966,7 @@ function play() {
   $('stop').hidden = !preview?.loop;
   $('stop').disabled = !running;
   table.toggleAttribute('data-count', verb === 'count');
+  table.dataset.verb = verb;
   card.innerHTML = verb === 'banner' || verb === 'count' ? '' : preview?.bar ? '<div class="demo-meter"><div data-part="fill"></div><span class="demo-marker"></span></div>' : cardContent;
   card.toggleAttribute('data-fx-flipped', verb === 'flip' && s.flipFace === 'front');
   card.style.setProperty('--preview-card-x', preview?.route ? '28%' : '50%');

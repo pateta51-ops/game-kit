@@ -7109,5 +7109,147 @@
     }
    ]
   }
+ },
+ {
+  "id": "page-turn",
+  "was": [],
+  "title": "Turns the old page over its spine",
+  "looks": "The old page swings away from a spine on one side, darkening as it goes edge-on, and the new page lies beneath it.",
+  "notThis": [
+   {
+    "id": "flip",
+    "diff": "turns one card over in place, no spine and no page beneath"
+   }
+  ],
+  "pairs": [
+   "sheen"
+  ],
+  "use": "A book or journal turns between sections and the player must see the page change.",
+  "tags": [
+   "page turn",
+   "book",
+   "page",
+   "turn the page",
+   "spine",
+   "section change"
+  ],
+  "group": "move-and-fly",
+  "ends": "changed",
+  "needs": "one thing",
+  "ms": 700,
+  "impactMs": null,
+  "fits": "each round",
+  "draws": {
+   "by": [
+    "elements"
+   ],
+   "phoneSafe": true
+  },
+  "options": {
+   "spine": "left",
+   "perspective": 1400,
+   "shade": "var(--fx-page-shade, rgba(40, 30, 20, .45))"
+  },
+  "since": "untagged",
+  "usedBy": [],
+  "demo": {
+   "id": "demo-page-turn",
+   "stage": "demo",
+   "maxMs": 700,
+   "actors": [
+    {
+     "id": "A",
+     "at": "a"
+    },
+    {
+     "id": "B",
+     "at": "b"
+    }
+   ],
+   "steps": [
+    {
+     "t": 0,
+     "dur": 700,
+     "actor": "A",
+     "do": "page-turn",
+     "spine": "left"
+    }
+   ]
+  }
+ },
+ {
+  "id": "ink-bleed",
+  "was": [],
+  "title": "Spreads ink outward into the paper",
+  "looks": "Ink grows from a point, or runs across the element, its soft wet front sharpening as it soaks into the paper, and stays.",
+  "notThis": [
+   {
+    "id": "fade-in",
+    "diff": "fades the whole piece evenly, nothing spreads outward from a point"
+   }
+  ],
+  "pairs": [
+   "text"
+  ],
+  "use": "A dramatic ending beat where a stain or dark ink takes over the page.",
+  "tags": [
+   "ink",
+   "bleed",
+   "stain",
+   "spread",
+   "paper",
+   "ending"
+  ],
+  "group": "appear-and-vanish",
+  "ends": "changed",
+  "needs": "one thing",
+  "ms": 700,
+  "impactMs": null,
+  "fits": "each round",
+  "draws": {
+   "by": [
+    "elements"
+   ],
+   "phoneSafe": true
+  },
+  "options": {
+   "at": [
+    50,
+    50
+   ],
+   "across": false,
+   "blur": 30,
+   "fill": true
+  },
+  "since": "untagged",
+  "usedBy": [],
+  "demo": {
+   "id": "demo-ink-bleed",
+   "stage": "demo",
+   "maxMs": 700,
+   "actors": [
+    {
+     "id": "A",
+     "at": "a"
+    },
+    {
+     "id": "B",
+     "at": "b"
+    }
+   ],
+   "steps": [
+    {
+     "t": 0,
+     "dur": 700,
+     "actor": "A",
+     "do": "ink-bleed",
+     "fill": true,
+     "at": [
+      50,
+      50
+     ]
+    }
+   ]
+  }
  }
 ]
