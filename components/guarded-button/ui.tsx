@@ -20,15 +20,15 @@ export function GuardedButton({ onFire, children, guardLabel, barred = false, re
   const fire = useRef(onFire);
   useEffect(() => { fire.current = onFire; });
   const prevKey = useRef(resetKey);
-  const armedAt = useRef(0);
+  const armedAt = useRef(-Infinity);
   const swing = () => {
     const v = root.current ? parseFloat(getComputedStyle(root.current).getPropertyValue('--guarded-button-swing-ms')) : NaN;
     return Number.isFinite(v) ? v : (swingMs ?? 300);
   };
   const tap = useCallback(() => {
-    if (state === 'open' && Date.now() - armedAt.current < swing()) return;
+    if (state === 'open' && performance.now() - armedAt.current < swing()) return;
     const r = guardTap(state, barred);
-    if (r.state === 'open') armedAt.current = Date.now();
+    if (r.state === 'open') armedAt.current = performance.now();
     setState(r.state);
     if (r.fire) fire.current();
   // eslint-disable-next-line react-hooks/exhaustive-deps
