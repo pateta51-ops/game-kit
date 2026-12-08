@@ -1,8 +1,8 @@
-# check-runner (check lanes, item gates, test-cost limits and optional acceptance receipts)
+# check-runner (check lanes, item gates, test-cost limits and optional acceptance receipts and adoption checks)
 
 ## Rules for agents
 
-**What it does:** Scripts a game runs with `node` from its root: the check chain in lanes, a per-item gate with a known-failing list, a cap on whole-game tests, and optional acceptance receipts.
+**What it does:** Scripts a game runs with `node` from its root: the check chain in lanes, a per-item gate with a known-failing list, a cap on whole-game tests, optional acceptance receipts, and a focused test helper for critical public-operation adoption.
 
 **You must:**
 1. Run from the game root with `node kit/check-runner/<script>.ts`; `check-runner.ts`, `gate-all.ts` and `test-cost.ts` take `--config <path>` (defaults `check-runner.config.json`, `gate-all.config.json`, `test-cost.config.json`). `receipt.ts` takes `--verify <receipt.json>`.
@@ -13,6 +13,8 @@
 6. Run through the game's npm scripts or `heavy run`, not bare on a busy machine; never edit `kit/check-runner`.
 7. (K766) For an acceptance receipt, provide the game-owned specification and acceptance definition, run a clean committed consumer with the full declared check plan, and keep the receipt output ignored by Git. Clear any assume-unchanged or skip-worktree entries first so binding covers all tracked source. Verify the receipt after any source or input change; exit zero alone does not describe which rules the acceptance tests cover.
 8. (K780) Use recorded command milliseconds for elapsed duration and the receipt's UTC timestamps for the observed start and completion times. The runner measures command and total elapsed time on a monotonic clock. If the UTC completion precedes the start, the runner keeps both times, records an invalid receipt and exits nonzero.
+
+9. (K901) For a critical architectural obligation, use `verifyAdoption` and `adoptionCoverage` from `adoption.ts` inside the existing acceptance test. Reuse its receipt-bound `componentObservations` row; generate scope from the plan where possible. Exercise the real production action through its adapter, with independently expected observations and isolated valid controls. Count the selected public entry point or its returned runtime operation, not an internal sibling binding or a factory call. Do not use a saved report as fresh execution evidence.
 
 **Common mistakes:**
 - Adding a script to the `package.json` chain but not to a lane (or the reverse): the run fails on the disagreement.
@@ -65,3 +67,60 @@ A whole game is played once, in its golden test; every other test reads that gol
 ```sh
 node kit/check-runner/check-runner.ts --config check-runner.config.json --pr   # the check chain in lanes
 ```
+
+## Critical operation adoption (optional)
+
+An import check establishes structural use. It cannot establish that an action depends on that operation. For critical stock movement, cost calculation, card resolution or timing, `adoption.ts` supplies two test functions. Existing imports, check lanes and receipts are unchanged unless the acceptance test opts in. A decorative helper need not carry this evidence burden.
+
+| Level | Evidence and boundary |
+|---|---|
+| Declared | An architectural obligation names a component and public export. |
+| Installed | The normal trusted-source kit check validates the exact installed pin. |
+| Imported | The existing Must use check finds the required production import. |
+| Integrated | A fresh nominated action invokes the selected operation at the consumer adapter boundary. |
+| Verified | Independent expected observations detect a valid semantic substitution, and the same visible manual bypass fails the required-call condition. This covers the nominated action only. |
+| Value demonstrated | Separate reviewed consumer observations show reduced effort, duplication or defects. Passing the helper does not establish this level. |
+
+### Reuse the existing acceptance definition
+
+A critical row extends the `componentObservations` already bound by the [acceptance receipt](#optional-acceptance-receipt):
+
+```json
+{
+  "id":"stock-movement", "component":"token-bag", "script":"test:critical",
+  "behavior":"The move action uses the authoritative stock operation.", "consumerKind":"consumer",
+  "adoption":{
+    "export":"moveIds", "entry":"stock.ts", "owner":"src/engine/stock.ts",
+    "operation":"move physical piece", "callPath":["moveAction","stockAdapter","moveIds"],
+    "scenario":"SC-stock", "negativeControl":"manual-stock-move", "batch":"B1", "status":"required"
+  }
+}
+```
+
+Import this row into the test rather than authoring another inventory. These fields scope one obligation; the helper validates their presence but does not authenticate the public-function identity, module ownership, reachability, model of the game or authorizing person. Check public exports at the installed pin and have the reviewer inspect the actual action import/wiring. Keep existing noncritical component observation rows without `adoption`.
+
+Call `await verifyAdoption(row, { actual, substitute, prepare, bypass, expected, validate })`:
+
+- `actual` is the required public function, or the runtime operation returned by its public factory. For `verbHandler`, instrument the returned handler during engine resolution; constructing the handler is insufficient.
+- `prepare(operation)` constructs fresh game state with the injected operation and returns the real production action. Wrappers are valid when they delegate to this boundary. Setup always uses the actual operation and is excluded from the action count; substitution begins only during the action. Await all asynchronous action work before returning observations.
+- `expected` contains independently authored structured observations and is copied before setup. `validate(observation)` returns schema/validity problems; an empty array means a valid observation. Both schema validity and independent expected equality matter.
+- `substitute` is a same-interface, noncrashing semantic change. It must be reached during the action and change a valid observed result. A discarded decoy call, invalid result or exception cannot pass this control.
+- `bypass(operation)` constructs fresh state and returns an isolated manual implementation of the same action. It must reproduce the same valid visible result without calling the required operation. The report thereby demonstrates that visible correctness alone would miss this architectural bypass.
+
+Use `adoptionCoverage(acceptanceDefinition, reports)` in that same test invocation and assert its returned problems are empty. It requires one passing, exactly scoped report for every critical row, rejects duplicate/unknown/stale-scope reports, and leaves non-opted definitions compatible. Reports come directly from the current `verifyAdoption` calls. It does not authenticate arbitrary serialized reports or prove execution from their presence. The existing receipt binds the command, tracked implementation, acceptance bytes, kit pin and retained output; the existing component-observation reporter can then match the command to the same row. Do not add another manual compliance table or recorder.
+
+The helper returns `status: verified` only if the baseline is valid, matches expectations and calls the operation; the valid substitution is called and changes observations; and the isolated bypass is valid, visibly equivalent and calls the operation zero times. Every crash, invalid observation, surviving substitution, wrong bypass or unused action boundary returns `failed` with problems. Invalid obligation scope throws. Assert the result in your normal test runner; this module does not add an automatic command to every consumer gate.
+
+### Public wrappers, sibling functions and narrow exceptions
+
+A spy on an exported function binding does not necessarily observe another public function's internal lexical call to it. In particular, valid `hasStatic` or `staticModifiers` use does not require a spy on `staticsOf` to fire. Select the public operation required by the architecture, instrument the consumer adapter invoking it, and use observable differences. The kit integration examples in `tests/k901-adoption.integration.test.ts` exercise both alternatives, a delegated stock wrapper, actual engine card dispatch and timing. They import public modules only.
+
+Existing export-scoped Must use waivers remain available. Prefer a specific export and record the affected operation, owner module, batch, reason and applicable pin or retirement condition in the existing architect-owned plan/waiver. A waiver for one export does not prove another obligation. Whole-component waivers retain their legacy meaning; this helper neither broadens them nor silently treats a required row as exempt. A required row must be satisfied or deliberately changed by its authorizing owner. Do not record an exemption as behavioral verification.
+
+### Cost, migration and limits
+
+Run the targeted acceptance test when its production adapter, selected public contract, expected semantics or relevant data changes. Each nominated obligation executes three fresh bounded actions, not an entire game or exhaustive mutation suite. Keep the mutation inside the test; never edit the consumer's locked kit to obtain it. No new package, external service, event collector or mandatory reporting cadence is needed.
+
+One-time work is choosing a useful adapter seam, independent expectations and a valid bypass/substitution. Reuse existing fixtures, engine scenarios and receipt commands. The adapter remains a trusted test boundary: a deliberately misleading adapter can manufacture evidence, and no general reachability or semantic proof is claimed. Factory wiring, selected public metadata and the expectations need independent review. Retain the controls only where the architectural obligation justifies their recurring cost.
+
+For data-driven cards, supplement identity scanning with behavior tests that rename IDs/names, vary effect magnitude, move an effect to another card, and remove it. Equal display names may carry different data. The synthetic integration examples run those changes through an unchanged engine and show the renaming control detects an introduced identity branch. Existing card-harness clause mutations provide deeper printed-clause coverage. These fixtures demonstrate the method, not adoption or correctness in a real consumer.
