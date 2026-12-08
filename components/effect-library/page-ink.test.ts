@@ -83,3 +83,13 @@ it('K894 ink-bleed covers the clone content by default and keeps it with fill fa
   document.body.replaceChildren();
   expect(play({ actor: 'a', t: 0, dur: 300, do: 'ink-bleed', fill: false }).actor?.textContent).toBe('old');
 });
+
+it('K894 ink-bleed skipped mid-run jumps to the spread end, the ink stays until the beat ends, no clone is left', () => {
+  const { actor, player, layer } = play({ actor: 'a', t: 0, dur: 300, do: 'ink-bleed', at: [20, 30] });
+  vi.advanceTimersByTime(150);
+  expect(actor?.style.clipPath).not.toContain('150%');
+  player.skipAll();
+  expect(actor?.style.clipPath).toContain('circle(150% at 20% 30%)');
+  expect(actor?.style.visibility).toBe('visible');
+  expect(layer.el.children).toHaveLength(0);
+});
