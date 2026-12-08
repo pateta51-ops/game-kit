@@ -3470,5 +3470,22 @@
     ],
     "use": "Prove ordered calendar choices, attendance/retirement, shared-copy deck exchanges, live save/restore and retry in two original four-card campaign configurations.",
     "guide": "campaign-continuation/README.md"
+  },
+  "reachability": {
+    "use": "Can the game still be won from a state the game names as a string: the winnable states, how many were reached, and the steps that turn a winnable state into an unwinnable one (a rewind or a warning).",
+    "not": "Item, visit or money rules (the game builds its own keys), board spaces and paths (board-model).",
+    "title": "Can the game still be won",
+    "tags": [
+      "gamebook win condition check",
+      "can the game still be won",
+      "winnable state search",
+      "unreachable ending",
+      "rewind to a winnable state",
+      "reachability search",
+      "graph search with keys and locks"
+    ],
+    "visible": false,
+    "release": 1,
+    "gameSupplies": "The start key, a function giving each key's next keys, and the goal test."
   }
 }
