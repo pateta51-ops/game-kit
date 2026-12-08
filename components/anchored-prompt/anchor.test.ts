@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorAt, coveredBy, toStageRect } from './anchor.ts';
+import { anchorAt, clipArea, coveredBy, toStageRect } from './anchor.ts';
 
 const area = { x: 0, y: 0, w: 1000, h: 800 };
 const size = { w: 200, h: 100 };
@@ -111,5 +111,19 @@ describe('coveredBy (K818)', () => {
   it('touching edges is not covered', () => {
     expect(coveredBy({ x: 0, y: 0 }, { w: 100, h: 100 }, [{ x: 100, y: 0, w: 50, h: 50 }, { x: 0, y: 100, w: 50, h: 50 }])).toEqual([]);
     expect(coveredBy({ x: 0, y: 0 }, { w: 100, h: 100 }, [{ x: 99, y: 0, w: 50, h: 50 }])).toEqual([0]);
+  });
+});
+
+describe('clipArea (K888)', () => {
+  const vp = { w: 1000, h: 600 };
+  it('cuts a tall area to the window minus the inset', () => {
+    expect(clipArea({ x: 0, y: -200, w: 1000, h: 1200 }, 8, vp)).toStrictEqual({ x: 8, y: 8, w: 984, h: 584 });
+  });
+  it('leaves an area inside the window as it is', () => {
+    expect(clipArea({ x: 50, y: 40, w: 300, h: 200 }, 1, vp)).toStrictEqual({ x: 50, y: 40, w: 300, h: 200 });
+  });
+  it('returns the area unchanged when the cut is empty', () => {
+    const a = { x: 0, y: 700, w: 100, h: 100 };
+    expect(clipArea(a, 1, vp)).toBe(a);
   });
 });

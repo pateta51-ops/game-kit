@@ -143,7 +143,7 @@ A choice box that appears beside the card or piece the player clicked, never on 
 - **The game supplies:** The target element, the stage, the options (prompt-host) and the look.
 - **Use it when:** A choice box beside the card or piece the player clicked, never on it, in stage units on a fitted stage; on a phone the dock.
 - **Not for:** The prompt's options logic, a look, arrows or leaders, or the tutorial panel itself.
-- **Key exports:** `toStageRect`, `anchorAt`, `coveredBy`, `AnchoredPrompt`, `Side`, `AnchorOptions`, `Rect`, `AnchoredPromptProps`
+- **Key exports:** `toStageRect`, `anchorAt`, `clipArea`, `coveredBy`, `promptArea`, `AnchoredPrompt`, `Side`, `AnchorOptions`, `Rect`, `AnchoredPromptProps`
 - **Hook:** AnchoredPrompt + track: keep the menu near a moving target during a board pan
 - **Needs:** [`tutorial`](#tutorial), [`prompt-host`](#prompt-host)
 - **Came from:** kit
