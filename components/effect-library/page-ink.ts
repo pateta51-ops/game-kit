@@ -1,3 +1,4 @@
+import { INK_BLEED_DEFAULTS } from './defaults.ts';
 import type { Effect } from './effects.ts';
 
 export interface PageTurnSettings {
@@ -49,11 +50,11 @@ const registerInk = (): void => {
 
 /** K894: the clone is the ink, over the live page; its front is a soft mask band that narrows as the ink spreads, and it stays until the beat ends. */
 export const inkBleed: Effect = ({ call, el, animate }) => {
-  const { at = [50, 50], across = false, blur = 30, fill = true } = call.step as InkBleedSettings;
+  const { at = INK_BLEED_DEFAULTS.at, across = INK_BLEED_DEFAULTS.across, blur = INK_BLEED_DEFAULTS.blur, fill = INK_BLEED_DEFAULTS.fill } = call.step as InkBleedSettings;
   registerInk();
   if (fill) {
     el.replaceChildren();
-    el.style.background = 'var(--fx-ink, #1b1511)';
+    el.style.background = `var(--fx-ink, ${INK_BLEED_DEFAULTS.ink})`;
   }
   const r = 'var(--fx-ink-r)';
   const mask = across

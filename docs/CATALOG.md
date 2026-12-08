@@ -949,7 +949,7 @@ Director-spec DOM and canvas effects for the motion frame.
 - **The game supplies:** The motion specs and the elements to move.
 - **Use it when:** Release 1.1 visual effects: registered effects listed in the component README, plus particles, ambience, canvas layers and an opt-in logo glitch. Per-actor source visibility follows actual playback.
 - **Not for:** Deciding which effect plays (the game's motion specs and motion-frame).
-- **Key exports:** `startPulse`, `startSweep`, `startFlicker`, `startIdle`, `registerGlEffect`, `crumpleStill`, `MISSION_SHINE`, `MISSION_MS`, `missionSparks`, `decorativeCopy`, `endOnFinished`, `flushEnds`, `place`, `createEffectLayer`, and 160 more
+- **Key exports:** `startPulse`, `startSweep`, `startFlicker`, `startIdle`, `registerGlEffect`, `crumpleStill`, `MISSION_SHINE`, `MISSION_MS`, `missionSparks`, `decorativeCopy`, `endOnFinished`, `flushEnds`, `place`, `createEffectLayer`, and 161 more
 - **Hook:** hideSource + hideParts: choose beat-start or actual actor-start hiding, optionally for selected descendants; restore the source when the run ends
 - **Needs:** [`motion-frame`](#motion-frame), [`board-registry`](#board-registry)
 - **Came from:** stcc

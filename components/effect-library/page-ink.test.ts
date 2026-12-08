@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createMotionPlayer, createVerbs, withReducedMotion, type Step } from '../motion-frame/index.ts';
-import { registerEffects, type EffectCtx } from './index.ts';
+import { INK_BLEED_DEFAULTS, registerEffects, type EffectCtx } from './index.ts';
 
 const cancel = vi.fn();
 const animate = vi.fn<HTMLElement['animate']>().mockReturnValue({ cancel, currentTime: 0 } as unknown as Animation);
@@ -108,4 +108,20 @@ it('K894 ink-bleed skipped mid-run jumps to the spread end, the ink stays until 
   expect(actor?.style.getPropertyValue('mask-image')).toBe('none');
   expect(actor?.style.visibility).toBe('visible');
   expect(layer.el.children).toHaveLength(0);
+});
+
+it('K894 ink-bleed takes its option defaults and ink fallback from INK_BLEED_DEFAULTS', () => {
+  const saved = { ...INK_BLEED_DEFAULTS };
+  Object.assign(INK_BLEED_DEFAULTS, { at: [11, 22], blur: 7, ink: '#123456' });
+  try {
+    const { actor } = play({ actor: 'a', t: 0, dur: 300, do: 'ink-bleed' });
+    expect(actor?.style.getPropertyValue('mask-image')).toContain('at 11% 22%');
+    expect(actor?.style.background).toContain('#123456');
+    expect((animate.mock.calls[0]?.[0] as Keyframe[])[0]?.['--fx-ink-s']).toBe('7%');
+    Object.assign(INK_BLEED_DEFAULTS, { across: true, fill: false });
+    document.body.replaceChildren();
+    const b = play({ actor: 'a', t: 0, dur: 300, do: 'ink-bleed' }).actor;
+    expect(b?.style.getPropertyValue('mask-image')).toContain('linear-gradient');
+    expect(b?.textContent).toBe('old');
+  } finally { Object.assign(INK_BLEED_DEFAULTS, saved); }
 });

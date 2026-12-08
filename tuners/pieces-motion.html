@@ -17425,6 +17425,7 @@ var PIECES = (() => {
     sparks: { count: 16, life: 380, speed: 0.7, spread: 0.7, width: 2 }
   };
   var CURVED_BEAM_DEFAULTS = { colour: "255,255,255", moteColour: "255,255,255", sparkColour: "white", unit: 1, size: [40, 34], tuck: true };
+  var INK_BLEED_DEFAULTS = { at: [50, 50], across: false, blur: 30, fill: true, ink: "#1b1511" };
 
   // components/effect-library/beam-dom.ts
   var px = (n) => `${String(n)}px`;
@@ -19304,11 +19305,11 @@ var PIECES = (() => {
     }
   };
   var inkBleed = ({ call, el, animate }) => {
-    const { at: at2 = [50, 50], across = false, blur = 30, fill = true } = call.step;
+    const { at: at2 = INK_BLEED_DEFAULTS.at, across = INK_BLEED_DEFAULTS.across, blur = INK_BLEED_DEFAULTS.blur, fill = INK_BLEED_DEFAULTS.fill } = call.step;
     registerInk();
     if (fill) {
       el.replaceChildren();
-      el.style.background = "var(--fx-ink, #1b1511)";
+      el.style.background = `var(--fx-ink, ${INK_BLEED_DEFAULTS.ink})`;
     }
     const r = "var(--fx-ink-r)";
     const mask = across ? `linear-gradient(to right, #000 calc(${r} - var(--fx-ink-s)), transparent ${r})` : `radial-gradient(circle farthest-corner at ${String(at2[0])}% ${String(at2[1])}%, #000 calc(${r} - var(--fx-ink-s)), transparent ${r})`;

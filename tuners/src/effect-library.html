@@ -296,7 +296,14 @@ const options = {
   'fade-in': enter,
   'fade-out': [row('opacity', 'Final opacity', 0, 1, .01, '', '0 is transparent and 1 is opaque.')],
   'page-turn': [],
-  'ink-bleed': [],
+  'ink-bleed': [
+    row('inkAtX', 'Start point across', 0, 100, 1, '%', 'Where the ink starts, from the left edge of the page.'),
+    row('inkAtY', 'Start point down', 0, 100, 1, '%', 'Where the ink starts, from the top edge of the page.'),
+    option('inkAcross', 'Across', 'checkbox', 'The ink runs across from the left instead of spreading from the start point.'),
+    row('inkBlur', 'Soft edge', 0, 100, 1, '%', 'Width of the soft front as a percent of the spread; it narrows to a sharp edge as the ink soaks in.'),
+    option('inkFill', 'Fill with ink colour', 'checkbox', 'Paints the ink over what is under it. Off keeps the page’s own look.'),
+    option('inkColour', 'Ink colour', 'color', 'The ink colour, set as --fx-ink.'),
+  ],
   show: [],
   hide: [],
   flip: [
@@ -474,6 +481,9 @@ const tokenWidth = parseFloat(getComputedStyle($('token-source')).width);
 Object.assign(KIT, {
   viaWidth: tokenWidth, colour: colorHex('200,208,224'),
 });
+
+const INK = FX.INK_BLEED_DEFAULTS;
+Object.assign(KIT, { inkAtX: INK.at[0], inkAtY: INK.at[1], inkAcross: INK.across, inkBlur: INK.blur, inkFill: INK.fill, inkColour: INK.ink });
 
 let s = { ...KIT };
 const picker = $('verb');
@@ -751,6 +761,13 @@ function settings(verb) {
       if (s.textSize !== KIT.textSize) css['--fx-text-font'] = `${textFont.weight} ${s.textSize}px/${textFont.lineHeight} ${textFont.family}`;
       css['--fx-text-rise'] = s.textRise + 'px';
       break;
+    case 'ink-bleed':
+      if (s.inkAtX !== KIT.inkAtX || s.inkAtY !== KIT.inkAtY) step.at = [s.inkAtX, s.inkAtY];
+      if (s.inkAcross !== KIT.inkAcross) step.across = s.inkAcross;
+      if (s.inkBlur !== KIT.inkBlur) step.blur = s.inkBlur;
+      if (s.inkFill !== KIT.inkFill) step.fill = s.inkFill;
+      if (s.inkColour !== KIT.inkColour) css['--fx-ink'] = s.inkColour;
+      break;
     case 'rise-pulse': css['--buff-ms'] = s.buffMs + 'ms'; css['--card-w'] = s.cardW + 'px'; break;
   }
   return { css, step };
@@ -842,7 +859,7 @@ const player = MOTION.createMotionPlayer({
     const verb = currentVerb();
     const replacesCard = verb === 'fade-in' || verb === 'show' || (verb === 'crumple' && previewSpeed() !== 'instant');
     for (const actor of run.timeline.actors) {
-      if (actor.id === 'card' && (!actor.hidden || replacesCard)) card.classList.add('fx-source');
+      if (actor.id === 'card' && (!actor.hidden || replacesCard) && verb !== 'ink-bleed') card.classList.add('fx-source');
       if (actor.id === 'target-card') $('target-card').classList.add('fx-source');
       if (actor.id === 'token' && !actor.hidden && DEMO.previews[verb]?.token) $('token-source').classList.add('fx-source');
     }
