@@ -11,7 +11,7 @@ Card tests on real cards. Test code only; the engine imports nothing here but `c
 - `cardCase`: a full-resolve card test that quotes the printed clause
 - `expectNotOffered`: test that an ability is not offered
 - `expectNotFired`: test that a forced effect did not fire, even with a routine prompt open
-- `runInventory`: every printed clause is cited by a test
+- `runInventory`: check clause citations and optional special clause relationships
 - `cardsCheckMain`: the game cards check of clauses and records
 - `recordReadings`: refuse a review that certifies a changed record
 - `screenMain`: the screen text matches the engine
@@ -102,6 +102,8 @@ restrictionProblems({ ...input, words, notPhrases }) // "Zorb the flim." asks fo
 46. (K833) An AR-map row can list the keys its recipe fixes, for example `fixed: ['resource']`. Every shape comparison, including subgroup and wording comparisons, then includes those keys and their values on the record and its step nodes in walk order. Repeated steps count each time. Objects compare by sorted keys and lists keep their order. An absent key adds nothing to a shape. An encoded pattern reports each listed key absent from all its records.
 
 47. (K834) To limit which restrictions a citation can excuse, pass `excuses` to `cardsCheckMain` or `restrictionProblems`. For example, `{ c1: { phase: ['AR-2'] } }` lets a record or step on clause `c1` cite `AR-2` for `phase` only. An omitted clause or key gets no citation excuse. Each clause must occur in the catalogue, each key must occur in `keys` or equal the duration key, and each ruling ID must occur in `rulings`. Use `exceptions` with a record ID for a one-record excuse, independent of this map.
+
+48. (K903) Pass optional `relationships` to `runInventory` for [special clause obligations](obligations-guide.md). Reuse the current catalogue, batch clause assignments, line records, routed verbs and ruling authority. Each obligation names its clause, pattern, receiver, applicable ruling, owning batch and positive/negative acceptance cases. `execute` must run the existing current engine suite with `runCardSuite(suite, { caseKinds: true })`; the gate checks the executed kinds, never a negative-looking title. Give an obligation-specific `negativeInapplicable` reason only when a refusal does not apply; the report says negative not verified. Duplicates, unknown or mismatching relationships and failed evidence fail outside the inventory baseline. Without the option the inventory and runtime report shapes stay unchanged.
 
 **Common mistakes:**
 - (K649, breaking) A game whose prompts showed an amount only inside an icon code, or a counted prompt with two numbers the clause does not print, now fails `cards:screen`: show the amount in words, or list the icon in `iconAmounts`; drop the stray number or pass `value`.

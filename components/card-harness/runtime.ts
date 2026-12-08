@@ -66,6 +66,12 @@ export interface RuntimeCaseResult {
   readonly name: string;
   readonly status: RuntimeCaseStatus;
   readonly detail?: string;
+  /** K903: emitted only with caseKinds, from the case actually executed. Coverage/exemption rows have no kind. */
+  readonly kind?: RuntimeCardCase<unknown>['kind'];
+}
+
+export interface RuntimeReportOptions {
+  readonly caseKinds?: boolean;
 }
 
 export interface RuntimeCardReport {
@@ -199,7 +205,7 @@ function valid<L>(test: RuntimeCardCase<L>): boolean {
 }
 
 /** Derive and run current-pack cases. No test sources or inventory files are written. */
-export function runCardSuite<C extends RuntimeClause, R, L, G extends GameTypes>(input: RuntimeCardSuite<C, R, L, G>): RuntimeCardReport {
+export function runCardSuite<C extends RuntimeClause, R, L, G extends GameTypes>(input: RuntimeCardSuite<C, R, L, G>, reportOptions: RuntimeReportOptions = {}): RuntimeCardReport {
   const game = specGame(input);
   const cases: RuntimeCaseResult[] = [];
   const covered: string[] = [];
@@ -230,8 +236,9 @@ export function runCardSuite<C extends RuntimeClause, R, L, G extends GameTypes>
   for (const line of [...printed.keys()].sort()) {
     const clause = printed.get(line)!;
     const group = byLine.get(line);
-    const add = (name: string, status: RuntimeCaseStatus, detail?: string): void => {
-      cases.push({ line, name, status, ...(detail === undefined ? {} : { detail }) });
+    const add = (name: string, status: RuntimeCaseStatus, detail?: string, kind?: RuntimeCardCase<unknown>['kind']): void => {
+      cases.push({ line, name, status, ...(detail === undefined ? {} : { detail }),
+        ...(reportOptions.caseKinds === true && kind !== undefined ? { kind } : {}) });
     };
     const gap = (status: 'missing-record' | 'unsupported' | 'missing-case', detail: string): void => {
       const exemption = Object.hasOwn(input.exempt ?? {}, line) ? input.exempt?.[line] : undefined;
@@ -268,15 +275,15 @@ export function runCardSuite<C extends RuntimeClause, R, L, G extends GameTypes>
         const problem = game.check(observed, expectations);
         const scope = observed.scope;
         const assertedChange = scope !== undefined && expect.some(e => !isDeepStrictEqual(scope.before[e.key], scope.after[e.key]));
-        if (problem !== undefined) add(name, 'assertion-failed', problem);
-        else if (kind === 'resolve' && !assertedChange) add(name, 'missing-evidence', 'need an asserted change inside the clause');
+        if (problem !== undefined) add(name, 'assertion-failed', problem, kind);
+        else if (kind === 'resolve' && !assertedChange) add(name, 'missing-evidence', 'need an asserted change inside the clause', kind);
         else {
           if (kind === 'resolve' && observed.pickedOption && optionId !== undefined) taken.add(optionId);
           if (kind === 'not-offered' && optionId !== undefined) poorOptions.push({ index: cases.length, id: optionId });
-          add(name, 'passed');
+          add(name, 'passed', undefined, kind);
         }
       } catch (error) {
-        add(name, error instanceof RuntimeEvidenceError ? 'missing-evidence' : 'engine-error', message(error));
+        add(name, error instanceof RuntimeEvidenceError ? 'missing-evidence' : 'engine-error', message(error), kind);
       }
       rows.push({ line, name, layout, act, expect: expectations });
     }

@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { asserts, callsHelper, codeOnly, testCalls, type TestCall } from './depth.ts';
 import { knownCheck, refuseWrite, type KnownFindings } from './known.ts';
+import { clauseRelationships, type ClauseRelationshipReport, type ClauseRelationships } from './obligations.ts';
 
 export interface Piece {
   readonly kind: string;
@@ -68,6 +69,8 @@ export interface InventoryInput {
   readonly ranKinds?: readonly string[];
   /** K859: require a counted full-resolve test to log the clause's own `clause:<id>` dispatch (default false). */
   readonly ownTest?: boolean;
+  /** K903: validate special clause obligations against the current catalogue, batches, records, rulings and executable suite. */
+  readonly relationships?: ClauseRelationships;
 }
 /** K707: one passing test's run-probe notes (written by `recordRan` in ranLog.ts). */
 export interface RanRecord {
@@ -112,6 +115,8 @@ export interface Inventory {
   readonly notDispatched?: readonly string[];
   /** Why a matching dispatch was ambiguous, by clause ID. */
   readonly dispatchAmbiguity?: Readonly<Record<string, string>>;
+  /** Present only when the relationship gate is configured; these findings cannot be baselined. */
+  readonly relationships?: ClauseRelationshipReport;
   readonly depth: boolean;
   readonly report: string;
 }
@@ -391,10 +396,21 @@ export function inventory(input: InventoryInput): Inventory {
       lines.push(`| \`${r.id}\` | ${String(r.cards)} | ${r.examples.join(', ')}${r.cards > 6 ? ', …' : ''} | ${r.direct.join('<br>')} | ${r.via.join('<br>')} |`);
     lines.push('');
   }
+  const relationships = input.relationships === undefined ? undefined : clauseRelationships(input, input.relationships);
+  if (relationships !== undefined) {
+    lines.push('## Special clause obligations', '',
+      `${String(relationships.verified.length)} verified with positive and negative cases; ${String(relationships.negativeExemptions.length)} scoped negative exemptions; ${String(relationships.problems.length)} problems.`, '',
+      relationships.receiverCompatibilityAuthoritySupplied ? 'Pattern receiver compatibility authority supplied.' : 'Pattern receiver compatibility authority not supplied; record ownership and routed receivers checked.', '');
+    for (const obligation of relationships.verified) lines.push(`- ${obligation}: positive and negative verified`);
+    for (const exemption of relationships.negativeExemptions) lines.push(`- ${exemption.id}: positive verified; negative not verified — ${exemption.reason}`);
+    for (const problem of relationships.problems) lines.push(`- Problem: ${problem}`);
+    lines.push('');
+  }
   const notCountedKey = Object.fromEntries(notCounted.map((n) => [n.slice(n.indexOf('|') + 1), n.split('|')[0] as string]));
   return { rows, uncited, staleBaseline, unowned, staleOpen, unrouted, quoteDiffers, outOfRows, pendingRows, staleInteracting, notCounted: failing, notCountedKey, depth, report: lines.join('\n'),
     ...(dispatches === undefined ? {} : { notDispatched: [...missingDispatch].filter((id) => !base.has(`clause:${id}`)) }),
     ...(dispatchAmbiguity.size === 0 ? {} : { dispatchAmbiguity: Object.fromEntries(dispatchAmbiguity) }),
+    ...(relationships === undefined ? {} : { relationships }),
   };
 }
 
@@ -457,6 +473,8 @@ export function runInventory(input: InventoryInput, out: string, check: boolean,
   for (const k of inv.unowned.filter((l) => fresh(`line:${l}`))) io.log(`inventory: printed line ${k} is owned by no record and not listed open`);
   for (const k of inv.staleOpen) io.log(`inventory: open list has ${k}, which is owned or gone`);
   for (const k of inv.unrouted) io.log(`inventory: record ${k} has a verb the engine does not route`);
+  for (const problem of inv.relationships?.problems ?? []) io.log(`inventory: ${problem}`);
+  if ((inv.relationships?.problems.length ?? 0) > 0) code = 1;
   if (kr ? inv.unrouted.length + inv.quoteDiffers.length > 0 : inv.uncited.length + inv.staleBaseline.length + inv.unowned.length + inv.staleOpen.length + inv.unrouted.length + inv.quoteDiffers.length + inv.outOfRows.length + inv.staleInteracting.length + inv.notCounted.length + (inv.notDispatched?.length ?? 0) > 0) code = 1;
   const uncited = input.ownTest === true ? inv.rows.filter((r) => !cited(r)).length : inv.uncited.length;
   io.log(`inventory: ${String(inv.rows.length)} pieces and clauses, ${String(uncited)} uncited${code === 0 ? '; ok' : ''}`);
