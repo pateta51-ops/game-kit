@@ -19,6 +19,7 @@
     "dieson-crusoe": {"name": "Dieson Crusoe", "repo": "C:/projects/dieson-crusoe-fan-prototype", "block": 6130, "serve": {"local": 4172, "https": 8442, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}},
     "dice-commandos": {"name": "Dice Commandos", "repo": "C:/projects/dice-commandos-fan-prototype", "block": 6140, "serve": {"local": 4184, "https": 8454, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}},
     "civolution": {"name": "Civolution", "repo": "C:/projects/civolution-fan-prototype", "block": 6150, "serve": {"local": 4185, "https": 8455, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}},
-    "seti": {"name": "SETI", "repo": "C:/projects/seti-fan-prototype", "block": 6160, "serve": {"local": 4186, "https": 8456, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}}
+    "seti": {"name": "SETI", "repo": "C:/projects/seti-fan-prototype", "block": 6160, "serve": {"local": 4186, "https": 8456, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}},
+    "deathmoor": {"name": "Deathmoor", "repo": "C:/projects/deathmoor-fan-prototype", "block": 6170, "serve": {"local": 4187, "https": 8457, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}}
   }
 }

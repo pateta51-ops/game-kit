@@ -1533,5 +1533,8 @@
   { "q": "button feels clickable", "first": "button-feedback", "row": "K885" },
   { "q": "opponent driver same rng as the store", "first": "game-store", "row": "K892" },
   { "q": "computer seat rng under alias or bySeat", "first": "game-store", "row": "K892" },
-  { "q": "bot driver seat view callback", "first": "game-store", "row": "K892" }
+  { "q": "bot driver seat view callback", "first": "game-store", "row": "K892" },
+  { "q": "gamebook win condition check", "first": "reachability", "row": "K891" },
+  { "q": "can the game still be won", "first": "reachability", "row": "K891" },
+  { "q": "winnable state search", "first": "reachability", "row": "K891" }
 ]
