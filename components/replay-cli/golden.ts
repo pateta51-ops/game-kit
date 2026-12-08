@@ -53,7 +53,7 @@ export interface Played<G extends GameTypes = GameTypes> {
   stopped?: string;
 }
 
-/** Play `spec` with its driver, as sim-pool's `playOne` does (the same driver random numbers), keeping the actions. */
+/** Play `spec` with its driver, as sim-pool's `playOne` does (the same driver random numbers, except game-store's `botDriverOf` and `opponentDriverOf`: no run context is passed here, so under another driver name, and `opponentDriverOf` over the answer cap, they keep the pre-K892 stream), keeping the actions. */
 export function playGolden<G extends GameTypes, S>(game: SimGame<G, S>, content: G['content'], spec: GameSpec, cap = game.maxActions ?? 100_000): Played<G> {
   const start = game.start(spec, content);
   const out: Played<G> = { options: structuredClone(start.options), rules: structuredClone(start.rules), actions: [], hashes: [], events: [] };
