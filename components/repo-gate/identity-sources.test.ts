@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkFiles, DEFAULT_CONFIG, main, type Config } from './repo-gate.ts';
 
@@ -118,7 +118,7 @@ describe('K896 required identity sources', () => {
     expect(result.output).toContain('2 content ids, 2 names');
   });
 
-  it.each([null, {}, { mode: 'required', sources: [] }, { mode: 'required', sources: [{ path: 'pack/cards.json', category: 'cards', minIds: -1 }] }, { mode: 'required', sources: [{ path: 'pack/cards.json', category: 'cards', minIds: null }] }, { mode: 'required', sources: [{ path: 'pack/cards.json', category: 'cards', minId: 10 }] }, { ...required(), requiredCategories: 'cards' }, { ...required(), canonical: '../pack.json' }, { ...required(), recursive: true }, { mode: 'none' }, { mode: 'none', reason: 'none', sources: [] }])('rejects invalid explicit configuration %j', (source) => {
+  it.each([null, {}, { mode: 'required', sources: [] }, { mode: 'required', sources: [{ path: 'pack/cards.json', category: 'cards', minIds: -1 }] }, { mode: 'required', sources: [{ path: 'pack/cards.json', category: 'cards', minIds: null }] }, { mode: 'required', sources: [{ path: 'pack/cards.json', category: 'cards', minId: 10 }] }, { ...required(), requiredCategories: 'cards' }, { ...required(), canonical: relative('child', 'pack.json') }, { ...required(), recursive: true }, { mode: 'none' }, { mode: 'none', reason: 'none', sources: [] }])('rejects invalid explicit configuration %j', (source) => {
     const result = gate(repo({ 'pack/cards.json': cards }), config(source));
     expect(result.status, result.output).toBe(1);
     expect(result.output).toContain('CONTENT_SOURCE');

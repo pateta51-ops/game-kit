@@ -23,7 +23,7 @@
 // Config: repo-gate.config.json in the repository root (or --config path); see Config below.
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export interface Config {
@@ -484,7 +484,7 @@ export function readIdentitySources(root: string, selection: unknown): IdentityI
   const canonicalRoot = realpathSync(root);
   const confined = (file: string): boolean => {
     const rel = relative(canonicalRoot, realpathSync(join(root, file)));
-    if (rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) {
+    if (/^\.\.(?:[\\/]|$)/.test(rel) || isAbsolute(rel)) {
       fail(file, 'required source resolves outside the repository');
       return false;
     }
@@ -496,7 +496,7 @@ export function readIdentitySources(root: string, selection: unknown): IdentityI
   const keys = (value: Record<string, unknown>, allowed: string[], path: string): void => {
     for (const key of Object.keys(value)) if (!allowed.includes(key)) fail(path, `unknown identity source option ${key}`);
   };
-  const sourcePath = (value: unknown): value is string => words(value) && !/^(?:\/|[A-Za-z]:)/.test(norm(value)) && !norm(value).split('/').includes('..');
+  const sourcePath = (value: unknown): value is string => words(value) && !/^(?:\/|[A-Za-z]:)/.test(norm(value)) && !/(?:^|\/)\.\.(?:\/|$)/.test(norm(value));
   const parse = (file: string): { ids: Set<string>; names: Set<string> } | null => {
     try {
       if (!confined(file)) return null;
