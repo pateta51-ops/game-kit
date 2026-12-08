@@ -113,7 +113,7 @@ describe('K890 card-language and card-harness in a game with no cards', () => {
     expect(regions.length).toBe(3);
     expect(lines(block)).toEqual(lines(regions.join('\n')));
     const imports = block.split(/\r?\n/u).filter((l) => l.startsWith('import '));
-    const local = (l: string) => l.replace("'../kit/card-language/index'", "'./index.ts'").replace(/'\.\.\/kit\/([\w-]+)\/index'/u, "'../$1/index.ts'");
+    const local = (l: string) => l.replace(/'\.\.\/kit\/([\w-]+)\/index'/u, (m, c: string) => (c === 'card-language' ? "'./index.ts'" : m.replace(/\/kit/u, '').replace(/'$/u, ".ts'")));
     expect(imports.length).toBe(3);
     expect(imports.map(local).filter((l) => !self.split(/\r?\n/u).includes(l))).toEqual([]);
   });
