@@ -785,7 +785,7 @@ describe('K890 noncard_language agrees with an independent model of its reading'
   };
   const callPy = (cells: string[]) => {
     const py = "import sys,json,importlib.util as u\ns=u.spec_from_file_location('pc',sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m)\nprint(json.dumps([m.noncard_language(c) for c in json.load(sys.stdin)]))";
-    const run = spawnSync(python[0]!, [...python.slice(1), '-c', py, script], { input: JSON.stringify(cells), encoding: 'utf8', maxBuffer: 1 << 26 });
+    const run = spawnSync(python[0]!, [...python.slice(1), '-c', py, script], { input: JSON.stringify(cells), encoding: 'utf8', maxBuffer: 1 << 26, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
     expect(run.status, run.stderr).toBe(0);
     return JSON.parse(run.stdout) as string[];
   };
@@ -796,12 +796,14 @@ describe('K890 noncard_language agrees with an independent model of its reading'
       ['`card-language` (a:b:str)', ''],
       ['`card-language` (``inventory``)', 'names inventory'],
       ['`card-language` (``str``)', ''],
+      ['`card-language` (`VerbTable`, é:inventory)', ''],
+      ['`card-language` (`VerbTable`, card-language:inventoryé)', 'names inventory'],
     ];
     expect(callPy(cases.map(([c]) => c))).toEqual(cases.map(([, r]) => r));
   });
   it('K890 every generated cell agrees', () => {
     const forms = (x: string) => [x, `\`${x}\``, `\`${x}()\``, `\`${x}: y\``, `\`a.${x}\``, `\` ${x} \``, `card-language:${x}`, `card-harness:${x}`, `${x}Items`, `[${x}](README.md#${x})`, `no ${x}`, `without ${x}`, `no \`${x}\``, `without \`${x}\``, `WITHOUT ${x}`,
-      `a:b:${x}`, `card-language:VerbTable:${x}`, `\`\`${x}\`\``, `\`\` ${x} \`\``, `\`\`\`${x}\`\`\``, `\`${x}\`\``, `\`\`${x}\``, `\`a\`\`${x}\``, `other-part:${x}`, `\`${x}: [...]\``, `Source: ${x}`, `12:30 ${x}`, `https://example.com/${x}`, `\`${x}`,
+      `a:b:${x}`, `é:${x}`, `card-language:VerbTable:${x}`, `\`\`${x}\`\``, `\`\` ${x} \`\``, `\`\`\`${x}\`\`\``, `\`${x}\`\``, `\`\`${x}\``, `\`a\`\`${x}\``, `other-part:${x}`, `\`${x}: [...]\``, `Source: ${x}`, `12:30 ${x}`, `https://example.com/${x}`, `\`${x}`,
       x[0]!.toUpperCase() + x.slice(1), `\`${x[0]!.toUpperCase() + x.slice(1)}\``, `no card-language:${x}`];
     const cells = [...PROG_ANY, ...PROG_CODE, ...EXP_ANY, ...EXP_CODE].flatMap((x) => forms(x).flatMap((f) => [`\`card-language\` (${f})`, `\`card-language\` (\`VerbTable\`, ${f})`, `\`card-language\` (\`str\`; ${f})`]));
     const got = callPy(cells).map((r) => (r === '' ? '' : r === 'names no verb-table export' ? 'noexport' : r.slice(6).split(', ').sort().join(',')));
