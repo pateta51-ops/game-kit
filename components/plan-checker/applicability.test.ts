@@ -771,6 +771,24 @@ describe('K890 noncard_language agrees with an independent model of its reading'
     if (bad.length) return [...bad].sort().join(',');
     return [...EXP_ANY.filter(anywhere), ...EXP_CODE.filter((n) => code.has(n))].length ? '' : 'noexport';
   };
+  const callPy = (cells: string[]) => {
+    const py = "import sys,json,importlib.util as u
+s=u.spec_from_file_location('pc',sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m)
+print(json.dumps([m.noncard_language(c) for c in json.load(sys.stdin)]))";
+    const run = spawnSync(python[0]!, [...python.slice(1), '-c', py, script], { input: JSON.stringify(cells), encoding: 'utf8', maxBuffer: 1 << 26 });
+    expect(run.status, run.stderr).toBe(0);
+    return JSON.parse(run.stdout) as string[];
+  };
+  it('K890 chained colons and multi-backtick spans', () => {
+    const cases: [string, string][] = [
+      ['`card-language` (`VerbTable`, a:b:inventory)', 'names inventory'],
+      ['`card-language` (card-language:VerbTable:offer)', 'names offer'],
+      ['`card-language` (a:b:str)', ''],
+      ['`card-language` (``inventory``)', 'names inventory'],
+      ['`card-language` (``str``)', ''],
+    ];
+    expect(callPy(cases.map(([c]) => c))).toEqual(cases.map(([, r]) => r));
+  });
   it('K890 every generated cell agrees', () => {
     const forms = (x: string) => [x, `\`${x}\``, `\`${x}()\``, `\`${x}: y\``, `\`a.${x}\``, `\` ${x} \``, `card-language:${x}`, `card-harness:${x}`, `${x}Items`, `[${x}](README.md#${x})`, `no ${x}`, `without ${x}`, `no \`${x}\``, `without \`${x}\``, `WITHOUT ${x}`];
     const cells = [...PROG_ANY, ...PROG_CODE, ...EXP_ANY, ...EXP_CODE].flatMap((x) => forms(x).flatMap((f) => [`\`card-language\` (${f})`, `\`card-language\` (\`VerbTable\`, ${f})`, `\`card-language\` (\`str\`; ${f})`]));
