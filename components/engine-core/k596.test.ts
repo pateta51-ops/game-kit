@@ -57,6 +57,31 @@ const size = (s: S, seat: string): number =>
   numberParts(5, [...staticModifiers(s, TABLE, seat, toMod, 'handSize', CFG), ...effectModifiers(s, toMod, 'handSize', undefined, CFG)], ORDER).value;
 // recipe:end
 
+const PRINTED: Readonly<Record<string, readonly string[]>> = { u1: ['crew'], u2: ['officer'], u3: [] };
+const GRANTS: StaticTable<S, Step, Req> = { ...TABLE, selects: (_s, e, unit) => (PRINTED[unit] ?? []).includes(e.payload?.selector ?? '') };
+type Where = { readonly where: 'table' | 'staging' };
+const SPLIT: readonly StaticEntry<Step, Where>[] = [{ kind: 'handSize', value: 2, requires: { where: 'table' } }, { kind: 'handSize', value: 2, requires: { where: 'staging' } }];
+// recipe-where:start
+const WHERE: StaticTable<S, Step, Where> = {
+  seats: (s) => s.seats,
+  inEffect: (s, seat) => [...(s.zones[`table:${seat}`] ?? []), ...(s.zones[`staging:${seat}`] ?? [])], // every card one of whose entries may count
+  entries: () => SPLIT, // a table-only entry and a staging-only entry on one card, each with its where in requires
+  meets: (s, seat, r, card) => (s.zones[`${r.where}:${seat}`] ?? []).includes(card), // the where of each entry
+};
+// recipe-where:end
+const LIGHTS: Readonly<Record<string, readonly StaticEntry<Step, Req>[]>> = {
+  lamp: [{ kind: 'light', value: 1, when: 'charged' }],
+  rock: [{ kind: 'loseKeyword', value: 'obstacle', when: 'lit' }],
+};
+const LIGHT: StaticTable<S, Step, Req> = { ...TABLE, entries: (_s, card) => LIGHTS[design(card)] ?? [] };
+const LCFG: EffectsConfig<S> = { conditions: { charged: (s) => (s.power['p1'] ?? 0) >= 1 } };
+// recipe-two-reads:start
+const losesKeyword = (s: S, seat: string): boolean => {
+  const lit = hasStatic(s, LIGHT, seat, 'light', LCFG); // first read: the other kind, whose result the condition needs
+  return hasStatic(s, LIGHT, seat, 'loseKeyword', { ...LCFG, conditions: { ...LCFG.conditions, lit: () => lit } }); // second read: that result passed in
+};
+// recipe-two-reads:end
+
 describe('K596 statics', () => {
   it('K596 cards in two zones: the table card counts, the hand card does not', () => {
     const s = state(['eng@1'], { zones: { 'table:p1': ['eng@1'], 'hand:p1': ['eng@2'] }, installed: ['eng@1', 'eng@2'] });
@@ -134,7 +159,30 @@ describe('K596 statics', () => {
     expect(() => staticsOf(state(['req@1']), req, 'p1', undefined, CFG)).toThrow(EngineBugError);
     expect(() => staticsOf(state(['eng@1']), TABLE, 'p1', undefined, { blanked: (s) => staticsOf(s, TABLE).map((e) => e.card) })).toThrow(EngineBugError);
     expect(() => staticModifiers(state(['eng@1']), TABLE, 'p1', (e) => (hasStatic(state([]), TABLE, 'p1', 'cannotAttack') ? undefined : toMod(e)), 'handSize', CFG)).toThrow(/cannotAttack.*handSize map/);
+    const seats: StaticTable<S, Step, Req> = { ...TABLE, seats: (s) => (hasStatic(s, TABLE, 'p1', 'cannotAttack') ? [] : s.seats) };
+    expect(() => staticsOf(state(['eng@1']), seats, undefined, 'handSize', CFG)).toThrow(/cannotAttack.*handSize/);
+    const entries: StaticTable<S, Step, Req> = { ...TABLE, entries: (s, card) => (hasStatic(s, TABLE, 'p1', 'cannotAttack') ? [] : TABLE.entries(s, card)) };
+    expect(() => staticsOf(state(['eng@1']), entries, 'p1', 'handSize', CFG)).toThrow(/cannotAttack.*handSize/);
     expect(handSize(state(['eng@1']))).toBe(7);
+  });
+
+  it('K596 recipe: a where per entry goes through requires and meets: a card counts its table entry on the table and its staging entry in staging, never both', () => {
+    const where = (zone: string): StaticEffect<Step>[] => staticsOf(state([], { zones: { [`${zone}:p1`]: ['x@1'] } }), WHERE, 'p1', 'handSize', CFG);
+    const size = (zone: string): number => numberParts(5, where(zone).flatMap((e) => toMod(e) ?? []), ORDER).value;
+    expect([size('staging'), size('table'), size('hand')]).toEqual([7, 7, 5]);
+    expect([where('table').map((e) => e.key), where('staging').map((e) => e.key)]).toEqual([['p1|x@1|0'], ['p1|x@1|1']]); // each entry keeps its key
+    const { meets: _m, ...perCard } = WHERE;
+    const both = { ...perCard, entries: () => SPLIT.map(({ kind, value }) => ({ kind, value })) }; // a where per card only: both entries count
+    expect(numberParts(5, staticModifiers(state([], { zones: { 'staging:p1': ['x@1'] } }), both, 'p1', toMod, 'handSize', CFG), ORDER).value).toBe(9);
+  });
+
+  it('K596 recipe: a static whose condition needs another kind reads that kind first and passes the result in; read inside the condition, it throws', () => {
+    const s = (power: number, cards = ['lamp@1', 'rock@1']): S => state(cards, { power: { p1: power } });
+    expect([losesKeyword(s(1), 'p1'), losesKeyword(s(0), 'p1'), losesKeyword(s(1, ['rock@1']), 'p1')]).toEqual([true, false, false]);
+    const inside: EffectsConfig<S> = { conditions: { ...LCFG.conditions, lit: (st) => hasStatic(st, LIGHT, 'p1', 'light', LCFG) } };
+    expect(() => hasStatic(s(1), LIGHT, 'p1', 'loseKeyword', inside)).toThrow(/light.*loseKeyword/);
+    const n = staticsOf(s(1), LIGHT, 'p1', 'light', LCFG).length; // a number that counts another kind: counted first, closed into map
+    expect(numberParts(0, staticModifiers(s(1), LIGHT, 'p1', (e) => ({ source: e.card, op: 'add', amount: n }), 'loseKeyword', { ...LCFG, conditions: { ...LCFG.conditions, lit: () => n > 0 } }), { steps: ['add'] }).value).toBe(1);
   });
 
   it('K596 (a game\'s grants) the part runs a grant\'s selector on printed traits: a grant does not see another grant', () => {
@@ -145,6 +193,8 @@ describe('K596 statics', () => {
     expect(staticsOn(state(['gPilot@1', 'gOfficer@1'], { blank: ['gOfficer@1'] }), grants, 'u1', 'grant', CFG)).toEqual([]);
     const { selects: _x, ...bare } = grants;
     expect(() => staticsOn(state(['gPilot@1']), bare, 'u1', 'grant', CFG)).toThrow(EngineBugError);
+    expect(staticsOn(state([]), bare, 'u1', 'grant', CFG)).toEqual([]); // selects is needed only once a static is in effect
+    expect(staticsOn(state(['eng@1']), bare, 'u1', 'grant', CFG)).toEqual([]);
   });
 
   it('K596 a grant\'s selector that reads statics throws an EngineBugError instead of recursing', () => {
@@ -176,6 +226,7 @@ describe('K596 statics', () => {
         power: { p1: randomInt(rng, 6), p2: randomInt(rng, 6) }, night: randomInt(rng, 2) === 0,
       };
       const naive: string[] = [];
+      const rows: { key: string; seat: string; card: string; en: StaticEntry<Step, Req> }[] = [];
       for (const seat of s.seats) for (const card of s.zones[`table:${seat}`] ?? []) {
         if (!s.installed.includes(card) || s.blank.includes(card)) continue;
         (CARDS[card.split('@')[0] ?? ''] ?? []).forEach((en, i) => {
@@ -183,22 +234,33 @@ describe('K596 statics', () => {
           if (en.when === 'night' && !s.night) return;
           if (en.when === 'firstClause' && en.payload?.clause !== 'c1') return;
           naive.push(`${seat}|${card}|${String(i)}:${en.kind}=${String(en.value)}`);
+          rows.push({ key: `${seat}|${card}|${String(i)}`, seat, card, en });
         });
       }
       expect(staticsOf(s, TABLE, undefined, undefined, CFG).map((e) => `${e.key}:${e.kind}=${String(e.value)}`)).toEqual(naive);
       for (const seat of s.seats) {
         expect(staticsOf(s, TABLE, seat, 'handSize', CFG).map((e) => e.key)).toEqual(naive.filter((n) => n.startsWith(`${seat}|`) && n.includes(':handSize=')).map((n) => n.split(':')[0]));
         expect(hasStatic(s, TABLE, seat, 'cannotAttack', CFG)).toBe(naive.some((n) => n.startsWith(`${seat}|`) && n.includes(':cannotAttack=')));
+        expect(staticModifiers(s, TABLE, seat, toMod, 'handSize', CFG)).toEqual(rows.filter((r) => r.seat === seat && r.en.kind === 'handSize').map((r) => ({ source: r.card, op: r.en.payload?.op ?? 'add', amount: r.en.value, ref: r.key })));
+      }
+      for (const unit of Object.keys(PRINTED)) {
+        const sees = (r: (typeof rows)[number]): boolean => (PRINTED[unit] ?? []).includes(r.en.payload?.selector ?? '');
+        expect(staticsOn(s, GRANTS, unit, 'grant', CFG).map((e) => e.key)).toEqual(rows.filter((r) => r.en.kind === 'grant' && sees(r)).map((r) => r.key));
+        expect(staticsOn(s, GRANTS, unit, undefined, CFG).map((e) => e.key)).toEqual(rows.filter(sees).map((r) => r.key));
       }
     }
   });
 
-  it('K596 the README recipe is the code this file runs, line for line', () => {
+  it.each([
+    ['recipe', /## Statics \(K596\)[\s\S]*?```ts\n([\s\S]*?)```/, 4],
+    ['recipe-where', /\*\*Recipe: a where per entry\.\*\*[^\n]*\n+```ts\n([\s\S]*?)```/, 6],
+    ['recipe-two-reads', /\*\*Recipe: a static that needs another kind\.\*\*[^\n]*\n+```ts\n([\s\S]*?)```/, 4],
+  ] as const)('K596 the README %s is the code this file runs, line for line', (name, re, lines) => {
     const src = readFileSync(fileURLToPath(import.meta.url), 'utf8').replaceAll('\r', '');
-    const block = /\/\/ recipe:start\n([\s\S]*?)\n\/\/ recipe:end/.exec(src)?.[1]?.split('\n').map((l) => l.trim());
+    const block = new RegExp(`// ${name}:start\\n([\\s\\S]*?)\\n// ${name}:end`).exec(src)?.[1]?.split('\n').map((l) => l.trim());
     const doc = readFileSync(new URL('README.md', import.meta.url), 'utf8').replaceAll('\r', '');
-    const at = /## Statics \(K596\)[\s\S]*?```ts\n([\s\S]*?)```/.exec(doc)?.[1]?.trim().split('\n').map((l) => l.trim());
-    expect(block).toHaveLength(4);
+    const at = re.exec(doc)?.[1]?.trim().split('\n').map((l) => l.trim());
+    expect(block).toHaveLength(lines);
     expect(at).toEqual(block);
   });
 });
