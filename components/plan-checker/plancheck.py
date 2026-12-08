@@ -555,6 +555,25 @@ def strict_inventory(rules: str, rule_rows: list[list[str]], scenarios: list[lis
     return ["applicability: " + problem for problem in problems]
 
 
+# K890: a game with no cards may pull card-language's verb table; the card programme still contradicts cards none.
+NONCARD_EXPORTS = ("VerbTable", "Verb", "VerbTask", "AnyVerbTable", "StepOf", "verbHandler", "effectTasks", "askVerb",
+                   "validateEffect", "validateStep", "describeEffect", "expectVerbs", "verbProblems", "grammarOf",
+                   "posInt", "int", "str", "bool", "oneOf", "listOf", "optional", "effectOf")
+
+
+def noncard_language(cell: str) -> str:
+    """Why a reuse-map Source cell naming card-language is card work under cards none ('' when it is not)."""
+    bad = [m.group(0) for m in re.finditer(r"\bcardPack\b", cell)
+           if not re.search(r"\b(?:no|without)\s*`?$", cell[:m.start()], re.I)]
+    bad += re.findall(r"\b(?:cardTriggers|cardCase|inventory|mutations|contentGate|cardsCheck)\b", cell)
+    bad += [a or b for a, b in re.findall(r"`(when|offer)`|\bcard-language:(when|offer)\b", cell)]
+    if bad:
+        return "names " + ", ".join(dict.fromkeys(bad))
+    if not re.search(r"\b(?:" + "|".join(NONCARD_EXPORTS) + r")\b", cell):
+        return "names no verb-table export"
+    return ""
+
+
 def applicability_conflicts(profile: dict, path: Path, src: str, cards: str, phases: str, layers: str,
                             maprows: list[list[str]], sheet: list[list[str]], clauses: int, patterns: list[str]) -> list[str]:
     """Check declared exclusions against known inputs, not arbitrary game code."""
@@ -577,8 +596,12 @@ def applicability_conflicts(profile: dict, path: Path, src: str, cards: str, pha
             found.append("a card-language test programme")
         if re.search(r"\bcardCase\b", src):
             found.append("cardCase in the plan")
-        if any(re.search(r"\bcard-language\b", row[2]) for row in maprows):
-            found.append("card-language in the reuse map")
+        for row in maprows:
+            if re.search(r"\bcard-language\b", row[2]):
+                why = noncard_language(row[2])
+                if why:
+                    found.append(f"card-language in the reuse map (row {row[0]!r}: {why}; with cards none a row passes naming "
+                                 f"at least one of {', '.join(NONCARD_EXPORTS)} and no card-programme name)")
         for row in sheet:
             question = re.sub(r"\s+", " ", re.sub(r"[*`]", "", row[0])).strip().lower()
             answer = re.sub(r"[*`]", "", row[1]).strip().lower() if len(row) > 1 else ""

@@ -681,3 +681,54 @@ describe('explicit plan applicability', () => {
     expect(result.stdout + result.stderr).toContain('cannot combine');
   });
 });
+
+// K890: a game with no cards pulls card-language's verb table and card-harness's Scenario under cards none.
+const VERB_ROW = '| Section effects | Pull | `card-language` (`VerbTable`, `verbHandler`, `effectTasks`; no `cardPack`) |';
+const HARNESS_ROW = '| Test positions | Pull | `card-harness` (`Scenario` over a `ScenarioGame`: `rules`, `content`, `start()`, `put`) |';
+const OWN_ROW = '| Game verbs | section effects; verb table without cards | `card-language` | game code | The game writes its own verbs, no standard pack; steward not asked |';
+const noCards = (verbRow = VERB_ROW, harnessRow = HARNESS_ROW) => PLAN
+  .replace('| Movement policy | New | game code |', `| Movement policy | New | game code |\n${verbRow}\n${harnessRow}`)
+  .replace('steward not asked |', `steward not asked |\n${OWN_ROW}`);
+function runNoCards(text: string) {
+  const { dir, args } = fixture({ text, fit: 'Movement policy: original fixture rules over the existing grid and engine.\nGame verbs: the game writes its own verbs over the kit verb table.' });
+  writeFileSync(join(dir, 'kit', 'kit.lock.json'), JSON.stringify({ ref: 'v0.276.1', components: Object.fromEntries(['engine-core', 'grid-map', 'card-language', 'card-harness'].map(c => [c, { files: {} }])) }));
+  const result = spawnSync(python![0]!, [...python!.slice(1), script, ...args], { cwd: dir, encoding: 'utf8' });
+  return { code: result.status, output: result.stdout + result.stderr };
+}
+describe('K890 cards none accepts a reuse map naming the verb-table exports', () => {
+  it('K890 passes the three rows of a game with no cards', () => {
+    const result = runNoCards(noCards());
+    expect(result.code, result.output).toBe(0);
+    expect(result.output).not.toContain('cards none contradicts');
+  });
+
+  it.each([
+    ['bare cardPack', '`card-language` (`VerbTable`, `cardPack`)', 'names cardPack'],
+    ['cardTriggers', '`card-language` (`VerbTable`, `cardTriggers`)', 'names cardTriggers'],
+    ['backticked when', '`card-language` (`VerbTable`, `when`)', 'names when'],
+    ['cardCase', '`card-language` (`VerbTable`; tests with cardCase)', 'names cardCase'],
+    ['inventory', '`card-language` (`VerbTable`, `inventory`)', 'names inventory'],
+    ['mutations', '`card-language` (`VerbTable`, `mutations`)', 'names mutations'],
+    ['no allowed export', '`card-language`', 'names no verb-table export'],
+  ])('K890 fails a card-language row naming %s', (_label, cell, why) => {
+    const result = runNoCards(noCards(`| Section effects | Pull | ${cell} |`));
+    expect(result.code, result.output).toBe(1);
+    expect(result.output).toContain(`cards none contradicts card-language in the reuse map (row 'Section effects': ${why}`);
+    expect(result.output).toContain('at least one of VerbTable, Verb, VerbTask');
+  });
+
+  it('K890 a card-harness row naming cardCase fails as on main, and the reuse-map rule does not read it', () => {
+    const result = runNoCards(noCards(VERB_ROW, '| Test positions | Pull | `card-harness` (`Scenario`, `cardCase`) |'));
+    expect(result.code, result.output).toBe(1);
+    expect(result.output).toContain('cards none contradicts cardCase in the plan');
+    expect(result.output).not.toContain('card-language in the reuse map');
+    const alone = runNoCards(noCards('| Section effects | New | game code |', '| Test positions | Pull | `card-harness` (`Scenario`, `cardCase`) |'));
+    expect(alone.code, alone.output).toBe(1);
+    expect(alone.output.split(/\r?\n/u).filter(l => l.includes('cards none contradicts'))).toEqual(['PROBLEM applicability: cards none contradicts cardCase in the plan']);
+  });
+
+  it('K890 "without cardPack" and a plain-word when pass', () => {
+    const result = runNoCards(noCards('| Section effects | Pull | `card-language` (`VerbTable` without cardPack; run when a section is read) |'));
+    expect(result.code, result.output).toBe(0);
+  });
+});
