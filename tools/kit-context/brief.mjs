@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { contextPacket } from './context.mjs';
 import { contextTool } from './provenance.mjs';
+import { planBrief } from './plan-brief.mjs';
 
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const generatorFingerprint=()=>sha(JSON.stringify(fs.readdirSync(import.meta.dirname).filter(file=>file.endsWith('.mjs')&&!file.endsWith('.test.mjs')).sort().map(file=>[file,sha(fs.readFileSync(path.join(import.meta.dirname,file)))])));
@@ -165,20 +166,24 @@ export function compareBrief(previous,current) {
 
 export function main(args) {
   const [file,...flags]=args;
-  if(!file) throw new Error('usage: node tools/kit-context/brief.mjs <task.json> --game <game> --source <checkout> [--assembly] [--compare <saved-brief.json>] [--max-chars 24000]');
-  const options={task:JSON.parse(fs.readFileSync(file,'utf8'))};
+  if(!file) throw new Error('usage: node tools/kit-context/brief.mjs <task.json or game-relative-plan.md> --game <game> --source <checkout> [--batch <id> | --assembly] [--compare <saved-brief.json>] [--max-chars 24000]');
+  const options={};
   for(let i=0;i<flags.length;i++) {
     const key=flags[i];
     if(key==='--assembly') {if(options.assembly) throw new Error('duplicate flag: '+key);options.assembly=true;continue;}
     const value=flags[++i];
-    if(!value||value.startsWith('--')||!['--game','--source','--max-chars','--compare'].includes(key)) throw new Error('invalid brief flag: '+key);
+    if(!value||value.startsWith('--')||!['--game','--source','--max-chars','--compare','--batch'].includes(key)) throw new Error('invalid brief flag: '+key);
     const prop=key==='--max-chars'?'maxChars':key.slice(2);
     if(Object.hasOwn(options,prop)) throw new Error('duplicate flag: '+key);
     options[prop]=key==='--max-chars'?Number(value):value;
   }
-  const brief=options.assembly?assemblyBrief(options):workerBrief(options);
+  if(options.batch&&options.assembly)throw new Error('--batch and --assembly cannot be combined');
+  if(options.batch)options.plan=file;
+  else options.task=JSON.parse(fs.readFileSync(file,'utf8'));
+  const brief=options.batch?planBrief(options):options.assembly?assemblyBrief(options):workerBrief(options);
   const output=options.compare?compareBrief(JSON.parse(fs.readFileSync(options.compare,'utf8')),brief):brief;
   console.log(JSON.stringify(output));
+  if(brief.budget?.exceeded)console.error('plan brief exceeds budget ('+brief.budget.requiredChars+' > '+brief.budget.maxChars+' characters); mandatory text retained; split the batch before dispatch');
   return output.status===(options.compare?'matching':'complete')?0:2;
 }
 if(import.meta.main) {
