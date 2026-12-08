@@ -566,12 +566,13 @@ def noncard_language(cell: str) -> str:
     bad = [m.group(0) for m in re.finditer(r"\bcardPack\b", cell)
            if not re.search(r"\b(?:no|without)\s*`?$", cell[:m.start()], re.I)]
     bad += re.findall(r"\b(?:cardTriggers|cardCase|contentGate|cardsCheck)\b", cell)
-    bad += [a or b for a, b in re.findall(r"`(when|offer|inventory|mutations)`|\bcard-language:(when|offer|inventory|mutations)\b", cell)]
+    # code names: identifiers inside any backtick span, and every <part>:<name>
+    code = {w for span in re.findall(r"`([^`]*)`", cell) for w in re.findall(r"\w+", span)} | set(re.findall(r"[\w-]+:(\w+)", cell))
+    bad += [n for n in ("when", "offer", "inventory", "mutations") if n in code]
     if bad:
         return "names " + ", ".join(dict.fromkeys(bad))
-    plain = "Verb|int|str|bool|optional"  # ordinary words: count only in backticks or as card-language:<name>
-    if not re.search(r"\b(?:" + "|".join(n for n in NONCARD_EXPORTS if n not in plain.split("|")) + r")\b|`(?:" + plain
-                     + r")`|\bcard-language:(?:" + plain + r")\b", cell):
+    plain = ("Verb", "int", "str", "bool", "optional")  # ordinary words: count only as code names
+    if not (any(re.search(r"\b" + n + r"\b", cell) for n in NONCARD_EXPORTS if n not in plain) or any(n in code for n in plain)):
         return "names no verb-table export"
     return ""
 

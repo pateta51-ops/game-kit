@@ -115,6 +115,8 @@ describe('K890 card-language and card-harness in a game with no cards', () => {
     const imports = block.split(/\r?\n/u).filter((l) => l.startsWith('import '));
     const local = (l: string) => l.replace(/'\.\.\/kit\/([\w-]+)\/index'/u, (m, c: string) => (c === 'card-language' ? "'./index.ts'" : m.replace(/\/kit/u, '').replace(/'$/u, ".ts'")));
     expect(imports.length).toBe(3);
-    expect(imports.map(local).filter((l) => !self.split(/\r?\n/u).includes(l))).toEqual([]);
+    const own = self.split(/\r?\n/u);
+    const at = own.findIndex((l) => l.startsWith('// README recipe imports (K890)'));
+    expect(imports.map(local)).toEqual(own.slice(at + 1, at + 4));
   });
 });

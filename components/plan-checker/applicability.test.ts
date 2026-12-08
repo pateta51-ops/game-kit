@@ -765,7 +765,7 @@ describe('K890 noncard_language agrees with an independent model of its reading'
       let b = i + 1; while (b < cell.length && word(cell[b]!)) b++;
       if (a < i && b > i + 1) code.add(cell.slice(i + 1, b));
     }
-    const plain = [...cell.matchAll(/[A-Za-z0-9_]+/gu)].map((m) => ({ w: m[0], at: m.index! }));
+    const plain = [...cell.matchAll(/[A-Za-z0-9_]+/gu)].map((m) => ({ w: m[0], at: m.index }));
     const anywhere = (n: string) => plain.some((p) => p.w === n && (n !== 'cardPack' || !/(^|[^A-Za-z0-9_])(no|without)$/iu.test(cell.slice(0, p.at).replace(/`$/u, '').replace(/\s+$/u, ''))));
     const bad = [...PROG_ANY.filter(anywhere), ...PROG_CODE.filter((n) => code.has(n))];
     if (bad.length) return [...bad].sort().join(',');
@@ -775,7 +775,7 @@ describe('K890 noncard_language agrees with an independent model of its reading'
     const forms = (x: string) => [x, `\`${x}\``, `\`${x}()\``, `\`${x}: y\``, `\`a.${x}\``, `\` ${x} \``, `card-language:${x}`, `card-harness:${x}`, `${x}Items`, `[${x}](README.md#${x})`, `no ${x}`, `without ${x}`, `no \`${x}\``, `without \`${x}\``, `WITHOUT ${x}`];
     const cells = [...PROG_ANY, ...PROG_CODE, ...EXP_ANY, ...EXP_CODE].flatMap((x) => forms(x).flatMap((f) => [`\`card-language\` (${f})`, `\`card-language\` (\`VerbTable\`, ${f})`, `\`card-language\` (\`str\`; ${f})`]));
     const py = "import sys,json,importlib.util as u\ns=u.spec_from_file_location('pc',sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m)\nprint(json.dumps([m.noncard_language(c) for c in json.load(sys.stdin)]))";
-    const run = spawnSync(python![0]!, [...python!.slice(1), '-c', py, script], { input: JSON.stringify(cells), encoding: 'utf8', maxBuffer: 1 << 26 });
+    const run = spawnSync(python[0]!, [...python.slice(1), '-c', py, script], { input: JSON.stringify(cells), encoding: 'utf8', maxBuffer: 1 << 26 });
     expect(run.status, run.stderr).toBe(0);
     const got = (JSON.parse(run.stdout) as string[]).map((r) => (r === '' ? '' : r === 'names no verb-table export' ? 'noexport' : r.slice(6).split(', ').sort().join(',')));
     const diff = cells.map((c, i) => [c, got[i], model(c)] as const).filter(([, g, m]) => g !== m);
