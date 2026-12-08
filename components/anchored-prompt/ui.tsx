@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { promptArea } from './area.ts';
 import { anchorAt, coveredBy, toStageRect, type Rect, type Side } from './anchor.ts';
 
 export interface AnchoredPromptProps {
@@ -55,12 +56,7 @@ export function AnchoredPrompt(p: AnchoredPromptProps) {
     const org = o ? { x: o.left + (op ?? st!).clientLeft, y: o.top + (op ?? st!).clientTop, w: o.width, h: o.height } : null;
     const loc = (r: Rect): Rect => (org ? toStageRect(r, org, { x: kx, y: ky }) : r);
     const a = q.area?.();
-    let ar: Rect = a ? rectOf(a) : st && sr ? { x: sr.left + st.clientLeft * kx, y: sr.top + st.clientTop * ky, w: st.clientWidth * kx, h: st.clientHeight * ky } : { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
-    if (q.clipToWindow) {
-      const i = q.clipToWindow === true ? 1 : q.clipToWindow, de = document.documentElement;
-      const x1 = Math.max(ar.x, i), y1 = Math.max(ar.y, i), x2 = Math.min(ar.x + ar.w, de.clientWidth - i), y2 = Math.min(ar.y + ar.h, de.clientHeight - i);
-      if (x2 > x1 && y2 > y1) ar = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
-    }
+    const ar = promptArea({ stage: st, area: a, clipToWindow: q.clipToWindow });
     const area = a || (st && sr) ? loc(ar) : ar;
     const size = { w: el.offsetWidth, h: el.offsetHeight };
     const kel = q.keepClear?.() ?? [];

@@ -43,6 +43,12 @@ export function anchorAt(targetRect: Rect | readonly Rect[], size: { readonly w:
   return sides.reduce((b, s) => (out(s.x, s.y) < out(b.x, b.y) ? s : b));
 }
 
+/** `area` (client px) cut to the window minus `inset` px on each side; `viewport` is documentElement.clientWidth/Height. An empty cut returns `area` unchanged (K888). */
+export function clipArea(area: Rect, inset: number, viewport: { readonly w: number; readonly h: number }): Rect {
+  const x1 = Math.max(area.x, inset), y1 = Math.max(area.y, inset), x2 = Math.min(area.x + area.w, viewport.w - inset), y2 = Math.min(area.y + area.h, viewport.h - inset);
+  return x2 > x1 && y2 > y1 ? { x: x1, y: y1, w: x2 - x1, h: y2 - y1 } : area;
+}
+
 /** Indexes of the rects a placed box (top-left `at`, `size`) overlaps; `[]` when clear. Touching edges do not count (K818). */
 export function coveredBy(at: { readonly x: number; readonly y: number }, size: { readonly w: number; readonly h: number }, rects: readonly Rect[]): number[] {
   return rects.flatMap((t, i) => (at.x < t.x + t.w && t.x < at.x + size.w && at.y < t.y + t.h && t.y < at.y + size.h ? [i] : []));
