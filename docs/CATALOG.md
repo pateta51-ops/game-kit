@@ -965,7 +965,7 @@ The kernel of a game engine: seeded random numbers, canonical JSON and hashes, t
 - **The game supplies:** The rules: state, actions, prompts and set-up.
 - **Use it when:** Every game's engine: seeded random, tasks and prompts, copy on write, state invariants, replay, undo, saves, timing windows and triggers.
 - **Not for:** A game's rules or content; the game writes its own `GameRules`.
-- **Key exports:** `claimEngineCore`, `canonicalJson`, `fnv1a64`, `copyJson`, `copyState`, `deepFreeze`, `freezeState`, `isFreezing`, `setStateFreezing`, `advance`, `applyAction`, `applyActionWith`, `createGame`, `isChecking`, and 302 more
+- **Key exports:** `claimEngineCore`, `canonicalJson`, `fnv1a64`, `copyJson`, `copyState`, `deepFreeze`, `freezeState`, `isFreezing`, `setStateFreezing`, `advance`, `applyAction`, `applyActionWith`, `createGame`, `isChecking`, and 309 more
 - **Hook:** ctx.ask: open a prompt for a player and resume with the answer
 - **Hook:** ctx.rng: seeded random numbers, never Math.random
 - **Hook:** own: change state by copy on write
@@ -993,6 +993,13 @@ The kernel of a game engine: seeded random numbers, canonical JSON and hashes, t
 - **Words:** duration, until end of turn, lasting, expires, continuous, modifier, restriction on next turn, next turn, duration this combat
 - **Use it when:** An effect stays for a while and changes numbers or rules until a boundary or a named event the game fires ends it (`addEffect`, `boundary`, `eventOver`, `waitingOn`, `effectsOf`, `sumEffects`).
 - **Guide:** [timing.md](../components/engine-core/timing.md)
+
+### engine-core/statics
+
+- **Also called:** Static abilities read from card data
+- **Words:** static ability, static ability of a card in play, card ability while installed, continuous ability read from card records, passive ability, restriction as card data, cannot as card data, always on while in a zone, aura
+- **Use it when:** A card in play has an always-on ability or restriction in its data (a stat bonus, a rule it switches on, a "cannot"): read it while the card is in effect, never stored (`staticsOf`, `hasStatic`, `staticModifiers` into `numberParts`).
+- **Guide:** [README.md](../components/engine-core/README.md)
 
 ### engine-core/layers
 
