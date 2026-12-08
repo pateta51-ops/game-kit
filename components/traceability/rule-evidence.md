@@ -53,7 +53,7 @@ Pending entries describe future work. With `requirePendingOwners: true`, the gat
 
 The first table column names exact batch IDs, for example `SR6a` or `S09`; the ordinary Markdown header and delimiter row are required. If `phaseTable` already identifies this table, omit `pendingOwnerTable`. `phaseTable` additionally uses the third column's rule families to decide when they are due. A separate owner table only validates the owner lifecycle and does not introduce family deferrals. The arbiter still checks that each owner is substantively responsible for the assigned rule.
 
-The pending file remains `{ "pending": { "PAY-01": "S09" } }`. A readable empty file is `{ "pending": {} }`. Missing or malformed pending/progress inputs fail in owner mode; a readable empty progress file means no batch has completed. Configure `phaseDone` to match the project's real completion records and capture the whole batch ID in group 1. Fenced example tables and headings do not create owners, and duplicate live authoritative headings fail instead of choosing one silently.
+The pending file remains `{ "pending": { "PAY-01": "S09" } }`. A readable empty file is `{ "pending": {} }`. Missing or malformed pending/progress inputs fail in owner mode; a readable empty progress file means no batch has completed. Configure `phaseDone` to match the project's real completion records and capture the whole batch ID in group 1. Fenced examples and HTML comments cannot supply owners or pending directives, and duplicate live authoritative headings fail instead of choosing one silently. Inline directives must name the complete owner token: an invalid `S09/removed` cannot defer work to the known `S09` owner.
 
 | Owner state | Required action |
 | --- | --- |

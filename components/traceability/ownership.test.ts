@@ -121,6 +121,35 @@ describe('owned pending obligations', () => {
     expect(result.text).toContain('PAY-01: no passing accepted-action evidence');
   });
 
+  it('does not accept owner rows or pending directives from HTML comments', () => {
+    const cfg = { ...config, phaseTable: '### 11.1 Owners', executableSuite: 'arbiter.ts' };
+    const hiddenOwner = plan + '\n<!--\n| Batch | Work | Families |\n| --- | --- | --- |\n| GHOST | Example | PAY |\n-->\n';
+    const unknown = gate({ pending: { 'PAY-01': 'GHOST' } }, '- Batch SR6a merged\n', cfg, hiddenOwner, '', { ...arbiter, cases: [] });
+    expect(unknown.code, unknown.text).toBe(1);
+    expect(unknown.text).toMatch(/PAY-01.*unknown.*GHOST/);
+    const hiddenDeferral = plan.replace('## 10. Tests', '<!--\n- **PAY-01** pending: S09\n-->\n## 10. Tests');
+    const due = gate({ pending: {} }, '- Batch SR6a merged\n', cfg, hiddenDeferral, '', { ...arbiter, cases: [] });
+    expect(due.code, due.text).toBe(1);
+    expect(due.text).toContain('PAY-01: no passing accepted-action evidence');
+  });
+
+  it('rejects the complete malformed inline owner instead of accepting its known prefix', () => {
+    const cfg = { ...config, phaseTable: '### 11.1 Owners', executableSuite: 'arbiter.ts' };
+    const source = plan.replace('Pay two tokens.\n', 'Pay two tokens. pending: S09/removed\n');
+    const result = gate({ pending: {} }, '- Batch SR6a merged\n', cfg, source, '', { ...arbiter, cases: [] });
+    expect(result.code, result.text).toBe(1);
+    expect(result.text).toContain('S09/removed');
+  });
+
+  it('keeps comment delimiters in code examples from swallowing operative sections', () => {
+    const cfg = { ...config, phaseTable: '### 11.1 Owners', executableSuite: 'arbiter.ts' };
+    const source = '```md\n<!-- literal delimiter\n```\n' + plan.replace('Pay two tokens.', 'Pay two tokens; `<!--` is an example.');
+    const result = gate({ pending: {} }, '- Batch SR6a merged\n', cfg, source, '', { ...arbiter, cases: [] });
+    expect(result.code, result.text).toBe(1);
+    expect(result.text).toContain('1 recognized, 1 due');
+    expect(result.text).toContain('PAY-01: no passing accepted-action evidence');
+  });
+
   it('preserves legacy pending semantics when consumers do not opt in', () => {
     const legacy = { ...config, requirePendingOwners: false };
     expect(gate({ pending: { 'PAY-01': 'unassigned' } }, '- Batch SR6a merged\n', legacy).code).toBe(0);

@@ -28,7 +28,7 @@ Rule-citation gate. The game passes a `trace.config.json` (any subset of the opt
 - A sub-letter id (`LVL-01a`) is read as its base id; with `strictIdEnd` it is not.
 - Enabling an executable suite with a section or pattern that finds no rule IDs. Fix discovery, or set `allowEmptyExecutableReason` to a nonblank justification for an intentionally empty scope.
 - Treating a passing title check, a saved report, or a case ID without a bound action assertion as gameplay evidence. The configured suite executes again on every CLI invocation.
-- Keeping `unassigned` pending entries or pointing at archived/example tables in owner mode. The authoritative heading must resolve once outside fenced examples, and its owner rows must be nonempty and unique.
+- Keeping `unassigned` pending entries or pointing at archived/example tables in owner mode. The authoritative heading must resolve once outside fenced examples and HTML comments, and its owner rows must be nonempty and unique. Inline owner tokens are checked whole; `S09/removed` does not mean `S09`.
 - Assuming the report wording matches a game's old script: it differs.
 
 | Option (default) | What it does |

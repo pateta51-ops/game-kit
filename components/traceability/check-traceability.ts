@@ -198,22 +198,48 @@ function headingLines(markdown: string, heading: string): string[] {
 
 const BATCH_ID = '[0-9A-Za-z]+(?:[._-][0-9A-Za-z]+)*';
 
-function outsideFences(lines: readonly string[]): string[] {
+function operativeLines(lines: readonly string[]): string[] {
   let fence = '';
+  let comment = false;
   return lines.map(line => {
     const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
-    if (mark !== undefined) {
-      if (!fence) fence = mark;
-      else if (mark[0] === fence[0] && mark.length >= fence.length && /^\s*(?:`+|~+)\s*$/.test(line)) fence = '';
+    if (fence) {
+      if (mark !== undefined && mark[0] === fence[0] && mark.length >= fence.length && /^\s*(?:`+|~+)\s*$/.test(line)) fence = '';
       return '';
     }
-    return fence === '' ? line : '';
+    if (!comment && mark !== undefined) { fence = mark; return ''; }
+    let visible = '';
+    for (let at = 0; at < line.length;) {
+      if (comment) {
+        const end = line.indexOf('-->', at);
+        if (end < 0) break;
+        comment = false;
+        at = end + 3;
+      } else if (line.startsWith('<!--', at)) {
+        comment = true;
+        at += 4;
+      } else if (line.charAt(at) === '\\') {
+        visible += line.slice(at, at + 2);
+        at += 2;
+      } else {
+        // A balanced inline code span can contain a literal comment delimiter.
+        const ticks = /^`+/.exec(line.slice(at))?.[0];
+        let end = ticks === undefined ? -1 : line.indexOf(ticks, at + ticks.length);
+        while (ticks !== undefined && end >= 0 && (line.charAt(end - 1) === '`' || line.charAt(end + ticks.length) === '`'))
+          end = line.indexOf(ticks, end + ticks.length);
+        if (ticks !== undefined && end >= 0) { visible += line.slice(at, end + ticks.length); at = end + ticks.length; }
+        else { visible += line.charAt(at); at++; }
+      }
+    }
+    const afterComment = /^\s*(`{3,}|~{3,})/.exec(visible)?.[1];
+    if (afterComment !== undefined) { fence = afterComment; return ''; }
+    return visible;
   });
 }
 
 function operativeHeadingLines(markdown: string, heading: string): string[] {
   if (!/^#{1,6} \S/.test(heading)) throw new Error('expected a Markdown heading for the authoritative table');
-  const active = outsideFences(markdown.split(/\r?\n/));
+  const active = operativeLines(markdown.split(/\r?\n/));
   const matches = active.map((line, index) => line === heading || line.startsWith(heading + ' ') ? index : -1).filter(index => index >= 0);
   if (matches.length !== 1) throw new Error(`required heading ${heading} resolves ${String(matches.length)} times; use one current authoritative section`);
   return headingLines(active.slice(matches[0]).join('\n'), heading);
@@ -222,7 +248,7 @@ function operativeHeadingLines(markdown: string, heading: string): string[] {
 function tableRows(lines: readonly string[]): string[][] {
   const rows: string[][] = [];
   let table = false;
-  for (const line of outsideFences(lines)) {
+  for (const line of operativeLines(lines)) {
     if (!line.trim().startsWith('|')) { table = false; continue; }
     const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(cell => cell.trim());
     if (cells.length > 1 && cells.every(cell => /^:?-{3,}:?$/.test(cell))) { table = true; continue; }
@@ -644,14 +670,14 @@ export const mergedPhases = (progress: string, cfg: Config): Set<string> =>
 export function inlinePending(lines: readonly string[], idOf: (line: string) => string | undefined, groups = true, strictOwners = false): Map<string, string> {
   const out = new Map<string, string>();
   let group: string | undefined;
-  const owner = strictOwners ? BATCH_ID : '[0-9A-Za-z]+';
-  const groupPattern = new RegExp(`^pending: ?(${owner})\\.?\\s*$`);
-  const inlinePattern = new RegExp(`\\bpending: ?(${owner})\\b`);
+  const groupPattern = strictOwners ? /^pending: ?(.*?)\s*$/ : /^pending: ?([0-9A-Za-z]+)\.?\s*$/;
+  const inlinePattern = strictOwners ? /\bpending: ?([^\s|`]*)/ : /\bpending: ?([0-9A-Za-z]+)\b/;
+  const owner = (text: string | undefined): string | undefined => strictOwners ? text?.replace(/[.,;:!?()[\]{}]+$/, '') : text;
   for (const line of lines) {
     if (line.startsWith('#')) group = undefined;
     const g = groupPattern.exec(line);
-    if (g !== null && groups) group = g[1];
-    const phase = inlinePattern.exec(line)?.[1] ?? group;
+    if (g !== null && groups) group = owner(g[1]);
+    const phase = owner(inlinePattern.exec(line)?.[1]) ?? group;
     const id = idOf(line);
     if (phase !== undefined && id !== undefined) out.set(id, phase);
   }
@@ -736,7 +762,7 @@ export function run(args: readonly string[], io: Io, cfg: Config = DEFAULT_CONFI
   let discovered: string[] = [];
   try {
     plan = io.readText(cfg.plan);
-    if (cfg.requirePendingOwners) plan = outsideFences(plan.split(/\r?\n/)).join('\n');
+    if (cfg.requirePendingOwners) plan = operativeLines(plan.split(/\r?\n/)).join('\n');
     if (cfg.executableSuite !== undefined) discovered = executableInventory(plan, cfg);
   } catch (error) {
     if (cfg.executableSuite === undefined) throw error;
@@ -780,10 +806,10 @@ export function run(args: readonly string[], io: Io, cfg: Config = DEFAULT_CONFI
       if (!owners.has(owner)) ownerProblems.push(`${id}: unknown pending owner ${JSON.stringify(owner)} in ${cfg.pendingOwnerTable || cfg.phaseTable}`);
       else if (merged.has(owner)) ownerProblems.push(`${id}: pending owner ${owner} is completed; obligation is overdue, retire it with evidence or record an explicit deferral`);
     }
-    for (const [id, owner] of inlinePending(outsideFences(ruleLines(plan, cfg)), line => lineIds(line, cfg)[0], !cfg.rulePendingInlineOnly, true)) {
+    for (const [id, owner] of inlinePending(operativeLines(ruleLines(plan, cfg)), line => lineIds(line, cfg)[0], !cfg.rulePendingInlineOnly, true)) {
       if (!owners.has(owner)) ownerProblems.push(`${id}: unknown inline pending owner ${owner}`);
     }
-    for (const [id, owner] of inlinePending(outsideFences(plan.split(/\r?\n/)), line => scenarioRow(cfg).exec(line)?.[1], true, true)) {
+    for (const [id, owner] of inlinePending(operativeLines(plan.split(/\r?\n/)), line => scenarioRow(cfg).exec(line)?.[1], true, true)) {
       if (!owners.has(owner)) ownerProblems.push(`${id}: unknown scenario pending owner ${owner}`);
     }
     for (const problem of ownerProblems) io.err('pending owners: ' + problem);
@@ -840,7 +866,7 @@ export function run(args: readonly string[], io: Io, cfg: Config = DEFAULT_CONFI
   }
   if (coverage.unknown.length > 0 && !quiet)
     io.out(`named in a test title but not defined in the rules section: ${coverage.unknown.join(' ')}`);
-  const scenarioPlan = cfg.requirePendingOwners ? outsideFences(plan.split(/\r?\n/)).join('\n') : plan;
+  const scenarioPlan = cfg.requirePendingOwners ? operativeLines(plan.split(/\r?\n/)).join('\n') : plan;
   const sc: ScenarioCoverage =
     cfg.scenarioPrefix === '' ? { counts: new Map(), missing: [], repeated: [], unknown: [] } : scenarioCoverage(scenarioPlan, tests, cfg);
   const required = cfg.scenarios === 'required';
