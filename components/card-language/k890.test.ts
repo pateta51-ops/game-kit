@@ -153,8 +153,8 @@ describe('K890 card-language and card-harness in a game with no cards', () => {
     expect(play(s, ['b'])).toEqual([1, ['z', 'end']]);
     expect(play({ 1: [pick([take('x')], [take('z')]), take('end')] }, ['a'])).toEqual([1, ['x', 'end']]);
     // the same book with the list run all at once (effectTasks(list)) runs the list's last step after the jump
-    const allAtOnce: GameRules<G> = { ...RULES, handlers: { ...handlers, verb: verbHandler<G>({ ...VERBS, choose: { ...VERBS.choose, resume: (ctx: Ctx<G>, st: Extract<Step, { op: 'choose' }>, _e: unknown, answer: readonly string[]) => ctx.then(...effectTasks(answer[0] === 'a' ? st.a : st.b)) } }) } };
-    expect(play(s, ['a', '12'], allAtOnce)[1]).toContain('y');
+    const once: VerbTable<G, Step> = { ...VERBS, choose: { ...VERBS.choose, resume: (ctx, st, _e, answer) => ctx.then(...effectTasks(answer[0] === 'a' ? (st).a : (st).b)) } };
+    expect(play(s, ['a', '12'], { ...RULES, handlers: { ...handlers, verb: verbHandler<G>(once) } })[1]).toContain('y');
   });
 
   it('K890 a return to the same section goes on once: the guard is the visit, not the section number', () => {
