@@ -59,7 +59,7 @@ const content: G['content'] = { sections: { 1: [{ op: 'take', item: 'lantern' },
 const BOOK: ScenarioGame<G, 'pack'> = {
   rules: RULES,
   content,
-  start: () => createGame({ ...RULES, setup: undefined }, { seed: 's' }, null, content).state,
+  start: () => createGame({ ...RULES, setup: () => undefined }, { seed: 's' }, null, content).state,
   put: (s, item) => ((s.items = [...s.items, item]), item),
 };
 
