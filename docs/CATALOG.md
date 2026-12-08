@@ -1945,7 +1945,7 @@ A bag of tokens with its count; the draw shown as a 2D flight from the bag or a 
 
 - **Also called:** Bag of tokens with a draw
 - **Looks like:** A bag with a count; a token flies out or the bag shakes in 3D.
-- **Words:** label remaining tokens in bag, two dimensional token bag without threejs, bag, draw, tokens, pull, shake, random, cubes, token pool, finite, token, supply, stock, runs out, short bag, draw from a bag, pieces run out, dice pool, pool of dice
+- **Words:** label remaining tokens in bag, two dimensional token bag without threejs, bag, draw, tokens, pull, shake, random, cubes, token pool, finite, token, supply, stock, runs out, short bag, draw from a bag, pieces run out, dice pool, pool of dice, piece ledger, own piece ids, where each piece is
 - **Release:** 1.0; seen on screen
 - **The game supplies:** The tokens, their count and the draw result.
 - **Use it when:** A bag of tokens with its count; the engine's draw shown as a 2D flight from the bag or a 3D shake-and-draw (three.js by dynamic import) that never decides the draw and falls back to 2D; a finite supply of pieces counted from the engine's integers (supply.ts); finite stocks and a bag for the engine (stock.ts, pure): each piece in one named place, a gain from a stock that runs out says so, a seeded draw of N with the game's short-bag rule per kind of draw (draw what is left, refill when the bag runs out, or fail).
