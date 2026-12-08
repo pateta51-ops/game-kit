@@ -59,19 +59,19 @@ const size = (s: S, seat: string): number =>
 
 const PRINTED: Readonly<Record<string, readonly string[]>> = { u1: ['crew'], u2: ['officer'], u3: [] };
 const GRANTS: StaticTable<S, Step, Req> = { ...TABLE, selects: (_s, e, unit) => (PRINTED[unit] ?? []).includes(e.payload?.selector ?? '') };
-type Where = { readonly where: 'table' | 'staging' };
-const SPLIT: readonly StaticEntry<Step, Where>[] = [{ kind: 'handSize', value: 2, requires: { where: 'table' } }, { kind: 'handSize', value: 2, requires: { where: 'staging' } }];
+type Where = { readonly where: 'table' | 'reserve' };
+const SPLIT: readonly StaticEntry<Step, Where>[] = [{ kind: 'handSize', value: 2, requires: { where: 'table' } }, { kind: 'handSize', value: 2, requires: { where: 'reserve' } }];
 // recipe-where:start
 const WHERE: StaticTable<S, Step, Where> = {
   seats: (s) => s.seats,
-  inEffect: (s, seat) => [...(s.zones[`table:${seat}`] ?? []), ...(s.zones[`staging:${seat}`] ?? [])], // every card one of whose entries may count
-  entries: () => SPLIT, // a table-only entry and a staging-only entry on one card, each with its where in requires
+  inEffect: (s, seat) => [...(s.zones[`table:${seat}`] ?? []), ...(s.zones[`reserve:${seat}`] ?? [])], // every card one of whose entries may count
+  entries: () => SPLIT, // a table-only entry and a reserve-only entry on one card, each with its where in requires
   meets: (s, seat, r, card) => (s.zones[`${r.where}:${seat}`] ?? []).includes(card), // the where of each entry
 };
 // recipe-where:end
 const LIGHTS: Readonly<Record<string, readonly StaticEntry<Step, Req>[]>> = {
   lamp: [{ kind: 'light', value: 1, when: 'charged' }],
-  rock: [{ kind: 'loseKeyword', value: 'obstacle', when: 'lit' }],
+  rock: [{ kind: 'loseKeyword', value: 'barrier', when: 'lit' }],
 };
 const LIGHT: StaticTable<S, Step, Req> = { ...TABLE, entries: (_s, card) => LIGHTS[design(card)] ?? [] };
 const LCFG: EffectsConfig<S> = { conditions: { charged: (s) => (s.power['p1'] ?? 0) >= 1 } };
@@ -166,14 +166,14 @@ describe('K596 statics', () => {
     expect(handSize(state(['eng@1']))).toBe(7);
   });
 
-  it('K596 recipe: a where per entry goes through requires and meets: a card counts its table entry on the table and its staging entry in staging, never both', () => {
+  it('K596 recipe: a where per entry goes through requires and meets: a card counts its table entry on the table and its reserve entry in reserve, never both', () => {
     const where = (zone: string): StaticEffect<Step>[] => staticsOf(state([], { zones: { [`${zone}:p1`]: ['x@1'] } }), WHERE, 'p1', 'handSize', CFG);
     const size = (zone: string): number => numberParts(5, where(zone).flatMap((e) => toMod(e) ?? []), ORDER).value;
-    expect([size('staging'), size('table'), size('hand')]).toEqual([7, 7, 5]);
-    expect([where('table').map((e) => e.key), where('staging').map((e) => e.key)]).toEqual([['p1|x@1|0'], ['p1|x@1|1']]); // each entry keeps its key
+    expect([size('reserve'), size('table'), size('hand')]).toEqual([7, 7, 5]);
+    expect([where('table').map((e) => e.key), where('reserve').map((e) => e.key)]).toEqual([['p1|x@1|0'], ['p1|x@1|1']]); // each entry keeps its key
     const { meets: _m, ...perCard } = WHERE;
     const both = { ...perCard, entries: () => SPLIT.map(({ kind, value }) => ({ kind, value })) }; // a where per card only: both entries count
-    expect(numberParts(5, staticModifiers(state([], { zones: { 'staging:p1': ['x@1'] } }), both, 'p1', toMod, 'handSize', CFG), ORDER).value).toBe(9);
+    expect(numberParts(5, staticModifiers(state([], { zones: { 'reserve:p1': ['x@1'] } }), both, 'p1', toMod, 'handSize', CFG), ORDER).value).toBe(9);
   });
 
   it('K596 recipe: a static whose condition needs another kind reads that kind first and passes the result in; read inside the condition, it throws', () => {
