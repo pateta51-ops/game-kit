@@ -70,7 +70,7 @@ const RULES: GameRules<G> = {
   setup: (ctx: Ctx<G>) => ctx.then({ kind: 'read', section: 1 }),
   contentHash: (c) => hashValue(c),
 };
-const content: G['content'] = { sections: { 1: [{ op: 'take', item: 'lantern' }, { op: 'turnTo', a: 12, b: 40 }], 12: [{ op: 'lose', stamina: 2 }], 40: [{ op: 'take', item: 'rope' }] } };
+const content: G['content'] = { sections: { 1: [{ op: 'take', item: 'lantern' }, { op: 'turnTo', a: 12, b: 40 }, { op: 'take', item: 'map' }], 12: [{ op: 'lose', stamina: 2 }], 40: [{ op: 'take', item: 'rope' }] } };
 // README recipe (K890) starts
 const BOOK: ScenarioGame<G, 'pack'> = {
   rules: RULES,
@@ -82,7 +82,7 @@ const BOOK: ScenarioGame<G, 'pack'> = {
 
 describe('K890 card-language and card-harness in a game with no cards', () => {
   it('K890 the README recipe runs: checkBook prints each section, and fails a bad section (validateEffect) or a verb text with a rule id (expectVerbs)', () => {
-    expect(checkBook(VERBS, content)).toEqual(['Take the lantern. Turn to 12 or 40.', 'Lose 2 stamina.', 'Take the rope.']);
+    expect(checkBook(VERBS, content)).toEqual(['Take the lantern. Turn to 12 or 40. Take the map.', 'Lose 2 stamina.', 'Take the rope.']);
     expect(() => checkBook(VERBS, { sections: { 1: [{ op: 'turnTo', a: 12 } as never] } })).toThrow('[0]: turnTo needs b');
     expect(() => checkBook({ ...VERBS, lose: { ...VERBS.lose, text: () => 'Lose stamina (TURN-12).' } }, content)).toThrow(/rule id TURN-12/u);
   });
@@ -91,7 +91,7 @@ describe('K890 card-language and card-harness in a game with no cards', () => {
     let { state } = createGame(RULES, { seed: 's' }, null, content);
     expect([state.items, state.prompt?.kind, state.prompt?.options.map((o) => o.id)]).toEqual([['lantern'], 'turnTo', ['12', '40']]);
     state = applyAction(RULES, state, { kind: 'answer', promptId: state.prompt?.id ?? 0, picks: ['12'] }, content).state;
-    expect([state.section, state.stamina, state.prompt]).toEqual([12, 8, null]);
+    expect([state.section, state.stamina, state.prompt, state.items, state.stack]).toEqual([12, 8, null, ['lantern'], []]);
   });
 
   it('K890 the README recipe runs: Scenario builds the same game with its own put and answers the asking verb', () => {
@@ -101,7 +101,7 @@ describe('K890 card-language and card-harness in a game with no cards', () => {
     sc.run({ kind: 'read', section: 1 });
     sc.answer('40').done();
     // README recipe ends
-    expect([sc.history.map((h) => h.prompt?.kind ?? null), sc.s.items, sc.s.section, sc.s.stamina]).toEqual([['turnTo', null], ['sword', 'lantern', 'rope'], 40, 10]);
+    expect([sc.history.map((h) => h.prompt?.kind ?? null), sc.s.items, sc.s.section, sc.s.stamina, sc.s.stack]).toEqual([['turnTo', null], ['sword', 'lantern', 'rope'], 40, 10, []]);
   });
 
   it('K890 the README recipe is the code these tests run', () => {
