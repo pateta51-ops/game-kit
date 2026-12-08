@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { verifyAdoption, type AdoptionObligation } from '../components/check-runner/adoption.ts';
 import { makeStocks, moveIds, type Stocks } from '../components/token-bag/stock.ts';
-import { numberParts, hasStatic, staticModifiers, type StaticTable, type StaticEffect, type NumberModifier } from '../components/engine-core/timed.ts';
+import { numberParts, hasStatic, staticModifiers, type StaticTable, type StaticEffect, type NumberModifier, type TimingState } from '../components/engine-core/timed.ts';
 import { createGame, applyAction, draftOf, seedRng, timingHandlers, would, type AnswerAction, type Ctx, type GameRules, type KernelState, type KernelTask } from '../components/engine-core/index.ts';
 import { effectTasks, int, verbHandler, type VerbTable, type VerbTask } from '../components/card-language/index.ts';
 import { orders } from '../scripts/agent.mjs';
@@ -82,7 +82,7 @@ describe('K901 public operation integration controls', () => {
     expect(report.status).toBe('verified');
   });
   it('valid sibling public entry points do not need a spy on their internal staticsOf binding', async () => {
-    const state = { timing: undefined, active: ['sample'] };
+    const state: { readonly timing?: TimingState; readonly active: readonly string[] } = { active: ['sample'] };
     const table: StaticTable<typeof state> = { seats: () => ['a'], inEffect: s => s.active, entries: () => [{ kind: 'power', value: 2 }] };
     const actual = hasStatic<typeof state, unknown, unknown>;
     expect((await verifyAdoption(obligation('engine-core', 'hasStatic', 'timed.ts'), {
