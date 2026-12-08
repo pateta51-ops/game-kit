@@ -123,6 +123,8 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
       <option value="tap" data-catalog="tap|Turns a card sideways to show it used">tap</option>
       <option value="untap" data-catalog="untap|Turns a sideways card upright again">untap</option>
       <option value="collapse-jump" data-catalog="flash-jump|Vanishes in a flash, bursts out at target">collapse-jump</option>
+      <option value="page-turn" data-catalog="page-turn|Turns the old page over its spine">page-turn</option>
+      <option value="ink-bleed" data-catalog="ink-bleed|Spreads ink outward into the paper">ink-bleed</option>
       <option value="fade-in" data-catalog="fade-in|Fades a piece into view">fade-in</option>
       <option value="fade-in: large" data-preview="fade-in" data-settings='{"entryFrom":2}' data-catalog="fade-in|Drops in large and shrinks into place">fade-in: large</option>
       <option value="fade-out" data-catalog="fade-out|Fades a piece out of view">fade-out</option>
@@ -293,6 +295,8 @@ const options = {
   settle: [rise],
   'fade-in': enter,
   'fade-out': [row('opacity', 'Final opacity', 0, 1, .01, '', '0 is transparent and 1 is opaque.')],
+  'page-turn': [],
+  'ink-bleed': [],
   show: [],
   hide: [],
   flip: [
