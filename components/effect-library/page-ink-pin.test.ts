@@ -37,8 +37,11 @@ it('K894 ink-bleed pins what the default options produce', () => {
   expect(out({ actor: 'a', t: 0, dur: 300, do: 'ink-bleed' })).toMatchInlineSnapshot(`
     {
       "end": {
+        "backface": "",
         "background": "var(--fx-ink, #1b1511)",
         "mask": "none",
+        "origin": "",
+        "transform": "",
         "visibility": "visible",
         "webkit": "none",
       },
@@ -65,8 +68,11 @@ it('K894 ink-bleed pins what at, across, blur and fill false produce', () => {
   expect(out({ actor: 'a', t: 0, dur: 300, do: 'ink-bleed', at: [20, 30], across: true, blur: 10, fill: false })).toMatchInlineSnapshot(`
     {
       "end": {
+        "backface": "",
         "background": "",
         "mask": "none",
+        "origin": "",
+        "transform": "",
         "visibility": "visible",
         "webkit": "none",
       },
@@ -93,8 +99,11 @@ it('K894 ink-bleed pins the radial mask with at and blur', () => {
   expect(out({ actor: 'a', t: 0, dur: 300, do: 'ink-bleed', at: [20, 30], blur: 10 })).toMatchInlineSnapshot(`
     {
       "end": {
+        "backface": "",
         "background": "var(--fx-ink, #1b1511)",
         "mask": "none",
+        "origin": "",
+        "transform": "",
         "visibility": "visible",
         "webkit": "none",
       },
@@ -119,9 +128,63 @@ it('K894 ink-bleed pins the radial mask with at and blur', () => {
 
 
 it('K893 page-turn pins what the default options produce', () => {
-  expect(out({ actor: 'a', t: 0, dur: 300, do: 'page-turn' })).toMatchInlineSnapshot();
+  expect(out({ actor: 'a', t: 0, dur: 300, do: 'page-turn' })).toMatchInlineSnapshot(`
+    {
+      "end": {
+        "backface": "hidden",
+        "background": "var(--fx-page, #f4ecd8)",
+        "mask": "",
+        "origin": "left center",
+        "transform": "perspective(1400px) rotateY(-90deg)",
+        "visibility": "hidden",
+        "webkit": "",
+      },
+      "frames": [
+        {
+          "boxShadow": "inset 0 0 0 999px transparent",
+          "transform": "perspective(1400px) rotateY(0deg)",
+        },
+        {
+          "boxShadow": "inset 0 0 0 999px var(--fx-page-shade, rgba(40, 30, 20, .45))",
+          "transform": "perspective(1400px) rotateY(-90deg)",
+        },
+      ],
+      "start": {
+        "background": "var(--fx-page, #f4ecd8)",
+        "mask": "",
+        "text": "old",
+      },
+    }
+  `);
 });
 
 it('K893 page-turn pins what spine, perspective and shade produce', () => {
-  expect(out({ actor: 'a', t: 0, dur: 300, do: 'page-turn', spine: 'right', perspective: 900, shade: 'rgba(1, 2, 3, .5)' })).toMatchInlineSnapshot();
+  expect(out({ actor: 'a', t: 0, dur: 300, do: 'page-turn', spine: 'right', perspective: 900, shade: 'rgba(1, 2, 3, .5)' })).toMatchInlineSnapshot(`
+    {
+      "end": {
+        "backface": "hidden",
+        "background": "var(--fx-page, #f4ecd8)",
+        "mask": "",
+        "origin": "right center",
+        "transform": "perspective(900px) rotateY(90deg)",
+        "visibility": "hidden",
+        "webkit": "",
+      },
+      "frames": [
+        {
+          "boxShadow": "inset 0 0 0 999px transparent",
+          "transform": "perspective(900px) rotateY(0deg)",
+        },
+        {
+          "boxShadow": "inset 0 0 0 999px rgba(1, 2, 3, .5)",
+          "transform": "perspective(900px) rotateY(90deg)",
+        },
+      ],
+      "start": {
+        "background": "var(--fx-page, #f4ecd8)",
+        "mask": "",
+        "text": "old",
+      },
+    }
+  `);
 });
