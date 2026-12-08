@@ -603,7 +603,8 @@ def applicability_conflicts(profile: dict, path: Path, src: str, cards: str, pha
                 why = noncard_language(row[2])
                 if why:
                     found.append(f"card-language in the reuse map (row {row[0]!r}: {why}; with cards none a row passes naming "
-                                 f"at least one of {', '.join(NONCARD_EXPORTS)} and no card-programme name)")
+                                 f"at least one of {', '.join(NONCARD_EXPORTS)} (Verb, int, str, bool, optional only in backticks or as "
+                                 f"card-language:<name>) and no card-programme name)")
         for row in sheet:
             question = re.sub(r"\s+", " ", re.sub(r"[*`]", "", row[0])).strip().lower()
             answer = re.sub(r"[*`]", "", row[1]).strip().lower() if len(row) > 1 else ""

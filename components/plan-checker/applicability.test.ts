@@ -718,6 +718,7 @@ describe('K890 cards none accepts a reuse map naming the verb-table exports', ()
     expect(result.code, result.output).toBe(1);
     expect(result.output).toContain(`cards none contradicts card-language in the reuse map (row 'Section effects': ${why}`);
     expect(result.output).toContain('at least one of VerbTable, Verb, VerbTask');
+    expect(result.output).toContain('(Verb, int, str, bool, optional only in backticks or as card-language:<name>)');
   });
 
   it('K890 a card-harness row naming cardCase fails as on main, and the reuse-map rule does not read it', () => {
