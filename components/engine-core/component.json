@@ -274,6 +274,20 @@
         ]
       },
       {
+        "game": "stcc",
+        "commit": "9bd7522a",
+        "paths": [
+          "src/engine/triggers/passives.ts (K596: passives in effect per seat derived from state, a restriction wrapping a passive, no grant feeding another; tests restated on a fake game)"
+        ]
+      },
+      {
+        "game": "civolution",
+        "commit": "2cb7448",
+        "paths": [
+          "src/engine/content/pack.ts installedUpkeep, src/engine/numbers.ts hasInstalled (K596: an installed card's ability read with its step)"
+        ]
+      },
+      {
         "game": "ebr",
         "commit": "b9b06107",
         "paths": [

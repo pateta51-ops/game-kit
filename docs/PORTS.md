@@ -28,3 +28,4 @@ Tool heavy-queue: local 6005
 | Dice Commandos | 6140 | 6141 | 6142 | 6143 | 4184 | https://<host>:8454 |
 | Civolution | 6150 | 6151 | 6152 | 6153 | 4185 | https://<host>:8455 |
 | SETI | 6160 | 6161 | 6162 | 6163 | 4186 | https://<host>:8456 |
+| Deathmoor | 6170 | 6171 | 6172 | 6173 | 4187 | https://<host>:8457 |
