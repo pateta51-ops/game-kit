@@ -4,8 +4,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { addEffect, canonicalJson, effectModifiers, EngineBugError, numberParts, randomInt, seedRng, type ContinuousEffect, type EffectsConfig, type NumberModifier, type NumberOrder, type TimingState } from './index.ts';
-import { hasStatic, staticModifiers, staticsOf, type StaticEffect, type StaticEntry, type StaticTable } from './timed.ts';
+import { addEffect, bar, blocked, canonicalJson, effectModifiers, EngineBugError, numberParts, randomInt, seedRng, type ContinuousEffect, type EffectsConfig, type KernelOption, type NumberModifier, type NumberOrder, type TimingState } from './index.ts';
+import { hasStatic, staticModifiers, staticsOf, staticsOn, type StaticEffect, type StaticEntry, type StaticTable } from './timed.ts';
 import { startTimed, timedGame } from './fake/timed.ts';
 
 type Step = { readonly clause?: string; readonly op?: 'set' | 'add'; readonly selector?: string };
@@ -52,7 +52,7 @@ const handSize = (s: S, seat = 'p1'): number => numberParts(5, staticModifiers(s
 
 // recipe:start
 const canAttack = (s: S, seat: string): boolean => !hasStatic(s, TABLE, seat, 'cannotAttack', CFG); // a "cannot" as card data
-const attack = (s: S, seat: string) => ({ id: 'attack', enabled: canAttack(s, seat) }); // the game's bar stays the game's
+const attack = (s: S, seat: string): KernelOption => (canAttack(s, seat) ? { id: 'attack', enabled: true } : bar('attack', 'cannotAttack')); // the game's bar, with its reason code
 const size = (s: S, seat: string): number =>
   numberParts(5, [...staticModifiers(s, TABLE, seat, toMod, 'handSize', CFG), ...effectModifiers(s, toMod, 'handSize', undefined, CFG)], ORDER).value;
 // recipe:end
@@ -69,7 +69,8 @@ describe('K596 statics', () => {
     const s = state(['eng@1', 'ban@1']);
     expect(staticModifiers(s, TABLE, 'p1', toMod, 'handSize', CFG)).toEqual([{ source: 'eng@1', op: 'add', amount: 2, ref: 'p1|eng@1|0' }]);
     expect(numberParts(5, staticModifiers(s, TABLE, 'p1', toMod, 'handSize', CFG), ORDER).parts).toEqual([{ source: 'eng@1', op: 'add', amount: 2, applied: 2, ref: 'p1|eng@1|0' }]);
-    expect([attack(s, 'p1').enabled, attack(state(['eng@1']), 'p1').enabled]).toEqual([false, true]);
+    expect([attack(s, 'p1'), attack(state(['eng@1']), 'p1')]).toEqual([{ id: 'attack', enabled: false, reason: 'cannotAttack' }, { id: 'attack', enabled: true }]);
+    expect(blocked({ options: [attack(s, 'p1')] })).toEqual([{ id: 'attack', reason: 'cannotAttack', why: undefined, missing: undefined }]);
     expect([hasStatic(s, TABLE, 'p1', 'cannotAttack', CFG), hasStatic(s, TABLE, 'p2', 'cannotAttack', CFG)]).toEqual([true, false]);
   });
 
@@ -136,14 +137,22 @@ describe('K596 statics', () => {
     expect(handSize(state(['eng@1']))).toBe(7);
   });
 
-  it('K596 (a game\'s grants) a grant whose selector reads printed traits does not see another grant', () => {
+  it('K596 (a game\'s grants) the part runs a grant\'s selector on printed traits: a grant does not see another grant', () => {
     const printed: Readonly<Record<string, readonly string[]>> = { u1: ['crew'] };
-    const traits = (s: S, unit: string): string[] => {
-      const own = printed[unit] ?? [];
-      const granted = staticsOf(s, TABLE, undefined, 'grant', CFG).filter((e) => own.includes(e.payload?.selector ?? '')).map((e) => String(e.value));
-      return [...own, ...granted];
-    };
+    const grants: StaticTable<S, Step, Req> = { ...TABLE, selects: (_s, e, unit) => (printed[unit] ?? []).includes(e.payload?.selector ?? '') };
+    const traits = (s: S, unit: string): string[] => [...(printed[unit] ?? []), ...staticsOn(s, grants, unit, 'grant', CFG).map((e) => String(e.value))];
     expect(traits(state(['gPilot@1', 'gOfficer@1']), 'u1')).toEqual(['crew', 'officer']); // no pilot: officer came from a grant
+    expect(staticsOn(state(['gPilot@1', 'gOfficer@1'], { blank: ['gOfficer@1'] }), grants, 'u1', 'grant', CFG)).toEqual([]);
+    const { selects: _x, ...bare } = grants;
+    expect(() => staticsOn(state(['gPilot@1']), bare, 'u1', 'grant', CFG)).toThrow(EngineBugError);
+  });
+
+  it('K596 a grant\'s selector that reads statics throws an EngineBugError instead of recursing', () => {
+    const feeds: StaticTable<S, Step, Req> = { ...TABLE, selects: (s, e, unit) => staticsOn(s, feeds, unit, 'grant', CFG).some((g) => g.value === e.payload?.selector) };
+    expect(() => staticsOn(state(['gPilot@1', 'gOfficer@1']), feeds, 'u1', 'grant', CFG)).toThrow(EngineBugError);
+    const peeks: StaticTable<S, Step, Req> = { ...TABLE, selects: (s) => hasStatic(s, TABLE, 'p1', 'cannotAttack', CFG) };
+    expect(() => staticsOn(state(['gPilot@1']), peeks, 'u1', 'grant', CFG)).toThrow(/cannotAttack.*grant selector/);
+    expect(handSize(state(['eng@1']))).toBe(7);
   });
 
   it('K596 (a game\'s installed abilities) a card in the zone but not installed gives nothing; an installed one comes back with its payload', () => {

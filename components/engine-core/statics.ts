@@ -28,6 +28,8 @@ export interface StaticTable<S, P = unknown, R = unknown> {
   readonly entries: (s: S, card: string) => readonly StaticEntry<P, R>[];
   /** Whether the seat meets an entry's requirement; needed once an entry has `requires`. */
   readonly meets?: (s: S, seat: string, requires: R, card: string) => boolean;
+  /** Whether a static (a grant) applies to an object (a unit, a card); needed by `staticsOn`. It reads printed data, never statics. */
+  readonly selects?: (s: S, e: StaticEffect<P>, object: string) => boolean;
 }
 /** A static entry in effect, shaped as a lasting effect: `source` the card, `target` the seat. */
 export interface StaticEffect<P = unknown> extends ContinuousEffect {
@@ -91,6 +93,21 @@ export function staticModifiers<S extends Timed, P, R>(
   reading = `${kind ?? 'any kind'} map`;
   try {
     return list.flatMap((e) => map(e) ?? []);
+  } finally {
+    reading = null;
+  }
+}
+/** The statics of `kind` (every kind when undefined) of every seat whose `selects` holds for `object` (a grant to a unit); the selector runs under the same guard. */
+export function staticsOn<S extends Timed, P, R>(s: S, table: StaticTable<S, P, R>, object: string, kind?: string, cfg: EffectsConfig<S> = {}): StaticEffect<P>[] {
+  const list = staticsOf(s, table, undefined, kind, cfg);
+  const selects = table.selects;
+  if (selects === undefined) {
+    if (list.length === 0) return list;
+    throw new EngineBugError(`statics: staticsOn of "${kind ?? 'any kind'}" needs the table's selects`);
+  }
+  reading = `${kind ?? 'any kind'} selector`;
+  try {
+    return list.filter((e) => selects(s, e, object));
   } finally {
     reading = null;
   }

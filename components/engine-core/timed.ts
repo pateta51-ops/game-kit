@@ -6,4 +6,4 @@ export { effectModifiers, numberParts, partsDirection, type NumberBound, type Nu
 export { collectTriggers, DEFAULT_PRIORITY, enteredPlay, liveTriggers, pendingTriggers, simultaneously, TRIGGER_CAP, triggerHandlers, type PendingTrigger, type TriggerCandidate, type TriggerOrder, type TriggerPromptInfo } from './triggers.ts';
 export { giveStatus, hasStatus, removeStatus, STATUS, statusCount, statusesOf, statusLeft, type GiveOptions, type GiveResult, type StatusDef, type StatusTable, type StatusView } from './statuses.ts';
 export { advanceObjective, failObjective, markStep, objectiveDone, objectiveFailed, objectiveProgress, objectivesCheck, objectivesOf, objectivesRoundEnd, reportObjectives, startObjectives, type MarkResult, type ObjectiveDef, type ObjectiveEntry, type ObjectiveFail, type ObjectiveOutcome, type ObjectiveProgress, type ObjectiveReport } from './objectives.ts';
-export { hasStatic, staticModifiers, staticsOf, type StaticEffect, type StaticEntry, type StaticTable } from './statics.ts';
+export { hasStatic, staticModifiers, staticsOf, staticsOn, type StaticEffect, type StaticEntry, type StaticTable } from './statics.ts';
