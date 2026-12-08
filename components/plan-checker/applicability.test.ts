@@ -713,6 +713,13 @@ describe('K890 cards none accepts a reuse map naming the verb-table exports', ()
     ['plain-word optional', '`card-language`, optional later', 'names no verb-table export'],
     ['plain-word Verb', '`card-language`: Verb words come later', 'names no verb-table export'],
     ['plain-word str, int and bool', '`card-language` for str and int and bool things', 'names no verb-table export'],
+    ['contentGate', '`card-language` (`VerbTable`, `contentGate`)', 'names contentGate'],
+    ['cardsCheck', '`card-language` (`VerbTable`, `cardsCheck`)', 'names cardsCheck'],
+    ['backticked offer', '`card-language` (`VerbTable`, `offer`)', 'names offer'],
+    ['card-language:when', '`card-language` (`VerbTable`, card-language:when)', 'names when'],
+    ['card-language:offer', '`card-language` (`VerbTable`, card-language:offer)', 'names offer'],
+    ['card-language:inventory', '`card-language` (`VerbTable`, card-language:inventory)', 'names inventory'],
+    ['card-language:mutations', '`card-language` (`VerbTable`, card-language:mutations)', 'names mutations'],
   ])('K890 fails a card-language row naming %s', (_label, cell, why) => {
     const result = runNoCards(noCards(`| Section effects | Pull | ${cell} |`));
     expect(result.code, result.output).toBe(1);
@@ -734,7 +741,7 @@ describe('K890 cards none accepts a reuse map naming the verb-table exports', ()
   it('K890 "without cardPack" and a plain-word when pass', () => {
     const result = runNoCards(noCards('| Section effects | Pull | `card-language` (`VerbTable` without cardPack; run when a section is read) |'));
     expect(result.code, result.output).toBe(0);
-    for (const cell of ['`card-language` (`str`, optional later)', '`card-language` (card-language:optional)']) {
+    for (const cell of ['`card-language` (`str`, optional later)', '`card-language` (card-language:optional)', "`card-language` (`VerbTable`, `verbHandler`; the hero's inventory stays game code)", '`card-language` (`VerbTable`; sheet mutations are game code)']) {
       const ok = runNoCards(noCards(`| Section effects | Pull | ${cell} |`));
       expect(ok.code, ok.output).toBe(0);
     }
