@@ -1530,5 +1530,8 @@
   { "q": "owner bypass test game code", "first": "K877" },
   { "q": "button hover press feedback", "first": "button-feedback", "row": "K885" },
   { "q": "button pressed flash click sound", "first": "button-feedback", "row": "K885" },
-  { "q": "button feels clickable", "first": "button-feedback", "row": "K885" }
+  { "q": "button feels clickable", "first": "button-feedback", "row": "K885" },
+  { "q": "page turn between sections", "first": "page-turn", "row": "K893" },
+  { "q": "book page turning", "first": "page-turn", "row": "K893" },
+  { "q": "ink bleeds into paper", "first": "ink-bleed", "row": "K894" }
 ]

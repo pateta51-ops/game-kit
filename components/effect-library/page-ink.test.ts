@@ -1,0 +1,72 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createMotionPlayer, createVerbs, withReducedMotion, type Step } from '../motion-frame/index.ts';
+import { registerEffects, type EffectCtx } from './index.ts';
+
+const cancel = vi.fn();
+const animate = vi.fn<HTMLElement['animate']>().mockReturnValue({ cancel, currentTime: 0 } as unknown as Animation);
+const actors = [{ id: 'a', at: [100, 50], w: 80, h: 40 }] as const;
+let src: HTMLElement;
+
+function play(step: Step, speed: number | 'instant' = 1) {
+  const verbs = createVerbs<EffectCtx>();
+  const layer = registerEffects(verbs, { resolve: () => src });
+  const player = createMotionPlayer({
+    specs: {}, stages: { default: () => undefined }, verbs, context: layer, speed: () => withReducedMotion(speed),
+    onBeatStart: (run) => layer.start(run, actors), onBeatEnd: (run) => layer.end(run),
+  });
+  player.play({ id: 'k893', actors, steps: [step, { actor: 'a', t: 900, dur: 100, do: 'move', to: [0, 0] }] });
+  vi.advanceTimersByTime(0);
+  return { layer, player, actor: layer.el.firstElementChild as HTMLElement | null };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  src = document.createElement('div');
+  src.textContent = 'old';
+  Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: animate });
+});
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.useRealTimers();
+  Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+  document.body.replaceChildren();
+});
+
+it('K893 page-turn keeps the old text in the clone and ends hidden over the new page on skip', () => {
+  const { actor, player, layer } = play({ actor: 'a', t: 0, dur: 600, do: 'page-turn', spine: 'right' });
+  src.textContent = 'new';
+  expect(actor?.textContent).toBe('old');
+  expect(actor?.style.transformOrigin).toBe('right center');
+  expect(actor?.style.background).toContain('--fx-page');
+  const frames = animate.mock.calls[0]?.[0] as Keyframe[];
+  expect(String(frames[1]?.['transform'])).toContain('rotateY(90deg)');
+  player.skipAll();
+  expect(layer.el.children).toHaveLength(0);
+  expect(cancel).toHaveBeenCalled();
+});
+
+it('K893 page-turn: the end style of the animate callback is applied when the step ends', () => {
+  const { actor } = play({ actor: 'a', t: 0, dur: 300, do: 'page-turn' });
+  vi.advanceTimersByTime(300);
+  expect(actor?.style.visibility).toBe('hidden');
+});
+
+it('K893 ink-bleed ends fully spread and visible', () => {
+  const { actor } = play({ actor: 'a', t: 0, dur: 300, do: 'ink-bleed', at: [20, 30], fill: true });
+  const frames = animate.mock.calls[0]?.[0] as Keyframe[];
+  expect(frames[0]?.['clipPath']).toBe('circle(0% at 20% 30%)');
+  vi.advanceTimersByTime(300);
+  expect(actor?.style.clipPath).toContain('circle(150% at 20% 30%)');
+  expect(actor?.style.filter).toBe('none');
+  expect(actor?.style.background).toContain('--fx-ink');
+});
+
+it.each(['page-turn', 'ink-bleed'])('K893 %s runs no verb and makes no clone under reduced motion or speed 0', (id) => {
+  const a = play({ actor: 'a', t: 0, dur: 300, do: id }, 'instant');
+  expect(animate).not.toHaveBeenCalled();
+  expect(a.actor).toBeNull();
+  const b = play({ actor: 'a', t: 0, dur: 300, do: id }, 0);
+  expect(animate).not.toHaveBeenCalled();
+  expect(b.actor).toBeNull();
+});
