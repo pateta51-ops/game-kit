@@ -269,7 +269,8 @@
     { "words": "deck draw odds, probability of the next card drawn", "searchQueries": ["odds of drawing the next card from a deck", "chance that the next draw matches a card type", "calculate probability of a deck draw"], "sheet": "cards", "note": "Compute next-draw probabilities from the possible remaining cards." },
     { "words": "board minimap, whole board overview inset", "searchQueries": ["mini map of the entire board", "show an inset map of the full board", "whole board overview beside the main view"], "sheet": "positions", "note": "Show the whole board in a small inset alongside the main view." },
     { "words": "players voting on options, rank options by ballot", "searchQueries": ["collect votes from players", "ask players to rank choices", "resolve a ranked ballot from player preferences"], "sheet": "offered", "note": "Collect ballots or ranked preferences and resolve the vote." },
-    { "words": "dexterity aiming with physics, aim and flick a piece", "searchQueries": ["dexterity flick with simulated physics", "aim a piece by setting direction and force", "physics based flick aiming for discs"], "sheet": "positions", "note": "The flick mode (mode: 'flick') in token-flights gives the flick look only." }
+    { "words": "dexterity aiming with physics, aim and flick a piece", "searchQueries": ["dexterity flick with simulated physics", "aim a piece by setting direction and force", "physics based flick aiming for discs"], "sheet": "positions", "note": "The flick mode (mode: 'flick') in token-flights gives the flick look only." },
+    {"words":"can the game still be won, winnable state search, gamebook win condition check, ending that can become unreachable, rewind to a winnable state","part":"reachability","read":"its README, `reachability`","sheet":"objectives"}
   ],
   "searches": {
     "undo button": "engine-core",
