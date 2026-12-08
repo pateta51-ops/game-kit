@@ -49,7 +49,7 @@ const hash = (k: string): number => {
 };
 
 /** Every static in effect for `seat` (every seat when undefined), of `kind` (all when undefined): seat, card, entry order. */
-export function staticsOf<S extends Timed, P, R>(s: S, table: StaticTable<S, P, R>, seat?: string, cfg: EffectsConfig<S> = {}, kind?: string): StaticEffect<P>[] {
+export function staticsOf<S extends Timed, P, R>(s: S, table: StaticTable<S, P, R>, seat?: string, kind?: string, cfg: EffectsConfig<S> = {}): StaticEffect<P>[] {
   const what = kind ?? 'any kind';
   if (reading !== null) throw new EngineBugError(`statics: a callback read statics (${what}) while statics (${reading}) were being read: no static feeds another`);
   reading = what;
@@ -77,7 +77,7 @@ export function staticsOf<S extends Timed, P, R>(s: S, table: StaticTable<S, P, 
 }
 /** Whether a static of `kind` is in effect for the seat (a rule a card switches on, a "cannot"). */
 export const hasStatic = <S extends Timed, P, R>(s: S, table: StaticTable<S, P, R>, seat: string, kind: string, cfg: EffectsConfig<S> = {}): boolean =>
-  staticsOf(s, table, seat, cfg, kind).length > 0;
+  staticsOf(s, table, seat, kind, cfg).length > 0;
 /** The statics of `kind` for the seat (every seat when undefined) as modifiers for `numberParts`, mapped as `effectModifiers` maps. */
 export function staticModifiers<S extends Timed, P, R>(
   s: S,
@@ -87,5 +87,11 @@ export function staticModifiers<S extends Timed, P, R>(
   kind?: string,
   cfg: EffectsConfig<S> = {},
 ): NumberModifier[] {
-  return staticsOf(s, table, seat, cfg, kind).flatMap((e) => map(e) ?? []);
+  const list = staticsOf(s, table, seat, kind, cfg);
+  reading = `${kind ?? 'any kind'} map`;
+  try {
+    return list.flatMap((e) => map(e) ?? []);
+  } finally {
+    reading = null;
+  }
 }

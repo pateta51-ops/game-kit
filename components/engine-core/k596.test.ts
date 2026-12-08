@@ -25,8 +25,8 @@ const CARDS: Readonly<Record<string, readonly StaticEntry<Step, Req>[]>> = {
   req: [{ kind: 'handSize', value: 2, requires: { power: 3 } }],
   lock: [{ kind: 'cannotAttack', value: 1, requires: { power: 3 } }],
   owl: [{ kind: 'handSize', value: 1, when: 'night' }],
-  crane: [{ kind: 'waiver', value: 'crane', payload: { clause: 'c1' } }, { kind: 'handSize', value: 1 }],
-  dock: [{ kind: 'waiver', value: 'dock', payload: { clause: 'c2' }, when: 'firstClause' }],
+  lift: [{ kind: 'skipCost', value: 'lift', payload: { clause: 'c1' } }, { kind: 'handSize', value: 1 }],
+  dock: [{ kind: 'skipCost', value: 'dock', payload: { clause: 'c2' }, when: 'firstClause' }],
   set7: [{ kind: 'handSize', value: 7, payload: { op: 'set' } }],
   gPilot: [{ kind: 'grant', value: 'pilot', payload: { selector: 'officer' } }],
   gOfficer: [{ kind: 'grant', value: 'officer', payload: { selector: 'crew' } }],
@@ -60,9 +60,9 @@ const size = (s: S, seat: string): number =>
 describe('K596 statics', () => {
   it('K596 cards in two zones: the table card counts, the hand card does not', () => {
     const s = state(['eng@1'], { zones: { 'table:p1': ['eng@1'], 'hand:p1': ['eng@2'] }, installed: ['eng@1', 'eng@2'] });
-    expect(staticsOf(s, TABLE, 'p1', CFG).map((e) => e.card)).toEqual(['eng@1']);
+    expect(staticsOf(s, TABLE, 'p1', undefined, CFG).map((e) => e.card)).toEqual(['eng@1']);
     expect(handSize(s)).toBe(7);
-    expect(staticsOf(s, TABLE, 'p2', CFG)).toEqual([]);
+    expect(staticsOf(s, TABLE, 'p2', undefined, CFG)).toEqual([]);
   });
 
   it('K596 a numeric static and a rule switch: the number leaves as a NumberModifier, the switch through hasStatic', () => {
@@ -74,10 +74,10 @@ describe('K596 statics', () => {
   });
 
   it('K596 the record: ContinuousEffect-shaped, card as source, seat as target, while sourceInPlay, a stable id and key', () => {
-    const [e] = staticsOf(state(['eng@1']), TABLE, 'p1', CFG);
+    const [e] = staticsOf(state(['eng@1']), TABLE, 'p1', undefined, CFG);
     expect(e).toEqual({ id: e?.id, kind: 'handSize', source: 'eng@1', target: 'p1', value: 2, duration: { while: 'sourceInPlay' }, seat: 'p1', card: 'eng@1', index: 0, key: 'p1|eng@1|0' });
     expect(e?.id).toBeLessThan(0);
-    expect(staticsOf(state(['ban@1', 'eng@1']), TABLE, 'p1', CFG)[1]?.id).toBe(e?.id);
+    expect(staticsOf(state(['ban@1', 'eng@1']), TABLE, 'p1', undefined, CFG)[1]?.id).toBe(e?.id);
   });
 
   it.each([0, 2, 3, 5])('K596 an entry wrapped in a requirement counts only while its seat meets it (a restriction icon, power %s)', (power) => {
@@ -88,18 +88,18 @@ describe('K596 statics', () => {
 
   it('K596 a requirement with no meets in the table is an EngineBugError', () => {
     const { meets: _m, ...bare } = TABLE;
-    expect(() => staticsOf(state(['req@1']), bare, 'p1', CFG)).toThrow(EngineBugError);
+    expect(() => staticsOf(state(['req@1']), bare, 'p1', undefined, CFG)).toThrow(EngineBugError);
   });
 
   it('K596 a when condition from the EffectsConfig table: counts only while it holds; a condition reads the payload', () => {
     expect([handSize(state(['owl@1'])), handSize(state(['owl@1'], { night: true }))]).toEqual([5, 6]);
-    expect(staticsOf(state(['crane@1', 'dock@1']), TABLE, 'p1', CFG, 'waiver').map((e) => e.value)).toEqual(['crane']);
-    expect(() => staticsOf(state(['owl@1']), TABLE, 'p1', {})).toThrow('no condition "night"');
+    expect(staticsOf(state(['lift@1', 'dock@1']), TABLE, 'p1', 'skipCost', CFG).map((e) => e.value)).toEqual(['lift']);
+    expect(() => staticsOf(state(['owl@1']), TABLE, 'p1', undefined, {})).toThrow('no condition "night"');
   });
 
   it('K596 a blanked source counts for nothing', () => {
-    expect(handSize(state(['eng@1', 'crane@1'], { blank: ['eng@1'] }))).toBe(6);
-    expect(staticsOf(state(['eng@1'], { blank: ['eng@1'] }), TABLE, undefined, CFG)).toEqual([]);
+    expect(handSize(state(['eng@1', 'lift@1'], { blank: ['eng@1'] }))).toBe(6);
+    expect(staticsOf(state(['eng@1'], { blank: ['eng@1'] }), TABLE, undefined, undefined, CFG)).toEqual([]);
   });
 
   it('K596 a card moves in and out of effect with no other call; nothing is stored', () => {
@@ -115,9 +115,9 @@ describe('K596 statics', () => {
   it('K596 a numeric static and a lasting effect of one kind reach numberParts together: statics first, lasting effects after', () => {
     const timing = startTimed(timedGame({}, { turn: (ctx) => { addEffect(ctx, { kind: 'handSize', source: 'spell', value: 3, payload: { op: 'set' }, duration: { until: 'endOfTurn' } }); } })).timing;
     if (timing === undefined) throw new Error('no timing');
-    const s = state(['set7@1', 'crane@1'], { timing });
+    const s = state(['set7@1', 'lift@1'], { timing });
     const r = numberParts(5, [...staticModifiers(s, TABLE, 'p1', toMod, 'handSize', CFG), ...effectModifiers(s, toMod, 'handSize', undefined, CFG)], ORDER);
-    expect(r.parts.map((p) => [p.source, p.applied])).toEqual([['spell', -2], ['crane@1', 1]]); // setters 'last': the lasting effect's set wins
+    expect(r.parts.map((p) => [p.source, p.applied])).toEqual([['spell', -2], ['lift@1', 1]]); // setters 'last': the lasting effect's set wins
     expect([r.value, size(s, 'p1')]).toEqual([4, 4]);
     const hidden = { ...s, blank: ['spell', 'set7@1'] }; // one EffectsConfig hides both
     expect(size(hidden, 'p1')).toBe(6);
@@ -125,13 +125,14 @@ describe('K596 statics', () => {
 
   it('K596 a read from inside a callback throws an EngineBugError naming the kind, and the next read works', () => {
     const peek: EffectsConfig<S> = { ...CFG, conditions: { ...CFG.conditions, night: (s) => hasStatic(s, TABLE, 'p1', 'cannotAttack', CFG) } };
-    expect(() => staticsOf(state(['owl@1']), TABLE, 'p1', peek, 'handSize')).toThrow(/cannotAttack.*handSize/);
-    expect(() => staticsOf(state(['owl@1']), TABLE, 'p1', peek)).toThrow(EngineBugError);
+    expect(() => staticsOf(state(['owl@1']), TABLE, 'p1', 'handSize', peek)).toThrow(/cannotAttack.*handSize/);
+    expect(() => staticsOf(state(['owl@1']), TABLE, 'p1', undefined, peek)).toThrow(EngineBugError);
     const inner: StaticTable<S, Step, Req> = { ...TABLE, inEffect: (s, seat) => (hasStatic(s, TABLE, seat, 'cannotAttack') ? [] : TABLE.inEffect(s, seat)) };
-    expect(() => staticsOf(state(['eng@1']), inner, 'p1', CFG)).toThrow(EngineBugError);
+    expect(() => staticsOf(state(['eng@1']), inner, 'p1', undefined, CFG)).toThrow(EngineBugError);
     const req: StaticTable<S, Step, Req> = { ...TABLE, meets: (s, seat) => staticsOf(s, TABLE, seat).length > 0 };
-    expect(() => staticsOf(state(['req@1']), req, 'p1', CFG)).toThrow(EngineBugError);
-    expect(() => staticsOf(state(['eng@1']), TABLE, 'p1', { blanked: (s) => staticsOf(s, TABLE).map((e) => e.card) })).toThrow(EngineBugError);
+    expect(() => staticsOf(state(['req@1']), req, 'p1', undefined, CFG)).toThrow(EngineBugError);
+    expect(() => staticsOf(state(['eng@1']), TABLE, 'p1', undefined, { blanked: (s) => staticsOf(s, TABLE).map((e) => e.card) })).toThrow(EngineBugError);
+    expect(() => staticModifiers(state(['eng@1']), TABLE, 'p1', (e) => (hasStatic(state([]), TABLE, 'p1', 'cannotAttack') ? undefined : toMod(e)), 'handSize', CFG)).toThrow(/cannotAttack.*handSize map/);
     expect(handSize(state(['eng@1']))).toBe(7);
   });
 
@@ -139,17 +140,17 @@ describe('K596 statics', () => {
     const printed: Readonly<Record<string, readonly string[]>> = { u1: ['crew'] };
     const traits = (s: S, unit: string): string[] => {
       const own = printed[unit] ?? [];
-      const granted = staticsOf(s, TABLE, undefined, CFG, 'grant').filter((e) => own.includes(e.payload?.selector ?? '')).map((e) => String(e.value));
+      const granted = staticsOf(s, TABLE, undefined, 'grant', CFG).filter((e) => own.includes(e.payload?.selector ?? '')).map((e) => String(e.value));
       return [...own, ...granted];
     };
     expect(traits(state(['gPilot@1', 'gOfficer@1']), 'u1')).toEqual(['crew', 'officer']); // no pilot: officer came from a grant
   });
 
   it('K596 (a game\'s installed abilities) a card in the zone but not installed gives nothing; an installed one comes back with its payload', () => {
-    const s = state(['crane@1'], { installed: [] });
-    expect(staticsOf(s, TABLE, 'p1', CFG, 'waiver')).toEqual([]);
-    const on = staticsOf({ ...s, installed: ['crane@1'] }, TABLE, 'p1', CFG, 'waiver');
-    expect(on.map((e) => [e.card, e.payload])).toEqual([['crane@1', { clause: 'c1' }]]);
+    const s = state(['lift@1'], { installed: [] });
+    expect(staticsOf(s, TABLE, 'p1', 'skipCost', CFG)).toEqual([]);
+    const on = staticsOf({ ...s, installed: ['lift@1'] }, TABLE, 'p1', 'skipCost', CFG);
+    expect(on.map((e) => [e.card, e.payload])).toEqual([['lift@1', { clause: 'c1' }]]);
   });
 
   it('K596 comparison: on seeded random states the part equals a naive walk of every card\'s data', () => {
@@ -175,9 +176,9 @@ describe('K596 statics', () => {
           naive.push(`${seat}|${card}|${String(i)}:${en.kind}=${String(en.value)}`);
         });
       }
-      expect(staticsOf(s, TABLE, undefined, CFG).map((e) => `${e.key}:${e.kind}=${String(e.value)}`)).toEqual(naive);
+      expect(staticsOf(s, TABLE, undefined, undefined, CFG).map((e) => `${e.key}:${e.kind}=${String(e.value)}`)).toEqual(naive);
       for (const seat of s.seats) {
-        expect(staticsOf(s, TABLE, seat, CFG, 'handSize').map((e) => e.key)).toEqual(naive.filter((n) => n.startsWith(`${seat}|`) && n.includes(':handSize=')).map((n) => n.split(':')[0]));
+        expect(staticsOf(s, TABLE, seat, 'handSize', CFG).map((e) => e.key)).toEqual(naive.filter((n) => n.startsWith(`${seat}|`) && n.includes(':handSize=')).map((n) => n.split(':')[0]));
         expect(hasStatic(s, TABLE, seat, 'cannotAttack', CFG)).toBe(naive.some((n) => n.startsWith(`${seat}|`) && n.includes(':cannotAttack=')));
       }
     }
