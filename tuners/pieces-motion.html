@@ -19274,6 +19274,39 @@ var PIECES = (() => {
     };
   };
 
+  // components/effect-library/page-ink.ts
+  var pageTurn = ({ call, el, animate }) => {
+    const { spine = "left", perspective = 1400, shade = "var(--fx-page-shade, rgba(40, 30, 20, .45))" } = call.step;
+    const left2 = spine !== "right";
+    const turn = (deg2) => `perspective(${String(perspective)}px) rotateY(${String(left2 ? -deg2 : deg2)}deg)`;
+    el.style.transformOrigin = left2 ? "left center" : "right center";
+    el.style.backfaceVisibility = "hidden";
+    const cs = getComputedStyle(el);
+    if (/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor) && cs.backgroundImage === "none") el.style.background = "var(--fx-page, #f4ecd8)";
+    animate(
+      [
+        { transform: turn(0), boxShadow: "inset 0 0 0 999px transparent" },
+        { transform: turn(90), boxShadow: `inset 0 0 0 999px ${shade}` }
+      ],
+      { visibility: "hidden", transform: turn(90) }
+    );
+    return void 0;
+  };
+  var inkBleed = ({ call, el, animate }) => {
+    const { at: at2 = [50, 50], across = false, blur = 6, fill = true } = call.step;
+    if (fill) {
+      el.replaceChildren();
+      el.style.background = "var(--fx-ink, #1b1511)";
+    }
+    const from = across ? "inset(0 100% 0 0)" : `circle(0% at ${String(at2[0])}% ${String(at2[1])}%)`;
+    const to = across ? "inset(0 0 0 0)" : `circle(150% at ${String(at2[0])}% ${String(at2[1])}%)`;
+    animate(
+      [{ clipPath: from, filter: `blur(${String(blur)}px)`, opacity: 0.6 }, { clipPath: to, filter: "blur(0px)", opacity: 1 }],
+      { clipPath: to, filter: "none", opacity: "1", visibility: "visible" }
+    );
+    return void 0;
+  };
+
   // components/effect-library/signal-motes.ts
   var noise2 = (i, k) => {
     const j = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
@@ -21321,6 +21354,8 @@ void main() {
       return () => animations.forEach((a) => a.cancel());
     });
     registerEffect(verbs, "stamp", stamp);
+    registerEffect(verbs, "page-turn", pageTurn);
+    registerEffect(verbs, "ink-bleed", inkBleed);
     registerEffect(verbs, "particles-rise", motes);
     registerEffect(verbs, "flicker", flicker);
     registerEffect(verbs, "bar-fill", barFill);
