@@ -208,8 +208,9 @@ console.log(validateOps(EX, { purse: [{ op: 'gain' }, { op: 'fly' }] })) // miss
 A game with no cards (a gamebook: one seat, no card zones, no `cardPack`) writes its own `VerbTable` and runs it the same way: `verbHandler`, `effectTasks`, `askVerb` with `resume`, `validateEffect`, `describeEffect`, `expectVerbs`. Its test positions come from card-harness `Scenario` over a `ScenarioGame` whose `put` is its own. Nothing here needs card-zones or a seat list.
 
 ```ts
-import { askVerb, describeEffect, expectVerbs, posInt, str, validateEffect, type VerbTable } from '../kit/card-language/index'
-import { Scenario, type ScenarioGame } from '../kit/card-harness/index'
+import { createGame, draftOf, type Ctx } from '../kit/engine-core/index';
+import { askVerb, describeEffect, effectTasks, expectVerbs, posInt, str, validateEffect, verbHandler, type VerbTable } from '../kit/card-language/index';
+import { Scenario, type ScenarioGame } from '../kit/card-harness/index';
 const VERBS: VerbTable<G, Step> = {
   lose: { fields: { stamina: posInt }, run: (ctx, s) => void (draftOf(ctx).stamina -= s.stamina), text: (s) => `Lose ${String(s.stamina)} stamina.` },
   take: { fields: { item: str }, run: (ctx, s) => void (draftOf(ctx).items = [...ctx.s.items, s.item]), text: (s) => `Take the ${s.item}.` },
@@ -230,7 +231,15 @@ function checkBook(verbs: VerbTable<G, Step>, book: G['content']): string[] {
     return describeEffect(verbs, steps);
   });
 }
-// handlers: { verb: verbHandler<G>(VERBS), read: (ctx, t) => ctx.then(...effectTasks(ctx.content.sections[t.section] ?? [])) }
+const handlers = {
+  verb: verbHandler<G>(VERBS),
+  read: (ctx: Ctx<G>, t: G['task']) => {
+    const section = (t as { section: number }).section;
+    draftOf(ctx).section = section;
+    ctx.then(...effectTasks(ctx.content.sections[section] ?? []));
+  },
+};
+// RULES: the game's GameRules<G> with these handlers, its blank state and setup
 const BOOK: ScenarioGame<G, 'pack'> = {
   rules: RULES,
   content,
@@ -241,8 +250,10 @@ const sc = new Scenario(BOOK, { strict: true });
 sc.put('pack', 'sword');
 sc.run({ kind: 'read', section: 1 });
 sc.answer('40').done();
-// run by k890.test.ts: checkBook prints each section and throws on a bad one; the scenario answers the asking verb
+// run by k890.test.ts: checkBook prints each section and throws on a bad one; the game runs on engine-core; the scenario answers the asking verb
 ```
+
+A move to another section in this recipe (`turnTo`'s `resume` pushes `read`) does not end the rest of the current section's steps: `read` puts the new section's steps on top of what is left, so the old section's later steps run after the new section ends. The kit has no way today to end an effect early. Make every move the last step of its section (check it in the game's content check, next to `validateEffect`). A step that may move before its section ends ("if you have no lamp, turn to 40") either ends its section in the data, or the game's own `read` drops the old section's remaining `verb` tasks from `stack` itself (game code that writes engine-core's stack: no kit hook does it).
 
 ## Additional API
 

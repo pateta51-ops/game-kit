@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { applyAction, createGame, draftOf, hashValue, seedRng, type AnswerAction, type Ctx, type Draft, type GameRules, type KernelPrompt, type KernelState } from '../engine-core/index.ts';
+import { applyAction, hashValue, seedRng, type AnswerAction, type Draft, type GameRules, type KernelPrompt, type KernelState } from '../engine-core/index.ts';
+import type { VerbTask } from './index.ts';
+// README recipe imports (K890): each line below is the README's with its kit path
+import { createGame, draftOf, type Ctx } from '../engine-core/index.ts';
+import { askVerb, describeEffect, effectTasks, expectVerbs, posInt, str, validateEffect, verbHandler, type VerbTable } from './index.ts';
 import { Scenario, type ScenarioGame } from '../card-harness/index.ts';
-import { askVerb, describeEffect, effectTasks, expectVerbs, posInt, str, validateEffect, verbHandler, type VerbTable, type VerbTask } from './index.ts';
-
 // K890: a game with no cards (one seat, no card zones, no cardPack): a gamebook whose sections' effects are data.
 type Step =
   | { readonly op: 'lose'; readonly stamina: number }
@@ -50,16 +52,17 @@ function checkBook(verbs: VerbTable<G, Step>, book: G['content']): string[] {
     return describeEffect(verbs, steps);
   });
 }
+const handlers = {
+  verb: verbHandler<G>(VERBS),
+  read: (ctx: Ctx<G>, t: G['task']) => {
+    const section = (t as { section: number }).section;
+    draftOf(ctx).section = section;
+    ctx.then(...effectTasks(ctx.content.sections[section] ?? []));
+  },
+};
 // README recipe ends
 const RULES: GameRules<G> = {
-  handlers: {
-    verb: verbHandler<G>(VERBS),
-    read: (ctx, t) => {
-      const section = (t as { section: number }).section;
-      draftOf(ctx).section = section;
-      ctx.then(...effectTasks(ctx.content.sections[section] ?? []));
-    },
-  },
+  handlers,
   blank: ({ seed }): Draft<S> => {
     const [a, b, c, d] = seedRng(seed);
     return { rng: { a, b, c, d }, stack: [], prompt: null, result: null, seq: 1, promptSeq: 1, log: [], stamina: 10, section: 0, items: [] };
@@ -109,5 +112,9 @@ describe('K890 card-language and card-harness in a game with no cards', () => {
     const lines = (s: string) => s.split(/\r?\n/u).map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('import ') && !l.startsWith('//'));
     expect(regions.length).toBe(3);
     expect(lines(block)).toEqual(lines(regions.join('\n')));
+    const imports = block.split(/\r?\n/u).filter((l) => l.startsWith('import '));
+    const local = (l: string) => l.replace("'../kit/card-language/index'", "'./index.ts'").replace(/'\.\.\/kit\/([\w-]+)\/index'/u, "'../$1/index.ts'");
+    expect(imports.length).toBe(3);
+    expect(imports.map(local).filter((l) => !self.split(/\r?\n/u).includes(l))).toEqual([]);
   });
 });

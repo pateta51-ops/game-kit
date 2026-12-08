@@ -565,8 +565,8 @@ def noncard_language(cell: str) -> str:
     """Why a reuse-map Source cell naming card-language is card work under cards none ('' when it is not)."""
     bad = [m.group(0) for m in re.finditer(r"\bcardPack\b", cell)
            if not re.search(r"\b(?:no|without)\s*`?$", cell[:m.start()], re.I)]
-    bad += re.findall(r"\b(?:cardTriggers|cardCase|inventory|mutations|contentGate|cardsCheck)\b", cell)
-    bad += [a or b for a, b in re.findall(r"`(when|offer)`|\bcard-language:(when|offer)\b", cell)]
+    bad += re.findall(r"\b(?:cardTriggers|cardCase|contentGate|cardsCheck)\b", cell)
+    bad += [a or b for a, b in re.findall(r"`(when|offer|inventory|mutations)`|\bcard-language:(when|offer|inventory|mutations)\b", cell)]
     if bad:
         return "names " + ", ".join(dict.fromkeys(bad))
     plain = "Verb|int|str|bool|optional"  # ordinary words: count only in backticks or as card-language:<name>
