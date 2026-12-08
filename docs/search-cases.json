@@ -1536,5 +1536,11 @@
   { "q": "bot driver seat view callback", "first": "game-store", "row": "K892" },
   { "q": "gamebook win condition check", "first": "reachability", "row": "K891" },
   { "q": "can the game still be won", "first": "reachability", "row": "K891" },
-  { "q": "winnable state search", "first": "reachability", "row": "K891" }
+  { "q": "winnable state search", "first": "reachability", "row": "K891" },
+  { "q": "repo gate several content folders", "first": "repo-gate", "row": "K895" },
+  { "q": "card names in engine check nested content", "first": "repo-gate", "row": "K895" },
+  { "q": "content folder list repository gate", "first": "repo-gate", "row": "K895" },
+  { "q": "static ability of a card in play", "first": "engine-core/statics", "row": "K596" },
+  { "q": "card ability while installed", "first": "engine-core/statics", "row": "K596" },
+  { "q": "continuous ability read from card records", "first": "engine-core/statics", "row": "K596" }
 ]
