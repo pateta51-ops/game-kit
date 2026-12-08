@@ -208,7 +208,7 @@ console.log(validateOps(EX, { purse: [{ op: 'gain' }, { op: 'fly' }] })) // miss
 A game with no cards (a gamebook: one seat, no card zones, no `cardPack`) writes its own `VerbTable` and runs it the same way: `verbHandler`, `effectTasks`, `askVerb` with `resume`, `validateEffect`, `describeEffect`, `expectVerbs`. Its test positions come from card-harness `Scenario` over a `ScenarioGame` whose `put` is its own. Nothing here needs card-zones or a seat list.
 
 ```ts
-import { askVerb, describeEffect, effectTasks, expectVerbs, posInt, str, validateEffect, verbHandler, type VerbTable } from '../kit/card-language/index'
+import { askVerb, describeEffect, expectVerbs, posInt, str, validateEffect, type VerbTable } from '../kit/card-language/index'
 import { Scenario, type ScenarioGame } from '../kit/card-harness/index'
 const VERBS: VerbTable<G, Step> = {
   lose: { fields: { stamina: posInt }, run: (ctx, s) => void (draftOf(ctx).stamina -= s.stamina), text: (s) => `Lose ${String(s.stamina)} stamina.` },
@@ -220,14 +220,28 @@ const VERBS: VerbTable<G, Step> = {
     text: (s) => `Turn to ${String(s.a)} or ${String(s.b)}.`,
   },
 };
+const EXAMPLES: Step[] = [{ op: 'lose', stamina: 2 }, { op: 'take', item: 'rope' }, { op: 'turnTo', a: 12, b: 40 }];
+// the game's content check: every verb tested, every section valid, each section's words from the same data
+function checkBook(verbs: VerbTable<G, Step>, book: G['content']): string[] {
+  expectVerbs(verbs, EXAMPLES);
+  return Object.values(book.sections).map((steps) => {
+    const bad = validateEffect(verbs, steps);
+    if (bad.length > 0) throw new Error(bad.join('; '));
+    return describeEffect(verbs, steps);
+  });
+}
 // handlers: { verb: verbHandler<G>(VERBS), read: (ctx, t) => ctx.then(...effectTasks(ctx.content.sections[t.section] ?? [])) }
-expectVerbs(VERBS, [{ op: 'lose', stamina: 2 }, { op: 'take', item: 'rope' }, { op: 'turnTo', a: 12, b: 40 }]);
-expect(describeEffect(VERBS, content.sections[1] ?? [])).toBe('Take the lantern. Turn to 12 or 40.');
-put: (s, item) => ((s.items = [...s.items, item]), item),
+const BOOK: ScenarioGame<G, 'pack'> = {
+  rules: RULES,
+  content,
+  start: () => createGame({ ...RULES, setup: () => undefined }, { seed: 's' }, null, content).state,
+  put: (s, item) => ((s.items = [...s.items, item]), item),
+};
 const sc = new Scenario(BOOK, { strict: true });
+sc.put('pack', 'sword');
 sc.run({ kind: 'read', section: 1 });
 sc.answer('40').done();
-// run by k890.test.ts: every line above is in it
+// run by k890.test.ts: checkBook prints each section and throws on a bad one; the scenario answers the asking verb
 ```
 
 ## Additional API
