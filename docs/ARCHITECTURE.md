@@ -140,6 +140,7 @@ graph LR
   prompt_host["prompt-host"] --> ui_helpers["ui-helpers"]
   prompt_source["prompt-source"]
   proof_sheet["proof-sheet"]
+  reachability["reachability"]
   reference_game["reference-game"] --> scaffold["scaffold"]
   replay_cli["replay-cli"] --> engine_core["engine-core"]
   replay_cli["replay-cli"] --> sim_pool["sim-pool"]
@@ -238,6 +239,7 @@ graph LR
 - `player-board`
 - `prompt-gallery`
 - `proof-sheet`
+- `reachability`
 - `reference-game`
 - `repo-gate`
 - `resolution-frame`

@@ -44,3 +44,4 @@ What a rule says (turn order, who chooses, what a card does) is never decided he
 
 - Use a rules clock when steps across a track fire thresholds or use values attached to spaces. [`clock`](../../components/clock/README.md)
 - Store flavor separately and use story beats when a narrative choice needs a recorded prompt. [`story`](../../components/story/README.md)
+- Check whether the game can still be won, an ending can become unreachable, or a rewind should go to a winnable state: search the states the game names. [`reachability`](../../components/reachability/README.md)
