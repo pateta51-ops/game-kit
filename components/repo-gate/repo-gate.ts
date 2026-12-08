@@ -33,7 +33,7 @@ export interface Config {
   engineAllowed: string[];
   /** Source of a regexp matching a card-id string literal; '' for none. */
   cardIdLiteral: string;
-  contentDir: string;
+  contentDir: string | string[];
   /** Files of the content folder that are not component data (glossary, rule texts). */
   contentSkip: string[];
   skipText: string[];
@@ -435,13 +435,15 @@ export function readTracked(ROOT: string): TrackedFile[] {
   });
 }
 
-/** The parsed json files of the content folder, without the cfg.contentSkip files. */
+/** The parsed top-level json files of each content folder in list order, without the cfg.contentSkip files. */
 function readContent(root: string, cfg: Config): unknown[] {
-  const dir = join(root, cfg.contentDir);
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((name) => name.endsWith('.json') && !cfg.contentSkip.includes(name))
-    .map((name) => JSON.parse(readFileSync(join(dir, name), 'utf8')) as unknown);
+  return [cfg.contentDir].flat().flatMap((folder) => {
+    const dir = join(root, folder);
+    if (!existsSync(dir)) return [];
+    return readdirSync(dir)
+      .filter((name) => name.endsWith('.json') && !cfg.contentSkip.includes(name))
+      .map((name) => JSON.parse(readFileSync(join(dir, name), 'utf8')) as unknown);
+  });
 }
 
 /**
@@ -479,6 +481,8 @@ export function main(root: string, cfg: Config): number {
     console.error(`repo-gate: git is not available here (${String(error)})`);
     return 2;
   }
+  if (Array.isArray(cfg.contentDir))
+    for (const folder of cfg.contentDir) if (!existsSync(join(root, folder))) console.log(`repo-gate: content folder ${folder} is missing`);
   const ids = readContentIds(root, cfg);
   const names = readCardNames(root, cfg);
   const findings = checkFiles(files, ids, names, cfg);
