@@ -79,7 +79,7 @@ describe('K890 card-language and card-harness in a game with no cards', () => {
     const sc = new Scenario(BOOK, { strict: true });
     expect(sc.put('pack', 'sword')).toEqual(['sword']);
     sc.run({ kind: 'read', section: 1 });
-    expect(sc.cast('turnTo').options.map((o) => o.id)).toEqual(['12', '40']);
+    expect([sc.prompt?.kind, sc.options()]).toEqual(['turnTo', ['12', '40']]);
     sc.answer('40').done();
     expect([sc.s.items, sc.s.section, sc.s.stamina]).toEqual([['sword', 'lantern', 'rope'], 40, 10]);
   });
