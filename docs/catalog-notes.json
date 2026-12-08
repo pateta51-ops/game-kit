@@ -2216,7 +2216,10 @@
       "budget",
       "staged node_modules",
       "tracked dependency link",
-      "dependency symlink"
+      "dependency symlink",
+      "several content folders",
+      "content folder list",
+      "card names in engine check nested content"
     ],
     "visible": false,
     "release": 1,
