@@ -84,6 +84,41 @@ describe('guarded-button', () => {
     fireEvent.click(screen.getByText('Abort'));
     expect(fire).toHaveBeenCalledTimes(1);
   });
+  it('K902: a wall clock stepped back 850 ms does not swallow a tap after the full swing', () => {
+    const fire = vi.fn();
+    render(<GuardedButton onFire={fire}>Abort</GuardedButton>);
+    fireEvent.click(screen.getByText('Abort'));
+    const p0 = performance.now(); const d0 = Date.now();
+    act(() => { vi.advanceTimersByTime(301); });
+    vi.setSystemTime(Date.now() - 850);
+    expect(performance.now() - p0).toBe(301);
+    expect(Date.now() - d0).toBe(-549);
+    fireEvent.click(screen.getByText('Abort'));
+    expect(fire).toHaveBeenCalledTimes(1);
+  });
+  it('K902: a wall clock stepped forward 1000 ms does not let a tap fire before the swing ends', () => {
+    const fire = vi.fn();
+    render(<GuardedButton onFire={fire}>Abort</GuardedButton>);
+    fireEvent.click(screen.getByText('Abort'));
+    const p0 = performance.now(); const d0 = Date.now();
+    act(() => { vi.advanceTimersByTime(100); });
+    vi.setSystemTime(Date.now() + 1000);
+    expect(performance.now() - p0).toBe(100);
+    expect(Date.now() - d0).toBe(1100);
+    fireEvent.click(screen.getByText('Abort'));
+    expect(fire).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(201); });
+    expect(performance.now() - p0).toBe(301);
+    fireEvent.click(screen.getByText('Abort'));
+    expect(fire).toHaveBeenCalledTimes(1);
+  });
+  it('K902: a button that starts open fires on its first tap at faked time 0', () => {
+    vi.setSystemTime(0);
+    const fire = vi.fn();
+    render(<GuardedButton onFire={fire} initial="open">Abort</GuardedButton>);
+    fireEvent.click(screen.getByText('Abort'));
+    expect(fire).toHaveBeenCalledTimes(1);
+  });
   it('K726: swingMs 0 lets the second tap fire at once', () => {
     const fire = vi.fn();
     render(<GuardedButton onFire={fire} swingMs={0}>Abort</GuardedButton>);
