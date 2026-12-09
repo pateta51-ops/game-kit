@@ -1,4 +1,7 @@
 [
+  { "q": "verb table game with no cards", "first": "card-language", "row": "K890" },
+  { "q": "effects as data without cards", "first": "card-language", "row": "K890" },
+  { "q": "custom verbs without card pack", "first": "card-language", "row": "K890" },
   { "q": "retarget motion spec to the hit zone", "first": "motion-frame", "row": "K852" },
   { "q": "point a motion at another zone", "first": "motion-frame", "row": "K852" },
   { "q": "swap destination in an animation spec", "first": "motion-frame", "row": "K852" },
