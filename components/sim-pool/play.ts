@@ -150,13 +150,30 @@ export interface ResolvedTrace {
 
 export function leaks(view: unknown, secrets: readonly string[], keys: readonly string[]): string[] {
   const out = new Set<string>();
+  const order = [...new Set(secrets)].filter((x) => x !== '');
+  const byLen = new Map<number, Set<string>>();
+  for (const x of order) { const g = byLen.get(x.length); if (g) g.add(x); else byLen.set(x.length, new Set([x])); }
+  const lens = [...byLen];
+  const keySet = new Set(keys);
+  const word = (c: number): boolean => (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95;
   const hit = (t: string): void => {
-    for (const x of secrets) if (x !== '' && (t === x || new RegExp(`(?<![A-Za-z0-9_])${x.replace(/\W/g, '\\$&')}(?![A-Za-z0-9_])`).test(t))) out.add(x);
+    if (!lens.length) return;
+    const found = new Set<string>();
+    for (let i = 0; i < t.length; i++) {
+      if (i > 0 && word(t.charCodeAt(i - 1))) continue;
+      for (const [len, set] of lens) {
+        const e = i + len;
+        if (e > t.length || (e < t.length && word(t.charCodeAt(e)))) continue;
+        const sub = t.slice(i, e);
+        if (set.has(sub)) found.add(sub);
+      }
+    }
+    if (found.size) for (const x of order) if (found.has(x)) out.add(x);
   };
   const walk = (v: unknown): void => {
     if (typeof v === 'string') hit(v);
     else if (Array.isArray(v)) v.forEach(walk);
-    else if (v !== null && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (keys.includes(k)) out.add(`key:${k}`); hit(k); walk(x); }
+    else if (v !== null && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (keySet.has(k)) out.add(`key:${k}`); hit(k); walk(x); }
   };
   walk(view);
   return [...out];
