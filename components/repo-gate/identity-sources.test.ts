@@ -187,3 +187,11 @@ describe('K896 engine exception paths', () => {
     expect(scan('src/engine/types-extra/a.ts', ['src/engine/types'])).toHaveLength(1);
   });
 });
+
+describe('K896 empty identity inventory', () => {
+  it('fails when a required source with minIds 0 holds no identities', () => {
+    const result = gate(repo({ 'pack/cards.json': '[]' }), config({ mode: 'required', sources: [{ path: 'pack/cards.json', category: 'cards', minIds: 0 }], requiredCategories: ['cards'] }));
+    expect(result.status, result.output).toBe(1);
+    expect(result.output).toContain('required sources produced no identities');
+  });
+});
