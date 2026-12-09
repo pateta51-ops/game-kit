@@ -172,3 +172,39 @@ describe('owned pending obligations', () => {
   });
 });
 
+describe('owner-mode reading of plan and progress (K898 fix round)', () => {
+  const dashed = plan.replace('| SR6a |', '| SR-6a |');
+  it('treats a completed dashed owner as overdue', () => {
+    const r = gate({ pending: { 'PAY-01': 'SR-6a' } }, '- Batch SR-6a merged\n', config, dashed);
+    expect(r.code, r.text).toBe(1);
+    expect(r.text).toMatch(/PAY-01.*SR-6a.*(completed|overdue)/);
+    expect(gate({ pending: { 'PAY-01': 'SR-6a' } }, '', config, dashed).text).toContain('1 future');
+  });
+
+  it.each([
+    ['comment', '<!--\n- Batch SR6a merged\n-->\n'],
+    ['fence', '```\n- Batch SR6a merged\n```\n'],
+    ['longer id', '- Batch SR6a-old merged\n- Batch SR6a.1 merged\n- Batch SR6a_x merged\n'],
+  ])('does not count a %s completion line', (_name, progress) => {
+    const r = gate({ pending: { 'PAY-01': 'SR6a' } }, progress);
+    expect(r.code, r.text).toBe(0);
+    expect(r.text).toContain('1 future');
+  });
+
+  const two = plan.replace('- **PAY-01** Pay two tokens.\n', '- **PAY-01** Pay two tokens.\n{{x}}- **PAY-02** Refuse.\n');
+  it.each([
+    ['unclosed comment', '<!-- note\n'],
+    ['unclosed fence', '```\n'],
+  ])('fails closed on an %s', (_name, mark) => {
+    const r = gate({ pending: {} }, '', config, two.replace('{{x}}', mark));
+    expect(r.code, r.text).toBe(1);
+    expect(r.text).toMatch(/unclosed/);
+  });
+
+  it('does not read a fence opener indented four spaces', () => {
+    const r = gate({ pending: {} }, '', config, two.replace('{{x}}', '    ```\n'));
+    expect(r.code, r.text).toBe(1);
+    expect(r.text).toContain('PAY-02');
+  });
+});
+
