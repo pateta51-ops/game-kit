@@ -933,7 +933,7 @@ Playwright helpers a game's browser tests share. Lifted from Imperium's `e2e/hel
 - **The game supplies:** Nothing but the game page and its route names.
 - **Use it when:** Playwright tests of a game that need shared helpers.
 - **Not for:** Unit tests (vitest).
-- **Key exports:** `VIEWPORTS`, `watchErrors`, `expectNoHorizontalScroll`, `settle`, `finishAnimations`, `motionsDone`, `shoot`, `autosaveSettled`, `idbCount`, `EvalPage`, `WatchPage`, `WaitPage`, `ShotPage`, `Info`, and 1 more
+- **Key exports:** `VIEWPORTS`, `watchErrors`, `expectNoHorizontalScroll`, `settle`, `finishAnimations`, `motionsDone`, `shoot`, `autosaveSettled`, `idbCount`, `crashGuard`, `eachFreshPage`, `EvalPage`, `WatchPage`, `WaitPage`, and 5 more
 - **Needs:** nothing
 - **Came from:** imp
 - **Docs:** [README](../components/e2e-helpers/README.md) ([rules for agents](../components/e2e-helpers/README.md#rules-for-agents))

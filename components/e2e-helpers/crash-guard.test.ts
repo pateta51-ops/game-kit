@@ -1,0 +1,99 @@
+import { EventEmitter } from 'node:events';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { crashGuard, eachFreshPage, watchErrors, type WatchPage } from './index.ts';
+
+const fake = (closeImpl: () => Promise<void> = () => Promise.resolve()) => {
+  const e = new EventEmitter();
+  return Object.assign(e, { close: vi.fn(closeImpl), crash: () => e.emit('crash') }) as unknown as EventEmitter & { close: ReturnType<typeof vi.fn>; crash(): void; on(ev: 'crash', fn: () => void): unknown };
+};
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('e2e-helpers crash guard', () => {
+  it('records a crash with the flow name, closes the page, swallows the close error, check throws', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const g = crashGuard();
+    const p = g.page(fake(() => Promise.reject(new Error('gone'))));
+    g.flow('flow-a');
+    const q = g.page(fake());
+    p.crash();
+    expect(g.crashed).toBe(true);
+    expect(g.crashes).toEqual(['setup']);
+    expect(p.close).toHaveBeenCalled();
+    expect(err).toHaveBeenCalledWith('renderer crashed in setup');
+    q.crash();
+    expect(() => g.check()).toThrow('renderer crashed in setup, flow-a');
+  });
+  it('check passes without a crash', () => {
+    const g = crashGuard();
+    g.page(fake());
+    expect(g.crashed).toBe(false);
+    g.check();
+  });
+  it('closeBounded throws after the timeout with the flow name and clears its timer', async () => {
+    vi.useFakeTimers();
+    const g = crashGuard();
+    g.flow('slow');
+    const p = fake(() => new Promise<void>(() => undefined));
+    const r = expect(g.closeBounded(p, 500)).rejects.toThrow('page close hung in slow after 500 ms');
+    await vi.advanceTimersByTimeAsync(500);
+    await r;
+    expect(vi.getTimerCount()).toBe(0);
+    const ok = fake();
+    await g.closeBounded(ok);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it('two guards stay independent', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const a = crashGuard();
+    const b = crashGuard();
+    a.flow('x');
+    a.page(fake()).crash();
+    expect(a.crashed).toBe(true);
+    expect(b.crashed).toBe(false);
+    b.check();
+  });
+  it('eachFreshPage opens one page per flow, closes each, collects failures, throws AggregateError', async () => {
+    const pages: ReturnType<typeof fake>[] = [];
+    const open = () => {
+      const p = fake();
+      pages.push(p);
+      return Promise.resolve(p);
+    };
+    const ran: string[] = [];
+    const e = await eachFreshPage(open, ['a', 'b', 'c'], (flow) => {
+      ran.push(flow);
+      return flow === 'b' ? Promise.reject(new Error('bad')) : Promise.resolve();
+    }).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(AggregateError);
+    expect((e as AggregateError).errors.map((x: Error) => x.message)).toEqual(['b: bad']);
+    expect(ran).toEqual(['a', 'b', 'c']);
+    expect(pages).toHaveLength(3);
+    pages.forEach((p) => expect(p.close).toHaveBeenCalledTimes(1));
+  });
+  it('eachFreshPage returns the guard when all pass', async () => {
+    const g = await eachFreshPage(() => Promise.resolve(fake()), ['a'], () => Promise.resolve());
+    expect(g.crashed).toBe(false);
+  });
+  it('eachFreshPage stops after a crash and throws', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const ran: string[] = [];
+    const e = await eachFreshPage(() => Promise.resolve(fake()), ['a', 'b', 'c'], (flow, p) => {
+      ran.push(flow);
+      if (flow === 'b') p.crash();
+      return Promise.resolve();
+    }).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(AggregateError);
+    expect((e as AggregateError).errors.map((x: Error) => x.message)).toEqual(['renderer crashed in b']);
+    expect(ran).toEqual(['a', 'b']);
+  });
+  it('watchErrors is unchanged', () => {
+    const on: Record<string, (x: unknown) => void> = {};
+    const w = watchErrors({ on: (ev: string, fn: (x: unknown) => void) => void (on[ev] = fn) } as unknown as WatchPage);
+    on['pageerror']?.(new Error('boom'));
+    expect(w.errors).toEqual(['uncaught: boom']);
+    expect(() => w.check()).toThrow('page errors:\nuncaught: boom');
+  });
+});

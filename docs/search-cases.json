@@ -1575,5 +1575,8 @@
   {"q": "continue pinned context in a worker shell", "first": "kit-context"},
   {"q": "leak check slow many secrets", "first": "sim-pool", "row": "K905"},
   {"q": "hidden information leak check", "first": "sim-pool", "row": "K905"},
-  {"q": "view secrets leak check speed", "first": "sim-pool", "row": "K905"}
+  {"q": "view secrets leak check speed", "first": "sim-pool", "row": "K905"},
+  {"q": "browser test page crashed", "first": "e2e-helpers", "row": "K906"},
+  {"q": "renderer crash fresh page per flow", "first": "e2e-helpers", "row": "K906"},
+  {"q": "playwright target crashed later flows", "first": "e2e-helpers", "row": "K906"}
 ]

@@ -174,3 +174,4 @@ export async function idbCount(page: EvalPage, at: { db: string; store: string; 
     at,
   );
 }
+export * from './crash-guard.ts';
