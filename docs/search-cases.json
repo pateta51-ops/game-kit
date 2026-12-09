@@ -1569,5 +1569,8 @@
   { "q": "required positive negative clause evidence", "first": "card-harness", "row": "K903" },
   { "q": "critical operation behavioral adoption", "first": "check-runner", "row": "K901" },
   { "q": "same result public api bypass", "first": "check-runner", "row": "K901" },
-  { "q": "adapter substitution adoption evidence", "first": "check-runner", "row": "K901" }
+  { "q": "adapter substitution adoption evidence", "first": "check-runner", "row": "K901" },
+  {"q": "context verifier stdin", "first": "kit-context"},
+  {"q": "sandboxed context source verification", "first": "kit-context"},
+  {"q": "continue pinned context in a worker shell", "first": "kit-context"}
 ]
