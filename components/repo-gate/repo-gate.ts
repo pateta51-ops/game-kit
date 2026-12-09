@@ -224,7 +224,7 @@ export function checkFiles(
     }
     if (file.text === null) continue;
     const engineRules =
-      cfg.engineFolders.some((dir) => within(file.path, dir)) &&
+      cfg.engineFolders.some((dir) => file.path.startsWith(dir)) &&
       !cfg.engineAllowed.some((dir) => within(file.path, dir)) &&
       (cfg.engineTests || !/\.test\.tsx?$/.test(file.path));
     // kept-as-written folders: only secrets are looked for there
