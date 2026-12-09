@@ -141,7 +141,7 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
     root = next((parent for parent in path.parents if (parent / '.git').exists() or (parent / 'package.json').is_file() or (parent / 'kit/kit.lock.json').is_file()), path.parent.parent if path.parent.name == 'docs' else path.parent)
     plan = path.relative_to(root).as_posix()
     diagnostics, references, docs = [], {}, {}
-    material, pending_references, notes = [], [], []
+    material, pending_references, notes, folder_ok = [], [], [], set()
     projected, _, _, _ = visible_markdown(lines)
     qualified = {}
     hidden_level = None
@@ -187,6 +187,7 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
         candidate = Path(name)
         if name.endswith('/') and not candidate.is_absolute() and '..' not in candidate.parts:
             if (root / candidate).is_dir():
+                folder_ok.add(name)
                 return name, None
             problem('missing-source', f"required folder {name} is missing", origin)
             return name, None
@@ -205,6 +206,7 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
             problem('ambiguous', f"ambiguous source {name}: " + ', '.join(p.relative_to(root).as_posix() for p in found), origin)
             return name, None
         if not found and len(candidate.parts) > 1 and any(p.is_dir() for p in paths):
+            folder_ok.add(name + '/')
             return name + '/', None
         if not found:
             label = paths[0].relative_to(root).as_posix() if paths else name
@@ -221,6 +223,8 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
         ref = references[key]
         if origin not in ref['origins']:
             ref['origins'].append(origin)
+        if label in folder_ok and not any(n.get('folder') == label for n in notes):
+            notes.append({'folder': label, 'incomplete': True, 'message': f"folder {label} is required reading but is not expanded into the packet; name the files to read", 'origin': origin})
         if file is not None and load(file) is None:
             problem('source', f"required source {label} is not readable UTF-8", origin)
 
@@ -266,7 +270,7 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
                 except ValueError:
                     continue
                 for value in values:
-                    if (plan, 'section', value) not in references and value not in {n['section'] for n in notes}:
+                    if (plan, 'section', value) not in references and value not in {n.get('section') for n in notes}:
                         notes.append({'section': value, 'message': f"§{value} cited outside a Read instruction, not included", 'origin': {'document': plan, 'batch': bid, 'scope': block['kind'], 'name': block['name'], 'line': row + 1}})
 
     def span(doc, k):
@@ -370,7 +374,7 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
     characters = sum(len(item['text']) for item in merged)
     return {'schemaVersion': 1, 'batch': bid, 'plan': plan,
             'generator': {'name': 'plan-checker', 'sha256': digest(Path(__file__).read_bytes() + Path(__file__).with_name('plancheck.py').read_bytes())},
-            'kit': kit, 'complete': not diagnostics,
+            'kit': kit, 'complete': not diagnostics and not any(n.get('incomplete') for n in notes),
             'orders': [{'document': plan, 'scope': block['kind'], 'name': block['name'], 'startLine': block['start'] + 1, 'endLine': block['end']} for block in blocks if 'missing' not in block],
             'sources': [{key: doc[key] for key in ('document', 'sha256')} for _, doc in sorted(docs.items())],
             'references': list(references.values()), 'material': merged, 'diagnostics': diagnostics, 'notes': notes,
@@ -399,6 +403,8 @@ def navigation(context: dict, path: Path) -> None:
         kind, value = ref['selector']['kind'], ref['selector']['value']
         if Path(ref['document']).name == 'BRIEF.md' and kind == 'section':
             print(f"BRIEF §{value}: section {value} of {ref['document']}")
+        elif ref['document'].endswith('/') and any(n.get('folder') == ref['document'] for n in context['notes']):
+            print(f"{ref['document']} folder, not expanded")
         else:
             print(f"{ref['document']} {('§' if kind == 'section' else kind + ' ') + value}: " + (', '.join(f"lines {r['startLine']}-{r['endLine']}" for r in ref['ranges']) or 'not resolved'))
     for item in context['diagnostics']:
@@ -429,6 +435,8 @@ def packet_text(context: dict) -> str:
         out.append(f"Installed kit: {context['kit']['ref']} ({context['kit']['sha256']}).")
     for item in context['diagnostics']:
         out.append(f"CONTEXT ERROR: {item['message']}")
+    for item in context['notes']:
+        out.append(f"NOTE context: {item['message']}")
     for item in context['material']:
         out.extend([f"## Source: {item['document']} lines {item['startLine']}–{item['endLine']}", item['text']])
     return '\n\n'.join(out) + '\n'

@@ -916,7 +916,7 @@ def extract(path: Path, lines: list[str], heads: list[tuple[int, int, str]]) -> 
                 context['diagnostics'].append({'code': 'budget', 'message': f"mandatory context exceeds budget {budget} characters; split the batch or stage explicitly; no text was truncated"})
         except ValueError:
             context['diagnostics'].append({'code': 'budget', 'message': '--context-budget requires a positive character count'})
-        context['complete'] = not context['diagnostics']
+        context['complete'] = not context['diagnostics'] and not any(n.get('incomplete') for n in context['notes'])
     if '--packet-check' in sys.argv:
         validate_packet(context, Path(opt('--packet-check', '')))
     if '--packet-manifest' in sys.argv:
