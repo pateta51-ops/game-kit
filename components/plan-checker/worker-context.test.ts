@@ -262,4 +262,24 @@ describe('K899 source-qualified worker context', () => {
     expect(result.out).not.toContain('NOTE context: §4 cited');
     expect(run(root, '--strict-refs').code).toBe(0);
   });
+
+  it.each(['`docs/kit/`', '`docs/kit`'])('labels an existing folder %s as not expanded, notes it in the packet, and keeps it incomplete (K899)', folder => {
+    const root = fixture(order(`the accepted ${folder}`), { 'docs/kit/a.md': 'A.\n' });
+    const plain = run(root);
+    expect(plain.code, plain.err).toBe(0);
+    expect(plain.out).toContain('docs/kit/ folder, not expanded');
+    expect(plain.out).not.toContain('file : not resolved');
+    expect(plain.out).toContain('NOTE context: folder docs/kit/ is required reading but is not expanded into the packet');
+    expect(run(root, '--strict-refs').code).toBe(1);
+    const packet = run(root, '--packet');
+    expect(packet.code).toBe(1);
+    expect(packet.out).toContain('NOTE context: folder docs/kit/ is required reading but is not expanded into the packet');
+  });
+  it('still reports a missing folder as missing (K899)', () => {
+    const root = fixture(order('the accepted `docs/nowhere/`'));
+    const result = run(root);
+    expect(result.out).toContain('required folder docs/nowhere/ is missing');
+    expect(result.out).not.toContain('folder, not expanded');
+    expect(run(root, '--strict-refs').code).toBe(1);
+  });
 });
