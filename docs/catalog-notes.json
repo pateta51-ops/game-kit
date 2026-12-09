@@ -2533,6 +2533,8 @@
     "not": "Strategy beyond one nested public choice (the game or opponent supplies it).",
     "title": "Bulk game simulator",
     "tags": [
+      "leak check slow many secrets",
+      "view secrets leak check speed",
       "measure steps and view sizes",
       "seeded choice among tied moves",
       "track tuning generation progress",
