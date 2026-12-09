@@ -2026,7 +2026,7 @@ Rule-citation gate. The game passes a `trace.config.json` (any subset of the opt
 - **The game supplies:** trace.config.json.
 - **Use it when:** Gate rule citations, pending obligations owned by future batches, and executable scenario evidence from the existing catalogue; configured in `trace.config.json`.
 - **Not for:** Showing ids on screen (plain-text forbids it).
-- **Key exports:** `DEFAULT_CONFIG`, `readPending`, `ruleIdPattern`, `extractRuleIds`, `extractTitles`, `extractComments`, `computeCoverage`, `groupByPrefix`, `extractScenarioIds`, `compareScenarioRuns`, `scenarioCoverage`, `familyOf`, `phaseFamilies`, `mergedPhases`, and 20 more
+- **Key exports:** `DEFAULT_CONFIG`, `readPending`, `ruleIdPattern`, `extractRuleIds`, `extractTitles`, `extractComments`, `computeCoverage`, `groupByPrefix`, `extractScenarioIds`, `compareScenarioRuns`, `scenarioCoverage`, `familyOf`, `phaseFamilies`, `mergedPhases`, and 21 more
 - **Needs:** [`engine-core`](#engine-core)
 - **Came from:** jarl
 - **Docs:** [README](../components/traceability/README.md) ([rules for agents](../components/traceability/README.md#rules-for-agents))
