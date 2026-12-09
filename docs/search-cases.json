@@ -670,6 +670,9 @@
   { "q": "repeated measurement", "first": "reuse-metrics" },
   { "q": "copied project telemetry", "first": "reuse-metrics", "row": "K746" },
   { "q": "observation identity", "first": "reuse-metrics" },
+  { "q": "compare model controls", "first": "reuse-metrics", "row": "K897" },
+  { "q": "active development time", "first": "reuse-metrics", "row": "K897" },
+  { "q": "agent effort scorecard", "first": "reuse-metrics", "row": "K897" },
   { "q": "declarative game starter", "first": "scaffold/spec" },
   { "q": "game spec scaffold", "first": "scaffold/spec" },
   { "q": "pinned declarative project scaffold", "first": "scaffold/spec" },
@@ -1551,5 +1554,8 @@
   { "q": "canonical pack coverage", "first": "repo-gate", "row": "K896" },
   { "q": "static ability of a card in play", "first": "engine-core/statics", "row": "K596" },
   { "q": "card ability while installed", "first": "engine-core/statics", "row": "K596" },
-  { "q": "continuous ability read from card records", "first": "engine-core/statics", "row": "K596" }
+  { "q": "continuous ability read from card records", "first": "engine-core/statics", "row": "K596" },
+  { "q": "critical operation behavioral adoption", "first": "check-runner", "row": "K901" },
+  { "q": "same result public api bypass", "first": "check-runner", "row": "K901" },
+  { "q": "adapter substitution adoption evidence", "first": "check-runner", "row": "K901" }
 ]
