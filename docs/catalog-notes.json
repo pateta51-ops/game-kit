@@ -656,6 +656,12 @@
     "not": "The game's own rules and words: verbs the pack lacks, card text as printed (override the pack's words), when later effects fire.",
     "title": "Card effects written as data",
     "tags": [
+      "verb table game with no cards",
+      "effects as data without cards",
+      "custom verbs without card pack",
+      "game with no cards",
+      "gamebook section effects",
+      "no cardPack",
       "keep reserve after payment",
       "explain unavailable card choice",
       "typed nested pack steps",

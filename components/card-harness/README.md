@@ -28,6 +28,7 @@ Card tests on real cards. Test code only; the engine imports nothing here but `c
 3. Build the position with `put`, `set` and `run`, then `answer(...picks)`; an `answer` refused by the engine throws with the open prompt and options printed.
 4. Use `{ strict: true }` for scripted runs: `script(...)` queues answers, `check(label, fn)` fails mid-run, and `done()` fails on a leftover answer, an open prompt or equal entries in `effects(state)`.
 5. Use `sc.cast('kind')` to narrow the open prompt; it throws naming the kind found.
+5b. (K890) A game with no cards (one seat, no card zones, no `cardPack`) follows rules 1-5 only: `Scenario` over a `ScenarioGame` whose `put(s, id, where)` is the game's own (an item on a sheet, a token on a track). Rules 6 and 10-12 (inventory, `cardCase`, interactions) are the card programme; run by `card-language/k890.test.ts`.
 6. Run `runInventory` from a game script: every piece of the game's language must be cited by a test file or sit in `baseline`; exit 1 when the report is stale, a piece is uncited, or the baseline lists one cited or gone.
 7. Import `literalsOf` / `keysOf` / `nodesOf` from `kit/card-harness/literals`; they need `typescript`.
 8. Pin a known bug as `it.fails('EXPECTED FAILURE: ...')`, never delete the test.
