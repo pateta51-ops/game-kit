@@ -204,7 +204,7 @@ describe('owner-mode reading of plan and progress (K898 fix round)', () => {
   it('does not read a fence opener indented four spaces', () => {
     const r = gate({ pending: {} }, '', config, two.replace('{{x}}', '    ```\n'));
     expect(r.code, r.text).toBe(1);
-    expect(r.text).toContain('PAY-02');
+    expect(r.text).toContain('2 rule ids');
   });
 });
 

@@ -160,12 +160,12 @@ const lineIds = (line: string, cfg: Config): string[] =>
 // Rule ids of the plan
 
 /** The lines of section `number` (heading excluded), ignoring headings and lines inside code fences. */
-function sectionLines(markdown: string, number: number, dot = false): string[] | undefined {
+function sectionLines(markdown: string, number: number, dot = false, owner = false): string[] | undefined {
   const out: string[] = [];
   let inFence = false;
   let inSection = false;
   for (const line of markdown.split(/\r?\n/)) {
-    if (/^\s*```/.test(line)) {
+    if ((owner ? /^ {0,3}```/ : /^\s*```/).test(line)) {
       inFence = !inFence;
       continue;
     }
@@ -276,7 +276,7 @@ function pendingOwnerIds(plan: string, cfg: Config): Set<string> {
 }
 
 function ruleLines(markdown: string, cfg: Config): string[] {
-  const lines = sectionLines(markdown, cfg.ruleSection, cfg.headingDot);
+  const lines = sectionLines(markdown, cfg.ruleSection, cfg.headingDot, cfg.requirePendingOwners);
   if (lines === undefined) throw new Error(`section "## ${String(cfg.ruleSection)}." not found in the plan`);
   return [...lines, ...cfg.extraRuleHeadings.flatMap((h) => headingLines(markdown, h))];
 }
@@ -847,7 +847,7 @@ export function run(args: readonly string[], io: Io, cfg: Config = DEFAULT_CONFI
     due = ids.filter((id) => implemented.has(familyOf(id)));
     implementedList = [...implemented].sort().join(', ');
     const inline = inlinePending(
-      cfg.rulePendingInlineOnly ? (sectionLines(plan, cfg.ruleSection, cfg.headingDot) ?? []) : ruleLines(plan, cfg),
+      cfg.rulePendingInlineOnly ? (sectionLines(plan, cfg.ruleSection, cfg.headingDot, cfg.requirePendingOwners) ?? []) : ruleLines(plan, cfg),
       (l) => lineIds(l, cfg)[0],
       !cfg.rulePendingInlineOnly,
       cfg.requirePendingOwners,
