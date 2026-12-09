@@ -651,15 +651,15 @@ Dev cheats a game declares as data at set-up (more starting units, more actions 
 
 ## check-runner
 
-**What it does:** Scripts a game runs with `node` from its root: the check chain in lanes, a per-item gate with a known-failing list, a cap on whole-game tests, and optional acceptance receipts.
+**What it does:** Scripts a game runs with `node` from its root: the check chain in lanes, a per-item gate with a known-failing list, a cap on whole-game tests, optional acceptance receipts, and a focused test helper for critical public-operation adoption.
 
 - **Also called:** Run all checks in parallel
-- **Words:** monotonic elapsed check receipt, checks, lint, test, parallel, timeout, runner, chain
+- **Words:** monotonic elapsed check receipt, checks, lint, test, parallel, timeout, runner, chain, critical operation behavioral adoption, same result public api bypass, adapter substitution adoption evidence
 - **Release:** 1.0; not seen
 - **The game supplies:** The list of checks and their lanes.
 - **Use it when:** Running `npm run check` lanes in parallel with process-tree timeouts and a drift check; optionally recording and verifying acceptance receipts bound to the consumer, kit pin and authored inputs.
 - **Not for:** Writing the checks themselves.
-- **Key exports:** `DEFAULT_CONFIG`, `checkScripts`, `coverageProblems`, `envOf`, `main`, `acceptanceReceipt`, `verifyReceipt`, `rowOf`, `gate`, `gateAll`, `report`, `wholeGames`, `testCost`, `Plan`, and 8 more
+- **Key exports:** `DEFAULT_CONFIG`, `checkScripts`, `coverageProblems`, `envOf`, `main`, `acceptanceReceipt`, `verifyReceipt`, `rowOf`, `gate`, `gateAll`, `report`, `wholeGames`, `testCost`, `verifyAdoption`, and 14 more
 - **Needs:** nothing
 - **Came from:** ebr
 - **Docs:** [README](../components/check-runner/README.md) ([rules for agents](../components/check-runner/README.md#rules-for-agents))

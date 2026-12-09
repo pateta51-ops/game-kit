@@ -1557,5 +1557,8 @@
   { "q": "continuous ability read from card records", "first": "engine-core/statics", "row": "K596" },
   { "q": "source qualified worker packet", "first": "plan-checker", "row": "K899" },
   { "q": "required reading manifest", "first": "plan-checker", "row": "K899" },
-  { "q": "batch context provenance", "first": "plan-checker", "row": "K899" }
+  { "q": "batch context provenance", "first": "plan-checker", "row": "K899" },
+  { "q": "critical operation behavioral adoption", "first": "check-runner", "row": "K901" },
+  { "q": "same result public api bypass", "first": "check-runner", "row": "K901" },
+  { "q": "adapter substitution adoption evidence", "first": "check-runner", "row": "K901" }
 ]
