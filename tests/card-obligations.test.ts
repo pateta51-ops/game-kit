@@ -95,6 +95,17 @@ describe('K903 clause relationships in the existing inventory', () => {
     expect(result.output).toContain('negative');
   });
 
+  it('does not count a passed refusal as the positive resolution (K903)', () => {
+    const result = gate(evidence(report => ({ ...report, cases: report.cases.map(c => c.name === 'full resolve' ? { ...c, kind: 'not-offered' } : c) })));
+    expect(result.status, result.output).toBe(1);
+    expect(result.output).toContain('positive case full resolve needs a passing resolve');
+  });
+
+  it('accepts a not-fired observation as the negative evidence (K903)', () => {
+    const result = gate(evidence(report => ({ ...report, cases: report.cases.map(c => c.name === 'insufficient resource' ? { ...c, kind: 'not-fired' } : c) })));
+    expect(result.status, result.output).toBe(0);
+  });
+
   it('requires both cases by default and reports a scoped negative exemption separately', () => {
     const input = obligationInput();
     const { negativeCase: _unused, ...row } = input.relationships.obligations[0]!;
