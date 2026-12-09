@@ -2,9 +2,15 @@ import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { crashGuard, eachFreshPage, watchErrors, type WatchPage } from './index.ts';
 
-const fake = (closeImpl: () => Promise<void> = () => Promise.resolve()) => {
+interface Fake {
+  on(ev: 'crash', fn: () => void): unknown;
+  close: ReturnType<typeof vi.fn<() => Promise<unknown>>>;
+  crash(): void;
+}
+const fake = (closeImpl: () => Promise<unknown> = () => Promise.resolve()): Fake => {
   const e = new EventEmitter();
-  return Object.assign(e, { close: vi.fn(closeImpl), crash: () => e.emit('crash') }) as unknown as EventEmitter & { close: ReturnType<typeof vi.fn>; crash(): void; on(ev: 'crash', fn: () => void): unknown };
+  const close = vi.fn(closeImpl);
+  return { on: (ev, fn) => e.on(ev, fn), close, crash: () => e.emit('crash') };
 };
 afterEach(() => {
   vi.useRealTimers();
@@ -56,7 +62,7 @@ describe('e2e-helpers crash guard', () => {
     b.check();
   });
   it('eachFreshPage opens one page per flow, closes each, collects failures, throws AggregateError', async () => {
-    const pages: ReturnType<typeof fake>[] = [];
+    const pages: Fake[] = [];
     const open = () => {
       const p = fake();
       pages.push(p);
