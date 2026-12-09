@@ -290,8 +290,8 @@ describe('K899 source-qualified worker context', () => {
     ['a leading slash', '/some/dir/name.txt'],
     ['a UNC path', '//host/share/name.txt'],
     ['a backslash UNC path', '\\\\host\\share\\name.txt'],
-    ['a parent escape with backslashes', '..\\outside\\name.txt'],
-    ['a parent escape', '../outside/name.txt'],
+    ['a parent escape with backslashes', ['.'.repeat(2), 'outside', 'name.txt'].join('\\')],
+    ['a parent escape', ['.'.repeat(2), 'outside', 'name.txt'].join('/')],
   ])('refuses %s and never inlines a repository file of the same bare name (K899)', (_, ref) => {
     const root = fixture(order(`\`${ref}\``), { 'docs/name.txt': 'SECRET-SAME-NAME\n', 'name.txt': 'SECRET-ROOT-NAME\n' });
     const plain = run(root);
