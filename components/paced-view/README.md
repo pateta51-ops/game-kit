@@ -7,12 +7,13 @@ What the table shows while an answer's events play one step at a time. Pure, no 
 **What it does:** What the table shows while an answer's events play one step at a time.
 
 **You must:**
-1. Keep `Steps` in the game's store; reset it with `noSteps()` on undo, redo, load and a new game.
-2. After an answer call `pushSteps(steps, before, events, isStep, instant)` where `before` is the view the answer was given on; `instant` queues nothing.
-3. Show `foldView(steps, live, fold)` when it is not null, else `live`; the game clears the open question on the folded view itself.
-4. Call `stepper.drive()` on every store change, and make `play` call `next` at the step's end (or `read(ms)` for a step that only waits).
-5. Fold "view or base missing" into `instant()`.
-6. Give `left()` the motion player's `skipAll()`; bind `press()` to pointerdown and keydown before motion-frame's `skipOnInput`.
+1. (K29) Use this store-driven stepper when the game selects which events become visible steps and folds the displayed view itself. Use [event-storyboard](../event-storyboard/README.md) when a motion-frame queue should commit the projected board and log for every accepted event and coordinate reading holds and external animations.
+2. Keep `Steps` in the game's store and reset it with `noSteps()` on undo, redo, load and a new game.
+3. After an answer call `pushSteps(steps, before, events, isStep, instant)` where `before` is the view the answer was given on. `instant` queues nothing.
+4. Show `foldView(steps, live, fold)` when it is not null, else `live`. The game clears the open question on the folded view itself.
+5. Call `stepper.drive()` on every store change, and make `play` call `next` at the step's end (or `read(ms)` for a step that only waits).
+6. Fold "view or base missing" into `instant()`.
+7. Give `left()` the motion player's `skipAll()` and bind `press()` to pointerdown and keydown before motion-frame's `skipOnInput`.
 
 **Common mistakes:**
 - A store that notifies later than `advance` makes every step end call `left()`.

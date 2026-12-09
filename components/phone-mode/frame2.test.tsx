@@ -135,3 +135,36 @@ describe('K263 review round', () => {
     expect(css).toContain("'tabs top' 'tabs banner' 'tabs main' 'tabs dock'");
   });
 });
+
+describe('K801 menu rules scoped to the menu layer', () => {
+  const sels = [...css.matchAll(/([^{}]+)\{[^{}]*\}/g)].map((m) => m[1]!.trim()).filter((s) => /\[data-part=(['"])menu\1\]/.test(s));
+  const inner = (s: string) => s.replace(/^:where\((.*)\)$/s, '$1');
+  it('a nav data-part=menu outside a menu-layer matches no rule; PhoneMenu nav does', () => {
+    expect(sels.length).toBeGreaterThan(0);
+    const stray = document.createElement('nav');
+    stray.setAttribute('data-part', 'menu');
+    document.body.append(stray);
+    const { container } = render(<PhoneMenu open label="m" onClose={() => undefined}>x</PhoneMenu>);
+    const own = container.querySelector('nav[data-part="menu"]')!;
+    for (const s of sels) {
+      expect(s.startsWith(':where(')).toBe(true);
+      expect(stray.matches(inner(s))).toBe(false);
+      expect(own.matches(inner(s))).toBe(true);
+    }
+    stray.remove();
+  });
+});
+
+describe('K814 landscape right inset', () => {
+  it('the rightmost column is wider by --sar and the cells touching the edge pad it, docked and folded', () => {
+    const land = css.slice(css.indexOf('@media (orientation: landscape) and (max-height: 500px)'));
+    const rules = land.split('}');
+    const rule = (sel: string) => rules.find((r) => r.includes(`:where(${sel})`))!;
+    const sar = /padding-right:\s*(calc\(6px \+ )?var\(--sar, 0px\)/;
+    expect(rule("[data-part='frame']")).toMatch(/calc\(var\(--pm-dock-col, 270px\) \+ var\(--sar, 0px\)\)/);
+    expect(rule("[data-part='frame']")).not.toMatch(/padding/);
+    expect(rule("[data-part='frame'] > [data-part='top']")).toMatch(sar);
+    expect(rule("[data-part='banner'], [data-part='dock']")).toMatch(sar);
+    expect(rule("[data-part='frame'][data-dock='folded'] [data-part='main']")).toMatch(sar);
+  });
+});

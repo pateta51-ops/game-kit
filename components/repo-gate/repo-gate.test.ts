@@ -19,6 +19,8 @@ import {
   MAX_FILE_BYTES,
   namesPattern,
   readTracked,
+  readContentIds,
+  readCardNames,
   type TrackedFile,
 } from './repo-gate.ts';
 
@@ -401,5 +403,48 @@ describe('K137 text switches', () => {
     expect(run({ tailnetHost: false })).toEqual(['SESSION_URL', 'RUNNER_NAME', 'SECRET']);
     expect(run({ runnerName: false })).toEqual(['SESSION_URL', 'TAILNET_HOST', 'SECRET']);
     expect(run({ sessionUrl: false, tailnetHost: false, runnerName: false })).toEqual(['SECRET']);
+  });
+});
+
+describe('K895 contentDir takes a list of folders', () => {
+  const root = mkdtempSync(join(tmpdir(), 'repo-gate-k895-'));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'content/staging'), { recursive: true });
+  writeFileSync(join(root, 'content/a.json'), JSON.stringify([{ id: 'aa-one', name: 'Alpha Card' }]));
+  writeFileSync(join(root, 'content/staging/b.json'), JSON.stringify([{ id: 'bb-two', name: 'Beta Card' }]));
+  const cfg = (o: Partial<Config>): Config => ({ ...CFG, ...o });
+  const read = (c: Config) => [[...readContentIds(root, c)].sort(), [...readCardNames(root, c)].sort()];
+
+  it('a string reads only the top-level files of that folder', () => {
+    expect(read(cfg({ contentDir: 'content' }))).toEqual([['aa-one'], ['Alpha Card']]);
+  });
+
+  it('a list reads each listed folder in order (fails on main)', () => {
+    expect(read(cfg({ contentDir: ['content', 'content/staging'] }))).toEqual([['aa-one', 'bb-two'], ['Alpha Card', 'Beta Card']]);
+  });
+
+  it('contentSkip applies in every listed folder, and a missing listed folder throws nothing', () => {
+    expect(read(cfg({ contentDir: ['content', 'content/staging'], contentSkip: ['b.json'] }))).toEqual([['aa-one'], ['Alpha Card']]);
+    expect(read(cfg({ contentDir: ['content', 'nope', 'content/staging'] }))).toEqual([['aa-one', 'bb-two'], ['Alpha Card', 'Beta Card']]);
+  });
+
+  it('CONTENT_ID finds the id of the second folder with the list, not with the string', () => {
+    const files = [text('src/engine/rules/r.ts', "x('bb-two')\n")];
+    const run = (c: Config) => checkFiles(files, readContentIds(root, c), readCardNames(root, c), c).map((f) => f.check);
+    expect(run(cfg({ contentDir: 'content' }))).toEqual([]);
+    expect(run(cfg({ contentDir: ['content', 'content/staging'] }))).toEqual(['CONTENT_ID']);
+  });
+
+  it('main prints one line for a missing listed folder, none for a missing string folder, and the exit code is unchanged', () => {
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    const gate = (contentDir: string | string[]) => {
+      writeFileSync(join(root, 'repo-gate.config.json'), JSON.stringify({ contentDir, skipText: ['repo-gate.config.json'] }));
+      return spawnSync(process.execPath, [join(import.meta.dirname, 'repo-gate.ts')], { cwd: root, encoding: 'utf8' });
+    };
+    const list = gate(['content', 'nope']);
+    expect(list.stdout.split('\n').filter((l) => l.trim() === 'repo-gate: content folder nope is missing')).toHaveLength(1);
+    const str = gate('nope');
+    expect(str.stdout).not.toContain('is missing');
+    expect(list.status, list.stdout + list.stderr).toBe(str.status);
   });
 });

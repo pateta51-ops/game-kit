@@ -9,11 +9,11 @@ import type { Ctx, GameTypes, HandlerTable, KernelState } from './types.ts';
 /** Tasks executed in one `applyAction` before the runner gives up. */
 export const MAX_TASKS_PER_ACTION = 50_000;
 
-/** `run`. A task whose kind has no handler is an engine bug. */
-export function run<G extends GameTypes>(ctx: Ctx<G>, table: HandlerTable<G>): void {
+/** `run`. A task whose kind has no handler is an engine bug. A trial can leave the existing stack below `stackFloor`. */
+export function run<G extends GameTypes>(ctx: Ctx<G>, table: HandlerTable<G>, stackFloor = 0): void {
   const s = draftOf(ctx) as Draft<KernelState>;
   let executed = 0;
-  while (s.prompt === null && s.stack.length > 0 && s.result === null) {
+  while (s.prompt === null && s.stack.length > stackFloor && s.result === null) {
     const task = s.stack.pop() as G['task'];
     const handler = table[task.kind];
     if (handler === undefined) throw new EngineBugError(`no handler for task kind "${task.kind}"`);

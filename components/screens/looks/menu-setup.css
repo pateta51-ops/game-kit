@@ -1,0 +1,4 @@
+@layer kit-screen-layout {
+  :where(form[data-part='setup']) { width: var(--scr-setup-column-width, revert-layer); }
+  :where(nav[data-part='menu'] > button[data-entry]) { padding: var(--scr-menu-button-padding, revert-layer); }
+}

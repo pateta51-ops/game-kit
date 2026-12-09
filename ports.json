@@ -1,7 +1,7 @@
 {
   "about": "Single source of truth for every local port used by the owner's games and tools. Read docs/PORTS.md before choosing a port. block = dev server, block+1 = vite preview, block+2 = e2e (Playwright webServer default, env E2E_PORT overrides), block+3 = second e2e server, block+4..+9 = spare for that game (proof sheets, clip renderers). serve.local (4170-4199) is only for the phone build behind tailscale serve; nothing else may use 4170-4199. CI always picks a free port. 5190-5299 is for Codex worktree servers.",
   "panel": { "local": 4170, "https": 8440 },
-  "tools": { "heavy-queue": 6005 },
+  "tools": { "heavy-queue": 6005, "local-llm": 6006 },
   "toolsHttps": { "heavy-queue": 8453 },
   "games": {
     "imperium":    { "name": "Imperium",       "repo": "C:/projects/imperium-horizon-fan-prototype",       "block": 6010, "serve": { "local": 4173, "https": 443,  "build": "npm run pack:link && npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": ["content/real/assets", "content/real/pack.json"], "env": {} } },
@@ -17,6 +17,9 @@
     "lotr":        { "name": "LotR LCG",                "repo": "C:/projects/lotr-lcg",                             "block": 6110, "serve": { "local": 4183, "https": 8452, "cwd": "app", "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": ["content"], "env": {} } },
     "astra-imperium": {"name": "Astra Imperium", "repo": "C:/projects/astra-imperium", "block": 6120, "serve": {"local": 4171, "https": 8441, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}},
     "dieson-crusoe": {"name": "Dieson Crusoe", "repo": "C:/projects/dieson-crusoe-fan-prototype", "block": 6130, "serve": {"local": 4172, "https": 8442, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}},
-    "dice-commandos": {"name": "Dice Commandos", "repo": "C:/projects/dice-commandos-fan-prototype", "block": 6140, "serve": {"local": 4184, "https": 8454, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}}
+    "dice-commandos": {"name": "Dice Commandos", "repo": "C:/projects/dice-commandos-fan-prototype", "block": 6140, "serve": {"local": 4184, "https": 8454, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}},
+    "civolution": {"name": "Civolution", "repo": "C:/projects/civolution-fan-prototype", "block": 6150, "serve": {"local": 4185, "https": 8455, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}},
+    "seti": {"name": "SETI", "repo": "C:/projects/seti-fan-prototype", "block": 6160, "serve": {"local": 4186, "https": 8456, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}},
+    "deathmoor": {"name": "Deathmoor", "repo": "C:/projects/deathmoor-fan-prototype", "block": 6170, "serve": {"local": 4187, "https": 8457, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}}
   }
 }

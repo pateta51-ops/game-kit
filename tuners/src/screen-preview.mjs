@@ -27,6 +27,7 @@ export function mountBoard(el) {
     ...Array.from({ length: 13 }, (_, i) => h('line', { key: 'v' + i, x1: i * 100, y1: 0, x2: i * 100, y2: 800, stroke: '#3c5d51', strokeWidth: 2 })),
     ...Array.from({ length: 9 }, (_, i) => h('line', { key: 'h' + i, x1: 0, y1: i * 100, x2: 1200, y2: i * 100, stroke: '#3c5d51', strokeWidth: 2 })),
     h('rect', { x: 400, y: 300, width: 200, height: 200, fill: '#e9c46a' }),
+    h('text', { x: 500, y: 410, fill: '#20382f', fontSize: 32, textAnchor: 'middle', transform: 'rotate(-90 500 400)' }, 'Meridian'),
     h('circle', { cx: 900, cy: 200, r: 60, fill: '#d96c5b' }), h('circle', { cx: 200, cy: 650, r: 60, fill: '#5b9bd9' }));
   return { ref, render: (p) => draw(h(BoardViewport, { ref, bounds: [0, 0, 1200, 800], style: { width: '100%', height: '100%' }, ...p }, svg)) };
 }
@@ -57,3 +58,7 @@ export function mountStack(el) {
   const card = (i, back) => h('div', { className: back ? 'cd back' : 'cd', style: { '--h': (i * 57 + 30) % 360 } }, back ? '' : String(i + 1));
   return ({ n, w, hh, ...p }) => draw(h(HostStack, { host: card(0), attachments: Array.from({ length: n }, (_, i) => ({ key: i, node: card(i + 1), turned: i === 1 })), w, h: hh, ...p }));
 }
+
+export { countUp } from '../../components/effect-library/count.ts';
+export { bannerAt, flight } from '../../components/effect-library/bands.ts';
+export { shakeAt, trauma } from '../../components/effect-library/feel.ts';

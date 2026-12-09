@@ -15,9 +15,11 @@ The mechanism of a phone layout: which layout a window gets, the fit zoom of the
 6. To close a `Sheet` from outside set `leaving` and handle `onLeft` (`onClose` is not called then).
 7. Feed `createHaptics({ enabled })` from the game's Haptics setting; use `setSafeArea` in e2e tests (a browser cannot emulate a notch).
 8. Use `dockWantsOpen`, `useDock(wants, dockKey(...))` and `shortPrompt` together for the prompt dock.
+8a. Use `useCommitTap` for a selectable target whose tap count follows the game's setting. Use [guarded-button](../guarded-button/README.md) for an action button with a guard that lifts on the first tap. Engine prompt picks use prompt-host's `useBoardPick`.
 9. Install Playwright separately if you run the standalone screenshot script `demo/imp-shots.mjs`. The phone component does not require it.
-10. Keep nested dialogs in opening order. The last active dialog marked `aria-modal="true"` handles Escape. A Modal above a Sheet closes first, a nested nonmodal dialog leaves Escape with the Sheet, and an inert leaving sheet no longer owns the keys.
+10. (K771) Keep nested dialogs in opening order. The last active dialog marked `aria-modal="true"` handles Escape. A Modal above a Sheet closes first, a nested nonmodal dialog leaves Escape with the Sheet, and an inert leaving sheet no longer owns the keys.
 11. Let child handlers consume Escape before the Sheet fallback: `preventDefault()` or `stopPropagation()` keeps the sheet open. The active panel contains Escape and Tab before React ancestors and document shortcuts, while preserving native Tab movement. An unconsumed Escape closes only the active overlay; keys originating outside the panel use its capture fallback.
+12. (K814) In landscape the frame pads `--sal` (tabs) and `--sar` (the top bar, banner, dock, and main when the dock is folded; the column is widened so the surface reaches the edge) itself; do not pad `--sar` again there. Layers pinned with position absolute or fixed, and a game that sets its own padding on the top bar, banner, dock or main includes `var(--sar, 0px)` in it (the kit's rules have no specificity, so the game's padding replaces them) (sheets, menus) still pad it themselves.
 
 **Common mistakes:**
 - Using CSS zoom on a phone screen: only the fitted mode zooms.
@@ -28,6 +30,7 @@ The mechanism of a phone layout: which layout a window gets, the fit zoom of the
 
 - `layoutModeFor({ w, h, coarse, setting, autoPhone?, shortSide?, deskW?, deskH? })`: `desk` (window at least 3840x2160 or the given design size), `fitted`, `phonePortrait`, `phoneLandscape`. A phone is the setting `phone`, or `auto` with a coarse pointer and a short side of at most 500 CSS px; it follows the window, never the user agent, so a narrow desktop window is not a phone. Sideways needs a touch pointer. `layoutAttr`, `isPhone`.
 - `fitZoom(w, h, dw?, dh?)`, `applyFit(el, size | null, dw?, dh?)`: CSS zoom of the app container in the fitted mode; the phone screens never use zoom.
+- `scaleFor(w, box)` from `ui.ts` returns the scale `<Scaled>` uses to fit width `w` into `box` pixels. It returns 1 for a non-positive width.
 - `useViewport` (zustand, machine `kit.viewport`): `start(root, { setting?, onSetting?, phoneScreen?, autoPhone?, shortSide?, deskW?, deskH?, fit? })` returns the stop function (`fit: false` never zooms the root: use it with app-frame `<Stage>`, the one scaler). It follows resize, rotation, the visual viewport, the pointer, `hashchange` and the game's setting; writes `data-layout` (desk | fitted | phone), `data-orient` (portrait | landscape) and `data-display` (browser | standalone) on `<html>`; zooms `root` when `needsFit(mode, hash, phoneScreen)` (fitted, or a phone upright on a location with no phone screen yet). A rotation changes nothing else, so turning back loses nothing.
 - `setSafeArea(top, right, bottom, left, el?)`: sets `--sat --sar --sab --sal` for an end-to-end test (a browser test cannot emulate a notch).
 
@@ -57,7 +60,7 @@ Source: Imperium U11/U12 (the owner's most played phone game); its proportions a
 
 ## Look
 
-`phone-mode.css` (loaded by `Sheet.tsx`) sets neutral values at zero specificity; set the variables on `:root` or an ancestor: `--pm-h`, `--pm-z`, `--pm-scrim`, `--pm-sheet-bg`, `--pm-sheet-text`, `--pm-sheet-radius`, `--pm-sheet-max` (a fraction), `--pm-handle`, `--pm-head-font`, `--pm-close-font`, `--pm-foot-border`, `--pm-rotate-bg`, `--pm-rotate-text`, `--pm-rotate-z`; safe area `--sat --sar --sab --sal` (default `env(safe-area-inset-*)`). Classes: `kit-pm-layer`, `-scrim`, `-sheet`, `-sheet-hd`, `-sheet-title`, `-x`, `-sheet-body`, `-sheet-foot`, `-rotate`. Select phone tokens with `:root[data-layout='phone']`.
+`phone-mode.css` (loaded by `Sheet.tsx`) sets neutral values at zero specificity; set the variables on `:root` or an ancestor: with the value type each takes: `--pm-h` (length), `--pm-z` (number), `--pm-scrim` (colour), `--pm-sheet-bg` (colour), `--pm-sheet-text` (colour), `--pm-sheet-radius` (length, one to four), `--pm-sheet-max` (number, a fraction), `--pm-handle` (colour), `--pm-head-font` (`font` shorthand), `--pm-close-font` (`font` shorthand), `--pm-foot-border` (`border` shorthand), `--pm-rotate-bg` (colour), `--pm-rotate-text` (colour), `--pm-rotate-z` (number); safe area `--sat --sar --sab --sal` (default `env(safe-area-inset-*)`). Classes: `kit-pm-layer`, `-scrim`, `-sheet`, `-sheet-hd`, `-sheet-title`, `-x`, `-sheet-body`, `-sheet-foot`, `-rotate`. The menu rules of `PhoneMenu` apply only to `[data-part='menu-layer'] > [data-part='menu']`: a game's or `screens`' own `data-part="menu"` element is not moved. Select phone tokens with `:root[data-layout='phone']`.
 
 Tests: `frame.test.tsx` (K263), `phone-mode.test.ts`, `dock.test.ts` (node), `ui.test.tsx` (jsdom), `haptics.test.ts`.
 

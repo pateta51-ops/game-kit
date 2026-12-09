@@ -10,7 +10,7 @@ A small web panel that updates any game to its latest `origin/main` in its own c
 1. Take every port from `ports.json` (readable view `docs/PORTS.md`); never invent one or hard-code one that is not there. A game's block of 10 starts at its dev port: preview +1, e2e +2, second e2e +3.
 2. Add a new game with `node tools/game-server/server.mjs add <id> "<Name>" <repo path> [app subfolder]`. Pass `--pending` in place of the subfolder to reserve a block before creating a declarative scaffold. Commit the updated `ports.json` and `docs/PORTS.md` in game-kit, and set the game's Vite and Playwright config to the assigned ports.
 3. Change a port in `ports.json` first (`validatePorts` checks every port is unique, phone ports are 4170-4199 and blocks avoid the reserved ranges), then in the game.
-4. Keep owner-specific values (tailnet host, serve root) in the untracked `kit.local.json`; never commit it or put them in the repo.
+4. Keep owner-specific values (tailnet host, serve root) in the untracked `kit.local.json`; never commit it or put them in the repo. On a PC whose repositories are not under `C:/projects`, set `repoRoot` there (it replaces the `C:/projects` prefix of each game's `repo` in `ports.json`), or `repos: { "<id>": "<path>" }` for one game (K810); `ports.json` stays as it is, and `add` writes a path under `repoRoot` back under the `C:/projects` prefix.
 5. Use the CLI (`server.mjs update <id> | stop <id> | status`) or the panel; it serves each game from its own clone, never from your worktree.
 
 **Common mistakes:**
@@ -18,6 +18,12 @@ A small web panel that updates any game to its latest `origin/main` in its own c
 - Editing `docs/PORTS.md` by hand: it is generated.
 - Forgetting `copyIgnored` or `build` on the game's line when it needs private files.
 - Treating it as a kit component: it runs on the owner's PC and is never pulled into a game.
+
+## Use it in 10 lines
+
+```sh
+node tools/game-server/server.mjs status
+```
 
 ## Install (once, on the PC)
 
@@ -27,7 +33,7 @@ For the phone to reach it before anyone logs in, Tailscale itself must stay up w
 
 ## Use
 
-Phone or PC: `https://<host>:8440` (host from `kit.local.json`) (panel port from `ports.json`). Per game: **Update & serve**, **Stop**, **Open**, expandable log. The panel listens on 127.0.0.1 only; Tailscale fronts it (tailnet only).
+Phone or PC: `https://<host>:8440` (host from `kit.local.json`) (panel port from `ports.json`). Per game: **Update & serve**, **Stop**, **Open**, expandable log. **Sessions** lists the Claude desktop app's open (not archived) Claude Code sessions with how full each one's context is: the last main-chain turn's input + cache tokens over 1M, `~` before the number right after a compaction with no turn since (estimate); red above 30%, or above 65% for a session whose title has "arbiter"; refreshed every 10 s (`/api/sessions`, `sessions.mjs`; it reads the app's session files under `%LOCALAPPDATA%/Claude-Data` and the transcripts under `~/.claude/projects`, on the PC, at request time). The panel listens on 127.0.0.1 only; Tailscale fronts it (tailnet only).
 
 CLI: `node tools/game-server/server.mjs update <id> | stop <id> | status`.
 

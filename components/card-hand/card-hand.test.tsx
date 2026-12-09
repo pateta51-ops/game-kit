@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { ComponentProps } from 'react';
 import { fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -45,6 +46,80 @@ describe('card-hand (K218)', () => {
     expect(msAt(280, 0, false)).toBe(0);
     expect(msAt(280, 'instant', false)).toBe(0);
     expect(msAt(280, 1, true)).toBe(0);
+  });
+  it('K854 disables neighbour slide through its own hand hook', () => {
+    const { container } = render(<CardHand view={{ cards: ['a'] }} face={(id) => id} disableNeighbourSlide />);
+    const hand = container.querySelector('[data-part="hand"]');
+    expect(hand).toHaveAttribute('data-no-neighbour-slide', '');
+    expect(hand).not.toHaveAttribute('data-suppress-lift');
+  });
+  it('K854 reflects the game flag for suppressing lift', () => {
+    const props = { view: { cards: ['a'] }, face: (id: string) => id };
+    const { container, rerender } = render(<CardHand {...props} suppressLift />);
+    const hand = container.querySelector('[data-part="hand"]');
+    expect(hand).toHaveAttribute('data-suppress-lift', '');
+    expect(hand).not.toHaveAttribute('data-no-neighbour-slide');
+    rerender(<CardHand {...props} suppressLift={false} />);
+    expect(hand).not.toHaveAttribute('data-suppress-lift');
+  });
+  it('K854 preserves the default fan markup and style with omitted or false controls', () => {
+    const props = { view: { cards: ['a'] }, face: (id: string) => id, speed: 'instant' as const };
+    const { container, rerender } = render(<CardHand {...props} />);
+    const html = '<div data-part="hand" data-count="1" style="--hand-ms: 0ms;"><ol data-part="fan" data-drop-block="" style="--n: 1;"><li data-part="card" data-key="a" data-card="a" style="--i: 0; --k: 0; --rot: 0.00deg; --drop: 0.0000;"><button data-kit="true" type="button" data-part="strip"></button><div data-part="face">a</div></li></ol></div>';
+    expect(container.innerHTML).toBe(html);
+    rerender(<CardHand {...props} disableNeighbourSlide={false} suppressLift={false} />);
+    expect(container.innerHTML).toBe(html);
+  });
+  it('K854 enables the anchored outline while a card has focus and lift is suppressed', () => {
+    const style = document.createElement('style');
+    style.textContent = readFileSync(`${import.meta.dirname}/card-hand.css`, 'utf8');
+    document.head.appendChild(style);
+    try {
+      const props = { view: { cards: ['a', 'b'] }, face: (id: string) => id };
+      const { container, rerender } = render(<CardHand {...props} suppressLift />);
+      const focused = container.querySelector('button')!;
+      const fan = container.querySelector('[data-part="fan"]')!;
+      const anchors = [...style.sheet!.cssRules].find((entry): entry is CSSSupportsRule =>
+        entry instanceof CSSSupportsRule && entry.conditionText === '(anchor-name: --a)');
+      const rule = [...anchors!.cssRules].find((entry): entry is CSSStyleRule =>
+        entry instanceof CSSStyleRule && entry.selectorText.endsWith('::after'));
+      expect(rule?.style.outline.toLowerCase()).toBe('2px solid highlight');
+      const selector = rule!.selectorText.replace(/::after$/, '');
+      expect(fan.matches(selector)).toBe(false);
+      focused.focus();
+      expect(focused).toHaveFocus();
+      expect(fan.matches(selector)).toBe(true);
+      rerender(<CardHand {...props} />);
+      expect(focused).toHaveFocus();
+      expect(fan.matches(selector)).toBe(false);
+    } finally {
+      style.remove();
+    }
+  });
+  it('K872 gives marked card buttons a cursor in both hand layouts', () => {
+    const style = document.createElement('style');
+    style.textContent = readFileSync(`${import.meta.dirname}/card-hand.css`, 'utf8');
+    document.head.appendChild(style);
+    try {
+      const rules = [...style.sheet!.cssRules].filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule);
+      const pointer = rules.find((rule) => rule.style.cursor === 'pointer');
+      const arrow = rules.find((rule) => rule.style.cursor === 'default');
+      expect(pointer, 'hand pointer rule').toBeDefined();
+      expect(arrow, 'hand default cursor rule').toBeDefined();
+
+      const props = { answer: vi.fn<Answer>(), view: { cards: ['a', '-b', 'c'] } };
+      const { container, rerender } = render(<Hand2 {...props} />);
+      for (const layout of ['fan', 'grid'] as const) {
+        rerender(<Hand2 {...props} layout={layout} />);
+        const [legal, barred, unmarked] = container.querySelectorAll(`[data-part="${layout}"] button[data-part="strip"]`);
+        expect(legal!.matches(pointer!.selectorText)).toBe(true);
+        expect(barred!.matches(pointer!.selectorText)).toBe(false);
+        expect(barred!.matches(arrow!.selectorText)).toBe(true);
+        expect(unmarked!.matches(`${pointer!.selectorText}, ${arrow!.selectorText}`)).toBe(false);
+      }
+    } finally {
+      style.remove();
+    }
   });
   it('marks from the prompt, a tap answers through pick.tap', () => {
     const answer = vi.fn<Answer>();

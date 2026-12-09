@@ -170,7 +170,9 @@ describe('K673 search --check', () => {
 describe('K523 candidates', () => {
   const lines = (q: string) => run('search', ...q.split(' ')).stdout.split('\n');
   it('finds a candidate row by its content line and tags, first for discard row', () => {
-    expect(lines('discard row')[0]).toMatch(/^candidate K520, wanted by Hunted North Pole, Hunted Mining Colony, Dungeon Ball Legend: discard-row/);
+    // K520 is built now: the part answers, not the candidate.
+    expect(lines('discard row')[0]).toMatch(/discard-row/);
+    expect(lines('discard row')[0]).not.toMatch(/^candidate/);
     const w = lines('when modifier runner');
     expect(w[0]).toMatch(/^candidate K425, wanted by Astra Imperium, Warp's Edge, STCC: /);
     expect(lines('chamfered keys')[0]).toMatch(/^candidate K423, /);

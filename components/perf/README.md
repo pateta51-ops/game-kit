@@ -13,6 +13,7 @@ The engine speed budget: plays whole driver games, times every `applyAction`, an
 4. A budgeted bucket with no timed call fails, and a limit counts as exceeded when reached, not only passed.
 5. Run `capture-cli.ts` from the game folder (it resolves `playwright` from the game's `node_modules`), with a url on the game's port from `ports.json`.
 6. Compare captures with `compare-cli.ts`: counters are exact, any increase fails; bundle sizes are `bundle-size`'s job.
+7. (K892) Perf runs pass drivers no run context, so game-store's `botDriverOf` and `opponentDriverOf` keep the pre-K892 stream here, not the store's; the games played can differ from `playOne`'s under another driver name.
 
 **Common mistakes:**
 - `NODE_PATH` does not make `playwright` resolve for the capture (ESM).
@@ -45,6 +46,13 @@ const report = expectBudgets(() => measure(perfGame, content, specs), { apply: {
 - Each call is timed `repeats` times on the same state and the fastest is kept (`applyAction` is pure); `warmup` games are played first and not counted. The driver's thinking is not timed.
 - A thrown error or an invariant violation stops the measurement. State freezing and invariant checking stay as the game set them (`setStateFreezing`, `setInvariantChecking`): set them as the shipped game runs.
 - Also exported: `timeGame`, `reportOf`, `overBudget`, `formatReport`, `percentile`, `distribution`, `run`.
+
+## Additional API
+
+- `now` injects the clock used for simulation timing.
+- `readyTimeoutMs` sets the browser page readiness timeout for capture.
+- `minMs` ignores timing growth below the supplied millisecond threshold in capture comparisons.
+- `thresholds` sets different percentage growth thresholds for specific capture fields.
 
 ## Use it in 10 lines
 

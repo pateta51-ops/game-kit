@@ -27,6 +27,7 @@ See [Effects by group](#effects-by-group) for available effects and variants, an
 - `light-teleport` (spiral: true): Spirals a ship off the board, trail behind
 - `pileLift`: Raises the deck while a card leaves it
 - `flight`: Moves a dialog card to its board spot
+- `page-turn`: Turns the old page over its spine
 
 **appear-and-vanish**
 
@@ -38,6 +39,7 @@ See [Effects by group](#effects-by-group) for available effects and variants, an
 - `hide`: Hides a piece at once
 - `unroll`: Unrolls a panel open from one edge
 - `unroll` (reverse: true): Shuts a panel down to a glowing line
+- `ink-bleed`: Spreads ink outward into the paper
 
 **light**
 
@@ -120,6 +122,8 @@ See [Effects by group](#effects-by-group) for available effects and variants, an
 - `drawPlasmaOrb`: Draws a crackling orb of energy
 - `startPulse`: Pulses a live element until stopped
 - `startIdle`: Keeps a live element bobbing or orbiting
+- `startSweep`: Sweeps a light band over a live element
+- `startFlicker`: Flickers a live element until stopped
 
 **camera**
 
@@ -148,7 +152,7 @@ See [Effects by group](#effects-by-group) for available effects and variants, an
 5. Check specs with `validateSpecs(specs, stages, [...EFFECT_NAMES, ...gameVerbs])`, never `Object.keys(BUILT_IN)` (it lacks verbs registered by name: particles-rise, flicker, stamp, bar-fill).
 6. Set `--fx-*` variables for the look; no colour comes from the kit. Opt-in looks: `looks/rise-pulse.css`, `looks/glitch.css`.
 7. Add your own verbs with `registerEffect` (use `animate(keyframes, endStyle)` so a skip jumps to the end) or `registerCanvasEffect`.
-8. Use `countUp({ value, speed, show })` for counting numbers in your own code, or the `count` verb in a spec; neither writes game state.
+8. (K870) Use `countUp({ value, speed, show })` for a displayed number, or the `count` verb in a spec. Allow at least one frame per whole-number change. A standalone count can outlast `ms`. A timed `count` step shows its final number when its duration is up. Do not end a held beat on a `count` step: the hold can remove the number before it shows `to`.
 9. A step with `unroll` + `reverse: true` collapses the actor and ends it at opacity 0 (hidden): give a panel that leaves this, not `fade-out`. `glow` with `end: 'dark'` leaves the actor dark, and `stamp` with `cracked` leaves its crack on screen until the beat ends.
 10. To choose an effect, read "Effects by group" above or `catalog.json` (K499), not the option lists below. A new effect (a registered verb, a look one verb hides behind an option, or a function effect a game calls) arrives with its `catalog.json` entry and demo in the same PR: write `id`, `option` (for a look behind an option), `was`, `title` (up to 8 words, with a verb, what the player sees, no game's name), `looks`, `use`, `tags` (3 to 8), `group`, `ends` (`as-started`, `changed`, `hidden`), the option names (up to five) and `demo` (a spec on the stage `demo`: zones `a`, `b`, `board`, actors `A` and `B`), then run `node components/effect-library/catalog-sync.ts`. It derives `needs`, `ms`, `fits` (up to 400 ms constant, 900 each round, else rare), `draws` (from how it is registered; WebGL is not phone-safe), the option defaults (`computed` when the code works one out, `none` when it has none: the option is off or must be passed), `since` (the first tag holding it; `--since` redoes them all) and, with `--games <dir>`, `usedBy`, and rewrites the list above. `catalog.test.ts` fails on a missing entry, a missing field, a bad demo, a game's name or a stale derived field.
 11. To watch every effect play before choosing it, open `gallery/effects.html` in the game-kit checkout (K502). After changing `catalog.json` or this component's code, run `node gallery/build.mjs` and commit the page: `tests/gallery.test.ts` fails when it is stale or misses an entry.
@@ -156,6 +160,8 @@ See [Effects by group](#effects-by-group) for available effects and variants, an
 12. K506: specs use the new ids; an old id (table "Old ids" below, `OLD_IDS`) stays registered forever beside its new id (both in `names()`) and plays the same kit verb with every option. Change a name in a spec only when you edit that spec for another reason. The last registration of a name wins, as before: a game's own verb under an old id registered after `registerEffects` wins for that old id; one under a new id registered before `registerEffects` is kept (the old id still plays the kit's). `catalog.json` entries also carry `notThis` (look-alikes, each `{ id, diff }`), `pairs` (effects that go with it) and `impactMs` (when the hit lands, `null` for none; 0 to `ms`); ids there may add an option after `--` as strip names do. `node kit.mjs effects --used <folder>...` prints `id: N uses, M registrations` for each id and old id in a game's specs and code.
 
 13. (K329) Set per-actor `hideSource` to `'step'` when the live source must stay visible until that actor starts, or `'start'` to hide it for the whole beat. Pass those actors to `layer.start(run, actors)` from `onBeatStart`; `hideParts` restricts the hide to matching descendants. The layer follows the player's `onActorStart` dispatch subscription automatically. A soft skip never hides an actor whose step did not start, and `onCut: 'run'` hides at its rescheduled start. Keep `layer.end(run)` in `onBeatEnd` so normal completion and skips restore the original visibility and priority.
+14. (K728) Use `createGlitch({ ...options, onBurst })` for a callback at the start of each drawn burst. The first index is 0. Instant motion draws no burst.
+15. (K812) Use `startSweep` or `startFlicker` for continuous effects on live elements and retain the returned stop function.
 
 **Common mistakes:**
 - Reading `style.transform` for `move` or `scale`: they animate `translate` and `scale`.
@@ -176,8 +182,10 @@ const player = createMotionPlayer({ specs, stages, verbs, speed, context: layer,
 - Verbs at the same time on one actor compose: `move` animates `translate` and `scale` animates `scale` (the end state is in `style.translate`, `style.scale`); `lift`, `settle`, `flip`, `shake`, `text` use `transform`, so after a kept `scale` they multiply with it. Breaking since v0.17.0: code reading `style.transform` for `move` or `scale`, or setting its own CSS `scale`/`translate` on the actor, must change. `resolve(id, run)` gets the run, so a game can tell two beats' actors of the same id apart.
 - Reduced motion is the player's: `withReducedMotion(speed)` gives `'instant'`, no verb runs and no clone is made.
 - Own effects: `registerEffect(verbs, 'name', ({ call, run, el, layer, animate }) => ...)`. `animate(keyframes, endStyle)` plays over the call's duration and jumps to `endStyle` on finish or skip; a returned function is called then too.
+- K893 `page-turn` (options `spine` `left`/`right`, `perspective`, `shade`; their defaults and the `--fx-page` fallback colour are `PAGE_TURN_DEFAULTS`, which the effect-library tuner also reads): the clone is the OLD page, so call `layer.start(run, actors)` from `onBeatStart` (the clone is then taken at the beat start) and commit the new text to the live element after that call. The clone is opaque (`--fx-page`, default cream, unless the page has its own computed background), turns over the spine to edge-on and is hidden; the live new page lies under it. Give that actor no `hideSource`. A skip ends with the clone hidden, so the new page shows. Colours: `--fx-page`, `--fx-page-shade`.
+- K894 `ink-bleed` (options `at` [x%, y%], `across`, `blur`, `fill`; their defaults and the ink fallback colour are `INK_BLEED_DEFAULTS`, which the effect-library tuner also reads): the clone is the ink over the live page. Its front is a soft band (a mask whose width is `blur`, percent of the spread, default 30) that narrows to a sharp edge as the ink spreads from `at` (or runs across); the page is fully covered once the eased progress reaches about 0.81 (about two thirds of the step, worked out from the keyframes) and stays covered until the step ends; it uses two registered custom properties `--fx-ink-r` and `--fx-ink-s`. `fill` (default true) paints it `--fx-ink` (default dark brown) so it covers the page; `fill: false` keeps the actor's own look: the clone is then an unchanged copy, so over a visible live element nothing changes on screen, and the spread shows only when the actor's `hideSource` hides the live element. A skip ends fully spread. The ink is only a clone: `layer.end` removes it at the beat end and the live element comes back unchanged, so a game that wants the ink to stay sets its final look on the live element itself (a class or style for the stained page) in `onBeatEnd`, after `layer.end(run)`; the kit does not keep it.
 - Canvas effects: `registerCanvasEffect(verbs, 'burst', (ctx, t, { x, y, call }) => particles.sparks(ctx, t, { seed: 1, n: 12, x, y, t0: 0 }))`. One `canvas.fx-canvas` in the layer, there only while such a verb plays; no clone is made; `x`, `y` are the actor's centre and `t` is ms of the spec, so the picture is the same at any speed. `particles` holds `sparks`, `embers`, `smoke`, `arc`, `impact`, `landing`, `glow`, `star`, `edge`, `rng`, `noise`, `ease`, `pulse`, `seg`, `clamp`, `lerp`, `canDraw`: pure functions of time and a seed; colours are `'r,g,b'` strings the game passes; the last argument `u` scales sizes.
-- `countUp({ value, from?, ms?, speed, show })` calls `show(n)` each frame, easing out to `value`; it never writes game state. `speed` is the player's: the factor scales `ms` (default 700), `'instant'` shows the value at once, also when it turns Off half way. The returned function jumps to the end. `countAt(value, k, from?)` is the pure part.
+- `countUp({ value, from?, ms?, speed, show })` calls `show(n)` for the starting number (`from`, default 0) and every whole number on the way to `value` when unit steps are representable. It follows an eased target by at most one whole number per frame and keeps going past `ms` when needed. At or after `ms`, a frame that cannot advance by a unit step finishes on `value`. The player's numeric speed factor scales `ms` (default 700). A non-finite endpoint shows `value` at once and requests no frames. A starting speed of 0 or a speed of `'instant'` shows `value` at once. The returned function jumps to the end. `countAt(value, k, from?)` computes the eased target. [`Counter`](../counter/README.md) uses the same count for display.
 - `createAmbience({ target, speed, draw?, className?, parent? })`: a `div.fx-ambience` fixed over the box of `target()`, clipped to it, no pointer events; it follows resize and scroll, and is hidden with no frame drawn while `speed()` is `'instant'` or there is no target. `draw(ctx, t, w, h)` paints its canvas each frame; without it the game's CSS fills the box. Call `update()` when the settings or the screen change, `destroy()` to remove it.
 - Impact feel (`feel.ts`, opt-in, pure): `stopTime(t, contact, holdMs(kill))` holds the picture at contact (100 ms, 160 on a kill; shorten the impact by the same); `shakeAt(t, trauma(damage, { kill, blocked }), { seed, max, speed })` is the trauma shake (x, y px, rot deg; wobbles capped at 25 Hz after `speed`); `afterimages(poseAt, t)` gives the poses 16, 32, 48 ms earlier with a fading `alpha`; `createFlashLimiter().allow(targetId, now)` keeps flashes under 3 a second (2) per target (flash the target only), `flashAt` is the bump.
 - Slots and beats (`slots.ts`, `beats.ts`, opt-in, pure): `createSlotHold()` holds a slot empty until `latest` (`tighten`, `release`); `resolveRect(id, {card, pile, host})` is card, pile, host rect or none, `moveEnds` says move, appear, vanish; `entryMotions(prevLayout, nextLayout, opts)` gives a Motion per changed card (flip, 90 ms stagger over 5 places, 24 px arc, land) and the leaving ghosts; `beatsFromEvents(events, table, { fallback, rectOf })` is one table from events to `{anchor, text, tone}` (a beat with no rect is listed in `skipped`); `countDeltas(prev, next)` subtracts two states.
@@ -237,7 +245,9 @@ All opt-in; without them every verb plays as before.
 - `idle` orbit `twinkleMs`: ms added to the twinkle's clock only, apart from the pop and the orbit (Warp's stun stars).
 - Layer: `createEffectLayer({ isolate: false })` is no stacking context (`display: contents`; parts place against `parent`), so parts blend with the board; an `EffectActor`'s `zIndex` and `blend` (via `layer.start(run, actors)`), or step `zIndex` and `blend`, set them on the clone.
 - `projectile` `headEarly` shows the head at the source during `delay`; `shimmer` `rippleEarly` shows the ripple ring's first frame during `delay`; `ring-pulse` `boxSizing`.
+- `FizzleSettings` types the shake, greying and sputter timing of `fizzle`.
 - `fizzle` (new; STCC's fizzled card): the actor shakes (`shake` % offsets, `shakeMs` 520), greys (`saturate` 0.3, `brightness` 0.85, `greyMs` 1000) and a clipped, screen-blended noise sputter crosses it (`colour` RGB, `grain` tile size, `sputterMs` 520). All ms are spec ms.
+- `SparkBurstSettings` types the spark colour, reach, fall and timing of `spark-burst`.
 - `spark-burst` (new): `count` sparks fly out of the middle of `box` (default the actor) and fade: `colour`, `ms`, `delay`, `reach`, `size`, `fall` (px), `z`, `seed`. Presets from STCC's mission fanfare: `missionSparks(chipBox)` gives the gold and pale bursts; `MISSION_SHINE` is `sheen` settings (play over `MISSION_MS.shine`, 650 ms).
 - `createAmbience`: `fps` caps the drawn frames, `covered()` true draws nothing and holds `t`, `still: true` shows one frame drawn at t = 0 at speed `'instant'` and stops.
 - Defaults, exported: `WARP_TRANSFER_DEFAULTS`, `SPIRAL_DEFAULTS`, `PROJECTILE_DEFAULTS`, `SHIELD_BUBBLE_DEFAULTS`, `CURVED_BEAM_DEFAULTS`; the effects and the energy tuner read them.
@@ -250,10 +260,40 @@ All opt-in; without them every verb plays as before.
 - `sheen`: `pseudo` (`::before` / `::after`: animates the actor's own pseudo-element, the game's CSS draws the band), `hover: true` (plays while the pointer is over the actor, pauses where it is when it leaves), `blend`.
 - `fizzle` and `spark-burst` draw nothing at speed 0 (a call of no duration). `rotate` and transform-only output for `arc-move` and the other flights: row K438.
 
+## Additional API
+
+- `leave` selects the ghost animation for each card leaving an entry layout.
+- `stepMs` sets the interval between successive banner lines in `bannerAt`.
+- `tapped` keeps the banner open until the caller dismisses it.
+- `types` chooses the registered object types included by placements.
+- `stack` supplies placement offsets for stacked pieces.
+- `cohortPhase` spaces the ages of pre-existing drift cohorts in still mode.
+- `variation` sets the modulus used to vary drift speed and size per shard.
+- `angleStep` sets the angle in radians between successive departing shards.
+- `emerge` sets the drift shard fade-in time in milliseconds.
+- `firstGroup` sets how many drift shards depart before the delayed second group.
+- `secondPhase` sets when the second group starts as a fraction of cohort life.
+- `speedBands` sets the number of discrete drift speeds.
+- `firstSize` sets the size of the first drift shard.
+- `sizeBands` sets the number of discrete sizes for the remaining drift shards.
+- `sizeStep` sets the increment between adjacent drift shard sizes.
+- `startRadius` sets the initial radial distance of a drift shard.
+- `initialSpin` sets how much a shard's departure angle contributes to its initial rotation.
+- `cohortDim` dims each older cohort relative to the next newer one.
+- `cutoff` skips shards whose alpha falls below the draw threshold.
+- `edgeFade` sets where the drift begins to fade near the canvas edge.
+- `emberEvery` draws an ember for every nth drift shard, starting with the first.
+- `emberOpacity` scales the opacity of a drift ember.
+- `minEmberSize` sets the lower pixel bound for the drawn ember size.
+- `ringColour` sets the stroke colour of the drift ring.
+- `dashColour` sets the stroke colour of the ring's dashes.
+- `minLineWidth` sets the lower pixel bound for the drift ring's line width.
+- `--check` makes catalog-sync.ts report generated catalogue or README drift with a failing exit code.
+
 ## Use it in 10 lines
 
 ```ts
-import { createEffectLayer, missionSparks, MISSION_SHINE } from '../kit/effect-library/index'
+import { countUp, createEffectLayer, missionSparks, MISSION_SHINE } from '../kit/effect-library/index'
 
 const layer = createEffectLayer() // the DOM layer the motion frame draws DOM effects on
 document.body.append(layer.el)
@@ -261,6 +301,8 @@ layer.clear() // empties it between beats
 const blended = createEffectLayer({ isolate: false }) // K436: parts may screen-blend with the board
 const [gold, pale] = missionSparks([0, 0, 200, 56]) // `spark-burst` steps; MISSION_SHINE is a `sheen` step
 console.log(blended.el, gold.count, pale.colour, MISSION_SHINE.blend)
+const tally = document.body.appendChild(document.createElement('span'))
+countUp({ value: 21, speed: () => 1, show: (n) => { tally.textContent = String(n) } })
 ```
 
 Look file (opt-in): `looks/rise-pulse.css`, class `fx-rise-pulse` on a positioned element over a card plays a red-orange pulse once (none under reduced motion); variables `--buff-ms`, `--card-w`, `--motion-scale`.
@@ -282,6 +324,10 @@ The game passes its flight and look settings with each step. The defaults are ga
 
 ### Flight settings
 
+- `ArcMoveSettings` types the arc, sampled path, landing size and stagger options for `arc-move`.
+- `MultiStopSettings` types the stops, timing, orientation and ghosts passed to `multiStopPath` and used by `multi-stop-path`.
+- `TrailSettings` types the path, sampling and appearance of the `trail` step's `ribbon` option.
+
 - `arc-move` uses `to` like `move`. A separate `scale` step can run alongside the three-keyframe arc. Sampled cubic and quadratic flights accept `then: hide` to hide the clone at landing. The three-keyframe arc uses `arcHeight` (pixels above the midpoint), `bank` and `lean` (apex offsets as fractions of vertical travel), and `apex` (time fraction, default 0.5) for a three-keyframe arc. The offsets default to zero.
 - `clipPath` applies a CSS clip to the clone during the flight and restores its previous clip on finish or skip. `landingWidth` changes the destination width in pixels, keeping the source aspect ratio.
 - `glide.anchor: 'destination'` positions the clone at the landing box before animating and otherwise keeps transforms are relative to the source. `liftRatio` sets lift as a fraction of distance, capped by `arcHeight` when supplied. `progress` sets midpoint progress along the path (default 0.5). `swell` adds to the midpoint scale, and `relativeSwell` uses the mean of the endpoint scales as its base instead of 1. `round` rounds transform numbers to multiples of its reciprocal. `baseTransform` appends a CSS transform and retains it at landing. `opaque` makes the keyframes fully opaque. `plainEnds` omits the scale function at the endpoints.
@@ -295,6 +341,14 @@ The game passes its flight and look settings with each step. The defaults are ga
 From `power/sortie.ts` and `evasion.ts`, these effects carry the flight paths, clone afterimages and quadratic ribbon. Launch and return bursts, glow, speed lines, home-image hiding, thruster flare, sparks, bolts, stamp and ring are left to later effect batches.
 
 ### Beam and transfer settings
+
+- `TransferSettings` types the anchors, timing, appearance and modes of `warp-transfer`.
+- `SpiralSettings` types `warp-transfer`’s spiral artwork, orbit and timing options.
+- `RadialSettings` types the streaks, palette and optional flight ribbon for `radial-streaks`.
+- `CollapseSettings` types the streaks and timing when `collapse-jump` collapses and reappears.
+- `ColumnBeamSettings` types the `column-beam` direction, light, particles and optional curved flight.
+- `CurvedBeamSettings` types the path and appearance of the `column-beam` step’s `curve` option.
+- `RotatingBeamSettings` types the colour, turns, wedge angle, fade and clipping of `rotating-beam`.
 
 The [beam lab](fake/retrofit/index.html?beams) shows all five verbs. Coordinates are stage pixels and timings are spec milliseconds. Pass `dur` long enough for the last staggered phase, including any label.
 
@@ -316,6 +370,11 @@ The [beam lab](fake/retrofit/index.html?beams) shows all five verbs. Coordinates
 
 ### Signals
 
+- `StampSettings` types the content, pose and timing of `stamp`.
+- `MotesSettings` types the count, drift and appearance of the particles in `motes`.
+- `FlickerSettings` types the flicker or buzz appearance for `flicker` and `startFlicker`.
+- `BarFillSettings` types a `bar-fill` value change and its optional marker, pips and accents.
+
 See the [signals lab](fake/retrofit/index.html?signals). Style fields take inline CSS and frame arrays take Web Animations keyframes. Dimensions are stage pixels unless given as CSS lengths. Times are spec milliseconds.
 
 - `stamp` applies `text` or an `image` to the actor (K460: an `image` fills the actor, `objectFit: contain`, no box; `text` keeps the boxed label, and `look: 'bare'` makes it lettering centred over the actor in the inherited colour, `700 4em`; `style` overrides either; a `ring` with no `frames` or `style` spreads and fades a `currentColor` circle, `scale(.6)` to `scale(1.6)`). `tilt` sets the default press angle in degrees. `style` positions and paints the label. `frames` overrides the press. Optional `press` animates the actor and `ring` animates a second element behind the stamp, each with `delay`, `ms` and `frames`. The ring also takes `style`. Use `ms` for the press time when `dur` also covers a longer accent. Set `ease` (default `ease-in`), three `scales` and `pressOffset` for the default stamp frames. `press.ease` and `ring.ease` default to linear. Override the label inset with `style.left`, `top`, `width` and `height`, and its colours with `style.background`, `color` and `border`. The label stays on the actor until the beat ends unless its final opacity is zero.
@@ -323,6 +382,9 @@ See the [signals lab](fake/retrofit/index.html?signals). Style fields take inlin
 - `flicker` breathes a `colour` overlay `times` per cycle. Set `style` for its shape and `frames` for exact levels and offsets. `loop` repeats until the step ends. `period` sets cycle length. `ease` defaults to linear for the overlay and buzz. Optional `grey` animates the clone’s filter in sync with overlay opacity, with peak `grayscale` and `brightness` both defaulting to 1. `buzz` replaces the overlay with a seeded actor filter and jitter. Set its active `window`, optional internal `period`, `sampleMs`, `timeOffset` for the noise clock, `peak` or sine-envelope `power`, two `brightness` levels, `noiseMs`, `threshold`, `saturation`, `hue`, `jitter` distances and `jitterMs` frequencies in milliseconds.
 - `bar-fill` animates `from` to `to` as fractions and paints the fill with `colour`. Use a registered numeric CSS `property` to animate raw values and an optional `marker` with `selector`, `lift`, `base` transform, four `scales` and two intermediate `offsets`. `ease` defaults to `ease-out` for the fill and marker, and `marker.ease` overrides it for the hop. Use `pips` for local `boxes`, `sweep`, `gap`, `empty` colour, cover `background`, `radius`, gradient `edge` offsets and `edgeColour`. Its optional `flash` takes `start`, `end`, `peak`, `colour`, `outline`, `blur` and `width`. Use `pin` for a numbered marker with pixel `delta`, `lift` and time `window`. `liftFactor` scales the actor height when no pixel lift is supplied (default .25). Its optional `glow` takes `radius`, `alpha`, `tail`, `peak` and a CSS `gradient`. Its optional `ring` takes times `start` and `end` relative to landing, radii `from` and `to`, `colour` and `width`. When covering an already updated source, use the layer's `hideSource` option.
 ### Rotation settings
+
+- `SpinSettings` types the angles and rotation settings for `spin`.
+- `TapSettings` types the rotation used to tap or un-tap a piece.
 
 The [rotation lab](fake/retrofit/index.html?rotations) shows all three verbs. They animate CSS `rotate` on the actor clone, alongside `move` and `scale`. Use `dur` for timing, `direction: 1` for clockwise (default) or `-1` for counterclockwise, and `pivot` for a CSS transform origin. The pivot defaults to the actor's inline origin or its centre.
 
@@ -332,6 +394,14 @@ The [rotation lab](fake/retrofit/index.html?rotations) shows all three verbs. Th
 - `untap` returns a held rotation to 0. For a fresh clone of upright artwork, `angle` and `direction` describe its starting pose. It accepts the same `ease` and `overshoot` as tap.
 
 ### Combat settings
+
+- `ProjectileSettings` types the projectile path and appearance, including the streak and ribbon modes.
+- `RingPulseSettings` types the size and appearance of a `ring-pulse` and its optional pulse styling.
+- `ShimmerSettings` types the colours and layers of a `shimmer` effect.
+- `BoltSettings` extends projectile settings with streak or ribbon styling, timing and glow.
+- `DissolveSettings` types the heat, embers, optional lift and timing of `dissolve`.
+- `ShatterSettings` types the fragments and motion of `shatter`.
+- `ShieldBubbleSettings` types the geometry, colour and timing of `shield-bubble`.
 
 The [combat lab](fake/retrofit/index.html?combat) shows the six verbs. Coordinates are stage pixels and times are spec milliseconds. Set `dur` to include the last visible phase. The [game presets](../../docs/motion-retrofit/presets/) record the matching game values and choreography.
 
@@ -363,6 +433,12 @@ The [combat lab](fake/retrofit/index.html?combat) shows the six verbs. Coordinat
   `field` tunes gradient and hexes, `scatter` tunes the break, and `recharge` tunes the sweep.
 ### Refresh and loops
 
+- `RefreshSettings` types the banner lift, artwork filter and line sweep of `refresh`.
+- `PulseSettings` types the keyframes, easing and cycle options for `pulse` and `startPulse`.
+- `IdleSettings` extends pulse settings with the idle kind and its bob, drift or orbit options for `idle` and `startIdle`.
+- `OrbitSettings` types the canvas orbit geometry, star styling and optional crackle for `IdleSettings.orbit`.
+- `CrackleSettings` types the timing and arc and spark appearance for `OrbitSettings.crackle`.
+
 - `refresh` takes a ready card actor and an optional `banner` selector inside its clone. It lifts and removes that banner and sweeps a filtered copy away from bottom to top. `face` selects the artwork descendants to copy and filter. Omit it for a card whose artwork is the actor’s own CSS background. `filter` is a CSS filter (default grayscale). The banner copy clips to the card radius until it lifts. After finish or skip, the clone shows the ready face without the banner. Resolve the actor from the ready state and supply the outgoing banner in `onActor`.
 - Set `liftMs` and `drainMs` (500 and 400 ms), `drainAt` (0.25 of the lift, or 0 without a banner), and `liftEase` / `drainEase`. Give the step at least `max(liftMs, liftMs * drainAt + drainMs)` with a banner or `drainMs` without one. Stagger using step start times. `liftMiddle` sets the intermediate time fraction. `liftRise` sets intermediate and final fractions of card height and `liftScale` gives the two scales. `textShadow` optionally animates a pair of CSS shadows on the banner's first child.
 - `lineBackground`, `lineShadow`, and `lineRadius` are CSS values. The default line colour is `#e0e0e0`. `lineHeight` is a fraction of card height, with `lineMinHeight` in pixels. `lineFade` gives the two time fractions where the sweep is fully opaque.
@@ -370,9 +446,14 @@ The [combat lab](fake/retrofit/index.html?combat) shows the six verbs. Coordinat
 - `idle` takes `kind: 'bob' | 'breathe' | 'orbit'`. Bob sets the midpoint to `rise` pixels up (8 by default). Breathe varies opacity by default. Both accept pulse settings with a 2400 ms default period. Orbit draws on a canvas at the top of a positioned target and defaults to 2200 ms.
 - `orbit` settings use pixels at `referenceWidth` and scale with the target's width when supplied. Set `radii` (x and y), `centerY` (offset from the top), `phaseMs`, `count`, `size` and `alpha` (back and front values), `twinkle` (base, amplitude, ms per radian, phase step per star), and `spin` (rotation as a multiple of the orbit angle). `track` and `trackWidth` style the ellipse. `rgb` and `glowRgb` are comma-separated RGB channels.
 - Optional orbit settings add `crackle: { period, at, duration, margin?, arc?, sparkColour? }` for a seeded burst of arcs and sparks on each cycle, in milliseconds. Set `copySaturation` to overlay a decorative filtered copy, `jitter` to move that copy horizontally during each burst, and `popMs` for a one-time star entrance. Omit these settings to disable them. The margin and jitter use the same units as the orbit radii.
-- Beat loops run for the step's `dur` and cancel on skip. `target` optionally selects a descendant of the clone, and `signal` lets the game stop the loop early. For a live element, `startPulse(el, settings, { speed, signal })` and `startIdle(el, settings, { speed, signal })` return stop functions. Stopping removes the animation and any canvas. Reduced motion and `'instant'` keep the game's still state.
+- Beat loops run for the step's `dur` and cancel on skip. `target` optionally selects a descendant of the clone, and `signal` lets the game stop the loop early. For a live element, `startPulse(el, settings, { speed, signal })` and `startIdle(el, settings, { speed, signal })` return stop functions. K812: `startSweep(el, sheenSettings, state)` (the `light-sweep` band) and `startFlicker(el, flickerSettings, state)` (the `flicker` overlay or `buzz`) loop the same way until stopped; `period` is the cycle in ms (1500, 1000), `state.speed` 0, reduced motion or an aborted `signal` starts nothing and the stop does nothing; stopping removes the band or overlay. Stopping removes the animation and any canvas. Reduced motion and `'instant'` keep the game's still state.
 
 ### Text, line, reticle and debris settings
+
+- `TypewriterSettings` types the reveal unit, pacing and optional progress callback for the `text` step’s `typewriter` option.
+- `DashLineSettings` types the endpoints and dash styling for `dash-line`.
+- `ReticleSettings` types the target box, bracket styling and close timing of `reticle`.
+- `DebrisSettings` types the authored or seeded pieces and motion settings for `debris`.
 
 The [lab panels](fake/retrofit/index.html?lines) show the four effects. Times are spec milliseconds.
 
@@ -382,6 +463,8 @@ The [lab panels](fake/retrofit/index.html?lines) show the four effects. Times ar
 - `debris` takes a `count`, deterministic `seed`, `unit` scale, horizontal/upward `spread`, downward `gravity` as the distance at the end of the fall, `spin` in degrees, rectangle `size`, CSS `colour`, `delay`, motion `ms` and the `fade` pair measured after the delay. `fade: false` holds full opacity. `groupFade: true` fades the composited pieces together. `backwards: true` paints the starting pose during the delay. Optional `easeMotion` maps normalized motion time. Authored `pieces` can set a local pivot `at`, starting `offset`, ending offset `travel`, `spin`, start/end `scale`, `growOpacity`, and a CSS `colour`, SVG path `shape` or local canvas `paint(ctx, progress)`.
 - End and skip clear the line and canvas effects and reveal the whole text. At instant speed the player omits these overlays, so keep the finished text in the live UI and hide its source only during the beat. For a held reduced-motion variant, use the `text` option with `progress: () => 1`.
 ### WebGL and crumple
+
+- `CrumpleSettings` types the mesh, lighting and throw choreography for `crumple`.
 
 - `registerGlEffect(verbs, name, draw, fallback?)` shares one `canvas.fx-gl` per effect layer while its verbs run. `draw(gl, t, fx)` gets WebGL2, spec milliseconds, the actor centre and the layer's CSS-pixel `width` and `height`. Set your program and bindings on each draw. The layer clears colour once per frame and depth between effects. Register buffer, texture and program disposal with `fx.onCleanup(fn)`. Natural end, skip, `layer.end(run)` and `layer.clear()` release live calls and the last call releases the context.
 - `fallback(ctx, t, fx)` draws in CSS pixels on the shared canvas when WebGL2 is unavailable or lost. The layer isolates each 2D draw with save and restore.
@@ -394,6 +477,13 @@ The [lab panels](fake/retrofit/index.html?lines) show the four effects. Times ar
 - `crumpleStill(image, width, height, settings)` returns a PNG data URL for a landed piece from loaded artwork. The game can cache and display it at the destination. Its `tilt` sets final x/y/z degrees, and its `sink` sets final scale loss and drop. See the [crumple lab](fake/retrofit/index.html?crumple).
 ### Staging
 
+- `CameraPullSettings` types the zoom, shade, timing and playback controls for `cameraPull`.
+- `CameraPushSettings` types the zoom and timing for `cameraScaleAt` and supplies the speed option for `cameraPush`.
+- `LetterboxBannerSettings` types the bars, title text and timing for `letterboxBanner`.
+- `PlasmaOrbSettings` types the appearance, pulse and geometry shared by `drawPlasmaOrb` and `plasmaOrbScale`.
+- `DriftCloudSettings` types the common fragment geometry, appearance and timing for `drawDriftCloud` and `syncDriftCloud`.
+- `PileLiftSettings` types the lift pose, shadow, timing and playback speed for `pileLift`.
+
 - `cameraPull(root, overlay, settings)` holds the camera's `scale` about CSS `origin` and a shade with opacity `dim` and CSS `dimBackground`. `pullMs`, `dimMs` and `releaseMs` are ms at `speed: 1`. The returned function skips and restores the board immediately. Await `dimmed` to cue the next beat. Its `release()` eases the board and shade back, then cleans up.
 - `cameraScaleAt(t, at, end, { scale, enter, exit })` samples a push that returns to 1, with times in ms. `cameraPush(root, onChange?)` applies that scale with `frame(scale, focus, shake?)`, using root coordinates and px. Call `end()` to restore the root.
 - `letterboxBanner(parent, settings)` adds a HUD to a positioned parent. Set `barHeight`, `lineWidth`, `vignetteBlur` and `vignetteSpread` in px, and provide CSS `barBackground`, `lineColour`, `vignetteColour` and `textStyle`. `text` goes in the top bar, with `enter`, `exit`, `textIn` and `textOut` in ms. Call `frame(t, at, end, camera?)` to sample it, optionally countering the supplied camera scale, focus and shake. Call `end()` to remove it.
@@ -404,6 +494,9 @@ The [lab panels](fake/retrofit/index.html?lines) show the four effects. Times ar
 - Use `createAmbience` to host the orb and cloud and `destroy()` to remove either canvas. Closing-scene callers can use the existing banner, stamp and particle helpers for the adjoining beats. See the [staging lab](fake/retrofit/index.html?staging).
 
 ### Sheen, drift and slash
+
+- `SheenSettings` types the light band, sweep and repeat options for `sheen` and `startSweep`.
+- `SlashSettings` types the stroke styling, layout and timing for `slash`.
 
 - `sheen` sweeps a clipped gradient over the actor. Set `angle` in degrees,
   `bandWidth` as a percentage of the actor and `colour` as CSS colour.
@@ -443,7 +536,7 @@ glitch.destroy()
 ## K449: collapse, count, banner, glow end, cracked stamp
 
 - `unroll` with `reverse: true` collapses the actor on `axis` (`origin` default centre) to a line and ends at opacity 0. `colour` lights the line (brightness and a glow), `lineMs` holds it, `gutter` flickers it that many times before it goes out; `lineMs` scales with the speed. Without `reverse` it is unchanged.
-- `count` shows a number on the actor counting from `from` (default 0) to the step's `to` over the call, easing out (the same `countUp`); `prefix`, `suffix`, `colour` (default `var(--fx-text)`). A skip shows `to`.
+- `count` uses `countUp` to step the actor's number from `from` (default 0) toward the step's `to`. It shows `to` when its duration is up (not as the last step of a held beat; see rule 8). A skip also shows `to`. The final number is written once. Use `prefix`, `suffix` and `colour` (default `var(--fx-text,inherit)`) to style the number.
 - `banner` unrolls the actor on `axis` (default `x`), shows `text` in a centred child (`data-fx-part` `banner-text`), holds, then fades the actor out; it ends at opacity 0 with the child removed. `unrollMs` and `fadeMs` default to 30% of the step each; `textAt` is when the text shows; `textFrames` (`{ at, opacity, scale }`, `at` ms from the step's start, as in `letterboxBanner`) drive the text instead.
 - `glow` with `end: 'dark'` starts lit and dims to off, and ends dark (inline shadow `0 0 0 0`), where a plain `glow` ends at rest.
 - `stamp` with `cracked: true` (or `{ colour }`) adds a crack overlay (`data-fx-part` `crack`, an SVG of jagged lines in `currentColor`) over the label that appears at the press and stays with the label.

@@ -221,6 +221,23 @@ describe('log order and whole lines (K710)', () => {
       } finally { un2(); }
     } finally { un1(); if (rect) Object.defineProperty(Element.prototype, 'getBoundingClientRect', rect); }
   });
+  it.each([0.375, 200.4 / 200])('K816 wholeLines={true} in a stage scaled to %d snaps to the same entries as at scale 1 (a fractional box height at scale 1 is not a scale)', (z) => {
+    const un1 = stub('clientHeight', (el) => (el.style.height ? parseFloat(el.style.height) : 200)), un0 = stub('offsetHeight', () => 200);
+    const heights = [20, 29, 87, 58, 87];
+    const rect = Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect');
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const all = [...(this.closest('[data-part=log-lines]')?.querySelectorAll('h4, li') ?? [])];
+      const i = all.indexOf(this);
+      if (i < 0) return { top: 0, bottom: 200 * z, left: 0, right: 0, width: 0, height: 200 * z, x: 0, y: 0, toJSON() {} };
+      const e = z < 1 ? z : 1, top = heights.slice(0, i).reduce((a, b) => a + b, 0) * e, h = (heights[i] ?? 29) * e;
+      return { top, bottom: top + h, left: 0, right: 0, width: 0, height: h, x: 0, y: top, toJSON() {} };
+    };
+    try {
+      const two = [{ id: 1, turn: 1, text: 'one' }, { id: 2, turn: 1, text: 'three lines' }, { id: 3, turn: 1, text: 'two lines' }, { id: 4, turn: 1, text: 'three lines' }];
+      const { container } = render(<LogPanel lines={two} wholeLines order="newest-first" />);
+      expect((container.querySelector('[data-part=log-lines]') as HTMLElement).style.height).toBe('194px');
+    } finally { un1(); un0(); if (rect) Object.defineProperty(Element.prototype, 'getBoundingClientRect', rect); }
+  });
   it('K716 fromEnd counts from the scroll end, so trailing margin or padding does not cut the first whole entry', () => {
     const e = [{ top: 0, bottom: 29 }, { top: 29, bottom: 116 }, { top: 116, bottom: 174 }, { top: 174, bottom: 261 }];
     expect(wholeEntriesHeight(200, e, true, 271)).toBe(155);
@@ -228,5 +245,59 @@ describe('log order and whole lines (K710)', () => {
   it('no wholeLines leaves the height alone', () => {
     const { container } = render(<LogPanel lines={lines} />);
     expect((container.querySelector('[data-part=log-lines]') as HTMLElement).style.height).toBe('');
+  });
+  it('K886 wholeLines observes every heading and entry, so a row that grows with no change in line count re-fits the box', () => {
+    const un1 = stub('clientHeight', () => 110);
+    const heights = [20, 29, 29, 29, 29];
+    const rect = Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect');
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const all = [...(this.closest('[data-part=log-lines]')?.querySelectorAll('h4, li') ?? [])];
+      const i = all.indexOf(this);
+      if (i < 0) return { top: 0, bottom: 200, left: 0, right: 0, width: 0, height: 200, x: 0, y: 0, toJSON() {} };
+      const top = heights.slice(0, i).reduce((a, b) => a + b, 0), h = heights[i] ?? 29;
+      return { top, bottom: top + h, left: 0, right: 0, width: 0, height: h, x: 0, y: top, toJSON() {} };
+    };
+    const made: { cb: () => void; obs: Element[] }[] = [];
+    vi.stubGlobal('ResizeObserver', class { o = { cb: () => {}, obs: [] as Element[] }; constructor(cb: () => void) { this.o.cb = cb; made.push(this.o); } observe(e: Element) { this.o.obs.push(e); } unobserve() {} disconnect() {} });
+    try {
+      const four = [1, 2, 3, 4].map((id) => ({ id, turn: 1, text: `row ${id}` }));
+      const { container } = render(<LogPanel lines={four} wholeLines order="newest-first" />);
+      const box = container.querySelector('[data-part=log-lines]') as HTMLElement;
+      expect(box.style.height).toBe('107px');
+      expect(made[0]!.obs).toEqual(expect.arrayContaining([...box.querySelectorAll('h4, li')]));
+      heights[3] = 60;
+      made[0]!.cb();
+      expect(box.style.height).toBe('78px');
+    } finally { un1(); vi.unstubAllGlobals(); if (rect) Object.defineProperty(Element.prototype, 'getBoundingClientRect', rect); }
+  });
+  it('K886 wholeLines re-fits and observes a replaced entry (count unchanged, undo or regrouping) and a later growth of it', async () => {
+    const un1 = stub('clientHeight', () => 110);
+    const heights = [20, 29, 29, 29, 29];
+    const rect = Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect');
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const all = [...(this.closest('[data-part=log-lines]')?.querySelectorAll('h4, li') ?? [])];
+      const i = all.indexOf(this);
+      if (i < 0) return { top: 0, bottom: 200, left: 0, right: 0, width: 0, height: 200, x: 0, y: 0, toJSON() {} };
+      const top = heights.slice(0, i).reduce((a, b) => a + b, 0), h = heights[i] ?? 29;
+      return { top, bottom: top + h, left: 0, right: 0, width: 0, height: h, x: 0, y: top, toJSON() {} };
+    };
+    const made: { cb: () => void; obs: Element[] }[] = [];
+    vi.stubGlobal('ResizeObserver', class { o = { cb: () => {}, obs: [] as Element[] }; constructor(cb: () => void) { this.o.cb = cb; made.push(this.o); } observe(e: Element) { this.o.obs.push(e); } unobserve() {} disconnect() {} });
+    try {
+      const four = [1, 2, 3, 4].map((id) => ({ id, turn: 1, text: `row ${id}` }));
+      const { container } = render(<LogPanel lines={four} wholeLines order="newest-first" />);
+      const box = container.querySelector('[data-part=log-lines]') as HTMLElement;
+      expect(box.style.height).toBe('107px');
+      heights[3] = 60;
+      const old = box.querySelectorAll('li')[3]!, fresh = document.createElement('li');
+      fresh.textContent = 'row 4 again';
+      old.replaceWith(fresh);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(box.style.height).toBe('78px');
+      expect(made[0]!.obs).toContain(fresh);
+      heights[2] = 29 + 60;
+      made[0]!.cb();
+      expect(box.style.height).toBe('49px');
+    } finally { un1(); vi.unstubAllGlobals(); if (rect) Object.defineProperty(Element.prototype, 'getBoundingClientRect', rect); }
   });
 });

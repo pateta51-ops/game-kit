@@ -1,9 +1,46 @@
 {
+  "anchored-prompt": {
+    "use": "A choice box beside the card or piece the player clicked, never on it, in stage units on a fitted stage; on a phone the dock.",
+    "not": "The prompt's options logic, a look, arrows or leaders, or the tutorial panel itself.",
+    "title": "Choice box beside the clicked card or piece",
+    "tags": [
+      "place menu on preferred edge",
+      "clamp choice popup to board",
+      "card action menu",
+      "options beside card",
+      "popover choice menu",
+      "choice next to clicked card",
+      "decision panel beside its target",
+      "choice box beside several targets",
+      "popover beside two zones",
+      "prompt preferred side",
+      "popup keep clear of targets",
+      "prompt follows panned board",
+      "prompt covers keep clear",
+      "choice box overlaps card",
+      "menu covers selectable",
+      "prompt box stays inside the visible window",
+      "choice box clipped to window edge",
+      "prompt goes off screen on a tall stage",
+      "popover",
+      "anchor",
+      "menu",
+      "clicked"
+    ],
+    "visible": false,
+    "release": 1,
+    "gameSupplies": "The target element, the stage, the options (prompt-host) and the look.",
+    "hooks": [
+      "AnchoredPrompt + track: keep the menu near a moving target during a board pan"
+    ]
+  },
   "achievements": {
     "use": "The game has unlockable feats computed from finished-game summaries.",
     "not": "Live in-game goals or scoring; those are rules and stay in the engine.",
     "title": "Unlockable feats from finished games",
     "tags": [
+      "achievement toast hold duration",
+      "group unlocked achievements by category",
       "feats",
       "unlock",
       "trophies",
@@ -21,6 +58,9 @@
     "not": "A game's own screens or look; it only hosts them.",
     "title": "Game page shell and start-up",
     "tags": [
+      "recover from rendering error",
+      "choose app default route",
+      "show crash recovery screen",
       "page",
       "routes",
       "start-up",
@@ -42,6 +82,7 @@
     "not": "Playing sound in the browser (use sound-player and voice).",
     "title": "Make sounds, music and voices offline",
     "tags": [
+      "sound effect tail cap",
       "sound",
       "music",
       "voice",
@@ -81,7 +122,7 @@
   },
   "board-model": {
     "use": "Spaces and adjacency as data, with named placement kinds the board resolves.",
-    "not": "Drawing or hit areas (board-layout, board-registry).",
+    "not": "Square-grid walls, distance and sight (grid-map); overlapping piece footprints (layered-grid); seeded expansion at open edges (growing-map); drawing or hit areas (board-layout, board-registry).",
     "title": "Board spaces and neighbours as data",
     "tags": [
       "board",
@@ -119,18 +160,48 @@
     "use": "Enumerate legal weighted destinations and plan atomic forced movement for an occupied board.",
     "guide": "movement.md"
   },
+  "discard-row": {
+    "use": "A face-up row grows one card at a time, checks a trigger after each addition, or supplies icons by discarding cards for a cost.",
+    "not": "Buying and replenishing offer slots (market-row), or resolving a game's trigger effects.",
+    "title": "Face-up rows with icon triggers and payments",
+    "tags": [
+      "check predicate after row addition",
+      "discard row",
+      "pay by discarding cards",
+      "pay by discarding row cards",
+      "face-up row until icons",
+      "row trigger on draw",
+      "row grows until icons trigger",
+      "add card to row",
+      "discard row payment",
+      "card row cleared by trigger",
+      "trigger when card added to row"
+    ],
+    "visible": false,
+    "release": 1,
+    "gameSupplies": "Zones, card tags and icons, trigger rules, response choices, extra payers and their effects."
+  },
   "growing-map": {
     "use": "A player reveals a tile or room from a seeded deck and adds it at an open board edge.",
     "not": "Tile geometry, rotation, drawing or a game's rules for where tiles fit.",
     "title": "Board that grows as you explore",
-    "tags": ["explore", "tile deck", "reveal a room", "open edge", "growing map"],
+    "tags": ["join newly placed tile edges", "explore", "tile deck", "reveal a room", "open edge", "growing map"],
     "visible": false,
     "release": 1,
     "gameSupplies": "The starting board, open edges, tile deck and the rules for joining a tile."
   },
+  "layered-grid": {
+    "use": "Layer overlapping pieces on integer cells; query coverage and contact, and enumerate poses using a placement predicate.",
+    "not": "Movement paths, walls or sight on a square grid (grid-map), movement on a space graph (board-model), or board rendering.",
+    "title": "Layered cell grid",
+    "tags": ["layered grid", "overlapping tiles", "stacked cells", "domino tableau", "cards overlap on a grid"],
+    "visible": false,
+    "release": 1.0,
+    "gameSupplies": "Piece ids, cell footprints and payloads, optional bounds, and placement rules."
+  },
   "grid-map": {
     "use": "A square grid board with walls: adjacent spaces, grid distance and range, shortest paths, line of sight, tiles that turn, and targeting shapes (within range, adjacent, row, column, line, area).",
-    "not": "Drawing the map; hex or graph boards (board-model); movement rules or costs per step.",
+    "not": "Drawing the map; hex or graph boards (board-model); overlapping piece footprints (layered-grid); movement rules or costs per step.",
     "title": "Square grid with walls and sight",
     "tags": [
       "grid",
@@ -179,6 +250,7 @@
     "release": 1,
     "gameSupplies": "Rows, columns, the walls, merged spaces and tiles of its map.",
     "hooks": [
+      "firstSteps: find the start of a path through merged grid spaces",
       "gridMap: a square grid with walls, merged spaces and turnable tiles",
       "neighbours: the spaces next to a space",
       "distance: how far, or no way there",
@@ -196,6 +268,8 @@
     "not": "Rules for what is legal; the engine decides that.",
     "title": "Highlight board things from legal moves",
     "tags": [
+      "offset stacked pieces on board",
+      "reject unknown offered piece",
       "highlight",
       "spaces",
       "pieces",
@@ -211,10 +285,15 @@
   },
   "board-viewport": {
     "mechanics": "none: a way to point or pick on screen",
-    "use": "Fit a large SVG or DOM board, zoom about a pointer, drag to pan, scroll a tall board with the mouse wheel (wheel pan mode), or move the camera to an action rect.",
+    "use": "Fit a large SVG or DOM board, zoom about a pointer, drag to pan, scroll a tall board with the mouse wheel (wheel pan mode), or focus and turn the board so sideways print reads upright.",
     "not": "Phone app layout (phone-mode) or scrolling a target into view during a beat (motion-frame).",
     "title": "Zoom and drag a big board",
     "tags": [
+      "keep pointer anchored while zooming",
+      "set minimum board zoom",
+      "keep queued camera move on player input",
+      "hold the view still for a scripted shot",
+      "await focus finished",
       "zoom",
       "pan",
       "drag",
@@ -223,7 +302,34 @@
       "board",
       "scroll",
       "wheel",
-      "pans"
+      "pans",
+      "await",
+      "focus",
+      "finished",
+      "done",
+      "callback",
+      "follows",
+      "action",
+      "hold",
+      "cutscene",
+      "during",
+      "still",
+      "keep",
+      "keepOnInput",
+      "move",
+      "input",
+      "scripted",
+      "shot",
+      "ignores",
+      "player",
+      "through",
+      "rotate",
+      "view",
+      "read",
+      "upright",
+      "rotates",
+      "turn",
+      "text"
     ],
     "looks": "A large board that zooms toward the pointer, drags to move and can fly to a spot.",
     "visible": true,
@@ -254,6 +360,8 @@
     "not": "Crash screens (app-frame) or analytics.",
     "title": "In-game bug report with screenshot",
     "tags": [
+      "download portable report json",
+      "capture error with game state",
       "bug",
       "report",
       "screenshot",
@@ -265,7 +373,10 @@
     "looks": "A dialog with a screenshot you can draw on, a text box and a send button.",
     "visible": true,
     "release": 1,
-    "gameSupplies": "The filing target, game fonts and its own words."
+    "gameSupplies": "The filing target, game fonts and its own words.",
+    "hooks": [
+      "noCapture: exclude a custom button from the bug report capture"
+    ]
   },
   "bundle-size": {
     "mechanics": "none: build, CI or repository tooling",
@@ -273,6 +384,7 @@
     "not": "Runtime performance (perf).",
     "title": "Page download size limit",
     "tags": [
+      "limit built javascript size",
       "size",
       "limit",
       "download",
@@ -296,6 +408,8 @@
     "not": "A single game's rules or story text (story).",
     "title": "Linked scenarios kept as a log",
     "tags": [
+      "record sitting out campaign player",
+      "schedule entries on campaign calendar",
       "campaign",
       "scenarios",
       "log",
@@ -315,13 +429,20 @@
     ],
     "visible": false,
     "release": 1,
-    "gameSupplies": "The scenarios, date instructions, roster rules and card limits."
+    "gameSupplies": "The scenarios, date instructions, roster rules and card limits.",
+    "hooks": [
+      "CampaignLog: store recorded steps, cross outs and counters"
+    ]
   },
   "card-attachments": {
     "use": "Cards tucked under or fanned past a host card with a pure footprint, and the tokens on a card: one per token, ×N past a cap, number boxes; or cards in one sleeve drawn as one composite per face: inserts under a die-cut host, each cut to its own die-cut, read through the host's notch, their tabs past the sleeve's open edge.",
     "not": "Token shapes, colours or fonts; tokens at fixed face anchors (card-parts) or flying (token-flights).",
     "title": "Cards tucked under others, tokens on cards",
     "tags": [
+      "choose sleeve opening edge",
+      "space tabs on sleeved inserts",
+      "fan attached cards sideways",
+      "place insert over sleeve scan",
       "tucked",
       "under",
       "attached",
@@ -347,10 +468,23 @@
   },
   "card-hand": {
     "mechanics": "none: draws what the engine or the game decided",
-    "use": "Showing a hand of cards (or an opponent's face-down hand) as a fan that fits any width, lifts on pointer or focus, marks legal, picked and barred cards from the prompt, reports taps, is a drag source, and animates draw-in and play glide; or, with layout=grid, the phone hand: whole cards in rows with a header slot.",
+    "use": "Showing a hand of cards (or an opponent's face-down hand) as a fan that fits any width, lifts on pointer or focus, marks legal, picked and barred cards from the prompt, reports taps, is a drag source, and animates draw-in and play glide. Pass refan to glide surviving cards to their new fan positions. With layout=grid, the phone hand shows whole cards in rows with a header slot.",
     "not": "The card face, shadows, glow, badges, colours (the game's, on data-part hooks); reordering a hand.",
     "title": "Fan of cards in hand",
     "tags": [
+      "scale fan animation duration",
+      "hand card lift",
+      "stop hand cards lifting during drag",
+      "card hand lift off while prompt open",
+      "ignore second click on card",
+      "bring hand card forward",
+      "locked card darken",
+      "dim unavailable card filter",
+      "darken locked cards",
+      "unplayable card greyed out",
+      "hand cards slide when one leaves",
+      "hand refan glide",
+      "remaining hand cards move smoothly",
       "hand",
       "fan",
       "cards",
@@ -365,7 +499,7 @@
     "release": 1,
     "gameSupplies": "The cards, their face view and the look.",
     "hooks": [
-      "CardHand: show a card hand with animation speed and play glide controlled by the game"
+      "CardHand: show a card hand with animation speed and play glide controlled by the game. Use disableNeighbourSlide to lift a hand card without moving neighbours"
     ]
   },
   "card-harness": {
@@ -373,6 +507,37 @@
     "not": "Card rules themselves; those stay in the game.",
     "title": "Test card effects on real cards",
     "tags": [
+      "cards render command",
+      "print printed clauses of a card batch",
+      "reading judge blind first read",
+      "cards:render printed clauses in English",
+      "scenario passed with assertions",
+      "clause covered by its own test",
+      "card test dispatches the wrong clause",
+      "own test clause evidence",
+      "rank printed clause restrictions",
+      "reject stale known finding",
+      "trace ability actually resolved",
+      "test paid draw printed clause",
+      "clause restriction ruling excuses",
+      "compare recipe fixed values on records",
+      "print clause record hashes for verdict",
+      "runtime card cases from loaded pack",
+      "citation excuses one key",
+      "why excuses every restriction",
+      "ruling excuses key per clause",
+      "reading hash",
+      "recorded reading stale record",
+      "record review",
+      "pattern fixed values",
+      "shape compares values",
+      "recipe fixed keys",
+      "pattern subgroups shape",
+      "split pattern shape check",
+      "compare shapes within subgroup",
+      "pattern shape nested verbs",
+      "deep record shape",
+      "same pattern different nested verbs",
       "runtime card tests",
       "test loaded card pack",
       "runtime card clauses",
@@ -476,9 +641,11 @@
       "expectNotFired: test that a forced effect did not fire, even with a routine prompt open",
       "runInventory: every printed clause is cited by a test",
       "cardsCheckMain: the game cards check of clauses and records",
+      "recordReadings: refuse a review that certifies a changed record",
       "screenMain: the screen text matches the engine",
       "recordPrompt + recordOpened: record each prompt shown in e2e or a simulation",
-      "createProbe + recordRan + readRanLog: record the pieces each card test ran; count a piece only when a full-resolve test ran it"
+      "createProbe + recordRan + readRanLog: record the pieces each card test ran; count a piece only when a full-resolve test ran it",
+      "recordScenarioRuns: record scenario IDs from passing tests"
     ]
   },
   "card-language": {
@@ -486,6 +653,18 @@
     "not": "The game's own rules and words: verbs the pack lacks, card text as printed (override the pack's words), when later effects fire.",
     "title": "Card effects written as data",
     "tags": [
+      "verb table game with no cards",
+      "effects as data without cards",
+      "custom verbs without card pack",
+      "game with no cards",
+      "gamebook section effects",
+      "no cardPack",
+      "keep reserve after payment",
+      "explain unavailable card choice",
+      "typed nested pack steps",
+      "nested game steps typed",
+      "pack branch game step type",
+      "typed step union in may then",
       "card",
       "effects",
       "data",
@@ -580,10 +759,18 @@
     ]
   },
   "card-parts": {
-    "use": "Drawing card faces: the layout as the game's own data (zones, anchors per card type), art with a device cache and decode-ahead, printed text with SVG icons inline, tokens at anchors. Recipe: docs/recipes/card-face-zoom.md.",
+    "use": "Drawing card faces: the layout as the game's own data (zones, anchors per card type), art with a device cache and decode-ahead, printed text with SVG icons inline, tokens at anchors. Recipe: docs/recipes/card-face-zoom.md. A state banner (StateBanner) whose banner size cap limits the letter size.",
     "not": "A fixed face, the game's look, or the zoomed transcription (K203).",
     "title": "Pieces to build a card face",
     "tags": [
+      "preload and decode card art",
+      "bound card image decode time",
+      "render accessible inline symbol",
+      "cache card art offline",
+      "use double bracket icon markers",
+      "fit a heavier state banner",
+      "banner size cap",
+      "letter size cap",
       "value",
       "icon value",
       "marker",
@@ -625,6 +812,9 @@
     "not": "A hand, dragging, card faces.",
     "title": "Draw pile, discard pile and fan view",
     "tags": [
+      "mount pile fan elsewhere",
+      "browse landscape card pile",
+      "keep decision panel clickable",
       "pile",
       "deck",
       "discard",
@@ -637,7 +827,10 @@
     "looks": "A stack showing its top card and edges, which fans out to look through.",
     "visible": true,
     "release": 1,
-    "gameSupplies": "The pile contents, card views and the look."
+    "gameSupplies": "The pile contents, card views and the look.",
+    "hooks": [
+      "Pile + children: render an overlay above the card pile hit area"
+    ]
   },
   "card-query": {
     "mechanics": "none: content tooling (art, scans, card data)",
@@ -645,6 +838,7 @@
     "not": "Game-rule target selection inside the engine.",
     "title": "Search cards with a text query",
     "tags": [
+      "find cards by attached host",
       "search",
       "filter",
       "query",
@@ -658,9 +852,11 @@
   },
   "card-zones": {
     "use": "Decks, hands, discards and play areas as ordered id lists in engine state, with who sees what and a per-seat view for opponents and the UI. A zone can have a capacity (hand limit, slot limit) that rules raise and give up, with a state check that asks the owner which cards over the limit go to the discard. Use card-hand, card-pile and drag-drop for the matching UI. Recipe: docs/recipes/card-table.md. shuffleZone shuffles a zone on ctx.rng; its rng name selects a named override, so a test can force the shuffle order (shuffle zone named rng, shuffle deck rng name override, forced order test).",
-    "not": "Boards and spaces (board-model), card faces, or rules about running out.",
+    "not": "Face-up row triggers and icon payments (discard-row); boards and spaces (board-model), card faces, or rules about running out.",
     "title": "Decks, hands and discards as lists",
     "tags": [
+      "choose excess cards to discard",
+      "insert card at position",
       "deck",
       "hand",
       "discard",
@@ -709,6 +905,9 @@
     "not": "The card face (card-parts), the zoom's layout or look, or the glossary lookup itself (glossary).",
     "title": "Big card view with full text",
     "tags": [
+      "place enlarged card near anchor",
+      "copy printed card text",
+      "card hover text panel",
       "zoom",
       "big",
       "card",
@@ -746,13 +945,17 @@
     "not": "Writing the checks themselves.",
     "title": "Run all checks in parallel",
     "tags": [
+      "monotonic elapsed check receipt",
       "checks",
       "lint",
       "test",
       "parallel",
       "timeout",
       "runner",
-      "chain"
+      "chain",
+      "critical operation behavioral adoption",
+      "same result public api bypass",
+      "adapter substitution adoption evidence"
     ],
     "visible": false,
     "release": 1,
@@ -761,7 +964,8 @@
       "check-runner.ts",
       "receipt.ts",
       "gate-all.ts",
-      "test-cost.ts"
+      "test-cost.ts",
+      "adoption.ts"
     ]
   },
   "ci-templates": {
@@ -776,7 +980,10 @@
       "build",
       "server",
       "runner",
-      "gate"
+      "gate",
+      "release ref check",
+      "full gate on tag",
+      "check merged commit"
     ],
     "visible": false,
     "release": 1,
@@ -797,6 +1004,7 @@
     "not": "The game's record shapes, verbs or words; one effect checked at run time (card-language validateEffect); importing or storing packs.",
     "title": "Load card and scenario data safely",
     "tags": [
+      "toggle expansion dependencies automatically",
       "dossier",
       "card csv loader",
       "csv",
@@ -840,6 +1048,8 @@
     "not": "Any look, colour or word; the flight itself (token-flights); the stored value.",
     "title": "Number that counts up with a bump",
     "tags": [
+      "pulse changed score number",
+      "reserve width for changing number",
       "number",
       "counter",
       "count",
@@ -857,7 +1067,7 @@
   "debug-console": {
     "mechanics": "none: developer tooling",
     "use": "A developer slash console over the engine-core debug edits.",
-    "not": "Player-facing UI; it is a dev tool.",
+    "not": "Declared setup or round-start debug edits (cheat-options); Player-facing UI; it is a dev tool.",
     "title": "Developer command line",
     "tags": [
       "debug",
@@ -877,8 +1087,24 @@
     "not": "Which cards move (the game diffs its views), the card look, a market row slide or a fan (card-pile).",
     "title": "Dealing, refilling and shuffling motions",
     "tags": [
+      "fade flipped card into pile",
+      "curve lift while flipping card",
+      "shrink deck card during flight",
+      "side riffle flat deck depth",
       "deal",
       "riffle",
+      "card slides under pile",
+      "deal to bottom of deck",
+      "incoming card under destination pile",
+      "riffle face per card",
+      "riffle top different card each strip",
+      "side riffle card pierces another",
+      "riffle halves from the game",
+      "shuffle cut which cards in each half",
+      "riffle drop order",
+      "side riffle inner edge",
+      "side riffle bridge paint order",
+      "side riffle whole card depth",
       "shuffle",
       "refill",
       "cards",
@@ -896,6 +1122,7 @@
     "not": "Rolling dice in play; that is engine-core's seeded random.",
     "title": "Exact dice probabilities",
     "tags": [
+      "find chance of matching roll",
       "dice",
       "odds",
       "probability",
@@ -913,6 +1140,7 @@
     "not": "Rolling dice, odds after rerolls, card sets or poker hands, dice formulas.",
     "title": "Dice patterns: pair, run, sum",
     "tags": [
+      "break tied scoring groups",
       "dice",
       "pattern",
       "check",
@@ -951,6 +1179,7 @@
     "not": "Dice drawing or 3D (pieces-3d) and odds (dice-odds).",
     "title": "Dice rolling and holding",
     "tags": [
+      "roll dice through seeded random",
       "dice",
       "roll",
       "hold",
@@ -990,6 +1219,8 @@
     "not": "Free dragging that answers nothing (reordering a hand, moving a panel); the look of the ghost and the targets.",
     "title": "Drag a card onto a target",
     "tags": [
+      "minimum travel before starting drag",
+      "cancel drag on escape key",
       "drag",
       "drop",
       "target",
@@ -1061,12 +1292,41 @@
     "release": 1,
     "gameSupplies": "The fake pack and art for its tests."
   },
+  "event-storyboard": {
+    "mechanics": "none: event presentation",
+    "title": "Event storyboard",
+    "use": "Play next animation when previous finishes, show the board as it stood at each event, and release the log line at beat start.",
+    "not": "Store-selected display steps with a game-owned fold (paced-view); producing motion specs, projecting game state, or generating log text.",
+    "tags": [
+      "show board before later event",
+      "count storyboard motion beats",
+      "hold next event until token flight lands",
+      "glide in external animation wait",
+      "wait for external animation",
+      "commit projected board and log per event",
+      "event storyboard",
+      "play next animation when previous finishes",
+      "show the board as it stood at each event",
+      "log line released at beat start"
+    ],
+    "visible": true,
+    "release": 1.1,
+    "looks": "The board and log advance through the answer one event at a time.",
+    "gameSupplies": "The event list, motion specs, per-event board views and log renderer."
+  },
   "effect-library": {
     "mechanics": "none: motion only (release 1.1)",
     "use": "Release 1.1 visual effects: registered effects listed in the component README, plus particles, ambience, canvas layers and an opt-in logo glitch. Per-actor source visibility follows actual playback.",
     "not": "Deciding which effect plays (the game's motion specs and motion-frame).",
     "title": "Visual effects for cards and pieces",
     "tags": [
+      "fade departing card ghost",
+      "stagger notification banner lines",
+      "hold banner until dismissal",
+      "dim older particle cohorts",
+      "animate stacks across board spaces",
+      "looping light sweep until stopped",
+      "effect library glitch burst callback",
       "effects",
       "animation",
       "particles",
@@ -1077,6 +1337,9 @@
       "screen",
       "release-1.1",
       "hideSourceUntil",
+      "looping light sweep",
+      "flicker loop until stopped",
+      "repeating shine effect",
       "keep the real piece visible until takeoff",
       "hide source when its actor starts",
       "skipped animation leaves source visible"
@@ -1094,6 +1357,17 @@
     "not": "A game's rules or content; the game writes its own `GameRules`.",
     "title": "Game rules engine core",
     "tags": [
+      "format trigger budget message",
+      "defer trigger until effect ends",
+      "end batch after triggered abilities",
+      "allow undo after game over",
+      "stop preview at nested decision",
+      "locate object after zone change",
+      "queue tasks in resolution order",
+      "preserve unaffected number modifiers",
+      "bound checkpoint recalculations",
+      "select priority for triggered abilities",
+      "trigger window choose next ability",
       "engine",
       "rules",
       "random",
@@ -1153,6 +1427,7 @@
       "numberParts: a modified cost or stat with set, add, multiply, floor or cap",
       "until + eventOver: end an effect at the end of combat or at the next event",
       "waitingOn: show which live effects wait on an event",
+      "expireEffects: drop ended effects at the timing checkpoint",
       "kernelPort: wrap this kernel as an EnginePort for a game with its own engine"
     ]
   },
@@ -1162,6 +1437,8 @@
     "not": "Engine event design (engine-core).",
     "title": "Readable game log from events",
     "tags": [
+      "link card from event log",
+      "rebuild log from recorded moves",
       "log",
       "history",
       "events",
@@ -1179,9 +1456,21 @@
   },
   "game-store": {
     "use": "Every game with a screen: one store over the game's one `defineGame` object (rules, content, seats, start, view, forced, opponent, words): an answer, the forced answers and the opponent's turn after it are one undo step and one paced step; step undo and redo, autosave, load with the undo steps rebuilt; `sim.ts` makes the same object sim-pool's game module, the opponent driver and replay-cli's engine. It validates the spec's named registrations and adapts GameDef into per-seat observations with game-owned secrecy assertions. Recipe: docs/recipes/game-store.md.",
-    "not": "A per-action undo (engine-core undo.ts); hot-seat play with no opponent (prompt-host answerWithForced with seat 'all' in the game's own store).",
+    "not": "A per-action undo (engine-core undo.ts); hot-seat play with no opponent (prompt-host answerWithForced with seat 'all' in the game's own store). Coordinating projected board and log commits from accepted events (event-storyboard).",
     "title": "One store tying the game together",
     "tags": [
+      "opponent driver same rng as the store",
+      "computer seat rng under alias or bySeat",
+      "bot driver seat view callback",
+      "validate seat snapshots simulation",
+      "reject stale prompt answers",
+      "mount game store with prompt host",
+      "undo used flag carried in view",
+      "game store actions for storyboard",
+      "per action views after answer",
+      "action trail redacted views",
+      "store per action events for storyboard",
+      "accepted action views after an answer",
       "store",
       "state",
       "game",
@@ -1216,10 +1505,34 @@
   },
   "glossary": {
     "mechanics": "none: shows or checks text on screen",
-    "use": "Linking glossary terms and icon codes in any shown text to a lookup, with a coverage check.",
+    "use": "Linking glossary terms and icon codes to a lookup, with a coverage check. Browse and search a full glossary page grouped by kind. Link card names to the game's card view.",
     "not": "Writing glossary text; the game owns it.",
     "title": "Glossary links in game text",
     "tags": [
+      "open linked card from glossary",
+      "look up term by icon",
+      "glossary text links named cards",
+      "skip self link in glossary lookup",
+      "card name link in log opens card zoom",
+      "log card reference link",
+      "click card name open card view",
+      "glossary screen full page",
+      "glossary page grouped by kind",
+      "search glossary terms page",
+      "glossary first occurrence",
+      "link term only once",
+      "repeated glossary term plain",
+      "glossary entry links its own term",
+      "glossary self link",
+      "skip term link in lookup",
+      "glossary popover dark theme",
+      "glossary window placement beside panel",
+      "glossary popover below the word",
+      "lookup popup flip above",
+      "glossary popup covers the word",
+      "add links inside glossary entry",
+      "extra content in lookup popup",
+      "glossary entry related cards",
       "glossary",
       "terms",
       "links",
@@ -1239,6 +1552,7 @@
     "not": "A first opponent (start with `opponent`), or anything reading hidden state of the real game.",
     "title": "Computer player trained by self-play",
     "tags": [
+      "report error each training generation",
       "ai",
       "opponent",
       "trained",
@@ -1257,6 +1571,8 @@
     "not": "Map click areas and adjacency (board-layout's Inkscape flow), or placing anything at run time (board-layout zone()).",
     "title": "Drag-to-place screen layout editor",
     "tags": [
+      "edit board zones visually",
+      "layout editor zone picture opacity",
       "layout",
       "editor",
       "wireframe",
@@ -1266,7 +1582,10 @@
       "screen",
       "zone card size",
       "landscape card zone",
-      "card orientation per zone"
+      "card orientation per zone",
+      "layout editor picture per zone",
+      "zone backdrop image",
+      "wireframe component art in a zone"
     ],
     "looks": "A page where you drag boxes for each part of the table and export the arrangement.",
     "visible": true,
@@ -1303,7 +1622,7 @@
   },
   "market-row": {
     "use": "A market of offer slots refilled from decks: buy/cycle options, refill at once or by slide, clear, deal animation.",
-    "not": "Payment, discounts, unlocks, where a bought card goes; a hand or a pile.",
+    "not": "Face-up rows that check triggers or pay by discarding cards (discard-row); payment, discounts, unlocks, where a bought card goes; a hand or a pile.",
     "title": "Card market with buy and refill",
     "tags": [
       "market",
@@ -1353,9 +1672,15 @@
   "motion-frame": {
     "mechanics": "none: motion only (release 1.1)",
     "use": "Playing the director's motion specs (JSON beats) on the screen.",
-    "not": "The effects themselves (effect-library) or game logic.",
+    "not": "Answer-level coordination of event motion, the projected board and the log (event-storyboard); the effects themselves (effect-library) or game logic.",
     "title": "Motion player",
     "tags": [
+      "camera pan on beat commit",
+      "start verb at timeline offset",
+      "wait for play completion callback",
+      "respect reduced motion preference",
+      "inject animation frame scheduler",
+      "commit board after animation beat",
       "motion",
       "play",
       "animation",
@@ -1379,7 +1704,13 @@
       "event queue for animations",
       "observe actual animation actor start",
       "actor start notification on soft skip",
-      "custom motion controller actor lifecycle"
+      "custom motion controller actor lifecycle",
+      "retarget motion spec to the hit zone",
+      "point a motion at another zone",
+      "swap destination in an animation spec",
+      "skip animation with screen reader",
+      "skip button click only",
+      "assistive technology skip motion"
     ],
     "looks": "Plays a director motion file on the screen, step by step.",
     "visible": true,
@@ -1397,7 +1728,10 @@
       "skipOnInput + hurryOnInput: skip or hurry the animation on a click or key",
       "withReducedMotion + withAutomationOff: the motion speed setting, still in tests and under reduced motion",
       "validateSpecs: check that every motion spec names a known verb and zone",
-      "motionRate: share one motion preference across hand, drag and timeline durations by converting a duration factor to a rate"
+      "motionRate: share one motion preference across hand, drag and timeline durations by converting a duration factor to a rate",
+      "batch: queue the whole answer before playback starts",
+      "holdAfter: hold a beat through a playback failure",
+      "onSkip: invalidate delayed callbacks when a beat snaps"
     ]
   },
   "offline": {
@@ -1424,6 +1758,7 @@
     "not": "An opponent that plays by player rules with advice and scores (opponent) or a trained one (learned-opponent).",
     "title": "Solo opponent run by cards",
     "tags": [
+      "resolve tied automa priorities",
       "solo",
       "automa",
       "opponent",
@@ -1446,6 +1781,7 @@
     "not": "Trained play (learned-opponent) or tuning weights (sim-pool tune).",
     "title": "Rule-based computer player",
     "tags": [
+      "redact hidden cards before choosing",
       "ai",
       "opponent",
       "computer",
@@ -1465,9 +1801,14 @@
   "paced-view": {
     "mechanics": "none: draws what the engine or the game decided",
     "use": "The table must show an answer's events one step at a time.",
-    "not": "Animation itself (motion-frame, effect-library).",
+    "not": "Event-by-event projected view and log commits with reading and motion waits (event-storyboard); animation itself (motion-frame, effect-library).",
     "title": "Step-by-step playback of an answer",
     "tags": [
+      "keep token counts during motion",
+      "skip projected events to live",
+      "store step queue",
+      "fold displayed view",
+      "select visible event steps",
       "playback",
       "steps",
       "events",
@@ -1492,6 +1833,8 @@
     "not": "Bundle size (bundle-size).",
     "title": "Game speed limits",
     "tags": [
+      "wait for browser capture readiness",
+      "allow field specific timing regression",
       "speed",
       "performance",
       "budget",
@@ -1508,9 +1851,10 @@
   "phone-mode": {
     "mechanics": "none: app shell and device support",
     "use": "The game has a phone layout: layout choice, fit zoom, safe areas, the one bottom sheet, second-tap commit.",
-    "not": "Desktop-only games; some owners skip phone.",
+    "not": "A lifted guard on an action button (guarded-button); Desktop-only games; some owners skip phone.",
     "title": "Phone screen layout",
     "tags": [
+      "scale a card to phone width",
       "phone",
       "mobile",
       "layout",
@@ -1522,12 +1866,26 @@
       "campaign panel tabs",
       "sheet keyboard ownership",
       "sheet child keys",
-      "sheet Escape ownership"
+      "sheet Escape ownership",
+      "landscape notch right inset",
+      "phone safe area padding",
+      "phone frame landscape"
     ],
     "looks": "A phone-sized layout with one bottom sheet and a second tap to confirm.",
     "visible": true,
     "release": 1,
     "gameSupplies": "The layouts, breakpoints and the sheet content."
+  },
+  "button-feedback": {
+    "use": "An opt-in hover, press, flash and click-sound look for every button, bound once on a root (bindPressFeedback), with a check that every button is bound.",
+    "not": "A game's own button look, or a different sound per button kind.",
+    "title": "Button hover, press and click feedback",
+    "tags": ["button", "hover", "press", "pressed", "flash", "click", "sound", "feedback", "feels clickable", "tap"],
+    "looks": "A lit edge on hover, the button sinking when held, and a bright ring for a moment after the click.",
+    "visible": true,
+    "release": 1,
+    "gameSupplies": "The colours and widths, as CSS variables, or its own button skin.",
+    "entry": ["ui.ts"]
   },
   "picked-state": {
     "mechanics": "none: draws what the engine or the game decided",
@@ -1552,6 +1910,11 @@
     "not": "Modelled or generated meshes; the owner does no 3D model work.",
     "title": "Dice, balls and chips in 3D",
     "tags": [
+      "extrude scanned outline into token",
+      "rotate rolling ball around axis",
+      "add recessed well to token",
+      "round recess in an extruded token",
+      "extruded die cut token with back",
       "dice",
       "ball",
       "chip",
@@ -1603,6 +1966,7 @@
     "not": "Engine output, which keeps ids.",
     "title": "Keep rule ids off the screen",
     "tags": [
+      "strip rule ids from screen",
       "text",
       "rule",
       "ids",
@@ -1621,11 +1985,25 @@
     "not": "Anything but the plan file format.",
     "title": "Check a build plan document",
     "tags": [
+      "shared rules table check",
+      "plan check shared quantity owners",
+      "owners of shared quantities in the plan",
+      "plan pull row newer kit tag",
+      "plan checker planned pull",
+      "pull part not yet in lock",
+      "check plan imports",
+      "compile TypeScript examples in a plan",
+      "compile plan contract against kit types",
+      "plan type assertions file",
+      "plan stand-in imports compile",
+      "batch includes parent subsection lead",
+      "opt in non card plan applicability",
       "plan",
       "check",
       "markdown",
       "references",
       "batch",
+      "lead text",
       "ranges",
       "kit fit",
       "build own table",
@@ -1649,6 +2027,7 @@
     "not": "Achievements (achievements).",
     "title": "Records and totals of finished games",
     "tags": [
+      "persist ranked play records",
       "statistics",
       "records",
       "totals",
@@ -1666,19 +2045,25 @@
     "gameSupplies": "The finished-game records."
   },
   "player-board": {
-    "use": "A mat with named zones from a layout: each zone fits its cards (largest size, two rows, a fan below the readable minimum) and is a motion anchor; a pure plan plus a React board with slots the game fills.",
+    "use": "A mat with named zones from a layout: each zone fits its cards (largest size, two rows, a fan below the readable minimum) and is a motion anchor; the mat can show one band (crop) of a board image as the mat, and offset; a pure plan plus a React board with slots the game fills.",
     "not": "Where zones sit (the game's layout), card faces, tucked attachments (K245), piles.",
     "title": "Player mat with card zones",
     "tags": [
+      "overlap cards to fit row",
+      "render zone count on mat",
       "player",
       "mat",
       "board",
       "zones",
       "cards",
       "fit",
-      "tableau"
+      "tableau",
+      "crop",
+      "offset",
+      "band",
+      "image"
     ],
-    "looks": "A mat divided into named areas, each fitting its cards.",
+    "looks": "A mat (cropped band of a board image, offset in its box) divided into named areas, each fitting its cards.",
     "visible": true,
     "release": 1,
     "gameSupplies": "The layout of zones and the cards in each."
@@ -1689,6 +2074,7 @@
     "not": "Runtime screens.",
     "title": "Gallery of every question and ending",
     "tags": [
+      "timeout loading prompt fixture",
       "gallery",
       "prompts",
       "kinds",
@@ -1709,6 +2095,7 @@
     "not": "Designing faces, loading packs or deciding which findings a game should flag.",
     "title": "Review sheet of card faces and fields",
     "tags": [
+      "compare printed and generated faces",
       "review",
       "cards",
       "faces",
@@ -1726,10 +2113,19 @@
     "gameSupplies": "The pack with card faces and the field list."
   },
   "prompt-host": {
-    "use": "Showing the open engine-core prompt on screen: a widget per prompt kind (a missing one fails to compile), the common widgets (pick, amount, order, may, pay) unstyled, forced answers sent from the store in one undo step (answerWithForced), board picks with tap to confirm (one or several). Recipe: docs/recipes/prompts.md.",
+    "use": "Showing the open engine-core prompt on screen: a widget per prompt kind (a missing one fails to compile), the common widgets (pick, amount, order, may, pay) unstyled, forced answers sent from the store in one undo step (answerWithForced), with playback through paced-view or event storyboard, board picks with tap to confirm (one or several). Recipe: docs/recipes/prompts.md.",
     "not": "The game's look or its own kind-specific widgets; board highlights (the game draws those from the option ids).",
     "title": "Question box",
     "tags": [
+      "forced answers storyboard",
+      "highlight armed board option",
+      "block stale answer by id",
+      "readout",
+      "preview",
+      "options preview",
+      "pick readout",
+      "preview of the chosen option",
+      "chosen option preview",
       "question",
       "box",
       "prompt",
@@ -1796,7 +2192,7 @@
   "replay-cli": {
     "mechanics": "none: test tooling",
     "use": "Headless replays, golden games and a determinism check across two checkouts.",
-    "not": "Big simulation runs (sim-pool).",
+    "not": "Watching a recording on the game table (visual-replay); big simulation runs (sim-pool).",
     "title": "Replay saved games from the command line",
     "tags": [
       "replay",
@@ -1822,6 +2218,7 @@
     "not": "Code lint or tests.",
     "title": "Repository safety check",
     "tags": [
+      "reject tracked node modules symlink",
       "repository",
       "safety",
       "check",
@@ -1832,7 +2229,13 @@
       "budget",
       "staged node_modules",
       "tracked dependency link",
-      "dependency symlink"
+      "dependency symlink",
+      "several content folders",
+      "content folder list",
+      "card names in engine check nested content",
+      "required identity sources",
+      "missing card data gate",
+      "canonical pack coverage"
     ],
     "visible": false,
     "release": 1,
@@ -1871,7 +2274,10 @@
       "roster",
       "deck",
       "start",
-      "screen"
+      "screen",
+      "character select roster side by side",
+      "roster portrait aspect ratio",
+      "deck browser card width cap"
     ],
     "looks": "A screen with a roster of heroes, portrait, deck browser and a Begin button.",
     "visible": true,
@@ -1934,7 +2340,17 @@
       "screen",
       "browser",
       "storage",
-      "save game slots"
+      "save game slots",
+      "autosave only saves screen",
+      "hide named saves",
+      "continue and import only save screen",
+      "merge imported records with local",
+      "import save file without losing local records",
+      "import all data merge by id",
+      "play stats merge by id",
+      "saves screen single column",
+      "saves section grid tracks",
+      "save row height and control padding"
     ],
     "looks": "A list of saved games to load, rename or delete.",
     "visible": true,
@@ -1947,6 +2363,7 @@
     "not": "Anything inside a running game; it is a generator run from the kit checkout.",
     "title": "Start a new game project",
     "tags": [
+      "resolve game spec and exact kit pin",
       "new",
       "game",
       "start",
@@ -1982,19 +2399,38 @@
   },
   "scan-ingest": {
     "mechanics": "none: content tooling (art, scans, card data)",
-    "use": "Turning flatbed scans into one cropped upright image per item; a printed board scan with live state drawn into its boxes, die-cut pieces at true size, playmat box detection, tone profile.",
+    "use": "Turning flatbed scans into one cropped upright image per item; a printed board scan with live state drawn into its boxes, die-cut pieces at true size, playmat box detection, tone profile; which built card image a crop shows, whether a paired back belongs to its front, or proposing front and back pairs across scans; zone rects traced from a scan into board-layout ZoneLayout JSON.",
     "not": "Scanning crew boards. Offline scan tools prepare assets. ScanBoard and Piece are available in-game.",
     "title": "Turn scans into cropped pictures",
     "tags": [
+      "recognize rows from board scan",
+      "explain missing scan image",
+      "trace coloured vector corners",
+      "pair card backs scanned on another sheet",
+      "match fronts and backs across scans",
+      "rescanned backs assign to fronts",
+      "remove cast shadow on straight sides",
+      "rescan same name replaces earlier image",
+      "cast shadow fit for notched cards",
+      "match a crop against built card images",
       "scan",
       "scanner",
       "crop",
+      "rescan a card under the same name",
       "straighten",
       "image",
       "flatbed",
       "ingest",
       "ingestion",
-      "cards"
+      "cards",
+      "cast shadow",
+      "cast shadow fit",
+      "notched card scan",
+      "die-cut card scan", "wooden piece shadow", "printed edge shadow kept", "mark on the backing touching a piece",
+      "identify",
+      "recognise",
+      "zone rects",
+      "zone rectangles"
     ],
     "visible": false,
     "release": 1,
@@ -2009,6 +2445,8 @@
     "not": "Styled or game-specific screens, or settings (use settings).",
     "title": "Main menu and new-game form",
     "tags": [
+      "localize setup screen labels",
+      "fixed setup value overrides conflicting narrowing",
       "menu",
       "main",
       "start",
@@ -2017,7 +2455,13 @@
       "setup",
       "form",
       "seats",
-      "difficulty"
+      "difficulty",
+      "setup field fixed by scenario",
+      "scenario narrows a setup choice",
+      "locked setup field with reason",
+      "menu button padding",
+      "setup form column width",
+      "setup menu layout variables"
     ],
     "looks": "A main menu and a set-up form with seats, scenario and difficulty.",
     "visible": true,
@@ -2025,7 +2469,7 @@
     "gameSupplies": "The menu entries and the set-up fields.",
     "hooks": [
       "MainMenu: the main menu",
-      "SetupForm + defaultSetup + validateSetup: the new game set-up form and its check",
+      "SetupForm + defaultSetup + validateSetup + fitSetup + setupLocks: the new game set-up form, its check, and fields a scenario fixes or narrows",
       "ScreenFrame: frame for settings, saves and rules screens",
       "createThemeStore + ThemeToggle: light and dark theme switch",
       "Footer + disclaimer: the footer line"
@@ -2037,12 +2481,17 @@
     "not": "Game rules options that change the engine (declare them as settings, read them in setup).",
     "title": "Settings store and screen",
     "tags": [
+      "hide conditional settings choices",
+      "persist options between sessions",
       "settings",
       "options",
       "preferences",
       "screen",
       "save",
-      "values"
+      "values",
+      "settings screen grid columns",
+      "enlarge settings radio controls",
+      "settings checkbox hit area"
     ],
     "looks": "A settings page built from a list of options, remembered between visits.",
     "visible": true,
@@ -2076,6 +2525,11 @@
     "not": "Strategy beyond one nested public choice (the game or opponent supplies it).",
     "title": "Bulk game simulator",
     "tags": [
+      "measure steps and view sizes",
+      "seeded choice among tied moves",
+      "track tuning generation progress",
+      "random debug edit during fuzz runs",
+      "browser safe simulation helpers",
       "simulate",
       "many",
       "games",
@@ -2166,6 +2620,7 @@
     "not": "Voice lines (voice) or making audio (audio-gen).",
     "title": "Sound and music player",
     "tags": [
+      "duck music under voice",
       "sound",
       "music",
       "audio",
@@ -2177,7 +2632,11 @@
       "intensity layers",
       "adaptive music",
       "game state",
-      "music state machine"
+      "music state machine",
+      "music state minimum hold",
+      "hold music per state",
+      "music state skips hold",
+      "stinger skips hold"
     ],
     "visible": false,
     "release": 1.2,
@@ -2200,6 +2659,7 @@
     "not": "Game engine state (engine-core).",
     "title": "Named screen states",
     "tags": [
+      "explain invalid state transition",
       "states",
       "flow",
       "screen",
@@ -2231,10 +2691,16 @@
   },
   "table-panels": {
     "mechanics": "none: draws what the engine or the game decided",
-    "use": "The panels around the table, unstyled: log (event words with slots, by turn, seat filter), banner (turn, seat, phase, fires on change), game over (result, breakdown slot, rematch, review log, home), opponent turn (paced-view steps, what the viewer may see, skip to end).",
+    "use": "The panels around the table, unstyled: log (event words with slots, by turn, seat filter), banner (turn, seat, phase, fires on change), game over (result, breakdown slot, rematch, review log, home), opponent turn (paced-view steps or event storyboard progress, what the viewer may see, skip to end).",
     "not": "Any look, layout or game text; the log data itself (game-log); the opponent's decisions (opponent).",
     "title": "Log, turn banner and game-over panels",
     "tags": [
+      "log panel last row cut off",
+      "log rows whole lines refit when row grows",
+      "log panel clips latest entry",
+      "opponent turn panel with storyboard",
+      "solo game over screen",
+      "add results panel button after home",
       "log",
       "banner",
       "turn",
@@ -2262,13 +2728,17 @@
     "not": "Prompt kinds, which prompts are targets, the prompt panel (prompt-host) or the arrow's colours.",
     "title": "Arrow from a card to its target",
     "tags": [
+      "bend line to target zone",
       "arrow",
       "target",
       "aim",
       "pointer",
       "choose",
       "card",
-      "legal"
+      "legal",
+      "arrowhead shape",
+      "target arrow head size",
+      "stylized arrow head"
     ],
     "looks": "A curved arrow from the card to the pointer that snaps to a legal target.",
     "visible": true,
@@ -2311,6 +2781,8 @@
     "not": "Which tokens are drawn (the engine), the token faces and the bag print (the game), a game's token tables.",
     "title": "Bag of tokens with a draw",
     "tags": [
+      "label remaining tokens in bag",
+      "two dimensional token bag without threejs",
       "bag",
       "draw",
       "tokens",
@@ -2328,13 +2800,17 @@
       "draw from a bag",
       "pieces run out",
       "dice pool",
-      "pool of dice"
+      "pool of dice",
+      "piece ledger",
+      "own piece ids",
+      "where each piece is"
     ],
     "looks": "A bag with a count; a token flies out or the bag shakes in 3D.",
     "visible": true,
     "release": 1,
     "gameSupplies": "The tokens, their count and the draw result.",
     "hooks": [
+      "TokenBag + onDrawDone: finish the token draw animation or skip it on a tap or key",
       "TokenBag + draw: show a token drawn from a bag, in 2D or 3D, after the engine drew it",
       "onDrawDone: clear the draw when the flight ended",
       "assignDraws: which token rises comes from the drawn kinds only",
@@ -2348,6 +2824,8 @@
     "not": "Cards flying, motion specs (motion-frame) or the token look.",
     "title": "Tokens fly between places",
     "tags": [
+      "stagger moving tokens by time",
+      "fly 3d piece between positions",
       "tokens",
       "fly",
       "move",
@@ -2364,10 +2842,11 @@
   },
   "art-pipeline": {
     "mechanics": "none: content tooling (art, scans, card data)",
-    "use": "Game-free scripts for a card game's art, driven by the game's config: an index of one chosen image per card (order, overrides, degraded rule), fetch with sha256, sheet cells and crops, PDF pages as faces, a CI cache keyed on input hashes, publish to public with a manifest art-check reads, with a minimum JPEG quality within a size cap and an enlarged-face check.",
+    "use": "Game-free scripts for a card game's art, driven by the game's config: an index of one chosen image per card (order, overrides, degraded rule), fetch with sha256, sheet cells and crops, PDF pages as faces, a CI cache keyed on input hashes, and publishing with a manifest art-check reads. Set a pixel box to downscale oversized scans before encoding at a minimum JPEG quality within a byte cap. The manifest preserves source dimensions for the enlarged-face check.",
     "not": "Mapping card ids to files, the sources' URLs and parsing a dossier: those stay in the game and go in as config.",
     "title": "Get card art ready for the game",
     "tags": [
+      "recover interrupted art set publication",
       "art",
       "images",
       "cards",
@@ -2381,7 +2860,10 @@
       "larger than source",
       "size cap",
       "minimum quality",
-      "resize image long edge cap"
+      "resize image long edge cap",
+      "limit art image size before publish",
+      "resize card art to max pixels",
+      "downscale oversized scans"
     ],
     "visible": false,
     "release": 1,
@@ -2424,17 +2906,25 @@
   },
   "traceability": {
     "mechanics": "none: test tooling",
-    "use": "Test titles must cite the game's rule ids; gate configured in `trace.config.json`.",
+    "use": "Gate rule citations, pending obligations owned by future batches, and executable scenario evidence from the existing catalogue; configured in `trace.config.json`.",
     "not": "Showing ids on screen (plain-text forbids it).",
     "title": "Tests must cite rule ids",
     "tags": [
+      "completed batch pending rule evidence",
+      "overdue pending rule owner",
+      "scenario evidence rule catalogue",
+      "check scenario catalogue against test run",
+      "scenario rule id suffix in test titles",
       "rule",
       "ids",
       "tests",
       "cite",
       "trace",
       "gate",
-      "citations"
+      "citations",
+      "scenario id suffix",
+      "scenario id letter suffix",
+      "sub scenario id traceability"
     ],
     "visible": false,
     "release": 1,
@@ -2446,13 +2936,13 @@
   },
   "traceability/assertions": {
     "title": "Executable rule evidence",
-    "tags": ["executable", "arbiter", "rule", "evidence", "fixture", "assertion", "refusal", "control", "inventory"],
+    "tags": ["executable", "arbiter", "rule", "evidence", "fixture", "assertion", "refusal", "control", "inventory", "rejection"],
     "use": "Run arbiter fixtures and check that every due rule has passing setup or action evidence.",
     "guide": "rule-evidence.md"
   },
   "track": {
     "use": "A row of spaces with a marker that glides (drawn row or spots on a mat image), per-space marks, labels from the game's words; a hop-and-fill bar with a badge pop; a step list with one lit step; unstyled.",
-    "not": "Any rule, look, colour or word; turn banners (table-panels); the number itself (counter).",
+    "not": "Rules for a marker or its space crossings (clock); a look, colour or words; turn banners (table-panels); the number itself (counter).",
     "title": "Track with a moving marker",
     "tags": [
       "track",
@@ -2474,6 +2964,9 @@
     "not": "Card rules or card-language checks (card-harness); anything that reads no files.",
     "title": "Double-checked card transcription",
     "tags": [
+      "calibrate matches for card elements",
+      "fit printed text within box",
+      "verify named shared picture region",
       "transcribe",
       "twice",
       "verify",
@@ -2483,17 +2976,26 @@
       "printed",
       "transcriptions",
       "two",
-      "agree"
+      "agree",
+      "transcription shared picture hash",
+      "verify crop of a board face",
+      "transcript source picture changed"
     ],
     "visible": false,
     "release": 1,
     "gameSupplies": "The two transcriptions and the item list."
   },
   "tutorial": {
-    "use": "A scripted tutorial on a seed with the lock that allows only the scripted answer.",
-    "not": "Rules text or free-play hints.",
+    "use": "A scripted tutorial on a seed with the lock that allows only the scripted answer. Look variable types: each --tut-* variable and its value type (colour, font shorthand, length).",
+    "not": "Choice boxes anchored to clicked cards or pieces (anchored-prompt); rules text or free-play hints.",
     "title": "Scripted tutorial on a fixed game",
     "tags": [
+      "choose event kind in script",
+      "place guide clear of highlights",
+      "replay tutorial from earlier step",
+      "heading size",
+      "heading font",
+      "look variable types",
       "tutorial",
       "script",
       "lesson",
@@ -2512,6 +3014,8 @@
     "not": "Any look or game type.",
     "title": "Small screen helper functions",
     "tags": [
+      "suppress shortcuts while typing",
+      "short lived dismissible toast",
       "hover",
       "hold",
       "inspect",
@@ -2541,6 +3045,7 @@
     "not": "Sound effects (sound-player).",
     "title": "Spoken lines player",
     "tags": [
+      "cancel narration when screen changes",
       "voice",
       "speech",
       "lines",
@@ -2554,9 +3059,11 @@
   },
   "turn-flow": {
     "use": "Rounds, turns per seat in seat order, and phases and steps inside a turn as one data table; the runner calls engine-core boundary() at each turn, phase and round edge, so endOfTurn / endOfRound / endOfPhase durations end with no manual call; whoseTurn and flowOf read the position from state; a skipped turn, phase or step can say why (K729: skip returns { by, why }, the runner emits a skipped event naming the card, so a log says why a phase was skipped); once-per limits (K589: once per turn, round, phase or game, per card, per seat) bar a used option with its reason and clear at the matching edge. Recipe: docs/recipes/turn-flow.md.",
-    "not": "What a step does, simultaneous or out-of-order turns (interrupts, reactions), step-long durations (engine-core has none), or the screen that shows the phase.",
+    "not": "What a step does, simultaneous or out-of-order turns (interrupts, reactions), step-long durations (engine-core has none), or the screen that shows the phase. A marker that fires thresholds along a separate track (clock).",
     "title": "Rounds, turns and phases table",
     "tags": [
+      "track once per phase limit",
+      "skip event includes reason and seat",
       "turns",
       "rounds",
       "phases",
@@ -2593,8 +3100,7 @@
       "flowOf + whoseTurn: whose turn it is and which phase",
       "skip: skip a turn or a phase",
       "roundEnds + over: end the round and end the game",
-      "LimitTable + limitOption + markLimit: once per turn, once per round or once per game",
-      "expireEffects: drop effects that ended at the end of a turn, phase or round"
+      "LimitTable + limitOption + markLimit: once per turn, once per round or once per game"
     ]
   },
   "app-icons": {
@@ -2622,6 +3128,7 @@
     "not": "The in-game Claude opponent (a game's own server code) or balance sims at volume; use sim-pool for many cheap games.",
     "title": "Whole-game playtests by Claude",
     "tags": [
+      "skip model call for single option",
       "playtest",
       "llm",
       "claude",
@@ -2661,6 +3168,7 @@
   "engine-core/timing": {
     "title": "Prevention, replacement and triggers",
     "tags": [
+      "prevention consumes offered amount",
       "prevent",
       "replace",
       "instead of",
@@ -2668,7 +3176,7 @@
       "reaction",
       "window",
       "at once"
-    ],
+    , "occurrence detail facts", "event carries extra data for triggers", "occurrence id numbering"],
     "use": "An effect can be prevented, replaced or answered by others: batches of occurrences, the prevention window, the replacement loop, triggers.",
     "guide": "timing.md"
   },
@@ -2687,6 +3195,22 @@
     ],
     "use": "An effect stays for a while and changes numbers or rules until a boundary or a named event the game fires ends it (`addEffect`, `boundary`, `eventOver`, `waitingOn`, `effectsOf`, `sumEffects`).",
     "guide": "timing.md"
+  },
+  "engine-core/statics": {
+    "title": "Static abilities read from card data",
+    "tags": [
+      "static ability",
+      "static ability of a card in play",
+      "card ability while installed",
+      "continuous ability read from card records",
+      "passive ability",
+      "restriction as card data",
+      "cannot as card data",
+      "always on while in a zone",
+      "aura"
+    ],
+    "use": "A card in play has an always-on ability or restriction in its data (a stat bonus, a rule it switches on, a \"cannot\"): read it while the card is in effect, never stored (`staticsOf`, `hasStatic`, `staticModifiers` into `numberParts`).",
+    "guide": "README.md"
   },
   "engine-core/layers": {
     "title": "Layers for continuous effects",
@@ -2790,7 +3314,7 @@
   },
   "card-language/payment-plans": {
     "title": "Substitutable resource payment plans",
-    "tags": ["payment plans", "substitute resources", "wild resource", "required holdings", "spending vectors"],
+    "tags": ["payment plans", "substitute resources", "wild resource", "required holdings", "spending vectors", "resource substitution payment rates"],
     "use": "Enumerate minimal ways to pay from a shared pool with substitutions and required holdings (`paymentPlans`), or rank affordable plans with a game-owned policy (`preferredPayment`).",
     "guide": "payment.md"
   },
@@ -2799,6 +3323,8 @@
     "not": "Drawing the track (track); turn or round flow (turn-flow); deciding what a threshold does (the game); tokens counted without a cap, with no fixed row of spaces (a counter in the game).",
     "title": "Clock or countdown with thresholds",
     "tags": [
+      "return reached spaces after advance",
+      "move marker without firing thresholds",
       "clock",
       "countdown",
       "round tracker",
@@ -2853,6 +3379,7 @@
     "not": "Resizing in the browser, generating new art, or diffusion upscalers (SeedVR2, SUPIR).",
     "title": "Enlarge a picture with a model",
     "tags": [
+      "offline GPU image enlargement",
       "upscale",
       "image",
       "sharpen",
@@ -2931,6 +3458,7 @@
     "gameSupplies": "The cheat list (paths and amounts) and the options that hold the choice.",
     "mechanics": "none: developer tooling, no rule",
     "hooks": [
+      "CheatDef + cheatActions: set a bounded debug counter with a recorded edit",
       "CheatDef + cheatActions: cheats as data, applied as debug edits",
       "cheatFields + cheatsFrom: the set-up form fields",
       "cheatedOf + cheatProblem: the cheated mark and the set-up check"
@@ -2942,6 +3470,8 @@
     "not": "Headless determinism checks (replay-cli) or saving games (saves).",
     "title": "Watch a recorded game",
     "tags": [
+      "project recorded actions onto table",
+      "validate saved actions for visual replay",
       "visual replay player",
       "watch recorded game",
       "playback controls",
@@ -2962,5 +3492,22 @@
     ],
     "use": "Prove ordered calendar choices, attendance/retirement, shared-copy deck exchanges, live save/restore and retry in two original four-card campaign configurations.",
     "guide": "campaign-continuation/README.md"
+  },
+  "reachability": {
+    "use": "Can the game still be won from a state the game names as a string: the winnable states, how many were reached, and the steps that turn a winnable state into an unwinnable one (a rewind or a warning).",
+    "not": "Item, visit or money rules (the game builds its own keys), board spaces and paths (board-model).",
+    "title": "Can the game still be won",
+    "tags": [
+      "gamebook win condition check",
+      "can the game still be won",
+      "winnable state search",
+      "unreachable ending",
+      "rewind to a winnable state",
+      "reachability search",
+      "graph search with keys and locks"
+    ],
+    "visible": false,
+    "release": 1,
+    "gameSupplies": "The start key, a function giving each key's next keys, and the goal test."
   }
 }

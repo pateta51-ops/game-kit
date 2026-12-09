@@ -36,4 +36,22 @@ describe('Counter', () => {
     rerender(<Counter value={6} {...p} />);
     expect(toasts.getState().toasts.map((t) => t.text)).toEqual(['low']);
   });
+  it('shows 3, 4 and 5 on the way from 2 to 6 even with a late frame', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+    try {
+      const { container, rerender } = render(<Counter value={2} anchor="a.gold" />);
+      rerender(<Counter value={6} anchor="a.gold" />);
+      const number = container.querySelector('[data-part="number"]')!;
+      const shown = [number.textContent];
+      for (const time of [60, 700, 716, 732]) {
+        act(() => { raf.mock.lastCall![0](time); });
+        shown.push(number.textContent);
+      }
+      expect(shown).toEqual(['2', '3', '4', '5', '6']);
+    } finally {
+      now.mockRestore();
+      raf.mockRestore();
+    }
+  });
 });

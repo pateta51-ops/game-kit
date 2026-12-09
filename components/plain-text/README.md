@@ -47,6 +47,10 @@ expect(visibleText(container)).not.toMatch(bad);
 
 `glossary`'s `hideRules` (on `LookupHost` and `EntryBody`) leaves an entry's `rules` list out of the popup. That list is a field, not text; use `hideRules` for it and `strip` for the entry's `summary` and `body`.
 
+## Additional API
+
+- `RuleIdFilter` exposes the rule ID regular expression, its boundary-aware pattern and the text stripper.
+
 ## Use it in 10 lines
 
 ```ts

@@ -6,9 +6,11 @@ import { useEffect, useId, useLayoutEffect, useRef, type ComponentType, type Rea
 import { isPhone, useViewport } from '../phone-mode/index.ts';
 import { Sheet } from '../phone-mode/ui.ts';
 import { paragraphs, type GlossaryEntry } from './match.ts';
-import { GlossaryLink, GlossaryText, type OnTerm } from './GlossaryText.tsx';
-import { useGlossary } from './context.ts';
-import { besideAnchor, useLookup, type LookupAnchor } from './lookupStore.ts';
+import { GlossaryLink, GlossaryOnce, GlossaryText, type CardName, type OnTerm } from './GlossaryText.tsx';
+import { EntryTermContext, useGlossary, type OnCard } from './context.ts';
+import { anchorOf, lookupPosition, useLookup, type LookupAnchor, type LookupPlacement, type LookupSide } from './lookupStore.ts';
+
+export type { LookupPlacement, LookupSide } from './lookupStore.ts';
 
 export interface LookupWords {
   back: string;
@@ -20,18 +22,29 @@ export interface LookupWords {
 }
 const WORDS: LookupWords = { back: 'Back', close: 'Close', glossary: 'Glossary', rule: 'Rule', rules: 'Rules', seeAlso: 'See also:' };
 
+export type RenderExtra = (entry: GlossaryEntry) => ReactNode;
+
 /** An entry's words: summary, body, rules and "See also", every term a link. */
 export function EntryBody({
   id,
   onTerm,
   ruleHref,
   hideRules,
+  once,
+  cards,
+  onCard,
+  renderExtra,
   words = WORDS,
 }: {
   id: string;
   /** Leave the rule ids out of the DOM. */
   hideRules?: boolean;
+  /** Link each entry only at its first occurrence across the summary and body. */
+  once?: boolean;
   onTerm?: OnTerm;
+  cards?: readonly CardName[];
+  onCard?: OnCard;
+  renderExtra?: RenderExtra | undefined;
   ruleHref?: (rule: string) => string;
   words?: LookupWords;
 }) {
@@ -39,18 +52,32 @@ export function EntryBody({
   const entries = useGlossary().index.entries;
   if (entry === undefined) return null;
   const on = onTerm === undefined ? {} : { onTerm };
+  const cardOptions = { ...(cards === undefined ? {} : { cards }), ...(onCard === undefined ? {} : { onCard }) };
   const rules = hideRules === true ? [] : (entry.rules ?? []);
   const see = entry.see ?? [];
+  const extra = renderExtra?.(entry);
   return (
     <>
-      <p className="kit-glo-summary" data-testid="lookup-summary">
-        <GlossaryText text={entry.summary} {...on} />
-      </p>
-      {paragraphs(entry.body).map((p, i) => (
-        <p key={i} className="kit-glo-para">
-          <GlossaryText text={p} {...on} />
-        </p>
-      ))}
+      {once === true ? (
+        <GlossaryOnce
+          lines={[entry.summary, ...paragraphs(entry.body)]}
+          skip={[id]}
+          renderLine={(c, i) => (i === 0 ? <p className="kit-glo-summary" data-testid="lookup-summary">{c}</p> : <p className="kit-glo-para">{c}</p>)}
+          {...on}
+          {...cardOptions}
+        />
+      ) : (
+        <>
+          <p className="kit-glo-summary" data-testid="lookup-summary">
+            <GlossaryText text={entry.summary} {...on} {...cardOptions} />
+          </p>
+          {paragraphs(entry.body).map((p, i) => (
+            <p key={i} className="kit-glo-para">
+              <GlossaryText text={p} {...on} {...cardOptions} />
+            </p>
+          ))}
+        </>
+      )}
       {rules.length > 0 && (
         <p className="kit-glo-rules">
           {rules.length === 1 ? words.rule : words.rules}{' '}
@@ -83,6 +110,7 @@ export function EntryBody({
           ))}
         </p>
       )}
+      {extra == null || onTerm === undefined ? extra : <EntryTermContext.Provider value={onTerm}>{extra}</EntryTermContext.Provider>}
     </>
   );
 }
@@ -98,17 +126,25 @@ export function LookupHost({
   frame: Frame,
   prefer,
   avoid,
+  onPlaced,
   closeOn,
+  once,
+  renderExtra,
 }: {
   hideRules?: boolean;
+  /** Link each entry only at its first occurrence across the entry's summary and body. */
+  once?: boolean;
+  renderExtra?: RenderExtra | undefined;
   /** Close the lookup when this value changes (a route, a path); popstate and hashchange always close it. */
   closeOn?: unknown;
   /** The game's own wrapper for the popover's content (the head, body and buttons). */
   frame?: ComponentType<{ icon: ReactNode; name: string; children: ReactNode; kind?: string; entry: GlossaryEntry }>;
   /** Sides to try first, in order (default right, then left). */
-  prefer?: readonly ('right' | 'left')[];
+  prefer?: readonly LookupSide[];
   /** Rects (read when the popover opens) the popover keeps off when another side is free. */
   avoid?: () => readonly LookupAnchor[];
+  /** The side and measured viewport rect after each desktop placement. */
+  onPlaced?: (placement: LookupPlacement) => void;
   /** Sheet or popover; by default phone-mode's layout decides. */
   phone?: boolean;
   words?: LookupWords;
@@ -166,10 +202,13 @@ export function LookupHost({
     const size = el.getBoundingClientRect();
     const screen = { width: window.innerWidth, height: window.innerHeight };
     const a = anchor ?? { left: screen.width / 2, right: screen.width / 2, top: screen.height / 3, bottom: screen.height / 3 };
-    const place = besideAnchor(a, { width: size.width, height: size.height }, screen, undefined, { ...(prefer === undefined ? {} : { prefer }), ...(avoid === undefined ? {} : { avoid: avoid() }) });
+    const place = lookupPosition(a, { width: size.width, height: size.height }, screen, undefined, { ...(prefer === undefined ? {} : { prefer }), ...(avoid === undefined ? {} : { avoid: avoid() }) });
     el.style.left = `${String(place.left)}px`;
     el.style.top = `${String(place.top)}px`;
     el.style.visibility = 'visible';
+    if (onPlaced !== undefined || prefer?.some((side) => side === 'below' || side === 'above')) el.dataset['side'] = place.side;
+    else el.removeAttribute('data-side');
+    onPlaced?.({ side: place.side, rect: anchorOf(el) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anchor, id, sheet]);
 
@@ -197,7 +236,7 @@ export function LookupHost({
   );
   const body = (
     <div className="kit-glo-body" data-lookup={id} data-testid="lookup-body">
-      <EntryBody id={id} words={words} {...(hideRules === true ? { hideRules } : {})} {...(ruleHref === undefined ? {} : { ruleHref })} />
+      <EntryBody id={id} words={words} renderExtra={renderExtra} {...(hideRules === true ? { hideRules } : {})} {...(once === true ? { once } : {})} {...(ruleHref === undefined ? {} : { ruleHref })} />
     </div>
   );
   if (sheet)

@@ -15,6 +15,7 @@ import { collapseJump } from './collapse.ts';
 import { warpTransfer } from './transfer.ts';
 import { spiralTransfer } from './spiral.ts';
 import { stamp } from './signal-stamp.ts';
+import { inkBleed, pageTurn } from './page-ink.ts';
 import { motes } from './signal-motes.ts';
 import { flicker } from './signal-flicker.ts';
 import { barFill } from './signal-bar.ts';
@@ -485,6 +486,8 @@ export function registerEffects(verbs: VerbRegistry<EffectCtx>, o?: LayerOptions
     return () => animations.forEach((a) => a.cancel());
   });
   registerEffect(verbs, 'stamp', stamp);
+  registerEffect(verbs, 'page-turn', pageTurn);
+  registerEffect(verbs, 'ink-bleed', inkBleed);
   registerEffect(verbs, 'particles-rise', motes);
   registerEffect(verbs, 'flicker', flicker);
   registerEffect(verbs, 'bar-fill', barFill);
@@ -510,4 +513,4 @@ export function registerEffects(verbs: VerbRegistry<EffectCtx>, o?: LayerOptions
 }
 
 /** K511: every verb name `registerEffects` registers (new ids and old ids), sorted; for `validateSpecs(specs, stages, [...EFFECT_NAMES, ...gameVerbs])`. A test keeps it equal to the registry. */
-export const EFFECT_NAMES: readonly string[] = ['arc-move', 'banner', 'bar-fill', 'burn-away', 'collapse-jump', 'column-beam', 'count', 'crumple', 'dash-line', 'debris', 'dissolve', 'fade-in', 'fade-out', 'fizzle', 'flash-jump', 'flicker', 'flip', 'glow', 'hide', 'idle', 'lift', 'light-pillar', 'light-sweep', 'light-teleport', 'motes', 'move', 'multi-stop-path', 'particles-rise', 'projectile', 'pulse', 'radar-sweep', 'radial-streaks', 'refresh', 'reticle', 'ring-pulse', 'rotating-beam', 'round-trip', 'scale', 'settle', 'shake', 'shake-group', 'shatter', 'sheen', 'shield-bubble', 'shimmer', 'show', 'slash', 'spark-burst', 'spin', 'stamp', 'streak-burst', 'tap', 'target-brackets', 'text', 'trail', 'unroll', 'untap', 'warp-transfer'];
+export const EFFECT_NAMES: readonly string[] = ['arc-move', 'banner', 'bar-fill', 'burn-away', 'collapse-jump', 'column-beam', 'count', 'crumple', 'dash-line', 'debris', 'dissolve', 'fade-in', 'fade-out', 'fizzle', 'flash-jump', 'flicker', 'flip', 'glow', 'hide', 'idle', 'ink-bleed', 'lift', 'light-pillar', 'light-sweep', 'light-teleport', 'motes', 'move', 'multi-stop-path', 'page-turn', 'particles-rise', 'projectile', 'pulse', 'radar-sweep', 'radial-streaks', 'refresh', 'reticle', 'ring-pulse', 'rotating-beam', 'round-trip', 'scale', 'settle', 'shake', 'shake-group', 'shatter', 'sheen', 'shield-bubble', 'shimmer', 'show', 'slash', 'spark-burst', 'spin', 'stamp', 'streak-burst', 'tap', 'target-brackets', 'text', 'trail', 'unroll', 'untap', 'warp-transfer'];

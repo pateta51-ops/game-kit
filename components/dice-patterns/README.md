@@ -23,7 +23,7 @@ Dice patterns as plain data (a pair, N the same, a run, odd or even, a sum again
 5. Say an exact size with `count` and `op: '='` inside `all` ("three the same and no fourth die": `all` of `same` 3 and `count` `=` 3), judged over the whole group.
 6. Read `all` as conditions that are each judged on the roll by itself; nothing ties them to the same dice. `all` of `even` 2 and `different` 2 is met by `[2, 2, 3]`. It means "two even dice, not equal" only on a group of exactly two dice (add `count` `=` 2, or pass only the two dice). "n dice that are even and all different" inside a bigger roll is not a pattern here yet: write it in the game.
 7. Keep rolls small (about 10 dice): `smallest` tries every set of dice, fewest first.
-8. Word what `missing` returns in the game (it is data: counts, faces, gaps, never words); an empty list means nothing is missing.
+8. (K725) Word what `missing` returns in the game (it is data: counts, faces, gaps, never words); an empty list means nothing is missing.
 9. Write the game's rule for what a met pattern does in the game, not here.
 
 **Common mistakes:**

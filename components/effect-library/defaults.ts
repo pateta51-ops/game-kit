@@ -23,3 +23,7 @@ export const SHIELD_BUBBLE_DEFAULTS = {
   sparks: { count: 16, life: 380, speed: 0.7, spread: 0.7, width: 2 },
 };
 export const CURVED_BEAM_DEFAULTS = { colour: '255,255,255', moteColour: '255,255,255', sparkColour: 'white', unit: 1, size: [40, 34] as [number, number], tuck: true };
+// K894: ink-bleed; `ink` is the colour the clone is painted when the page sets no --fx-ink
+export const INK_BLEED_DEFAULTS = { at: [50, 50] as readonly [number, number], across: false, blur: 30, fill: true, ink: '#1b1511' };
+// K893: page-turn; `page` and the colour inside `shade` are the fallbacks of --fx-page and --fx-page-shade
+export const PAGE_TURN_DEFAULTS = { spine: 'left' as 'left' | 'right', perspective: 1400, shade: 'var(--fx-page-shade, rgba(40, 30, 20, .45))', page: '#f4ecd8' };

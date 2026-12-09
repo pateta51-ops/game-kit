@@ -17,6 +17,8 @@ Review a pack's faces beside their fields, printed words, generated words, and f
 - Reusing a check id, or the id `flags`.
 - Reading the sheet's hash view without `viewFromHash` / `viewToHash` when the game has its own router: pass the view in explicitly.
 
+- `title` sets the heading rendered by `ProofPage`. The default is “Proof sheet”.
+
 ## Use it in 10 lines
 
 ```tsx

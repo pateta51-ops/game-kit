@@ -5,6 +5,7 @@ A bag of tokens with its count; the draw shown as a 2D flight from the bag or a 
 
 <!-- hooks: written by scripts/catalog.mjs from docs/catalog-notes.json; do not edit -->
 **Hooks a game calls:**
+- `TokenBag` + `onDrawDone`: finish the token draw animation or skip it on a tap or key
 - `TokenBag` + `draw`: show a token drawn from a bag, in 2D or 3D, after the engine drew it
 - `onDrawDone`: clear the draw when the flight ended
 - `assignDraws`: which token rises comes from the drawn kinds only
@@ -15,7 +16,7 @@ A bag of tokens with its count; the draw shown as a 2D flight from the bag or a 
 **What it does:** A bag of tokens with its count; a draw shows as a 2D flight from the bag dock or a 3D shake-and-draw that never decides the draw, with a session fallback to 2D.
 
 **You must:**
-1. Install `react` and `react-dom` in the game; `three` (with `@types/three`, 0.170.0) only for the 3D entry `ui` (React, 3D or 2D). A game with no `three` imports `ui2d` (the same `TokenBag`, always 2D), `index` (pure parts, loads in Node) or `stock`: no import in them reaches three.js (K702, a test walks them with `three` unresolvable). Only `scene.ts` imports three.js, through dynamic imports from `ui`'s `TokenBag`, so never import it statically.
+1. (K702) Install `react` and `react-dom` in the game; `three` (with `@types/three`, 0.170.0) only for the 3D entry `ui` (React, 3D or 2D). A game with no `three` imports `ui2d` (the same `TokenBag`, always 2D), `index` (pure parts, loads in Node) or `stock`: no import in them reaches three.js (K702, a test walks them with `three` unresolvable). Only `scene.ts` imports three.js, through dynamic imports from `ui`'s `TokenBag`, so never import it statically.
 2. Pass `faceUrl(kind)` for every token kind, `count`, `chosen` (`'2d'` or `'3d'` from settings), `speed` (1 normal, 2 slow, 0 none) and `reduced()`.
 3. Resolve the draw in the engine first: set `draw={{ key, left, drawn }}` when an answer drew (`left` the bag's unordered contents after the draw, `drawn` the tokens in draw order), and clear it in `onDrawDone(key)`.
 4. Mark the dock `[data-bag][data-place="bag"]` (or the `place` prop); token-flights fly from it in 2D, and speed 0, reduced motion, 2D mode or a failed scene all end in `onDrawDone`.
@@ -52,7 +53,7 @@ A bag of tokens with its count; the draw shown as a 2D flight from the bag or a 
 `supply.ts`: the engine keeps integers, the table draws the box's real pieces. `placeTokens(places, box)` gives each place (in order) the change of its number out of what the ones before it left, largest values first, at most its `cap`; what the supply or the cap cannot draw is `short` (show it as a badge; the number beside it stays exact). Also `makeChange`, `countOf`, `valueOf`, `tokenSplit` (no supply limit), `heapOf` and `heapSpot` (the supply as a heap that keeps its shape), `discStack`, `heldAndAside`. A game's counts per kind and value are its own.
 
 ## Finite stocks and a bag (K593)
-`stock.ts`, engine-safe (pure, plain data, no DOM): every piece has an id (`kind#n`) and sits in exactly one place the game names. `makeStocks(counts)` builds the state from counts per place and kind; `piecesIn(s, place, kind?)` counts; `whereIs(s, id)`; `moveIds` / `returnPieces(s, ids, to)` move pieces. `gainPieces(s, from, to, n, kind?)` takes from a named stock: an empty or short stock gives what it has, no substitute, with `short`, `reason` (`empty` or `short`) and `why` (words a prompt can show). `drawPieces(s, ctx.rng, bag, to, n, rule)` draws one at a time, uniform over the bag; the rule (`ShortBag`) is the game's for that kind of draw: `drawLeft` (draw what is left), `refill` (when the bag runs out, every piece of `from` goes into the bag once, then the draw goes on; `refilled` counts them) or `fail` (fewer than `n` in the bag: nothing drawn, `failed`, state unchanged). Each call returns the new state; the old one is not changed. A piece named twice in a move, a draw into the bag itself, or a refill from the place the draw goes into throws.
+`stock.ts`, engine-safe (pure, plain data, no DOM): every piece has an id (`kind#n`) and sits in exactly one place the game names. `makeStocks(counts)` builds the state from counts per place and kind; (K889) a game whose pieces already have ids (content copies such as `boat@3`) builds `Stocks` itself, `{ places: { [place]: ids[] }, kinds: { [id]: kind } }`: every id in exactly one place, every id with a `kinds` entry, every place present (`[]` when empty). No `stock.ts` function reads a kind from an id; all of them use `kinds`. To combine with a `makeStocks` result, concatenate the id lists place by place (a plain object spread drops one side's pieces in a shared place); `piecesIn(s, place, kind?)` counts; `whereIs(s, id)`; `moveIds` / `returnPieces(s, ids, to)` move pieces. `gainPieces(s, from, to, n, kind?)` takes from a named stock: an empty or short stock gives what it has, no substitute, with `short`, `reason` (`empty` or `short`) and `why` (words a prompt can show). `drawPieces(s, ctx.rng, bag, to, n, rule)` draws one at a time, uniform over the bag; the rule (`ShortBag`) is the game's for that kind of draw: `drawLeft` (draw what is left), `refill` (when the bag runs out, every piece of `from` goes into the bag once, then the draw goes on; `refilled` counts them) or `fail` (fewer than `n` in the bag: nothing drawn, `failed`, state unchanged). Each call returns the new state; the old one is not changed. A piece named twice in a move, a draw into the bag itself, or a refill from the place the draw goes into throws.
 
 Hidden information: the whole `Stocks` sits in the game state, an id shows its kind (`cube#3`), and a place keeps arrival order (the bag's list shows what went in last). A player's view must hide the ids of hidden places (the bag, an opponent's hand) and show them as counts (`piecesIn`), and a game's `reshuffleHidden` (sim-pool) must cover the hidden places of its `Stocks`.
 
@@ -67,6 +68,15 @@ s = got.state
 const d = drawPieces(s, rng, 'bag', 'hand', 4, rules.turn) // the bag runs out after 3: the discard goes in, the 4th is drawn from it
 console.log(d.ids, d.refilled, piecesIn(d.state, 'hand'), d.why)
 ```
+
+## Additional API
+
+- `totalDuration` returns the time in seconds through the final shake-and-draw settle.
+- `subscribeFallback` notifies a listener when 3D token-bag mode falls back and returns an unsubscribe callback.
+- `TokenBagProps` supplies bag contents and appearance, selected mode and draw callbacks.
+- `label` sets the bag control's accessible label.
+- `countLabel` labels the count shown in the draw view.
+- `skipText` sets the skip instruction in the draw view.
 
 ## Use it in 10 lines
 ```ts

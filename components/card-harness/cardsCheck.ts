@@ -122,6 +122,8 @@ export interface RestrictionInput {
   readonly durationKey?: string;
   /** The key holding a record's ruling id(s) (default `why`). */
   readonly whyKey?: string;
+  /** Ruling ids a citation may use for each clause and restriction key. */
+  readonly excuses?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
   /** A problem allowed as data: the record or clause, the key, the ruling. Uncited or matching nothing fails. */
   readonly exceptions?: readonly { readonly id: string; readonly key: string; readonly ar: string }[];
   /** K665: the span each of these matches in a text segment (split at ' ¶ ' and line breaks) is removed before the printed words are read, e.g. `/\([^)]*?\)/` for reminder text. Default: none. */
@@ -138,16 +140,47 @@ const val = (v: unknown): string => (typeof v === 'object' && v !== null ? JSON.
 const has = (text: string, p: Phrase, slash = false): boolean => new RegExp(String.raw`${typeof p !== 'string' && p.start ? String.raw`^\s*` : ''}(?<![\p{L}\p{N}_${slash ? '/' : ''}])${ph(p).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\p{L}\p{N}_${slash ? '/' : ''}])`, typeof p !== 'string' && p.case ? 'u' : 'iu').test(text);
 const cites = (why: unknown, rulings: ReadonlySet<string>): boolean => [why].flat().some((w) => typeof w === 'string' && [...rulings].some((r) => new RegExp(`(^|[^\\w-])${r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(w)));
 const STEP_KEYS = new Set(['effects', 'then', 'else', 'steps', 'options', 'upgraded', 'each', 'branch', 'effect']);
-/** The record and its step nodes (K665): objects with an `op`, and what sits in the step lists and branches (`STEP_KEYS`); never filters, targets or other metadata. Iterative, each object once. */
-const nodes = (r: Record<string, unknown>, skip: ReadonlySet<string>): Record<string, unknown>[] => {
-  const out: Record<string, unknown>[] = [], seen = new Set<object>([r]), todo = [r];
-  const add = (v: unknown, named: boolean) => { if (typeof v === 'object' && v !== null && !Array.isArray(v) && !seen.has(v) && (named || typeof (v as Record<string, unknown>).op === 'string')) { seen.add(v); todo.push(v as Record<string, unknown>); } };
-  for (let n = todo.pop(); n; n = todo.pop()) {
-    out.push(n);
-    for (const [k, v] of Object.entries(n)) {
-      if (skip.has(k)) continue;
-      const named = STEP_KEYS.has(k);
-      if (Array.isArray(v)) { const l = [...(v as unknown[])]; for (let x = l.pop(); x !== undefined; x = l.pop()) { if (Array.isArray(x)) l.push(...(x as unknown[])); else add(x, named); } } else add(v, named);
+type EffectNode = { value: Record<string, unknown>; parent: number; key: string; indices: string };
+/** The record and its step nodes (K665): objects with an `op`, and what sits in the step lists and branches (`STEP_KEYS`). Shape mode visits each acyclic occurrence. */
+const nodes = (r: Record<string, unknown>, skip: ReadonlySet<string>, shape = false): EffectNode[] => {
+  const out: EffectNode[] = [], seen = new Set<object>([r]);
+  const todo: EffectNode[] = [{ value: r, parent: -1, key: '', indices: '' }];
+  walk: for (let node = todo.pop(); node; node = todo.pop()) {
+    if (shape) {
+      for (let ancestor = node.parent; ancestor >= 0; ancestor = out[ancestor]!.parent) {
+        if (out[ancestor]!.value === node.value) continue walk;
+      }
+    } else seen.add(node.value);
+    const parent = out.length;
+    out.push(node);
+    const entries = Object.entries(node.value);
+    if (shape) entries.sort(([a], [b]) => a < b ? 1 : a > b ? -1 : 0);
+    for (const [key, value] of entries) {
+      if (skip.has(key)) continue;
+      const named = STEP_KEYS.has(key);
+      const add = (v: unknown, indices: string) => {
+        if (typeof v !== 'object' || v === null || (!shape && seen.has(v))) return;
+        const value = v as Record<string, unknown>;
+        if (!named && typeof value.op !== 'string') return;
+        if (!shape) seen.add(v);
+        todo.push({ value, parent, key, indices });
+      };
+      if (!Array.isArray(value)) { add(value, ''); continue; }
+      const arrays = new Set<object>([value]);
+      const lists: { values: readonly unknown[]; next: number; indices: string }[] = [{ values: value, next: value.length - 1, indices: '' }];
+      while (lists.length) {
+        const list = lists[lists.length - 1]!;
+        if (list.next < 0) { if (shape) arrays.delete(list.values); lists.pop(); continue; }
+        const index = list.next--;
+        const item = list.values[index];
+        if (item === undefined && !shape) break;
+        const indices = shape ? list.indices + '/' + String(index) : '';
+        if (!Array.isArray(item)) add(item, indices);
+        else if (!arrays.has(item)) {
+          arrays.add(item);
+          lists.push({ values: item, next: item.length - 1, indices });
+        }
+      }
     }
   }
   return out;
@@ -156,16 +189,34 @@ export function restrictionProblems(i: RestrictionInput): string[] {
   const rulings = new Set(i.rulings);
   const text = new Map(catalogueClauses(i.catalogue).map((c) => [c.id, i.ignore ? c.text.split(/ ¶ |\r?\n/).map((x) => (i.ignore ?? []).reduce((y, re) => y.replace(new RegExp(re.source, re.flags.replace('g', '') + 'g'), ''), x.trim())).filter((x) => x.trim() !== '').join(' ¶ ') : c.text]));
   const whyKey = i.whyKey ?? 'why', dk = i.durationKey ?? 'duration';
+  const excuses = new Map<string, Map<string, Set<string>>>();
+  const excuseProblems: string[] = [];
+  for (const [clause, keys] of Object.entries(i.excuses ?? {})) {
+    const byKey = new Map<string, Set<string>>();
+    if (text.has(clause)) excuses.set(clause, byKey);
+    else excuseProblems.push(`excuses for ${clause} names a clause that does not exist`);
+    for (const [key, ids] of Object.entries(keys)) {
+      if (key !== dk && !i.keys.includes(key)) excuseProblems.push(`excuses for ${clause} names ${key}, which is not a restriction key`);
+      const known = new Set<string>();
+      for (const ar of ids) {
+        if (rulings.has(ar)) known.add(ar);
+        else excuseProblems.push(`excuses for ${clause} ${key} cites no known ruling (${ar})`);
+      }
+      byKey.set(key, known);
+    }
+  }
   const found: { id: string; key: string; message: string }[] = [];
   const skip = new Set([...i.keys, dk, whyKey]);
-  const all = (r: CardRecord) => nodes(r, skip);
+  const all = (r: CardRecord) => nodes(r, skip).map((n) => n.value);
   const not = (t: string, kv: string) => (i.notPhrases?.[kv] ?? []).some((p) => has(t, p, i.slashJoins));
   for (const r of i.records) {
     const t = text.get(r.clause) ?? '';
     for (const k of new Set([...i.keys, ...(i.lasting?.(r) ? [dk] : [])])) for (const n of all(r)) {
       if (n[k] === undefined) continue;
       const v = val(n[k]);
-      if ((!not(t, `${k}:${v}`) && (i.words[`${k}:${v}`] ?? []).some((p) => has(t, p, i.slashJoins))) || cites(n[whyKey], rulings) || cites(r[whyKey], rulings)) continue;
+      const allowed = i.excuses === undefined ? rulings : excuses.get(r.clause)?.get(k);
+      if (!not(t, `${k}:${v}`) && (i.words[`${k}:${v}`] ?? []).some((p) => has(t, p, i.slashJoins))) continue;
+      if (allowed && (cites(n[whyKey], allowed) || cites(r[whyKey], allowed))) continue;
       found.push({ id: r.id, key: k, message: `${r.id}: ${k}=${v} has no printed source and no AR` });
     }
     if (i.lasting?.(r) && !all(r).some((n) => n[dk] !== undefined)) found.push({ id: r.id, key: dk, message: `${r.id}: lasting effect with no duration` });
@@ -190,7 +241,7 @@ export function restrictionProblems(i: RestrictionInput): string[] {
     if (!rulings.has(e.ar)) out.push(`exception ${e.id} ${e.key} cites no known ruling (${e.ar})`);
     else if (!used.has(e)) out.push(`exception ${e.id} ${e.key} matches nothing`);
   }
-  return out;
+  return out.concat(excuseProblems);
 }
 /** The clauses with the most restriction words, most first (`--list-restrictions`). */
 export function restrictionCounts(clauses: readonly CatalogueClause[], words: Readonly<Record<string, readonly Phrase[]>>): { clause: CatalogueClause; count: number; words: string[] }[] {
@@ -204,8 +255,8 @@ export function restrictionCounts(clauses: readonly CatalogueClause[], words: Re
 export interface PatternInput {
   readonly catalogue: Catalogue;
   readonly records: readonly CardRecord[];
-  /** AR-map rows of patterns: `ar` the ruling ids or `not read`; `split` when the map splits the pattern. */
-  readonly arMap: readonly { readonly id: string; readonly ar: string; readonly split?: boolean }[];
+  /** AR-map rows of patterns: `ar` the ruling ids or `not read`; `fixed` names keys whose values the recipe fixes. A split row can map clause ids to subgroup names. */
+  readonly arMap: readonly { readonly id: string; readonly ar: string; readonly split?: boolean; readonly groups?: Readonly<Record<string, string>>; readonly fixed?: readonly string[] }[];
   /** A record's shape (default: its sorted keys but `id`, `clause` and `why`). */
   readonly shape?: (r: CardRecord) => string;
   /** K509: compare shapes only among clauses of one wording key (`true`: the text with numbers as N, `maskClause`). */
@@ -214,6 +265,30 @@ export interface PatternInput {
   readonly allowShape?: (clauseId: string, records: CardRecord[]) => string | null;
 }
 const SKIP = new Set(['id', 'clause', 'why']);
+/** Compare ordered effect nodes by verb and own keys, skipping traversal into restriction keys. */
+export function deepShapeOf(keys: readonly string[]): (record: CardRecord) => string {
+  const skip = new Set([...SKIP, ...keys]);
+  return (record) => JSON.stringify(nodes(record, skip, true).map(({ value, parent, key, indices }) => [
+    parent, key, indices,
+    typeof value.op === 'string' ? value.op : typeof value.verb === 'string' ? value.verb : null,
+    Object.keys(value).filter((k) => !SKIP.has(k)).sort(),
+  ]));
+}
+
+/** The deep shape callback with no restriction keys supplied. */
+export const deepShape = deepShapeOf([]);
+
+function fixedValues(record: CardRecord, keys: readonly string[], missing: Set<string>): string {
+  const pairs: [string, unknown][] = [];
+  for (const { value } of nodes(record, SKIP, true)) for (const key of keys) {
+    if (!Object.hasOwn(value, key)) continue;
+    missing.delete(key);
+    const v = value[key];
+    pairs.push([key, v !== null && typeof v === 'object' ? v : val(v)]);
+  }
+  return pairs.length ? ' ' + stable(pairs) : '';
+}
+
 /** K509: `<clause> excused: <reason>` for each encoded pattern clause `allowShape` excuses (notes, not problems). */
 export function patternNotes(i: PatternInput): string[] {
   return i.catalogue.patterns.flatMap((p) => p.clauses.flatMap((c) => {
@@ -227,26 +302,49 @@ export function patternProblems(i: PatternInput): string[] {
   const shape = i.shape ?? ((r: CardRecord) => Object.keys(r).filter((k) => !SKIP.has(k)).sort().join(','));
   const key = i.wording === undefined ? undefined : i.wording === true ? (c: CatalogueClause) => c.text.replace(/\{[^}]*\}|\d+/g, (m) => (m.startsWith('{') ? m : 'N')) : i.wording;
   for (const p of i.catalogue.patterns) {
-    const shapes = new Map<string, string>();
-    const groups = new Map<string, Map<string, string>>();
+    const row = i.arMap.find((r) => r.id === p.id);
+    const fixed = row?.fixed;
+    const missing = new Set(fixed);
+    const assignments = row?.groups && new Map(Object.entries(row.groups));
+    if (assignments) {
+      if (row?.split !== true) out.push(`${p.id}: groups needs split`);
+      const ids = new Set(p.clauses.map((c) => c.id));
+      for (const id of assignments.keys()) if (!ids.has(id)) out.push(`${p.id}: clause ${id} in AR-map groups is not in the pattern`);
+    }
+    const wordingShapes = new Map<string, Map<string, string>>();
+    const patternShapes = new Map<string, Map<string, string>>();
     let encoded = false;
     for (const c of p.clauses) {
       const recs = i.records.filter((r) => r.clause === c.id);
       if (!recs.length) continue;
       encoded = true;
+      const subgroup = assignments?.get(c.id);
+      if (row?.split === true && assignments && subgroup === undefined) out.push(`${p.id}: clause ${c.id} is in no subgroup of the AR map`);
+      const suffixes = fixed?.length ? recs.map((r) => fixedValues(r, fixed, missing)) : undefined;
       if (i.allowShape?.(c.id, recs) != null) continue;
-      const s = recs.map(shape).sort().join(' + ');
-      if (!shapes.has(s)) shapes.set(s, c.id);
-      if (key) { const k = key(c); const g = groups.get(k) ?? new Map<string, string>(); groups.set(k, g); if (!g.has(s)) g.set(s, c.id); }
+      const s = recs.map(suffixes ? (r, index) => shape(r) + suffixes[index]! : shape).sort().join(' + ');
+      if (key) addShape(wordingShapes, `${p.id} wording "${key(c)}"`, s, c.id);
+      if (row?.split !== true) addShape(patternShapes, p.id, s, c.id);
+      else if (subgroup !== undefined) addShape(patternShapes, `${p.id} subgroup "${subgroup}"`, s, c.id);
     }
     if (!encoded) continue;
-    const row = i.arMap.find((r) => r.id === p.id);
+    for (const k of missing) out.push(`${p.id}: fixed key ${k} is on no record`);
     if (row === undefined) out.push(`${p.id} has no AR-map row`);
     else if (row.ar.trim() === '' || /not read/i.test(row.ar)) out.push(`${p.id}: AR-map row is not read`);
-    for (const [k, g] of groups) if (g.size > 1) out.push(`${p.id} wording "${k}" has ${String(g.size)} shapes: ${[...g].map(([s, c]) => `${c} {${s}}`).join('; ')}`);
-    if (shapes.size > 1 && row?.split !== true) out.push(`${p.id} has ${String(shapes.size)} shapes: ${[...shapes].map(([s, c]) => `${c} {${s}}`).join('; ')}`);
+    for (const [label, shapes] of [...wordingShapes, ...patternShapes]) {
+      if (shapes.size > 1) out.push(`${label} has ${String(shapes.size)} shapes: ${[...shapes].map(([s, c]) => `${c} {${s}}`).join('; ')}`);
+    }
   }
   return out;
+}
+
+function addShape(groups: Map<string, Map<string, string>>, label: string, shape: string, clause: string): void {
+  let shapes = groups.get(label);
+  if (!shapes) {
+    shapes = new Map<string, string>();
+    groups.set(label, shapes);
+  }
+  if (!shapes.has(shape)) shapes.set(shape, clause);
 }
 
 // ---- part 4: readings ----
@@ -260,7 +358,8 @@ const stable = (v: unknown): string => Array.isArray(v) ? `[${v.map(stable).join
 export function recordsHash(records: readonly CardRecord[]): string {
   return createHash('sha256').update(stable([...records].map(stable).sort())).digest('hex').slice(0, 12);
 }
-/** The verdict lines of a judge's comment (`<clause> | <verdict> | <note>`, bare, bulleted or as a table row) or of a readings file (a fourth cell, the hash). */
+const clauseHash = (records: readonly CardRecord[], clause: string): string => recordsHash(records.filter((r) => r.clause === clause));
+/** The verdict lines of a judge's comment or a readings file, with an optional fourth cell holding the judged hash. */
 export function parseReadings(text: string): ReadingLine[] {
   return text.split(/\r?\n/).flatMap((l) => {
     const cells = l.trim().replace(/^[-*]\s+/, '').replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim().replace(/^`|`$/g, ''));
@@ -282,7 +381,7 @@ export function readingProblems(i: ReadingInput): string[] {
   for (const c of [...new Set(i.records.map((r) => r.clause))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))) {
     const lines = i.readings.filter((l) => l.clause === c);
     const l = lines[lines.length - 1];
-    const h = recordsHash(i.records.filter((r) => r.clause === c));
+    const h = clauseHash(i.records, c);
     if (l === undefined) out.push(`no reading for ${c}`);
     else if (l.verdict === 'ambiguous') { if (!cites(l.note, rulings)) out.push(`${c}: ambiguous, no AR`); }
     else if (l.verdict !== 'ok') out.push(`${c}: judged ${l.verdict}: ${l.note}`);
@@ -308,7 +407,7 @@ export const realRecordIo = (fs: { readFileSync?: (p: string, e: 'utf8') => stri
   git: (args) => execFileSync('git', args as string[], { encoding: 'utf8' }),
   ...(fs.readFileSync ? { read: (p: string) => fs.readFileSync!(p, 'utf8') } : {}),
 });
-export interface RecordInput { readonly batch: string; readonly pr: number; readonly clauses: readonly string[]; readonly records: readonly CardRecord[]; readonly dir?: string }
+export interface RecordInput { readonly batch: string; readonly pr: number; readonly clauses: readonly string[]; readonly records: readonly CardRecord[]; readonly dir?: string; readonly requireHash?: boolean }
 /** Writes the latest judge comment of the PR (the last with verdict lines) to `<dir>/<batch>.md` with a hash per clause, commits, pushes. */
 /** Refuses on the default branch, with anything staged, or with other changes to the readings file; commits only that file. */
 export function recordReadings(i: RecordInput, io: RecordIo): { failed: boolean; problems: string[]; path: string; unchanged?: boolean } {
@@ -318,7 +417,14 @@ export function recordReadings(i: RecordInput, io: RecordIo): { failed: boolean;
   const problems: string[] = [];
   if (body === undefined) problems.push(`PR #${String(i.pr)} has no judge comment`);
   const batch = new Set(i.clauses);
-  for (const l of lines) if (!batch.has(l.clause)) problems.push(`judge line names no clause of ${i.batch}: ${l.clause}`);
+  const rows: string[] = [];
+  for (const l of lines) {
+    if (!batch.has(l.clause)) problems.push(`judge line names no clause of ${i.batch}: ${l.clause}`);
+    const hash = clauseHash(i.records, l.clause);
+    if (l.hash !== undefined && l.hash !== hash) problems.push(`${l.clause}: judged records ${l.hash}, records now ${hash}: judge again`);
+    if (i.requireHash && l.hash === undefined) problems.push(`${l.clause}: judge line has no hash`);
+    rows.push(`| ${l.clause} | ${l.verdict} | ${l.note.replace(/\|/g, '/')} | ${hash} |`);
+  }
   for (const c of i.clauses) if (!lines.some((l) => l.clause === c)) problems.push(`${c} has no judge line`);
   const branch = io.git(['rev-parse', '--abbrev-ref', 'HEAD']).trim();
   let def = 'main';
@@ -330,7 +436,7 @@ export function recordReadings(i: RecordInput, io: RecordIo): { failed: boolean;
   if (problems.length) return { failed: true, problems, path };
   const text = [`# Readings: ${i.batch}`, '', `The reading judge's lines from PR #${String(i.pr)}, recorded by \`--record\`; the last cell is the hash of the clause's records when judged. Never edit by hand.`, '',
     '| Clause | Verdict | Note | Hash |', '|---|---|---|---|',
-    ...lines.map((l) => `| ${l.clause} | ${l.verdict} | ${l.note.replace(/\|/g, '/')} | ${recordsHash(i.records.filter((r) => r.clause === l.clause))} |`), ''].join('\n');
+    ...rows, ''].join('\n');
   io.write(path, text);
   if (io.git(['status', '--porcelain', '--', path]).trim() === '') return { failed: false, problems, path, unchanged: true };
   io.git(['add', '--', path]);
@@ -345,8 +451,10 @@ export interface CardsCheckInput extends ClauseInput, Omit<RestrictionInput, 'ca
   /** Optional (K497): when missing, `cardsCheckMain` loads `RESTRICTION_WORDS_PATH` (or `--words <path>`) through `io.read` if the file exists. */
   readonly words?: RestrictionInput['words'];
   readonly readings: readonly ReadingLine[];
-  /** The clause ids of a batch (for `--list-restrictions` and `--record`). */
+  /** The clause ids of a batch (for `--list-restrictions`, `--hashes` and `--record`). */
   readonly batch?: (id: string) => readonly string[];
+  /** Require a hash on every judge line for `--record`. */
+  readonly requireHash?: boolean;
   /** K513: a file of allowed problem lines (`--baseline <path>` wins); needs a RecordIo with `read` and `write`. */
   readonly baseline?: string;
   /** K650: the known-findings file (`--known <path>` wins; an alias of `baseline`, lines `<part>: <problem> @ <owner>`). */
@@ -364,9 +472,12 @@ export function cardsCheck(i: CardsCheckInput): { clauses: string[]; restriction
 /** K497: the restriction words file: `--words <path>` in `argv`, else `dflt`. */
 export const RESTRICTION_WORDS_PATH = 'content/restriction-words.json';
 export const wordsPathOf = (argv: readonly string[], dflt = RESTRICTION_WORDS_PATH): string => { const k = argv.indexOf('--words'); return k < 0 ? dflt : argv[k + 1] ?? dflt; };
-/** The game script's entry: `[]`, `--list-restrictions <batch> [n]` or `--record <batch> --pr <n>`. Returns the exit code. */
-export function cardsCheckMain(argv: readonly string[], input: CardsCheckInput, log: (l: string) => void = console.log, io?: RecordIo): number {
-  let i: CardsCheckInput & { words: RestrictionInput['words'] } = { ...input, words: input.words ?? {} };
+/** The game script's entry: `[]`, `--list-restrictions <batch> [n]`, `--hashes <batch>` or `--record <batch> --pr <n>`. Returns the exit code. */
+export function cardsCheckMain(argv: readonly string[], input: CardsCheckInput | (Omit<CardsCheckInput, 'shape'> & { readonly shape: 'deep' }), log: (l: string) => void = console.log, io?: RecordIo): number {
+  let i: CardsCheckInput & { words: RestrictionInput['words'] } = {
+    ...(input.shape === 'deep' ? { ...input, shape: deepShapeOf(input.keys) } : input),
+    words: input.words ?? {},
+  };
   if (argv.includes('--words')) {
     if (!io?.read) { log('FAIL --words needs a RecordIo with read'); return 1; }
     try { i = { ...i, words: JSON.parse(io.read(wordsPathOf(argv))) as Record<string, readonly Phrase[]> }; } catch (e) { log(`FAIL --words ${wordsPathOf(argv)}: ${(e as Error).message}`); return 1; }
@@ -384,12 +495,17 @@ export function cardsCheckMain(argv: readonly string[], input: CardsCheckInput, 
     for (const r of restrictionCounts(catalogueClauses(i.catalogue).filter((c) => ids.has(c.id)), i.words).slice(0, n)) log(`${r.clause.id} ${String(r.count)} [${r.words.join('; ')}] ${r.clause.text}`);
     return 0;
   }
+  const hashes = arg('--hashes');
+  if (hashes !== undefined) {
+    for (const clause of new Set(batchOf(hashes))) log(`${clause} | ${clauseHash(i.records, clause)}`);
+    return 0;
+  }
   const rec = arg('--record');
   if (rec !== undefined) {
     const pr = Number(arg('--pr'));
     if (!Number.isInteger(pr) || pr <= 0) { log('FAIL --record needs --pr <n>'); return 1; }
     if (!io) throw new Error('cardsCheck: --record needs a RecordIo (realRecordIo(fs) in a script)');
-    const r = recordReadings({ batch: rec, pr, clauses: batchOf(rec), records: i.records }, io);
+    const r = recordReadings({ batch: rec, pr, clauses: batchOf(rec), records: i.records, requireHash: i.requireHash === true }, io);
     for (const p of r.problems) log(`FAIL ${p}`);
     if (!r.failed) log(r.unchanged ? `readings unchanged: ${r.path}` : `recorded ${r.path}`);
     return r.failed ? 1 : 0;

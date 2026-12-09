@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampView, fitRect, tweenView, zoomAbout } from './index.ts';
+import { boardToViewport, clampView, fitRect, tweenView, viewportToBoard, zoomAbout } from './index.ts';
 import type { ViewLimits } from './index.ts';
 
 const limits: ViewLimits = {
@@ -9,6 +9,32 @@ const limits: ViewLimits = {
   maxScale: 4,
 };
 const fitted = { x: 0, y: 0, scale: 0.5 };
+
+it.each([[90, 155, 30], [270, 45, 70]])('places and picks a space at %i°', (rotate, x, y) => {
+  const view = fitRect([100, 50, 100, 50], limits, rotate);
+  expect(boardToViewport(view, [130, 45])).toEqual([x, y]);
+  expect(viewportToBoard(view, [x, y])).toEqual([130, 45]);
+  const zoomed = zoomAbout(view, 2, [x, y], limits);
+  expect(viewportToBoard(zoomed, [x, y])).toEqual([130, 45]);
+});
+
+it('fits the extents of a 45° rectangle and maps its center both ways', () => {
+  const view = fitRect([100, 50, 100, 50], limits, 45);
+  expect(view.scale).toBeCloseTo(Math.SQRT2 * 2 / 3);
+  expect(boardToViewport(view, [150, 75])[0]).toBeCloseTo(100);
+  expect(boardToViewport(view, [150, 75])[1]).toBeCloseTo(50);
+  expect(viewportToBoard(view, [100, 50])[0]).toBeCloseTo(150);
+  expect(viewportToBoard(view, [100, 50])[1]).toBeCloseTo(75);
+});
+
+it.each([[270, 0, 90], [0, 270, -90]])('eases from %i° to %i° through a %i° turn', (from, to, turn) => {
+  for (let elapsed = 0; elapsed <= 350; elapsed += 43.75) {
+    const { rotate = 0 } = tweenView({ ...fitted, rotate: from }, { ...fitted, rotate: to }, elapsed);
+    const traveled = ((rotate - from) % 360 + 540) % 360 - 180;
+    expect(traveled, `angle at ${elapsed} ms`).toBeGreaterThanOrEqual(Math.min(0, turn));
+    expect(traveled, `angle at ${elapsed} ms`).toBeLessThanOrEqual(Math.max(0, turn));
+  }
+});
 
 describe('view math', () => {
   it('keeps the board point under the cursor when zooming', () => {

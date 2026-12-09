@@ -12,6 +12,12 @@ A character select screen before a game: roster by set, hero, deck browser, trac
 5. Return reasons from `problems(choice)` to disable Begin; use `canPick` / `canOppose` for roster and opponent rules (the default only stops a character opposing itself).
 6. To use your own controls, return your part from `slots.control(kind, props)` (null keeps the built-in) and wire `onClick`/`onChange` from `props`. `slots.begin` wins over `control("begin")`.
 7. With `slots.renderText` the game draws its own text links; set `phone` for the phone layout.
+8. (K863) Set these variables on `[data-part="character-select"]` or an ancestor. An unlayered game rule setting the same property wins over a layered kit rule. The phone set display and entry track and height rules are unlayered, so competing unlayered rules follow specificity and source order. To migrate an override, set the variable to its value and remove the old property declaration, including any `!important`. For a full-front portrait, give the entry and portrait automatic height and set a ratio matching the art. A ratio alone leaves the default fixed entry height.
+   - `--cs-roster-set-display` (CSS `display`) defaults to block flow in the wide layout and `flex` on phones. Use `grid` with `--cs-roster-set-columns` (CSS grid tracks, default `none`) to put entries in the same row.
+   - `--cs-roster-label-column` (CSS `grid-column`, default `auto`). Set `1 / -1` to span the columns with a set label in wide mode. The phone layout hides set labels.
+   - `--cs-entry-columns` (CSS grid tracks) defaults to `calc(var(--cs-u) * 5.6) 1fr` in the wide layout and `11vw 1fr` on phones. Use one track to stack the portrait above the text.
+   - `--cs-entry-height` (CSS `height`) defaults to `calc(var(--cs-u) * 4.25)` in the wide layout and `13vw` on phones. `--cs-entry-portrait-height` (CSS `height`) defaults to `100%`.
+   - `--cs-entry-portrait-ratio` (CSS `aspect-ratio`, default `auto`) sizes roster portraits. `--cs-card-max-width` (CSS `max-width`, default `none`) caps each card in the deck browser.
 
 **Common mistakes:**
 - Expecting `renderText` to keep the kit links: it replaces `RichText` wholesale.
@@ -34,6 +40,19 @@ export const Select = () => (
 );
 ```
 
+```css
+[data-part="character-select"][data-layout="wide"] {
+  --cs-roster-set-display: grid;
+  --cs-roster-set-columns: repeat(2, minmax(0, 1fr));
+  --cs-roster-label-column: 1 / -1;
+  --cs-entry-columns: minmax(0, 1fr);
+  --cs-entry-height: auto;
+  --cs-entry-portrait-height: auto;
+  --cs-entry-portrait-ratio: 4 / 3;
+  --cs-card-max-width: 7rem;
+}
+```
+
 ## Data
 
 - `roster`: `Character` (`id`, `name`, `short`, `set`, `stat` 0..`statMax` for the meter, `statLine`, `meta`, `summary`, `full`, `links`, `portrait`, `deck`). Give it in the order to show; `sortRoster(list, sets)` orders by set, then stat. The roster groups by `sets` (`{ id, label }`).
@@ -49,6 +68,8 @@ export const Select = () => (
 - `portrait`: `{ src, focus }` covers the box with the image at the focus point; add `crop: { width, ratio, bottom, top, faceAt }` to cut a region (a card's art box) out of a larger image fitted to the box's real aspect (`portraitCrop`).
 
 ## Controls, text and Begin slots
+
+- `ControlSlot` is the optional `(kind, props) => ReactNode` callback type for `slots.control`.
 
 `slots.control(kind, props)` is called for every interactive element the screen draws; return your own part, or null/undefined to keep the built-in (defaults render exactly as without it). `props` is `ControlProps`: `children` (the built-in content to reuse), `onClick`, `disabled`, `on`, `expanded`, `title`, `label` (aria label), `id`, `value`, `onChange(v)`, `placeholder`, `choices`. Fields not listed for a kind are undefined.
 

@@ -40,6 +40,8 @@ export interface ContinuousEffect {
   readonly waiting?: true;
   /** `cfg.batchEndAfterTriggers`: its batch is over; it ends when the trigger chain is. */
   readonly over?: true;
+  /** K596: the game's own data carried with the effect (a static's step from its card), for its `when` conditions; never read here. */
+  readonly payload?: unknown;
 }
 export type EffectInput = Omit<ContinuousEffect, 'id' | 'stamp' | 'ended' | 'waiting' | 'over'>;
 export interface Boundary {
@@ -187,7 +189,7 @@ export function expireEffects<G extends GameTypes>(ctx: Ctx<G>): ContinuousEffec
   return gone;
 }
 
-function active<S extends Timed>(s: S, e: ContinuousEffect, cfg: EffectsConfig<S>, blanked: readonly string[]): boolean {
+export function active<S extends Timed>(s: S, e: ContinuousEffect, cfg: EffectsConfig<S>, blanked: readonly string[]): boolean {
   if (e.ended === true || e.waiting === true || blanked.includes(e.source)) return false;
   if (e.when === undefined) return true;
   const c = cfg.conditions?.[e.when];

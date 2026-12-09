@@ -103,6 +103,18 @@ Left out: any hosted (paid) backend. The script that makes the game's owner-faci
 
 Tests: `tests/test_pure.py` (cue sheet, tail rule on a synthetic clip, loop length and MIDI, voice table, listening data, limits, the GPU-only rules with a fake torch) `tests/test_k461.py` (Kokoro settings against their docs, with fake modules) and `tests/test_k485.py` (the WER normaliser, a sung cue with fake transcripts, the model check) and `tests/test_k451.py` (the Vocal-to-rests rewrite, the gate math, the defaults and backend choice, the YuE2 worker with a fake YuE2 and demucs), run through vitest by `audio-gen.test.ts`.
 
+## Additional API
+
+- `--env-file` loads additional KEY=value files for `audiogen.py` and can be repeated.
+- `--only` restricts `audiogen.py` to comma-separated cue names or `tools.py voice gen` to the listed voice lines.
+- `--variations` overrides the number of generated variations per cue.
+- `--keep-tmp` retains intermediate WAV files in the work directory.
+- `--strict` makes a skipped backend return exit code 4.
+- `--output-dir` writes the generated files and manifest to a separate directory.
+- `--category` selects the MIDI output category for `tools.py music`. The default is music.
+- `--work` sets the intermediate work directory for the MIDI music or voice finishing step.
+- `--voice-table` adds voice line metadata from a table to the listening data.
+
 ## Use it in 10 lines
 
 ```sh

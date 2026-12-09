@@ -12,6 +12,7 @@
 //   CONTENT_ID    a cfg.engineFolders file (outside cfg.engineAllowed and the test files) holds a card-id literal
 //                 (cfg.cardIdLiteral) or a component id of the content folder's json files with a dash;
 //   CONTENT_NAME  the same files hold a card name of those json files as a quoted string;
+//   CONTENT_SOURCE an explicitly required identity source is missing, invalid or incomplete;
 //   ART_BUDGET    the committed WebP art under cfg.artFolder is over cfg.maxArtMB;
 //   REPO_BUDGET   the tracked files add up to over cfg.maxRepoMB (0: no limit; over cfg.warnRepoMB it only prints a warning);
 //   PORT          a pull request changes cfg.portFrom and not cfg.portTo, and its body has no `port: n/a (<reason>)`
@@ -21,8 +22,8 @@
 // It prints each finding as `path:line: CHECK what`, then the sizes. Exit codes: 0 clean, 1 findings, 2 no git.
 // Config: repo-gate.config.json in the repository root (or --config path); see Config below.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export interface Config {
@@ -33,9 +34,11 @@ export interface Config {
   engineAllowed: string[];
   /** Source of a regexp matching a card-id string literal; '' for none. */
   cardIdLiteral: string;
-  contentDir: string;
+  contentDir: string | string[];
   /** Files of the content folder that are not component data (glossary, rule texts). */
   contentSkip: string[];
+  /** Optional strict source collection; omitted keeps the legacy contentDir behavior. */
+  identitySources?: IdentitySources;
   skipText: string[];
   runnerNames: string[];
   /** A json file `{ "runnerNames": [...] }` kept apart from the code; read when present. */
@@ -58,6 +61,22 @@ export interface Config {
   tailnetHost: boolean;
   runnerName: boolean;
 }
+
+export interface IdentitySource {
+  path: string;
+  category: string;
+  /** Minimum distinct ids in this source; default 1. */
+  minIds?: number;
+  /** Minimum distinct names in this source; default 0. */
+  minNames?: number;
+}
+export type IdentitySources = { mode: 'none'; reason: string } | {
+  mode: 'required';
+  sources: IdentitySource[];
+  requiredCategories?: string[];
+  /** Existing JSON pack whose identities must all be covered by the sources. */
+  canonical?: string;
+};
 /** Raw scan and camera formats. */
 export const RAW_SCAN = /\.(tiff?|bmp|psd|raw|cr2|nef|arw|dng|heic|heif)$/i;
 export const DEFAULT_CONFIG: Config = {
@@ -119,6 +138,10 @@ export interface Finding {
 
 const norm = (p: string): string => p.replace(/\\/g, '/').replace(/^\.\//, '');
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const within = (file: string, entry: string): boolean => {
+  const path = norm(file), root = entry.replace(/\/$/, '');
+  return root !== '' && (path === root || path.startsWith(root + '/'));
+};
 
 /** One regular expression per runner name (whole words, any case; a space matches any run of white space). */
 export const namePattern = (name: string): RegExp =>
@@ -169,7 +192,9 @@ export function checkFiles(
   cfg: Config = DEFAULT_CONFIG,
 ): Finding[] {
   const findings: Finding[] = [];
-  const idRe = idsPattern(contentIds);
+  const strict = cfg.identitySources?.mode === 'required';
+  const idRe = idsPattern(strict ? [...contentIds].filter((id) => id.includes('-')) : contentIds);
+  const shortIds = strict ? namesPattern([...contentIds].filter((id) => !id.includes('-'))) : null;
   const nameRe = cfg.contentName ? namesPattern(cardNames) : null;
   const rawScan = cfg.rawScan === '' ? null : new RegExp(cfg.rawScan, 'i');
   const idLiteral = cfg.cardIdLiteral === '' ? null : new RegExp(cfg.cardIdLiteral);
@@ -200,7 +225,7 @@ export function checkFiles(
     if (file.text === null) continue;
     const engineRules =
       cfg.engineFolders.some((dir) => file.path.startsWith(dir)) &&
-      !cfg.engineAllowed.some((dir) => file.path.startsWith(dir)) &&
+      !cfg.engineAllowed.some((dir) => within(file.path, dir)) &&
       (cfg.engineTests || !/\.test\.tsx?$/.test(file.path));
     // kept-as-written folders: only secrets are looked for there
     const textRules = !cfg.skipText.some((dir) => file.path.startsWith(dir));
@@ -242,7 +267,7 @@ export function checkFiles(
             check: 'CONTENT_ID',
             message: `names the card ${literal[0]} in rules code`,
           });
-        const hit = idRe === null ? null : idRe.exec(line);
+        const hit = idRe?.exec(line) ?? shortIds?.exec(line) ?? null;
         if (hit !== null)
           findings.push({
             path: file.path,
@@ -435,13 +460,117 @@ export function readTracked(ROOT: string): TrackedFile[] {
   });
 }
 
-/** The parsed json files of the content folder, without the cfg.contentSkip files. */
+/** The parsed top-level json files of each content folder in list order, without the cfg.contentSkip files. */
 function readContent(root: string, cfg: Config): unknown[] {
-  const dir = join(root, cfg.contentDir);
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((name) => name.endsWith('.json') && !cfg.contentSkip.includes(name))
-    .map((name) => JSON.parse(readFileSync(join(dir, name), 'utf8')) as unknown);
+  return [cfg.contentDir].flat().flatMap((folder) => {
+    const dir = join(root, folder);
+    if (!existsSync(dir)) return [];
+    return readdirSync(dir)
+      .filter((name) => name.endsWith('.json') && !cfg.contentSkip.includes(name))
+      .map((name) => JSON.parse(readFileSync(join(dir, name), 'utf8')) as unknown);
+  });
+}
+
+export interface IdentityInventory {
+  ids: Set<string>;
+  names: Set<string>;
+  findings: Finding[];
+}
+
+/** Explicit sources are authoritative: legacy contentDir/contentSkip do not change this inventory. */
+export function readIdentitySources(root: string, selection: unknown): IdentityInventory {
+  const result: IdentityInventory = { ids: new Set(), names: new Set(), findings: [] };
+  const fail = (path: string, message: string): void => { result.findings.push({ path, line: 0, check: 'CONTENT_SOURCE', message }); };
+  const canonicalRoot = realpathSync(root);
+  const confined = (file: string): boolean => {
+    const rel = relative(canonicalRoot, realpathSync(join(root, file)));
+    if (/^\.\.(?:[\\/]|$)/.test(rel) || isAbsolute(rel)) {
+      fail(file, 'required source resolves outside the repository');
+      return false;
+    }
+    return true;
+  };
+  const object = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+  const words = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
+  const count = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+  const keys = (value: Record<string, unknown>, allowed: string[], path: string): void => {
+    for (const key of Object.keys(value)) if (!allowed.includes(key)) fail(path, `unknown identity source option ${key}`);
+  };
+  const sourcePath = (value: unknown): value is string => words(value) && !/^(?:\/|[A-Za-z]:)/.test(norm(value)) && !/(?:^|\/)\.\.(?:\/|$)/.test(norm(value));
+  const parse = (file: string): { ids: Set<string>; names: Set<string> } | null => {
+    try {
+      if (!confined(file)) return null;
+      if (!lstatSync(join(root, file)).isFile()) { fail(file, 'required JSON source is not a regular file'); return null; }
+      if (!/\.json$/i.test(file)) { fail(file, 'required source must be a JSON file'); return null; }
+      const data: unknown = JSON.parse(readFileSync(join(root, file), 'utf8'));
+      return { ids: new Set([...collectIds(data)].filter(value => value.trim())), names: new Set([...collectNames(data)].filter(value => value.trim())) };
+    } catch { fail(file, existsSync(join(root, file)) ? 'cannot parse or read required JSON source' : 'required JSON source is missing'); return null; }
+  };
+  if (!object(selection)) { fail('identitySources', 'must declare mode required or none'); return result; }
+  if (selection.mode === 'none') {
+    keys(selection, ['mode', 'reason'], 'identitySources');
+    if (!words(selection.reason)) fail('identitySources', 'mode none requires a reason');
+    return result;
+  }
+  keys(selection, ['mode', 'sources', 'requiredCategories', 'canonical'], 'identitySources');
+  if (selection.mode !== 'required' || !Array.isArray(selection.sources) || selection.sources.length === 0) {
+    fail('identitySources', 'mode required needs at least one source');
+    return result;
+  }
+  const categories = new Set<string>();
+  for (const source of selection.sources as unknown[]) {
+    if (!object(source) || !sourcePath(source.path) || !words(source.category)) {
+      fail('identitySources', 'each source needs a repository-relative path and category');
+      continue;
+    }
+    const path = norm(source.path), minIds = source.minIds === undefined ? 1 : source.minIds, minNames = source.minNames === undefined ? 0 : source.minNames;
+    keys(source, ['path', 'category', 'minIds', 'minNames'], path);
+    if (!count(minIds) || !count(minNames)) {
+      fail(path, 'minIds and minNames must be nonnegative integers');
+      continue;
+    }
+    let paths: string[];
+    try {
+      if (!confined(path)) continue;
+      const stats = lstatSync(join(root, path));
+      if (stats.isDirectory()) paths = readdirSync(join(root, path)).filter((name) => /\.json$/i.test(name)).sort().map((name) => norm(join(path, name)));
+      else if (stats.isFile()) paths = [path];
+      else { fail(path, 'required source must be a regular file or directory'); continue; }
+    } catch { fail(path, 'required source is missing or unreadable'); continue; }
+    if (paths.length === 0) { fail(path, 'required directory has no JSON files; list nested directories explicitly'); continue; }
+    const ids = new Set<string>(), names = new Set<string>();
+    for (const file of paths) {
+      const data = parse(file);
+      if (data !== null) {
+        for (const id of data.ids) ids.add(id);
+        for (const name of data.names) names.add(name);
+      }
+    }
+    if (ids.size < minIds) fail(path, `category ${source.category}: found ${String(ids.size)} ids, requires ${String(minIds)}`);
+    if (names.size < minNames) fail(path, `category ${source.category}: found ${String(names.size)} names, requires ${String(minNames)}`);
+    categories.add(source.category);
+    for (const id of ids) result.ids.add(id);
+    for (const name of names) result.names.add(name);
+  }
+  if (selection.requiredCategories !== undefined) {
+    if (!Array.isArray(selection.requiredCategories) || !selection.requiredCategories.every(words)) fail('identitySources', 'requiredCategories must be a list of nonempty category names');
+    else for (const category of selection.requiredCategories) if (!categories.has(category)) fail('identitySources', `required category ${category} has no source`);
+  }
+  if (result.ids.size === 0 && result.names.size === 0) fail('identitySources', 'required sources produced no identities');
+  if (selection.canonical !== undefined) {
+    if (!sourcePath(selection.canonical)) fail('identitySources', 'canonical must name an existing repository-relative JSON pack');
+    else {
+      const canonical = parse(norm(selection.canonical));
+      if (canonical !== null) {
+        if (canonical.ids.size === 0 && canonical.names.size === 0) fail(selection.canonical, 'canonical pack has no identities');
+        for (const key of ['ids', 'names'] as const) {
+          const missing = [...canonical[key]].filter((value) => !result[key].has(value)).sort();
+          if (missing.length > 0) fail(selection.canonical, `canonical ${key} missing from required sources: ${missing.slice(0, 10).join(', ')}${missing.length > 10 ? ` (and ${String(missing.length - 10)} more)` : ''}`);
+        }
+      }
+    }
+  }
+  return result;
 }
 
 /**
@@ -479,9 +608,11 @@ export function main(root: string, cfg: Config): number {
     console.error(`repo-gate: git is not available here (${String(error)})`);
     return 2;
   }
-  const ids = readContentIds(root, cfg);
-  const names = readCardNames(root, cfg);
-  const findings = checkFiles(files, ids, names, cfg);
+  if (cfg.identitySources === undefined && Array.isArray(cfg.contentDir))
+    for (const folder of cfg.contentDir) if (!existsSync(join(root, folder))) console.log(`repo-gate: content folder ${folder} is missing`);
+  const inventory = cfg.identitySources === undefined ? { ids: readContentIds(root, cfg), names: readCardNames(root, cfg), findings: [] } : readIdentitySources(root, cfg.identitySources);
+  const { ids, names } = inventory;
+  const findings = [...inventory.findings, ...checkFiles(files, ids, names, cfg)];
   if (cfg.portFrom !== '') {
     const ctx = portContext(process.env, (p) => readFileSync(p, 'utf8'));
     if (ctx.kind === 'error') findings.push({ path: '.', line: 0, check: 'PORT', message: `cannot read the pull request: ${ctx.why}` });

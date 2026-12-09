@@ -28,7 +28,8 @@ Standalone `paymentPlans` and `preferredPayment` callers follow the complete rul
 2. Start from `template/verbs.ts` and `template/verbs.test.ts`.
 3. Wire the run: put `VerbTask<Step, Env>` in the task union, spread `{ verb: verbHandler<G>(VERBS) }` into `GameRules.handlers`, and push `ctx.then(...effectTasks(card.effect, env))`.
 4. A verb that asks uses `askVerb(ctx, prompt, step, env)` and a `resume(ctx, step, env, answer)` for the answer; a verb answered without `resume` throws.
-5. Use the standard `cardPack(cfg)`: spread its `verbs`, call its `happen` in timing's `cfg.happen`, and pass `{ seat }` as env (a verb run with no env throws); `choosePlayer` and `eachPlayer` need `cfg.seats`.
+5. A game with cards uses the standard `cardPack(cfg)`: spread its `verbs`, call its `happen` in timing's `cfg.happen`, and pass `{ seat }` as env (a verb run with no env throws); `choosePlayer` and `eachPlayer` need `cfg.seats`.
+5b. A game with no cards (one seat, no card zones) writes its own verbs and skips `cardPack`: rules 1-4, 6-8 and `expectVerbs` / `validateEffect` / `describeEffect` apply as written; its test positions are card-harness `Scenario` over a `ScenarioGame` with its own `put` (K890, recipe "A game with no cards").
 6. Print card words with `describeEffect`; keep rule ids in code comments, never in text.
 7. Test with `expectVerbs(VERBS, examples)`: it fails on a verb without handler, text or example, an invalid example, or empty text or text holding a rule id; validate card data with `validateEffect`.
 8. Keep value expressions out of bare lists of steps: only objects in a step position are read as steps.
@@ -40,6 +41,7 @@ Standalone `paymentPlans` and `preferredPayment` callers follow the complete rul
 23. Test card data with `offer: { strict: true }` (K583): a misspelt test, count, filter or custom verb name then throws from the check; without it the check answers `unknown` and a "not offered" test can pass for the wrong reason.
 24. To show how much of an effect would happen (in full, in part, nothing) or why it is not offered, read `pack.resolves(s, content, steps, env)` (K597) and `pack.judge(s, content, steps, env, { why: true })` (K605); never write a second dry run. A custom verb (`cfg.custom`) or a row of the game's table that reads no card the seat just saw may say `viewSafe: true`, so `resolves` runs it after a draw on the guarded view (below) instead of answering `unknown`; never set it on code that reads a fact about a card kept without its id. A mark the game keeps for some cards only (only even cards, only cards with a gem) shows which kind of card came, and K598's barring then shows it to the player: mark every card that comes into view, by its id (recipe under "How much resolves"). A ruling the reasons cannot express goes in `offer.decide` (it may return its own reason); barred options show the reasons with `offer.barReason: 'why'`. `prefer: 'full'` grades each option with `pack.grade` (its whole step tree, K598): call `grade` to decide or explain which options a full one bars, and `resolves` only to show a per-step answer (its parts are top-level steps). The two can disagree on a nested option: `[seq [gain, a false if]]` is `full` for `resolves` (the seq changed the game) and `part` for `grade`. A ruling that a false condition or a declined `may` still counts as full sets `offer.fullIgnores`.
 25. To act on the cards a step just moved ("draw 2, then discard 1 of them"), put the later steps in the mover's `then` and pick with `from: 'moved'` (K658); never re-find them by position in a zone or by a game flag.
+26. A game can pass its own step union as `S` in `cardPack<G, E, S>(cfg)` and use `S | PackStepOf<S>` for card effects. TypeScript then checks the game's verbs and fields inside every pack branch.
 
 **Offer policy (K529): the defaults and the knobs.** With no `offer` the pack does what it always did:
 - `may` always asks. `chooseOption` offers every option. `chooseCards` caps `min` and `max` at what is there (nothing there: asks nothing, `then` runs with no cards).
@@ -169,7 +171,7 @@ For substitutable resource costs (K590), follow the [payment contract and execut
 
 - `VerbTable<G, Step, Env?>`: one row per `op` of the game's step union: `{ fields, run, text }`. A missing verb, a missing field check or a misspelt one fails to compile (`FieldsOf<S>`). `run(ctx, step, env)` may push tasks, `ask`, `emit`, or start a timing batch with engine-core's `would` (`timing.md`); `null` marks a verb not built yet (running it throws `EngineBugError`).
 - Ask and resume (K232): a verb asks with `askVerb(ctx, prompt, step, env)` (give the prompt `kind` and `seat`); the answer comes back to the verb's `resume(ctx, step, env, answer)`, so a save in the middle of an effect resumes.
-- Standard verb pack (K232): `cardPack<G, E>(cfg)` gives `verbs` (spread into the table) and `happen` (call it in timing's `cfg.happen`). Every card move is a `would` batch (one occurrence per card, kind = the verb). Words: default templates, the game overrides each (`words`, `word`). Opponents pick from their own view (hidden cards are `#index`). Verbs:
+- Standard verb pack (K232): `cardPack<G, E, S>(cfg)` (`S` defaults to `Step`) gives `verbs` (spread into the table) and `happen` (call it in timing's `cfg.happen`). Every card move is a `would` batch (one occurrence per card, kind = the verb). Words: default templates, the game overrides each (`words`, `word`). Opponents pick from their own view (hidden cards are `#index`). When scheduling an effect, the game sets `env.source` to the played card's id so the `source` selector can read it from the task's env through every ask. Verbs:
   moving `draw` `discard` `mill` `move` `putIntoPlay` `setAside` `recall` `gain` `refill` `shuffle` `search` `destroy` `attach` `detach`; looking `reveal` `lookAt` `scout` `flip` `exhaust` `ready`; asking `chooseCards` `chooseOption` `may` `chooseNumber` `chooseDestination` `choosePlayer` `choosePayment` `orderEffects`; resources `gainResource` `pay` `convert` `adjust`; structure `seq` `if` `forEach` `eachPlayer` `repeat` `count` `later` `payThen` `custom`. Fields, defaults and config: [pack.md](pack.md).
 - Run: put `VerbTask<Step, Env>` in the task union, spread `{ verb: verbHandler<G>(VERBS) }` into `GameRules.handlers`, push `ctx.then(...effectTasks(card.effect, env))`.
 - Words: `describeEffect(VERBS, steps, join?)`. Same data as the handler, so the screen says what the engine does. Rule ids go in code comments, never in text.
@@ -201,25 +203,105 @@ console.log(describeOps(EX, [{ op: 'gain', coins: 2 }])) // "Gain 2 coins."
 console.log(validateOps(EX, { purse: [{ op: 'gain' }, { op: 'fly' }] })) // missing-field coins, unknown-op fly
 ```
 
+## A game with no cards (K890)
+
+A game with no cards (a gamebook: one seat, no card zones, no `cardPack`) writes its own `VerbTable` and runs it the same way: `verbHandler`, `effectTasks`, `askVerb` with `resume`, `validateEffect`, `describeEffect`, `expectVerbs`. Its test positions come from card-harness `Scenario` over a `ScenarioGame` whose `put` is its own. Nothing here needs card-zones or a seat list.
+
+```ts
+import { createGame, draftOf, type Ctx } from '../kit/engine-core/index';
+import { askVerb, effectOf, describeEffect, effectTasks, expectVerbs, posInt, str, validateEffect, verbHandler, type VerbTable } from '../kit/card-language/index';
+import { Scenario, type ScenarioGame } from '../kit/card-harness/index';
+const VERBS: VerbTable<G, Step> = {
+  lose: { fields: { stamina: posInt }, run: (ctx, s) => void (draftOf(ctx).stamina -= s.stamina), text: (s) => `Lose ${String(s.stamina)} stamina.` },
+  take: { fields: { item: str }, run: (ctx, s) => void (draftOf(ctx).items = [...ctx.s.items, s.item]), text: (s) => `Take the ${s.item}.` },
+  turnTo: {
+    fields: { a: posInt, b: posInt },
+    run: (ctx, s) => askVerb(ctx, { kind: 'turnTo', seat: 'reader', min: 1, max: 1, options: [s.a, s.b].map((n) => ({ id: String(n), enabled: true })) }, s),
+    resume: (ctx, _s, _env, answer) => ctx.then({ kind: 'read', section: Number(answer[0]) }),
+    text: (s) => `Turn to ${String(s.a)} or ${String(s.b)}.`,
+  },
+  need: {
+    fields: { item: str, else: posInt },
+    run: (ctx, s) => void (ctx.s.items.includes(s.item) || ctx.then({ kind: 'read', section: s.else })),
+    text: (s) => `If you have no ${s.item}, turn to ${String(s.else)}.`,
+  },
+  choose: {
+    fields: { a: effectOf(() => VERBS), b: effectOf(() => VERBS) },
+    run: (ctx, s) => askVerb(ctx, { kind: 'choose', seat: 'reader', min: 1, max: 1, options: ['a', 'b'].map((id) => ({ id, enabled: true })) }, s),
+    resume: (ctx, s, _env, answer) => ctx.then({ kind: 'next', steps: answer[0] === 'a' ? s.a : s.b, i: 0, visit: ctx.s.visit }),
+    text: (s) => `Either ${describeEffect(VERBS, s.a)} or ${describeEffect(VERBS, s.b)}`,
+  },
+};
+const EXAMPLES: Step[] = [{ op: 'lose', stamina: 2 }, { op: 'take', item: 'rope' }, { op: 'turnTo', a: 12, b: 40 }, { op: 'need', item: 'lamp', else: 40 }, { op: 'choose', a: [{ op: 'take', item: 'rope' }], b: [{ op: 'lose', stamina: 1 }] }];
+// the game's content check: every verb tested, every section valid, each section's words from the same data
+function checkBook(verbs: VerbTable<G, Step>, book: G['content']): string[] {
+  expectVerbs(verbs, EXAMPLES);
+  return Object.values(book.sections).map((steps) => {
+    const bad = validateEffect(verbs, steps);
+    if (bad.length > 0) throw new Error(bad.join('; '));
+    return describeEffect(verbs, steps);
+  });
+}
+const handlers = {
+  verb: verbHandler<G>(VERBS),
+  // a section runs one step at a time, and goes on only while the reader is still in the visit that started it
+  read: (ctx: Ctx<G>, t: G['task']) => {
+    const section = (t as { section: number }).section;
+    const visit = ctx.s.visit + 1;
+    Object.assign(draftOf(ctx), { section, visit });
+    ctx.then({ kind: 'next', steps: ctx.content.sections[section] ?? [], i: 0, visit });
+  },
+  next: (ctx: Ctx<G>, t: G['task']) => {
+    const { steps, i, visit } = t as Extract<Task, { kind: 'next' }>;
+    if (visit !== ctx.s.visit || i >= steps.length) return;
+    ctx.then(...effectTasks([steps[i] as Step]), { kind: 'next', steps, i: i + 1, visit });
+  },
+};
+// RULES: the game's GameRules<G> with these handlers, its blank state and setup
+const BOOK: ScenarioGame<G, 'pack'> = {
+  rules: RULES,
+  content,
+  start: () => createGame({ ...RULES, setup: () => undefined }, { seed: 's' }, null, content).state,
+  put: (s, item) => ((s.items = [...s.items, item]), item),
+};
+const sc = new Scenario(BOOK, { strict: true });
+sc.put('pack', 'sword');
+sc.run({ kind: 'read', section: 1 });
+sc.answer('40').done();
+// run by k890.test.ts: checkBook prints each section and throws on a bad one; the game runs on engine-core; the scenario answers the asking verb
+```
+
+The recipe's `read` runs a section one step at a time (`next` schedules one step and then itself) and goes on only while the reader is still in the visit that started it, so a move anywhere in a section (`turnTo`, `need`) ends the rest of the old one. A verb's own list of steps (`choose`'s) runs through the same `next` under the same visit, never all at once with `effectTasks(list)`. Guard by the visit, not the section number: a section the reader comes back to would otherwise go on with its old visit's steps.
+
+## Additional API
+
+- `AnyVerbTable` is the common verb-table type accepted by generic language helpers.
+- `Amounts` maps each resource name to its quantity.
+- `PaymentInput` supplies the resource pool, cost, substitution rates, reserves and search caps.
+- `PaymentPlan` reports resources spent and the holdings left after payment.
+- `PaymentRate` defines the resources and whole-unit quantities exchanged in one substitution.
+
 ## Use it in 10 lines
 
 ```ts
 import type { GameTypes } from '../kit/engine-core/kernel'
 import { describeEffect, expectVerbs, posInt, validateEffect, type VerbTable } from '../kit/card-language/index'
 
-type Step = { readonly op: 'gain'; readonly amount: number }
+type Step = { readonly op: 'gainCoins'; readonly amount: number }
 const VERBS: VerbTable<GameTypes, Step> = {
-  gain: { fields: { amount: posInt }, run: (ctx, s) => ctx.emit({ type: 'gained', n: s.amount } as never), text: (s) => `Gain ${String(s.amount)}.` },
+  gainCoins: { fields: { amount: posInt }, run: (ctx, s) => ctx.emit({ type: 'gained', n: s.amount } as never), text: (s) => `Gain ${String(s.amount)}.` },
 }
-expectVerbs(VERBS, [{ op: 'gain', amount: 1 }]) // throws when a verb has no handler or text
-console.log(validateEffect(VERBS, [{ op: 'gain', amount: 0 }]), describeEffect(VERBS, [{ op: 'gain', amount: 2 }]))
+expectVerbs(VERBS, [{ op: 'gainCoins', amount: 1 }]) // throws when a verb has no handler or text
+console.log(validateEffect(VERBS, [{ op: 'gainCoins', amount: 0 }]), describeEffect(VERBS, [{ op: 'gainCoins', amount: 2 }]))
 import { timingHandlers } from '../kit/engine-core/timed'
-import { cardPack, cannotKnow, type PackStep } from '../kit/card-language/pack'
+import { cardPack, cannotKnow, type PackEnv, type PackStepOf } from '../kit/card-language/pack'
 import { cardTriggers, validateWhen, type WhenCard } from '../kit/card-language/when'
 
-const pack = cardPack<GameTypes>()
-const POOL: Record<string, WhenCard<PackStep>> = { beta: { when: [{ on: 'discard', then: [{ op: 'gainResource', res: 'gold', amount: 1 }] }] } }
-console.log(validateWhen(pack.verbs, POOL.beta?.when, { kinds: ['discard'] })) // [] (K267)
+type EffectStep = Step | PackStepOf<Step>
+const pack = cardPack<GameTypes, PackEnv, Step>({ table: () => table })
+const table: VerbTable<GameTypes, EffectStep, PackEnv> = { ...pack.verbs, ...VERBS }
+const POOL: Record<string, WhenCard<EffectStep>> = { beta: { when: [{ on: 'discard', then: [{ op: 'may', then: [{ op: 'gainCoins', amount: 1 }] }] }] } }
+console.log(validateWhen(table, POOL.beta?.when, { kinds: ['discard'] })) // [] (K267)
 timingHandlers<GameTypes>({ happen: (ctx, o) => void pack.happen(ctx, o), ...cardTriggers<GameTypes>({ pool: POOL, player: () => 'a' }) })
 // K583: a +1 tax on gold costs reaches the payment, the check and the label; a test that reads hidden cards says so.
 const taxed = cardPack<GameTypes>({ due: (_s, step, _env, printed) => (step.op === 'pay' && step.res === 'gold' ? printed + 1 : printed), tests: { topIsRed: () => (cannotKnow(), false) } })

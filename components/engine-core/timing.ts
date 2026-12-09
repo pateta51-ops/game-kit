@@ -38,6 +38,8 @@ export interface Occurrence {
   readonly ignored?: boolean;
   /** K94: cards that entered play after it happened (their triggers do not answer it). */
   readonly enteredAfter?: readonly string[];
+  /** K884: the game's facts about it, copied by `would` by reference; absent when the input had none. */
+  readonly detail?: Readonly<Record<string, unknown>>;
 }
 export interface Batch {
   readonly id: number;
@@ -87,6 +89,8 @@ export interface OccurrenceInput {
   readonly keys?: OccurrenceKeys;
   readonly amount?: number;
   readonly unpreventable?: boolean;
+  /** K884: plain JSON facts the game's triggers, replacements and windows read (`occ.detail`). */
+  readonly detail?: Readonly<Record<string, unknown>>;
 }
 export interface TimingPromptInfo {
   readonly why: 'prevent' | 'replace';
@@ -95,6 +99,16 @@ export interface TimingPromptInfo {
   readonly window?: PreventionWindow;
   readonly replacements?: readonly Replacement[];
 }
+/** K591: try trigger orders on a copy before asking the player to choose. */
+export interface AutoOrderConfig<G extends GameTypes> {
+  /** Most triggers to try together, including silent ones (default 4). */
+  cap?: number;
+  /** State to compare with canonical JSON (default: the whole comparison state). */
+  view?: (s: G['state']) => unknown;
+  /** The game's handler table, needed when a trigger queues game tasks. */
+  handlers?: () => HandlerTable<G>;
+}
+
 export interface TimingConfig<G extends GameTypes> {
   /** The effect itself, reading the occurrence's final numbers. */
   happen(ctx: Ctx<G>, occ: Occurrence): void;
@@ -138,6 +152,8 @@ export interface TimingConfig<G extends GameTypes> {
   priority?: Readonly<Record<string, number>>;
   /** K94: the game's prompt for choosing which trigger resolves next (option ids are `String(t.id)`). */
   orderPrompt?(base: Pick<KernelPrompt, 'options' | 'min' | 'max'>, info: TriggerPromptInfo): Omit<G['prompt'], 'id'>;
+  /** K591: skip the order prompt when every trigger order gives the same result. */
+  autoOrder?: AutoOrderConfig<G>;
   /** K95: a checkpoint after every `timing.do` and every trigger (`checkpoint.ts`); absent: none runs. */
   readonly checkpoint?: CheckpointConfig<G>;
 }
@@ -228,6 +244,7 @@ export function would<G extends GameTypes>(
       id, batch: b, kind: it.kind, keys: { ...it.keys },
       ...(it.amount === undefined ? {} : { amount: it.amount }),
       ...(it.unpreventable === true ? { unpreventable: true } : {}),
+      ...(it.detail === undefined ? {} : { detail: it.detail }),
       applied: [], state: 'pending',
     });
     for (const w of opts.order ?? DEFAULT_ORDER) tasks.push({ kind: `timing.${w}`, batch: b, occ: id });

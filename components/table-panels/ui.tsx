@@ -16,8 +16,8 @@ export function LogPanel({ lines, seats, seatName = (s) => s, turnName = (t) => 
     if (!wholeLines || !el) { setFit(null); return; }
     const measure = () => {
       el.style.height = '';
-      const r = el.getBoundingClientRect();
-      const h = typeof wholeLines === 'number' ? (wholeLines > 0 ? wholeLinesHeight(el.clientHeight, wholeLines) : null) : wholeEntriesHeight(el.clientHeight, [...el.querySelectorAll('h4, li')].map((x) => { const b = x.getBoundingClientRect(); return { top: b.top - r.top + el.scrollTop, bottom: b.bottom - r.top + el.scrollTop }; }), !newest, el.scrollHeight);
+      const r = el.getBoundingClientRect(), s = r.height && el.offsetHeight && Math.abs(r.height - el.offsetHeight) >= 1 ? r.height / el.offsetHeight : 1;
+      const h = typeof wholeLines === 'number' ? (wholeLines > 0 ? wholeLinesHeight(el.clientHeight, wholeLines) : null) : wholeEntriesHeight(el.clientHeight, [...el.querySelectorAll('h4, li')].map((x) => { const b = x.getBoundingClientRect(); return { top: (b.top - r.top) / s + el.scrollTop, bottom: (b.bottom - r.top) / s + el.scrollTop }; }), !newest, el.scrollHeight);
       el.style.height = h === null ? '' : `${h}px`;
       setFit(h);
       toNewest();
@@ -26,7 +26,11 @@ export function LogPanel({ lines, seats, seatName = (s) => s, turnName = (t) => 
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(measure);
     if (el.parentElement) ro.observe(el.parentElement);
-    return () => ro.disconnect();
+    const watch = () => { for (const x of el.querySelectorAll('h4, li')) ro.observe(x); }; // K886: a row that changes height with no change in line count (icons swap in, text changes) re-fits; measure writes the box height, not the rows
+    watch();
+    const mo = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => { measure(); watch(); }); // a replaced or inserted heading or entry (undo, regrouping): childList only, measure writes an attribute
+    mo?.observe(el, { childList: true, subtree: true, characterData: true });
+    return () => { ro.disconnect(); mo?.disconnect(); };
   }, [wholeLines, shown.length, newest]);
   useEffect(toNewest, [shown.length, newest, fit]);
   return (

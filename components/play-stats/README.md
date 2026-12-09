@@ -31,6 +31,8 @@ A record is `{ id, at }` (the game's identity, when it ended in ms) plus the gam
 
 It returns `read()` (latest first), `record(rec)` (the record as stored, or null when the write was refused; a record with the same `id` is replaced: an Undo after the end, then another ending), `remove(id)` (an Undo past the end) and `clear()`; the last two give false on a refusal; `clear` removes `key` only, a `<key>.unreadable` copy stays. Stored as `{ version: 1, records }` under `key`. Text that cannot be read in full is copied to `<key>.unreadable` before the next write (the first such text stays).
 
+To keep local play records when importing an all-data file, use a named store with a validating merge by ID. [Merge records on import](../saves/README.md#merge-records-on-import)
+
 ## Figures
 
 Pure, over any list (filter it first for a per-difficulty view):
@@ -43,6 +45,11 @@ Pure, over any list (filter it first for a per-difficulty view):
 ## Clock (`clock.ts`)
 
 `createPlayClock({ key, idleMs?, storage?, now? })`: `start(id)` on a new game, `resume(id)` on continue or when the page shows again (another id starts at zero), `tick()` on each move (nothing while paused), `pause()` when the page hides, `stop()` for a game that is not recorded, `session()` gives `{ id, playMs }` or null. The time between two ticks counts up to `idleMs` (default 5 minutes). Kept under `key`; when storage refuses it holds for the page.
+
+## Additional API
+
+- `PlayStatsOptions` configures the storage key, game-specific validation and record ordering.
+- `PlayStats` exposes stored game records, recording, removal and rankings.
 
 ## Use it in 10 lines
 

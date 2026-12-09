@@ -7,18 +7,43 @@ Every printed item (card, tile, board) is transcribed twice, independently, then
 **What it does:** makes a printed item (card, tile, board) enter the real pack only after two independent transcriptions agree and the owner has verified it against the physical item; it also checks that printed text fits its box on a card face.
 
 **You must:**
-1. Write A and B as `{ id, source: { transcriber, from, picture?, session? }, flags, data }` under `a/` and `b/` of the content root. B is written by another session or agent that has not seen A.
+1. Write A and B as `{ id, source: { transcriber, from, picture?, region?, session? }, flags, data }` under `a/` and `b/` of the content root. An optional `region` gives `[x, y, w, h]` in pixels. B is written by another session or agent that has not seen A.
 2. Pass the game's schema as `parse` (it throws on a bad file); without it only the file's shape is checked.
 3. Run `check()` and read `DIFF.md`; resolve a difference by an A flag `NOTE: <path>` naming the path as a whole token, after looking at the picture (the picture wins).
 4. Call `verify(ids, date)` only after the owner says the item is verified; it refuses while B is missing or a difference is open.
 5. Run `gate()` in the content check and before the real-pack build: it reports any required item not verified, or whose A, B or picture changed since.
 6. Run `faceFitCheck` over the faces a game lays out, with the game's `floor`, boxes and measure function; it fails on `below-floor` and `overflow`. The Python `face-tools/` need Python 3.11+, numpy and Pillow, run from that folder.
+7. For a shared picture or crop (K841), you can set `picture: 'source'` to use A's `source.picture` relative to `pictureDir` (default `pictures/`). Verification hashes the whole file and any region coordinates. With no named picture it uses the first filename starting with `<id>.`. A named picture that does not exist is always reported (`verify` refuses, `gate` reports `no source picture (<path>)`). With either lookup, `requirePicture: true` makes `verify` refuse and `gate` report a missing picture by path or prefix.
 
 **Common mistakes:**
 - Writing B while looking at A (or copying A): the check is only worth its independence.
 - Editing A, B or the picture after `verify`: the hash changes and `gate()` reports the item again.
 - A `NOTE:` flag naming `n` for a difference at `n.first`: it does not resolve it.
 - Building the pack from unverified items: `gate()` is the stop.
+
+## Additional API
+
+- `--render` selects the rendered image for alignment or calibration.
+- `--reference` selects the reference scan or photograph for alignment or calibration.
+- `--boxes` loads the named boxes for element matching.
+- `--policy` overrides the matching policy used for alignment or calibration.
+- `--out` writes the alignment or measurement result to a file where the command supports it.
+- `--faces` loads the faces JSON for automatic field-size tuning.
+- `--floor` sets the minimum candidate font size when fitting or tuning text.
+- `--font` selects a font file for measuring the text fit.
+- `--ceil` sets the maximum candidate font size when fitting or tuning text.
+- `--kinds` loads the element-kind mapping used to group calibration scores.
+- `--crop` selects the common crop for each image in a crop sheet.
+- `--cols` sets the number of columns in a crop sheet.
+- `--thumb` sets the thumbnail width in a crop sheet.
+- `--grid` sets the grid interval in fractions of each crop.
+- `--label` labels crop-sheet cells by file name or index.
+- `--text` supplies the text for the font-fit measurement.
+- `--box` supplies the available width and height in pixels for font fitting.
+- `--line-height` sets the line-height multiplier for font fitting.
+- `--image` selects the rendered image to measure.
+- `--regions` loads the named regions for the measurement.
+- `--thresh` sets the pixel threshold used when measuring ink.
 
 ## Use it in 10 lines
 
@@ -35,7 +60,8 @@ if (gaps.length) throw new Error(gaps.map((g) => `${g.id}: ${g.message}`).join('
 ```
 
 - Layout under `root`: `a/` is A, `b/` is B (names via `dirA`, `dirB`), `pictures/<id>.*` the pictures (`pictureDir`), `VERIFIED.json` the ledger (`ledger`).
-- A file is `{ id, source: { transcriber: 'A'|'B', from, picture?, session? }, flags: string[], data }`. `parse` is the game's schema (throw on a bad file); without it only that shape is checked. B must be written without seeing A: another session or agent.
+- A file is `{ id, source: { transcriber: 'A'|'B', from, picture?, region?, session? }, flags: string[], data }`. `parse` is the game's schema (throw on a bad file); without it only that shape is checked. B must be written without seeing A: another session or agent.
+- `transcriptionCheck({ root, items, picture: 'source', requirePicture: true })` selects and requires A's picture for verification and the progress table. Both options are independent. The default uses the item-id prefix and accepts existing ledgers.
 - `diff()` compares `data` field by field (`jsonDiff`). A difference is resolved when an A flag starting `NOTE:` (`noteFlag`) names its path as a whole token (`n.first` does not resolve `n`); the picture wins.
 - `verify(ids, date)` writes one SHA-256 of A, B and the picture to the ledger, and refuses while B is missing or a difference is open. Any later edit to A, B or the picture changes the hash: `gate()` reports it again.
 - `gate()` is for the content check and the real-pack build: run it before assembling the pack from A.

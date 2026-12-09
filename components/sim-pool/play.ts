@@ -28,11 +28,17 @@ import type { PortTypes } from '../engine-core/index.ts';
 export interface Driver<G extends GameTypes = GameTypes> {
   readonly name: string;
   /** One of `answers` (or another legal action) for the open prompt of `state`; draws only from `rng`. */
-  choose(state: G['state'], answers: readonly G['action'][], rng: DriverRng): G['action'] | DebugAction;
+  choose(state: G['state'], answers: readonly G['action'][], rng: DriverRng, run?: RunContext<G['state'], G['action']>): G['action'] | DebugAction;
   /** Why the last `choose` answered as it did; empty before the first choice. */
   reasons(): string[];
   /** K274: mark drivers whose decisions depend on previous calls. Hidden checks still compare their legal answers. */
   readonly stateful?: boolean;
+}
+
+/** K892: the run a `choose` call belongs to: its spec, and the answer list rebuilt from `rng` as the run builds it (`SimGame.answers`, else `legalAnswers`) on the state given. */
+export interface RunContext<S = unknown, A = unknown> {
+  readonly spec: GameSpec;
+  answers(state: S, rng: DriverRng): readonly A[];
 }
 
 /** One game of a run. `settings` are the game's own (difficulty, variant...). */
@@ -323,13 +329,13 @@ export function bySeat<G extends GameTypes>(drivers: Readonly<Record<string, Dri
     name: Object.entries(drivers).map(([k, d]) => `${k}:${d.name}`).join(','),
     ...(other?.stateful || Object.values(drivers).some(d => d.stateful) ? { stateful: true } : {}),
     reasons: () => last?.reasons() ?? [],
-    choose(state, answers, rng) {
+    choose(state, answers, rng, run) {
       const seat = state.prompt?.seat;
       const k = seatKey(seat);
       const d = (k === undefined ? undefined : drivers[k]) ?? other;
       if (d === undefined) throw new RangeError(`bySeat: no driver for seat ${String(seat)}`);
       last = d;
-      return d.choose(state, answers, rng);
+      return d.choose(state, answers, rng, run);
     },
   };
 }
@@ -438,8 +444,9 @@ function playKernelOne<G extends GameTypes, S, O = unknown>(game: SimGame<G, S, 
       : game.observeViews?.(st, content, { cheated }).filter((observation) => observation.seat === seat).map((observation) => observation.read());
     return { secrets: assertions?.flatMap((a) => a.secrets ?? []) ?? [], leakKeys: assertions?.flatMap((a) => a.leakKeys ?? []) ?? [] };
   };
+  const run: RunContext<G['state'], G['action']> = { spec, answers: (st, r) => game.answers ? game.answers(st, content, r) : legalAnswers(st.prompt as KernelPrompt, r) };
   const chooseAction = (driver: Driver<G>, st: G['state'], answers: readonly G['action'][], rng: DriverRng): G['action'] | DebugAction => {
-    const choose = () => driver.choose(st, answers, rng);
+    const choose = () => driver.choose(st, answers, rng, run);
     if (!opts.view) return withDriverViewValidation(choose);
     let rejection: Error | undefined;
     const action = withDriverViewValidation(choose, (viewState, seat, read) => {
@@ -607,7 +614,7 @@ export function breakAt<G extends GameTypes, S, O = unknown>(
   while (s.result === null && s.prompt !== null && !(typeof stop === 'number' ? actions.length >= stop : stop(s, actions))) {
     const rng = new DriverRng(`${spec.seed}|${spec.driver}|${String(s.prompt.id)}`);
     const answers = game.answers ? game.answers(s, content, rng) : (legalAnswers(s.prompt, rng) as G['action'][]);
-    const a = withDriverViewValidation(() => driver.choose(s, answers, rng));
+    const a = withDriverViewValidation(() => driver.choose(s, answers, rng, { spec, answers: (st, r) => game.answers ? game.answers(st, content, r) : legalAnswers(st.prompt as KernelPrompt, r) }));
     actions.push(a);
     s = applyAction(game.rules, s, a, content).state;
   }

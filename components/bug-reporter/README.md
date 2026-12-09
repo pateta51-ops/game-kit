@@ -4,6 +4,11 @@ A bug report dialog: screenshot (scrolled areas, game fonts embedded), markup ed
 
 ## Rules for agents
 
+<!-- hooks: written by scripts/catalog.mjs from docs/catalog-notes.json; do not edit -->
+**Hooks a game calls:**
+- `noCapture`: exclude a custom button from the bug report capture
+<!-- /hooks -->
+
 **What it does:** A bug report dialog with screenshot, markup editor, explanation, an offline queue, filing as a GitHub issue, a floating button and a fake GitHub for tests.
 
 **You must:**
@@ -15,6 +20,9 @@ A bug report dialog: screenshot (scrolled areas, game fonts embedded), markup ed
 6. Let the player type the token in `BugSettings`; never put a token in the config, the repo or the build.
 7. List `state-machines` and `small-helpers` in the game's needs.
 8. Theme it with the `--bug-*` variables on `:root`, not by editing the kit; use `buttonClass` / `renderButton` to restyle buttons.
+9. (K736) Pass a saves-part replay with `version` or a replay with `saveVersion`. The report derives `saveVersion` from `version` when it has no explicit `saveVersion`.
+
+10. When replacing a button with `renderButton`, forward `pressed` and `ariaLabel` as ARIA attributes. Set `data-no-capture` when `noCapture` is true.
 
 **Common mistakes:**
 - Filing into a repository other than the configured one: any request outside it is refused.
@@ -42,6 +50,14 @@ Import nothing else: `bugs.css` defines neutral `--bug-*` variables (colours, fo
 ## Tests
 
 React tests run in the `ui` (jsdom) Vitest project. `test-utils.ts` configures a stand-in game.
+
+## Additional API
+
+- `downloadText` downloads a text file through the browser.
+- `pressed` carries the pressed state of a toggle into a custom bug-report button.
+- `ariaLabel` gives a custom bug-report button its accessible label.
+- `title` carries tooltip text into a custom bug-report button.
+- `noCapture` marks a custom bug-report button for exclusion from the report capture.
 
 ## Use it in 10 lines
 

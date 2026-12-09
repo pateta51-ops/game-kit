@@ -53,8 +53,24 @@ const steps = (a) =>
     .join('');
 const knownKeys = ['name', 'timeoutMinutes', 'node', 'install', 'steps', 'checkout', 'id', 'if', 'runsOn', 'nodeVersion', 'before', 'after', 'replace', 'python', 'rust', 'failureArtifact', 'e2ePort', 'flat', 'dispatch', 'inputs', 'branchesIgnore', 'draftConcurrency'];
 const bad = [];
+function availableId(base, used) {
+  let id = base;
+  for (let n = 2; used.has(id.toLowerCase()); n++) id = `${base}_${n}`;
+  used.add(id.toLowerCase());
+  return id;
+}
 for (const f of c.workflows ?? ['ci.yml', 'full-gate.yml']) {
-  const t = fs.readFileSync(path.join(here, f), 'utf8').replaceAll('\r\n', '\n');
+  let t = fs.readFileSync(path.join(here, f), 'utf8').replaceAll('\r\n', '\n');
+  const templateIds = {};
+  if (f === 'full-gate.yml') {
+    const g = c.gate ?? {};
+    const configured = [g.steps, g.install, ...Object.values(g.before ?? {}), ...Object.values(g.after ?? {}), ...Object.values(g.replace ?? {})].flat();
+    const used = new Set(configured.map(s => s?.id?.toLowerCase()));
+    t = t.replace(/^( {8}id: )(\w+)$/gm, (_, prefix, id) => {
+      templateIds[id] = availableId(id, used);
+      return prefix + templateIds[id];
+    }).replace(/\bsteps\.(\w+)\./g, (_, id) => `steps.${templateIds[id]}.`);
+  }
   if (f === 'ci.yml' && c.push === false && !/ {2}push:\n {4}/.test(t)) die('ci.yml: "push": false of ci.config.json has no place in the template, so it would be dropped');
   if (f === 'ci.yml' && c.prTypes && !/ {2}pull_request:\n {4}types: /.test(t)) die('ci.yml: "prTypes" of ci.config.json has no place in the template, so it would be dropped');
   let out =
@@ -89,16 +105,33 @@ for (const f of c.workflows ?? ['ci.yml', 'full-gate.yml']) {
     if (!/ {2}pull_request:\n/.test(out)) die('ci.yml: "dispatch" of ci.config.json needs the pull_request trigger of the template');
     out = out.replace(/ {2}pull_request:\n(?: {4}.*\n)*/, (m) => `${m}  workflow_dispatch:${o.inputs ? `\n    inputs:${val(o.inputs, '      ')}` : ''}\n`);
   }
-  if (f === 'full-gate.yml') rep('inputs', / {6}sha:\n(?: {8}.*\n)+/, (m) => `${m}${Object.entries(o.inputs).map(([k, v]) => `      ${k}:${val(v, '        ')}\n`).join('')}`);
+  if (f === 'full-gate.yml') rep('inputs', / {6}ref:\n(?: {8}.*\n)+/, (m) => `${m}${Object.entries(o.inputs).map(([k, v]) => `      ${k}:${val(v, '        ')}\n`).join('')}`);
   if (o?.flat) {
     if (f !== 'full-gate.yml') die('ci.yml: "flat" is for the gate only');
     out = out.replace(/ {4}# The checkout lives.*\n {4}defaults:\n {6}run:\n {8}working-directory: full-gate\n/, '').replace(' '.repeat(10) + 'path: full-gate\n', '').replace('full-gate/.nvmrc', '.nvmrc');
+  }
+  let receipt = '';
+  if (f === 'full-gate.yml') {
+    const start = out.indexOf('      - name: Write release receipt\n');
+    receipt = out.slice(start);
+    out = out.slice(0, start);
   }
   const anchors = { checkout: /actions\/checkout@/, prepare: /full-gate\.mjs prepare/, node: /actions\/setup-node@/, install: /npm ci/, check: /run: npm run check\n/, browsers: /full-gate\.mjs browsers/, e2e: /full-gate\.mjs e2e/ };
   const S = (x) => (x == null || x === false ? '' : steps([].concat(x)));
   if (['before', 'after', 'replace', 'python', 'rust', 'failureArtifact', 'e2ePort'].some((k) => o?.[k] !== undefined)) {
     const bef = { ...o.before }, aft = { ...o.after }, rpl = { ...o.replace };
     for (const k of [...Object.keys(bef), ...Object.keys(aft), ...Object.keys(rpl)]) if (!anchors[k]) die(`${f}: unknown step "${k}" in before/after/replace of ci.config.json (${Object.keys(anchors).join(', ')})`);
+    if (receipt && 'prepare' in rpl) {
+      const prOnly = (step) => {
+        const s = typeof step === 'string' ? { run: step } : step;
+        const condition = s.if === undefined ? '' : String(s.if).replace(/^\s*\$\{\{(.*)\}\}\s*$/s, '$1').trim();
+        return { ...s, if: "inputs.pr != '' && inputs.ref == ''" + (condition ? ` && (${condition})` : '') };
+      };
+      const custom = [].concat(rpl.prepare || []).map(prOnly);
+      bef.prepare = [...[].concat(bef.prepare ?? []), ...custom];
+      delete rpl.prepare;
+      out = out.replace(`        id: ${templateIds.prepare}\n`, (id) => id + "        if: inputs.ref != '' || inputs.pr == ''\n");
+    }
     const p = o.python;
     if (p) {
       const rq = p.requirements;
@@ -121,8 +154,27 @@ for (const f of c.workflows ?? ['ci.yml', 'full-gate.yml']) {
   rep('checkout', / {6}- uses: actions\/checkout@v7\n(?! {8}with:)/, (m) => `${m}        with:${val(o.checkout, '          ')}\n`);
   rep('node', / {10}node-version-file: .*\n/, (m) => `${m}${val(o.node, '          ').slice(1)}\n`);
   rep('nodeVersion', /^ {10}node-version-file: .*\n/m, () => `          node-version:${val(o.nodeVersion)}\n`);
-  rep('install', '      - run: npm ci --no-audit --no-fund\n', () => steps([o.install]));
-  rep('steps', '      - run: npm run check\n', () => steps(o.steps));
+  rep('install', / {6}- run: npm ci --no-audit --no-fund\n(?: {8}id: [\w-]+\n)?/, () => steps([o.install]));
+  rep('steps', / {6}- run: npm run check\n(?: {8}id: [\w-]+\n)?/, () => steps(o.steps));
+  if (receipt) {
+    const blocks = out.split(/(?=^ {6}- )/m);
+    const stepId = /^(?: {6}- | {8})id: ["']?([\w-]+)["']?$/m;
+    const used = new Set(blocks.map(b => b.match(stepId)?.[1]?.toLowerCase()));
+    const lanes = Object.create(null);
+    const prepare = blocks.findIndex(b => b.match(stepId)?.[1] === templateIds.prepare);
+    for (let i = prepare + 1; i < blocks.length; i++) {
+      const b = blocks[i];
+      let id = b.match(stepId)?.[1];
+      if (!id) {
+        const label = b.match(/^(?: {6}- | {8})(?:name|run|uses): (.+)$/m)?.[1] ?? '';
+        const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 48);
+        id = availableId(`lane_${slug || i}`, used);
+        blocks[i] += `        id: ${id}\n`;
+      }
+      lanes[id] = `\${{ steps.${id}.outcome }}`;
+    }
+    out = blocks.join('') + receipt.replace(/^( +LANES: ).*$/m, (_, key) => key + "'" + JSON.stringify(lanes) + "'");
+  }
   if (f === 'ci.yml') {
     for (const [id, j] of Object.entries(c.jobs ?? {})) {
       if (!Array.isArray(j?.steps)) die(`ci.config.json: job "${id}" needs "steps" (a list)`);

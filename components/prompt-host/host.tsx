@@ -9,6 +9,7 @@ import type { PromptSource } from '../prompt-source/index.ts';
 import { defaultLook } from './look.ts';
 import { warnLook } from './lookCheck.ts';
 import { useOverflow, type HostOverflowOpts } from './overflow.ts';
+import './prompt-host.css';
 
 export type Kinded = KernelPrompt & { readonly kind: string; readonly source?: PromptSource };
 /** `promptId`: the prompt the picks answer (the host always sends it); a store drops an answer whose prompt is no longer open. */
@@ -140,7 +141,7 @@ export const May = <P extends Kinded, V>(p: WidgetProps<P, V>) => <OptionList {.
 export const PayCost = <P extends Kinded, V>(p: WidgetProps<P, V>) => <OptionList {...p} part="pay" />;
 
 /** Pick cards (or any options), min..max: options toggle, the count shows, Done answers. min = max = 1 answers on the click unless `confirm`. */
-export function PickOptions<P extends Kinded, V>({ prompt, answer, look, confirm = false, onChange, picked: controlled }: WidgetProps<P, V> & { confirm?: boolean; onChange?: (picked: string[]) => void; picked?: readonly string[] }) {
+export function PickOptions<P extends Kinded, V>({ prompt, answer, look, confirm = false, readout, onChange, picked: controlled }: WidgetProps<P, V> & { confirm?: boolean; readout?: (o: KernelOption, p: P) => ReactNode; onChange?: (picked: string[]) => void; picked?: readonly string[] }) {
   const [own, setOwn] = useState<string[]>([]);
   const picked = controlled === undefined ? own : [...controlled];
   const setPicked = (next: string[]): void => {
@@ -155,11 +156,13 @@ export function PickOptions<P extends Kinded, V>({ prompt, answer, look, confirm
     else if (prompt.max === 1) setPicked([id]);
   };
   const ready = picked.length >= prompt.min && picked.length <= prompt.max;
+  const last = prompt.options.find((o) => o.id === picked[picked.length - 1]);
   return (
     <div className={look.cls('pick')} data-prompt-answers="">
       {prompt.options.map((o, i) => (
         <OptionButton key={o.id} option={o} prompt={prompt} look={look} pressed={picked.includes(o.id)} picked={mark(picked, o.id)} shortcut={key(i)} full={!one && prompt.max > 1 && picked.length >= prompt.max && !picked.includes(o.id) && o.alone !== true} onPick={() => (o.alone === true ? answer([o.id]) : toggle(o.id))} />
       ))}
+      {last !== undefined && readout ? <span className={look.cls('readout')}>{readout(last, prompt)}</span> : null}
       {one ? null : (
         <>
           <span className={look.cls('count')}>{look.count(picked.length, prompt)}</span>

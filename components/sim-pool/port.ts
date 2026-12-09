@@ -1,13 +1,13 @@
 import { hashValue, isChecking, StateInvariantError, type EnginePort, type InvariantViolation, type PortAnswer, type PortTypes } from '../engine-core/index.ts';
 import type { Bot } from './bot.ts';
-import { jsonView, leaks, readDriverView, viewEvidence, withDriverViewValidation, type GameSpec, type PlayOptions, type ResolvedTrace, type SimRecord } from './play.ts';
+import { jsonView, leaks, readDriverView, viewEvidence, withDriverViewValidation, type GameSpec, type PlayOptions, type ResolvedTrace, type RunContext, type SimRecord } from './play.ts';
 import type { DriverRng } from './rng.ts';
 import { DriverRng as Rng } from './rng.ts';
 
 /** A legal-answer driver for a foreign engine; answers keep the port's string or numeric prompt id. */
 export interface PortDriver<G extends PortTypes> {
   readonly name: string;
-  choose(state: G['state'], answers: readonly PortAnswer[], rng: DriverRng): PortAnswer;
+  choose(state: G['state'], answers: readonly PortAnswer[], rng: DriverRng, run?: RunContext<G['state'], PortAnswer>): PortAnswer;
   reasons(): string[];
 }
 
@@ -129,6 +129,7 @@ export function playPortOne<G extends PortTypes, S, O>(game: PortSimGame<G, S, O
     const driver = game.driver(spec.driver, spec, content);
     resolvedDriver = driver.name || registration || spec.driver;
     const cap = game.maxActions ?? 100_000;
+    const run: RunContext<G['state'], PortAnswer> = { spec, answers: (st, r) => game.answers(st, content, r) };
     while (result === null && violations.length === 0) {
       const prompt = port.prompt(s);
       if (!prompt) throw new Error('no prompt is open and the game has no result');
@@ -141,7 +142,7 @@ export function playPortOne<G extends PortTypes, S, O>(game: PortSimGame<G, S, O
       game.onPrompt?.(seen as O, s, answers);
       ms.answers = performance.now() - t; t = performance.now();
       let rejection: Error | undefined;
-      const action = withDriverViewValidation(() => driver.choose(s, answers, rng), opts.view ? (current, seat, read) => {
+      const action = withDriverViewValidation(() => driver.choose(s, answers, rng, run), opts.view ? (current, seat, read) => {
         try { return validate(read, current as G['state'], seat, true); }
         catch (cause) { rejection ??= cause instanceof Error ? cause : new Error(String(cause)); throw cause; }
       } : undefined);

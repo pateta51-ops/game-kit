@@ -2,7 +2,7 @@
 //   worktree --branch <b> [--repo .] [--dir d] [--base origin/main] [--shared <dir with node_modules>] [--no-fetch]   new worktree + node_modules link
 //   worktree --here [--branch <b>] [--shared d]   for a worker already inside a worktree: link node_modules from the main checkout (or --shared); --branch also switches to a new branch
 //   finish [--repo .] [--check "npm run check"] [--install "npm ci"] [--tail 15] [--comment] [--detach] | finish --result   clone + install + check in WSL (bash on Linux); prints PASS <sha> or FAIL <sha>; refuses (exit 3) while the queue holds `finish <branch>`; a line a minute while it waits and runs; --detach returns at once, --result reads the stored outcome (exit 4 while running) (K572); the WSL run writes a start marker first: if it is not there after 45 s finish exits 6 with `the run did not start` and the command to run by hand (K644); with --check the line is check passed|failed <sha> (check: <command>), never PASS, so it cannot pass for the gate (K416)
-//   finish also reads the PR body (gh pr view, or --body <file>) and fails before any run unless every file added under src/ since the merge base with main (not tests, *.d.ts, or package.json kit.builtNew.ignore globs) is named in a "Built new" section, one line each: - <file or folder> | search: <words>; <other words> | nearest: <kit part or none> | why: <reason> (K684; not with --check; renames are not new; a folder line covers files only two levels below src/; no merge base fails). K688: each line's two searches run again with the game's kit/kit.mjs search, and when a search's first 3 lines name parts and none is the line's nearest it fails (check: search finds <part>); kit.builtNew.ignore entries are { glob, why } (no bare string, no empty why, no glob covering most of src/ such as src/** or src/**/*.ts, at most 10); a new top-level export or top-level setTimeout/setInterval/createMachine added to a changed src/ file needs a line naming <file>#<export> or the file (renames, edits and newly exported old names do not count). K698: also (not with --check) every added or changed line, since the merge base, of docs/experience/**, docs/BUILD_PLAN.md, docs/handoff/** (plus package.json kit.claimDocs globs) that claims the kit lacks something (CLAIM_WORDS: kit gap, not in the kit, Built new, new effect, game-own, kit ships no, not covered by the kit ..., or a Gap: label;; headings skipped) needs search: <words>; <other words>; each phrasing runs with kit/kit.mjs search and effects, and when the first 3 lines name a part (after "not in the kit by that name" only the guesses sharing a word) the line needs nearest: <that part> and a why of six words or more (check: search finds <part>); a K<n> on a claim line whose row is done in kit/plan or the sibling game-kit/docs/plan fails (the kit row is done: pull it). K712: also (not with --check) the PR body is read when the branch changes anything; with no PR body (no PR yet) it fails (no PR body: open the draft PR first); a "Must use: <part>:<export>, ..." line is an order (K715: a bare <part> with no :<export> fails; <part>:* for a part used whole; K717: a testOnly part counts imports from tests/ too): each export must be imported (a value import; import type and inline type names do not count; comments and strings are stripped first) under src/ (tests skipped) from kit/<part>/ (or kit/components/<part>/), else FAIL naming the part; only "Waived: <part> | architect | <why>" clears one; every line of the "Kit gap" section (from a Kit gap(s) heading or label, whose text after the colon is a line too, to the next heading, bold label, or non-list paragraph after a blank line; none is empty) needs readme: "<quoted README line>" and tried: <command or test> -> <result>, and a Kit gap line naming a Must use part fails; ORDERS n/m (parts imported or waived of those listed, then the missing ones) prints on PASS and FAIL (ORDERS 0/0 with no Must use line); e2e is decided from the changed paths: any change matching the default UI paths or package.json kit.e2eRoots appends the e2e command (package.json kit.e2e, else npm run e2e, else npm run test:e2e and test:e2e:phone) to the gate check and prints E2E: runs (<command> (<where it came from>)); with no such command, or one made only of shell no-ops (true, :, echo, exit 0, empty, also through npm run), it fails
+//   finish also reads the PR body (gh pr view, or --body <file>) and fails before any run unless every file added under src/ since the merge base with main (not tests, *.d.ts, or package.json kit.builtNew.ignore globs) is named in a "Built new" section, one line each: - <file or folder> | search: <words>; <other words> | nearest: <kit part or none> | why: <reason> (K684; not with --check; renames are not new; a folder line covers files only two levels below src/; no merge base fails). K688: each line's two searches run again with the game's kit/kit.mjs search, and when a search's first 3 lines name parts and none is the line's nearest it fails (check: search finds <part>); kit.builtNew.ignore entries are { glob, why } (no bare string, no empty why, no glob covering most of src/ such as src/** or src/**/*.ts, at most 10); a new top-level export or top-level setTimeout/setInterval/createMachine added to a changed src/ file needs a line naming <file>#<export> or the file (renames, edits and newly exported old names do not count). K698: also (not with --check) every added or changed line, since the merge base, of docs/experience/**, docs/BUILD_PLAN.md, docs/handoff/** (plus package.json kit.claimDocs globs) that claims the kit lacks something (CLAIM_WORDS: kit gap, not in the kit, Built new, new effect, game-own, kit ships no, not covered by the kit ..., or a Gap: label;; headings skipped) needs search: <words>; <other words>; each phrasing runs with kit/kit.mjs search and effects, and when the first 3 lines name a part (after "not in the kit by that name" only the guesses sharing a word) the line needs nearest: <that part> and a why of six words or more (check: search finds <part>); a K<n> on a claim line whose row is done in kit/plan or the sibling game-kit/docs/plan fails (the kit row is done: pull it). K712: also (not with --check) the PR body is read when the branch changes anything; with no PR body (no PR yet) it fails (no PR body: open the draft PR first); a "Must use: <part>:<export>, ..." line is an order (K715: a bare <part> with no :<export> fails; <part>:* for a part used whole; K717: a testOnly part counts imports from tests/ too): each export must be imported (a value import; import type and inline type names do not count; comments and strings are stripped first) under src/ (tests skipped) from kit/<part>/ (or kit/components/<part>/), else FAIL naming the part; K830: "Waived: <part>:<export> | architect | <why>" clears that ordered export, an unordered export is a problem, and <part> or <part>:* waives the whole part; every line of the "Kit gap" section (from a Kit gap(s) heading or label, whose text after the colon is a line too, to the next heading, bold label, or non-list paragraph after a blank line; none is empty) needs readme: "<quoted README line>" and tried: <command or test> -> <result>, and a Kit gap line naming a Must use part fails; K785: the orders are also read from the game's build plan as committed on the merge base with main: the branch names the batch (batch/<id>-..., codex/<id>-..., claude/<id>-...), every docs/BUILD_PLAN*.md is searched for a heading "Batch <id>" (any level, any case; the block ends at the next heading of the same or a higher level; fenced code skipped), and its one "Must use: <part>:<export>, ..." or "Must use: none" line is merged with the PR body's orders (same import and Waived rules; two lines in a block or an entry not <part>:<export> / <part>:* is a problem naming the line); none counts only as the whole value; with package.json kit.rules >= 2 (read on the merge base; the working tree only when package.json is not there) a plan-order problem is a FAIL naming the plan file and batch, below that (or absent) it prints as warning: lines and never fails; with kit.rules >= 2, a branch that names no batch while a plan block holds a Must use line, or no merge base, prints one warning: line that the plan's orders were not checked; ORDERS n/m (parts imported or waived of those listed, then the missing ones) prints on PASS and FAIL (ORDERS 0/0 with no Must use line); e2e is decided from the changed paths: any change matching the default UI paths or package.json kit.e2eRoots appends the e2e command (package.json kit.e2e, else npm run e2e, else npm run test:e2e and test:e2e:phone) to the gate check and prints E2E: runs (<command> (<where it came from>)); with no such command, or one made only of shell no-ops (true, :, echo, exit 0, empty, also through npm run), it fails
 //   teardown --worktree <dir> [--repo .] [--force]
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -11,7 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const git = (cwd, args) => execFileSync('git', ['-c', 'safe.directory=*', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+const git = (cwd, args) => execFileSync('git', ['-c', 'safe.directory=*', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 }).trim()
 export function parse(args, bools = []) {
   const f = {}
   for (let i = 0; i < args.length; i++) {
@@ -287,12 +287,15 @@ export function claims(lines, search, dirs = []) {
     for (const id of new Set(text.match(/\bK\d+\b/g) ?? [])) if (doneRow(dirs, id)) bad.push(`${at}\n  the kit row is done: pull it (${id})`)
     if (ph.length < 2) { bad.push(`${at}\n  a claim needs search: <words>; <other words> (two phrasings run with kit/kit.mjs search and effects)`); continue }
     const near = (get('nearest').replace(/`/g, '').match(/[\w./-]+/g) ?? []).filter((t) => t !== 'none'), why = get('why').split(/\s+/).filter(Boolean).length
+    const key = (p) => [...new Set(p.toLowerCase().split(/\W+/).filter(Boolean))].sort().join(' '), b0 = bad.length
+    if (new Set(ph.map(key)).size < ph.length) bad.push(`${at}\n  the two phrasings are the same words: search again in other words`)
     if (search) for (const p of ph) for (const cmd of ['search', 'effects']) {
       const ps = claimParts(out(p, cmd), p)
       if (!ps.length) continue
       const hit = ps.some((q) => near.some((t) => t === q || q.startsWith(t + '/') || t.startsWith(q + '/')))
       if (!hit || why < 6) bad.push(`${at}\n  check: search finds ${ps[0]} (${cmd} "${p}"); use it, or write nearest: ${ps[0]} | why: <reason of six words or more>`)
     }
+    if (why < 6 && bad.length === b0) bad.push(`${at}\n  why: needs a reason of six words or more`)
   }
   return bad
 }
@@ -344,28 +347,38 @@ export function testParts(repo) {
   for (const d of ['kit', 'kit/components']) { let es; try { es = fs.readdirSync(path.join(repo, d)) } catch { continue } for (const n of es) { try { if (JSON.parse(fs.readFileSync(path.join(repo, d, n, 'component.json'), 'utf8')).testOnly === true) out.add(n) } catch { /* not a part */ } } }
   return out
 }
-// K712: "Must use: <part>:<export>, ..." lines are orders (K715: a bare <part> is refused; <part>:* for a part used whole); only "Waived: <part> | architect | <why>" clears one; "Kit gap" lines need readme: "<line>" and tried: <case> -> <result>
+// K712: "Must use: <part>:<export>, ..." lines are orders (K715: a bare <part> is refused; <part>:* for a part used whole); K830: "Waived: <part>:<export> | architect | <why>" clears that ordered export, an unordered export is a problem, and <part> or <part>:* waives the whole part; "Kit gap" lines need readme: "<line>" and tried: <case> -> <result>
 const lineOf = (l, k) => (l.match(new RegExp('^\\s*(?:[-*]\\s*)?\\**\\s*' + k + '\\s*\\**\\s*:\\s*\\**\\s*(.*)$', 'i')) ?? [])[1]
 const names = (s, p) => new RegExp('(^|[^\\w-])' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^\\w-]|$)', 'i').test(s)
-export function orders(body, imps, timps = imps, tparts = new Set()) {
+export function orders(body, imps, timps = imps, tparts = new Set(), planEntries) {
   const lines = body.split(/\r?\n/), want = new Map(), waived = new Set(), probs = []
   for (const l of lines) {
     const mu = lineOf(l, 'must use')
-    if (mu !== undefined) for (const e of mu.replace(/`|\*\*/g, '').split(',').map((x) => x.trim()).filter(Boolean)) { const [p, x] = e.split(':').map((y) => y.trim()); if (!x) probs.push(`must use entry "${p}" names no export: write ${p}:<export> (a bare part passes on any import from it, so a skipped export goes unseen), or ${p}:* when the part is used whole`); if (!want.has(p)) want.set(p, new Set()); if (x && x !== '*') want.get(p).add(x) }
+    if (mu !== undefined) for (const e of mu.replace(/`|\*\*/g, '').split(',').map((x) => x.trim()).filter(Boolean)) { const [p, x] = e.split(':').map((y) => y.trim()); if (!x) probs.push(`must use entry "${p}" names no export: write ${p}:<export> (a bare part passes on any import from it, so a skipped export goes unseen), or ${p}:* when the part is used whole`); if (!want.has(p)) want.set(p, new Set()); if (x) want.get(p).add(x) }
     const w = lineOf(l, 'waived')
     if (w !== undefined) {
       const [p, who, why] = w.replace(/`/g, '').split('|').map((y) => y.trim())
-      if (who?.toLowerCase() !== 'architect' || !why || !p) probs.push(`waiver not valid: ${l.trim()} (only "Waived: <part> | architect | <why>" clears a Must use part)`)
+      if (who?.toLowerCase() !== 'architect' || !why || !p) probs.push(`waiver not valid: ${l.trim()} (only "Waived: ${p.includes(':') ? '<part>:<export>' : '<part>'} | architect | <why>" clears a Must use ${p.includes(':') ? 'export' : 'part'})`)
       else waived.add(p)
     }
   }
+  for (const target of waived) {
+    const at = target.indexOf(':')
+    if (at < 0) continue
+    const part = target.slice(0, at), name = target.slice(at + 1)
+    if (name !== '*' && !want.get(part)?.has(name) && !planEntries?.has(target)) probs.push(`waiver names ${target}, which no Must use line orders`)
+  }
   const missing = []
   for (const [p, xs] of want) {
-    if (waived.has(p)) continue
-    const got = (tparts.has(p) ? timps : imps).get(p), lack = [...xs].filter((x) => !got?.has(x) && !got?.has('*'))
-    if (!got || lack.length) missing.push({ part: p, exports: xs.size ? lack : [] })
+    if (waived.has(p) || waived.has(p + ':*')) continue
+    const got = (tparts.has(p) ? timps : imps).get(p), lack = [...xs].filter((x) => x !== '*' && !waived.has(p + ':' + x) && !got?.has(x) && !got?.has('*'))
+    if (lack.length || (!got && (!xs.size || xs.has('*')))) missing.push({ part: p, exports: lack })
   }
-  for (const m of missing) probs.push(`must use: ${m.part}${m.exports.length ? ' (' + m.exports.join(', ') + ')' : ''} is not imported under ${tparts.has(m.part) ? 'src/ or tests/' : 'src/'} from kit/${m.part}/; use it, or the architect writes Waived: ${m.part} | architect | <why>`)
+  for (const m of missing) {
+    const scoped = m.exports.length && [...waived].some((w) => w.startsWith(m.part + ':'))
+    const target = scoped ? m.part + ':' + m.exports[0] : m.part
+    probs.push(`must use: ${m.part}${m.exports.length ? ' (' + m.exports.join(', ') + ')' : ''} is not imported under ${tparts.has(m.part) ? 'src/ or tests/' : 'src/'} from kit/${m.part}/; use it, or the architect writes Waived: ${target} | architect | <why>`)
+  }
   // K712 review: the section starts at a "Kit gap(s)" heading or label (text after its colon is a line of it) and ends at a heading, a bold label, or a non-list paragraph after a blank line
   let gap = false, seen = false, blank = false
   const check = (l) => {
@@ -389,6 +402,36 @@ export function orders(body, imps, timps = imps, tparts = new Set()) {
   }
   const n = want.size - missing.length
   return { line: `ORDERS ${n}/${want.size}${missing.length ? ' missing: ' + missing.map((m) => m.part + (m.exports.length ? ' (' + m.exports.join(', ') + ')' : '')).join(', ') : ''}`, probs }
+}
+// K785: the batch's Must use line in the build plan as committed on the merge base (docs/BUILD_PLAN*.md); the batch id comes from the branch (batch/<id>-..., codex/<id>-..., claude/<id>-...); null when there is no id, no plan or no block
+function planOrders(repo, branch, base) {
+  const id = (branch.match(/^(?:batch|codex|claude)\/([A-Za-z0-9.]+)(?:-|$)/) ?? [])[1]
+  if (!base) return { skip: 'no merge base with origin/main or main, so the committed plan cannot be read' }
+  let files = []
+  try { files = git(repo, ['ls-tree', '--name-only', base, 'docs/']).split('\n').filter((x) => /^docs\/BUILD_PLAN[^/]*\.md$/.test(x)) } catch { /* no docs */ }
+  const head = new RegExp('^(#{1,6})\\s+Batch\\s+' + (id ? id.replace(/\./g, '\\.') + '(?!\\w|\\.\\w)' : '\\S'), 'i'), where = [], probs = []
+  const entries = new Set()
+  for (const file of files) {
+    let lvl = 0, fence = false, seen = false
+    const at = `${file}, Batch ${id}`
+    for (const l of git(repo, ['show', `${base}:${file}`]).split(/\r?\n/)) {
+      if (/^\s*(```|~~~)/.test(l)) { fence = !fence; continue }
+      if (fence) continue
+      const h = l.match(/^(#{1,6})\s/)
+      if (h) { const m = l.match(head); if (m) { lvl = m[1].length; seen = false; if (!where.includes(at)) where.push(at) } else if (h[1].length <= lvl) lvl = 0; continue }
+      const mu = lvl ? lineOf(l, 'must use') : undefined
+      if (mu === undefined) continue
+      if (!id) return { skip: `the branch ${branch} names no batch (batch/<id>-..., codex/<id>-... or claude/<id>-...; id of letters, digits and dots), and ${file} holds Must use lines` }
+      if (seen) { probs.push(`plan ${at}: two Must use lines in one batch block (one line per batch): ${l.trim()}`); continue }
+      seen = true
+      const es = mu.replace(/`|\*\*/g, '').split(',').map((x) => x.trim()).filter(Boolean)
+      if (es.length === 1 && /^none$/i.test(es[0])) continue
+      const bad = es.filter((e) => !/^[\w-]+:(\*|[\w$]+)$/.test(e))
+      if (bad.length || !es.length) probs.push(`plan ${at}: Must use entry ${bad.map((e) => JSON.stringify(e)).join(', ') || '(none)'} is not <part>:<export> or <part>:* (or the whole line "Must use: none"): ${l.trim()}`)
+      for (const e of es) if (!bad.includes(e)) entries.add(e)
+    }
+  }
+  return where.length ? { where: where.join('; '), entries, probs } : null
 }
 export const E2E_PATHS = ['src/ui/**', 'src/main.tsx', 'index.html', 'src/screen/**', 'src/app/**']
 export function e2eNeeded(paths, roots = []) {
@@ -457,8 +500,20 @@ export function finish(args, io, exec = real, win = process.platform === 'win32'
       // K712 review: without the body the Must use orders cannot be read
       if (body === null) { io.out(`FAIL ${sha} (${branch}; ${bodyErr}; the Must use orders and the Built new and Kit gap sections are read from it; nothing was run)`); return 1 }
     }
-    const tp = testParts(repo), ord = orders(body ?? '', srcImports(repo), tp.size ? srcImports(repo, true) : undefined, tp)
-    O = '\n' + ord.line
+    const tp = testParts(repo), si = srcImports(repo), ti = tp.size ? srcImports(repo, true) : undefined, po = planOrders(repo, branch, base)
+    let ord = orders(body ?? '', si, ti, tp, po?.entries), warn = ''
+    // K785: kit.rules from package.json on the merge base (a branch cannot lower it); the working tree only when it is not there
+    let rules = 1
+    const pkg = () => { try { if (base) return git(repo, ['show', `${base}:package.json`]) } catch { /* not on the base */ } return fs.readFileSync(path.join(repo, 'package.json'), 'utf8') }
+    try { rules = Number(JSON.parse(pkg()).kit?.rules ?? 1) } catch { /* no package.json */ }
+    if (po?.skip) { if (rules >= 2) warn = `\nwarning: the build plan's Must use orders were not checked: ${po.skip}` }
+    else if (po) {
+      // K785: plan orders are merged with the PR body's; a plan-order problem fails with package.json kit.rules >= 2, below that it is a warning
+      const all = orders('Must use: ' + [...po.entries].join(', ') + '\n' + (body ?? ''), si, ti, tp), pp = [...po.probs, ...all.probs.filter((p) => !ord.probs.includes(p)).map((p) => `${p} (ordered by the plan: ${po.where})`)]
+      if (rules >= 2) ord = { line: all.line, probs: [...ord.probs, ...pp] }
+      else warn = pp.map((p) => '\nwarning: ' + p).join('')
+    }
+    O = '\n' + ord.line + warn
     if (ord.probs.length) { io.out(`FAIL ${sha} (${branch}; orders: a Must use part is not imported or waived, or a Kit gap line lacks its proof; nothing was run)\n${ord.probs.join('\n')}${O}`); return 1 }
     const roots = e2eLayout(repo)
     if (roots === null) { io.out(`FAIL ${sha} (${branch}; package.json kit.e2eRoots must be an array of repository-relative directory names with slash separators; nothing was run)${O}`); return 1 }

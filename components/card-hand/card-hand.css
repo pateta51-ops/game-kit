@@ -43,6 +43,13 @@
   transform-origin: 50% 100%;
   pointer-events: none;
 }
+:where([data-part='hand']:is([data-no-neighbour-slide], [data-suppress-lift]) > [data-part='fan']) > [data-part='card'] {
+  --shift: clamp(
+    calc(var(--_w) / 2 - var(--k) * var(--step) - 50cqw + 0.3rem),
+    0px,
+    calc(50cqw - var(--_w) / 2 - var(--k) * var(--step) - 0.3rem)
+  );
+}
 [data-part='strip'] {
   position: absolute;
   z-index: 3;
@@ -58,15 +65,44 @@
 span[data-part='strip'] {
   pointer-events: none;
 }
+:where([data-part='card'][data-mark]:not([data-mark='barred']) > button[data-part='strip']) {
+  cursor: pointer;
+}
+:where([data-part='card'][data-mark='barred'] > button[data-part='strip'], [data-part='card'] > button[data-part='strip']:disabled) {
+  cursor: default;
+}
 /* the strip stays at rest while its card lifts: no focus ring there; the game marks the lifted card (`[data-part='card']:focus-within`) */
 [data-part='strip']:focus {
   outline: none;
+}
+[data-part='hand'][data-suppress-lift] > [data-part='fan'] > [data-part='card'] > [data-part='strip']:focus {
+  outline: 2px solid Highlight;
+  outline-offset: -2px;
+}
+@supports (anchor-name: --a) {
+  [data-part='hand'][data-suppress-lift] > [data-part='fan'] > [data-part='card'] > [data-part='strip']:focus {
+    outline: none;
+  }
+  [data-part='hand'][data-suppress-lift] > [data-part='fan'] > [data-part='card']:focus-within > [data-part='face'] {
+    anchor-name: --card-hand-focus;
+  }
+  [data-part='hand'][data-suppress-lift] > [data-part='fan']:has(> [data-part='card']:focus-within)::after {
+    content: '';
+    position: absolute;
+    position-anchor: --card-hand-focus;
+    position-visibility: always; /* a dragged face still anchors the outline */
+    inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+    z-index: max(41, 10 + var(--n));
+    pointer-events: none;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 [data-part='card']:last-child > [data-part='strip'] {
   width: 100%;
 }
 /* K310/K394: the lifted card keeps the pointer on the part of its grown face above the card's rest box (never over a neighbour's strip, which must answer for itself) */
-[data-part='hand']:not([data-face-events]) > [data-part='fan'] > [data-part='card']:hover > button[data-part='strip']::before {
+[data-part='hand']:not([data-face-events]):where(:not([data-suppress-lift])) > [data-part='fan'] > [data-part='card']:hover > button[data-part='strip']::before {
   content: '';
   position: absolute;
   bottom: 100%;
@@ -107,16 +143,16 @@ span[data-part='strip'] {
   --rise: calc(var(--drop) * var(--_w) * -1 - var(--hand-stand, 1.3rem));
 }
 /* the lifted card: under the pointer, or holding the focus while none is under the pointer (one lifts at a time): straightens, rises, grows */
-[data-part='fan'] > [data-part='card']:hover,
-[data-part='fan']:not(:has(> [data-part='card']:hover)) > [data-part='card']:focus-within {
+:where(:not([data-suppress-lift])) > [data-part='fan'] > [data-part='card']:hover,
+:where(:not([data-suppress-lift])) > [data-part='fan']:not(:has(> [data-part='card']:hover)) > [data-part='card']:focus-within {
   z-index: 50;
   --spread: 0;
   --turn: calc(var(--rot) * -1);
   --rise: calc(var(--drop) * var(--_w) * -1 - var(--hand-lift, 2rem));
   --grow: var(--hand-grow, 1.5);
 }
-[data-part='fan'] > [data-part='card']:hover > [data-part='hint'],
-[data-part='fan']:not(:has(> [data-part='card']:hover)) > [data-part='card']:focus-within > [data-part='hint'] {
+:where(:not([data-suppress-lift])) > [data-part='fan'] > [data-part='card']:hover > [data-part='hint'],
+:where(:not([data-suppress-lift])) > [data-part='fan']:not(:has(> [data-part='card']:hover)) > [data-part='card']:focus-within > [data-part='hint'] {
   visibility: visible;
 }
 /* the neighbours slide away from it, the nearest one step (SPREAD in fan.ts: 1, .65, .4, .2) */

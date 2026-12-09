@@ -139,6 +139,8 @@ var DM = (() => {
     RIFFLE_PHASES_MS: () => RIFFLE_PHASES_MS,
     RIFFLE_STUDY_MS: () => RIFFLE_STUDY_MS,
     STAGGER_MS: () => STAGGER_MS,
+    UNDER_LIFT_MS: () => UNDER_LIFT_MS,
+    UNDER_SETTLE_MS: () => UNDER_SETTLE_MS,
     cardBack: () => cardBack,
     cycleMove: () => cycleMove,
     dealFrom: () => dealFrom,
@@ -161,6 +163,8 @@ var DM = (() => {
   // components/deck-motions/plan.ts
   var DEAL_MS = 520;
   var STAGGER_MS = 90;
+  var UNDER_LIFT_MS = 250;
+  var UNDER_SETTLE_MS = 300;
   var REFILL_AFTER = 1;
   var REFILL_GAP_MS = 160;
   var REFILL_FAR_SCALE = 1.5;
@@ -184,10 +188,16 @@ var DM = (() => {
     const ins = moves.filter((m) => m.dir === "in");
     const outs = moves.filter((m) => m.dir === "out");
     const shuffling = [...new Set((opts.shuffled ?? []).filter((p) => ins.some((m) => m.pile === p)))];
-    const shuffleAt = ins.length ? (ins.length - 1) * stagger + deal : 0;
+    const underEnds = /* @__PURE__ */ new Map();
+    const timed = ins.map((move, i) => {
+      const delay = move.under ? Math.max(i * stagger, underEnds.get(move.pile) ?? 0) : i * stagger;
+      const ms = move.under ? deal + (UNDER_LIFT_MS + UNDER_SETTLE_MS) * speed : deal;
+      if (move.under) underEnds.set(move.pile, delay + ms);
+      return { move, delay, ms, lift: 1, vanish: move.faceDown === true };
+    });
+    const shuffleAt = underEnds.size ? Math.max(...timed.map((t) => t.delay + t.ms)) : ins.length ? (ins.length - 1) * stagger + deal : 0;
     const dealAt = shuffling.length ? shuffleAt + (opts.riffleMs ?? RIFFLE_MS) * speed : 0;
     const refillAt = opts.departs ? deal * REFILL_AFTER + REFILL_GAP_MS * speed : 0;
-    const timed = ins.map((move, i) => ({ move, delay: i * stagger, ms: deal, lift: 1, vanish: move.faceDown === true }));
     let dealt = 0;
     for (const move of outs) {
       if (move.refill) timed.push({ move, delay: refillAt, ms: deal * (move.far ? REFILL_FAR_SCALE : 1), lift: REFILL_LIFT, vanish: false });
@@ -230,29 +240,208 @@ var DM = (() => {
     const side = n < half ? -1 : 1;
     const level = n % half;
     const rank = level * 2 + (side < 0 ? 0 : 1);
-    const px = (v) => `${String(v * k)}px`;
-    const held = `translate(${String(side * width * 1)}px, ${px(-52 - (half - 1 - level) * 2.6)}) rotate(${String(side * 11)}deg)`;
-    const inAir = `translate(${String(side * width * 0.5)}px, ${px(-130 - level * 6)}) rotate(${String(side * 4)}deg)`;
-    const landed = `translate(${String(side * width * 0.16)}px, ${px(-rank * 3.8)}) rotate(${String(side * 2.6)}deg)`;
-    const squared = `translate(0, ${px(-rank * 1)}) rotate(0deg)`;
+    const px2 = (v) => `${String(v * k)}px`;
+    const held = `translate(${String(side * width * 1)}px, ${px2(-52 - (half - 1 - level) * 2.6)}) rotate(${String(side * 11)}deg)`;
+    const inAir = `translate(${String(side * width * 0.5)}px, ${px2(-130 - level * 6)}) rotate(${String(side * 4)}deg)`;
+    const landed = `translate(${String(side * width * 0.16)}px, ${px2(-rank * 3.8)}) rotate(${String(side * 2.6)}deg)`;
+    const squared = `translate(0, ${px2(-rank * 1)}) rotate(0deg)`;
     const drop = 0.3 + rank * 0.032;
     const land = drop + 0.075;
     return [
-      { offset: 0, transform: `translate(0, ${px(-n * 0.9)})`, easing: "ease-out" },
+      { offset: 0, transform: `translate(0, ${px2(-n * 0.9)})`, easing: "ease-out" },
       { offset: 0.2, transform: held, easing: "linear" },
       { offset: drop, transform: held, easing: "cubic-bezier(0.3, 0.1, 0.6, 1)" },
       { offset: drop + 0.04, transform: inAir, easing: "cubic-bezier(0.5, 0, 0.75, 0.6)" },
       { offset: land, transform: landed, easing: "linear" },
       { offset: 0.8, transform: landed, easing: "cubic-bezier(0.4, 0, 0.2, 1)" },
       { offset: 0.88, transform: squared, easing: "linear" },
-      { offset: 0.9, transform: `translate(0, ${px(-rank * 1 - 16)})`, easing: "cubic-bezier(0.5, 0, 0.9, 0.5)" },
-      { offset: 0.94, transform: `translate(0, ${px(-rank * 1)})`, easing: "ease-out" },
-      { offset: 0.97, transform: `translate(0, ${px(-rank * 1 - 5)})`, easing: "ease-in" },
+      { offset: 0.9, transform: `translate(0, ${px2(-rank * 1 - 16)})`, easing: "cubic-bezier(0.5, 0, 0.9, 0.5)" },
+      { offset: 0.94, transform: `translate(0, ${px2(-rank * 1)})`, easing: "ease-out" },
+      { offset: 0.97, transform: `translate(0, ${px2(-rank * 1 - 5)})`, easing: "ease-in" },
       { offset: 1, transform: "none" }
     ];
   }
 
+  // components/deck-motions/under.ts
+  var px = (n) => `${String(n)}px`;
+  function outline(rect, origin) {
+    const left = px(rect.left - origin.left), right = px(rect.right - origin.left);
+    const top = px(rect.top - origin.top), bottom = px(rect.bottom - origin.top);
+    return `${left} ${top}, ${right} ${top}, ${right} ${bottom}, ${left} ${bottom}, ${left} ${top}`;
+  }
+  function besidePile(carrier, pile, to) {
+    Object.assign(carrier.style, { left: "0", top: "0" });
+    pile.before(carrier);
+    const space = carrier.getBoundingClientRect();
+    const sx = space.width / to.width || 1;
+    const sy = space.height / to.height || 1;
+    Object.assign(carrier.style, { left: px((to.left - space.left) / sx), top: px((to.top - space.top) / sy), scale: `${String(1 / sx)} ${String(1 / sy)}` });
+  }
+  function underFlight(t, pile, to, sides, speed, startedAt, lift, previous) {
+    const carrier = document.createElement("div");
+    carrier.setAttribute("aria-hidden", "true");
+    carrier.dataset["motionUnder"] = "";
+    Object.assign(carrier.style, {
+      position: "fixed",
+      left: px(to.left),
+      top: px(to.top),
+      width: px(to.width),
+      height: px(to.height),
+      pointerEvents: "none",
+      visibility: "hidden",
+      transformOrigin: "0 0"
+    });
+    document.body.append(carrier);
+    for (const { el, frames } of sides) {
+      Object.assign(el.style, {
+        position: "absolute",
+        inset: "0",
+        width: "100%",
+        height: "100%",
+        margin: "0",
+        zIndex: "auto",
+        transform: frames[0].transform,
+        opacity: frames[0].opacity ?? "1"
+      });
+      carrier.append(el);
+    }
+    const card = sides[0].el.getBoundingClientRect();
+    const deck = pile.getBoundingClientRect();
+    const left = Math.min(deck.left, to.left);
+    const right = Math.max(deck.right, to.right);
+    const overlaps = card.left < right && card.right > left && card.top < Math.max(deck.bottom, to.bottom) && card.bottom > Math.min(deck.top, to.top);
+    const clearance = card.left - left <= right - card.right ? left - card.right : right - card.left;
+    const clear = `translateX(${px(clearance)})`;
+    const flightMs = t.ms - (UNDER_LIFT_MS + UNDER_SETTLE_MS) * speed;
+    const withdraw = overlaps ? flightMs / 2 : 0;
+    const insert = withdraw + UNDER_LIFT_MS * speed;
+    const land = t.ms - UNDER_SETTLE_MS * speed;
+    const style = getComputedStyle(pile);
+    const depth = Math.max(2, Number(style.zIndex) || 0);
+    let raised;
+    let settled = false;
+    let stopped = false;
+    let settling;
+    let outside;
+    let phaseStart = startedAt + t.delay;
+    const animations = [];
+    const timers2 = [];
+    let resolve;
+    let reject;
+    const done = new Promise((ok, fail2) => {
+      resolve = ok;
+      reject = fail2;
+    });
+    const fail = (error) => {
+      reject(error);
+      finish();
+    };
+    const at = (offset, f) => {
+      const run = () => {
+        if (stopped) return;
+        try {
+          f();
+        } catch (error) {
+          fail(error);
+        }
+      };
+      const wait = phaseStart + offset - performance.now();
+      if (wait > 0) timers2.push(window.setTimeout(run, wait));
+      else run();
+    };
+    const travel = (el, frames, duration, startTime) => {
+      const a = el.animate(frames, { duration, easing: "ease-in-out", fill: "both" });
+      if (startTime != null) a.startTime = startTime;
+      animations.push(a);
+    };
+    const settle = () => {
+      settled = true;
+      const result = raised?.settle();
+      if (result && "then" in result) {
+        settling = result;
+        void result.catch((error) => {
+          if (!stopped) fail(error);
+        });
+      }
+    };
+    function finish() {
+      if (stopped) return;
+      stopped = true;
+      timers2.forEach((id) => window.clearTimeout(id));
+      try {
+        if (!settled && !raised?.end) settle();
+        raised?.end?.();
+      } catch (error) {
+        reject(error);
+      }
+      animations.forEach((a) => a.cancel());
+      carrier.remove();
+      outside?.remove();
+      resolve();
+    }
+    const start = () => {
+      if (stopped) return;
+      if (previous) phaseStart = Math.max(phaseStart, performance.now());
+      carrier.style.visibility = "visible";
+      carrier.style.zIndex = overlaps ? String(Math.max(1e3, depth + 1)) : "1000";
+      const layer = { position: style.position === "static" || !style.position ? "relative" : style.position, zIndex: depth };
+      animations.push(pile.animate([layer, layer], { duration: t.ms, fill: "both" }));
+      if (withdraw) travel(carrier, [{ transform: "none" }, { transform: clear }], withdraw);
+      at(withdraw, () => {
+        if (withdraw) animations.at(-1).finish();
+        raised = lift?.(pile, speed);
+      });
+      at(insert, () => {
+        if (withdraw) animations.pop().cancel();
+        const startTime = document.timeline?.currentTime;
+        const hole = outline(pile.getBoundingClientRect(), to);
+        const viewport = outline(new DOMRect(0, 0, window.innerWidth, window.innerHeight), to);
+        outside = carrier.cloneNode(false);
+        outside.style.clipPath = `polygon(evenodd, ${viewport}, ${hole})`;
+        document.body.append(outside);
+        besidePile(carrier, pile, to);
+        carrier.style.zIndex = String(depth - 1);
+        carrier.style.clipPath = `polygon(${hole})`;
+        for (const { el, make, frames } of sides) {
+          if (withdraw) {
+            el.style.right = "auto";
+            frames[0].left = px(clearance);
+            frames.at(-1).left = "0px";
+          }
+          const copy = make();
+          copy.style.cssText = el.style.cssText;
+          el.replaceWith(copy);
+          outside.append(el);
+          travel(copy, frames, land - insert, startTime);
+        }
+        for (const { el, frames } of sides) travel(el, frames, land - insert, startTime);
+      });
+      at(land, () => {
+        for (const a of animations.slice(1)) a.finish();
+        outside?.remove();
+        carrier.style.clipPath = "";
+        settle();
+      });
+      at(t.ms, () => {
+        if (settling) void settling.then(finish, fail);
+        else finish();
+      });
+    };
+    at(0, () => {
+      if (previous) void previous.then(start).catch(fail);
+      else start();
+    });
+    return { done, finish };
+  }
+
   // components/deck-motions/riffle-surface.ts
+  function riffleCardCount({ cards, drops }) {
+    if (drops === void 0) return Math.max(2, Math.round(cards ?? RIFFLE_DECK_CARDS));
+    if (cards !== void 0 && drops.length !== cards) throw new RangeError("riffle drops length must match cards");
+    for (const hand of drops) if (hand !== 0 && hand !== 1) throw new RangeError("riffle drops entries must be 0 or 1");
+    if (!drops.includes(0) || !drops.includes(1)) throw new RangeError("riffle drops must include cards from both halves");
+    return drops.length;
+  }
   var ease = (value) => {
     const t = Math.max(0, Math.min(1, value));
     return t * t * (3 - 2 * t);
@@ -293,14 +482,22 @@ var DM = (() => {
       resolve();
     };
     let positioned = false;
+    let needsLastFrame = false;
     function invalidatePosition() {
       positioned = false;
     }
     function tick(now) {
       const elapsed = (now - start) * speed / 1e3;
       const current = trackPosition || !positioned ? top.getBoundingClientRect() : rect;
-      if (elapsed >= total || !deck.isConnected || current.width !== rect.width || current.height !== rect.height) {
+      if (!deck.isConnected || current.width !== rect.width || current.height !== rect.height) {
         finish();
+        return;
+      }
+      if (elapsed >= total) {
+        if (needsLastFrame) {
+          draw(total);
+          frame = view.requestAnimationFrame(finish);
+        } else finish();
         return;
       }
       if (trackPosition || !positioned) {
@@ -308,7 +505,7 @@ var DM = (() => {
         layer.style.top = `${String(current.top + current.height / 2)}px`;
         positioned = true;
       }
-      draw(elapsed);
+      needsLastFrame = draw(elapsed) === false;
       frame = view.requestAnimationFrame(tick);
     }
     const start = view.performance.now();
@@ -364,11 +561,13 @@ var DM = (() => {
   // components/deck-motions/riffle-side.ts
   function riffleSide(deck, {
     speed = 1,
-    cards = 20,
+    cards,
+    drops,
     orientation,
     durations = [0.45, 1.35, 0.75, 0.45],
     back = cloneBack
   } = {}) {
+    const count = riffleCardCount({ cards, drops });
     const [enter = 0, riffleTime = 0, bridgeTime = 0, exit = 0] = durations;
     return animatePile(deck, { speed, durations }, (layer, { width, height }, top) => {
       const landscape = orientation ? orientation.toLowerCase() === "landscape" : width > height;
@@ -378,12 +577,10 @@ var DM = (() => {
       const pitch = 1.2;
       const segments2 = 7;
       const sliceWidth = 132 / segments2;
-      const count = Math.max(2, Math.round(cards));
       const plane = layer.ownerDocument.createElement("div");
-      const packet = layer.ownerDocument.createElement("div");
       const shadow = layer.ownerDocument.createElement("div");
-      layer.style.perspective = `${String(850 * unit)}px`;
-      plane.style.transformStyle = packet.style.transformStyle = "preserve-3d";
+      const perspective = `perspective(${String(850 * unit)}px)`;
+      plane.style.transformStyle = "preserve-3d";
       Object.assign(shadow.style, {
         position: "absolute",
         width: `${String(290 * unit)}px`,
@@ -391,40 +588,47 @@ var DM = (() => {
         translate: "-50% -50%",
         background: "radial-gradient(ellipse, #070809be, transparent 69%)"
       });
-      plane.append(shadow, packet);
+      plane.append(shadow);
       layer.append(plane);
       let seed = 82;
+      const levels = [0, 0];
       const packetCards = Array.from({ length: count }, (_, index) => {
         seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
-        const { card, strips } = makeSurface(packet, top, back, length, depth, segments2);
-        return { card, slices: strips, index, jitter: seed / 4294967296 - 0.5 };
+        const group = layer.ownerDocument.createElement("div");
+        group.style.position = "absolute";
+        layer.append(group);
+        const { card, strips } = makeSurface(group, top, back, length, depth, segments2);
+        card.style.transformStyle = "preserve-3d";
+        const hand = drops?.[index] ?? index % 2;
+        return { group, edgeDepth: 0, card, slices: strips, index, rank: levels[hand]++, direction: hand * 2 - 1, jitter: seed / 4294967296 - 0.5 };
       });
       return (time) => {
-        const tilt = ease(phase(time, enter)) * (1 - ease(phase(time - enter - riffleTime - bridgeTime, exit)));
+        const out = phase(time - (enter + riffleTime + bridgeTime), exit);
+        const tilt = ease(phase(time, enter)) * (1 - ease(out)) * (1 - ease((out - 0.75) / 0.2));
         const riffle2 = phase(time - enter, riffleTime);
         const bridge = phase(time - enter - riffleTime, bridgeTime);
-        plane.style.transform = `rotateX(${String(tilt * 79)}deg)`;
-        packet.style.transform = `rotateZ(${String(landscape ? 0 : (1 - tilt) * 90)}deg)`;
+        const camera = `${perspective} rotateX(${String(tilt * 79)}deg)`;
+        plane.style.transform = camera;
+        const rotation = `${camera} rotateZ(${String(landscape ? 0 : (1 - tilt) * 90)}deg)`;
         const split = ease(riffle2 / 0.24);
         const square = ease((bridge - 0.7) / 0.22);
-        const tap = Math.sin(Math.PI * ease((bridge - 0.91) / 0.09));
-        for (const { card, slices, index, jitter } of packetCards) {
-          const rank = Math.floor(index / 2);
-          const direction = index % 2 === 0 ? -1 : 1;
+        const tap = bridge === 1 ? 0 : Math.sin(Math.PI * ease((bridge - 0.91) / 0.09));
+        for (const entry of packetCards) {
+          const { card, slices, index, rank, direction, jitter } = entry;
           const releaseStart = 0.28 + 0.52 * (index + jitter * 0.66) / count;
           const release = ease((riffle2 - releaseStart) / 0.17);
           const arch = ease(bridge / 0.29) * (1 - ease((bridge - 0.32 - 0.19 * index / count) / 0.23));
           const x = direction * split * mix(78, 22, release) * (1 - square) + 2 * tap;
-          const z = mix(index, rank, split * (1 - release)) * pitch;
+          const z = mix(index, rank, split * (1 - release)) * pitch * tilt;
           const curl = split * (1 - release) * (24 + rank * 0.65);
           const flutter = Math.sin(release * Math.PI * 2) * Math.sin(release * Math.PI) * (3 + 2 * jitter);
-          card.style.transformStyle = "preserve-3d";
-          card.style.transform = `translate3d(${String(x * unit)}px, ${String((count - index - 1) * 0.17 * (1 - tilt) * unit)}px, ${String(z * unit)}px)`;
+          card.style.transform = `${rotation} translate3d(${String(x * unit)}px, ${String((count - index - 1) * 0.17 * (1 - tilt) * unit)}px, ${String(z * unit)}px)`;
           const bend2 = (localX) => {
             const inner = 0.5 - direction * localX / 132;
             const crown = Math.max(0, 1 - ((x + localX) / (132 / 2 + 22)) ** 2);
             return curl * inner ** 3 + flutter * inner ** 2 + 39 * arch * crown;
           };
+          entry.edgeDepth = tilt === 0 ? 0 : z + bend2(-direction * 132 / 2);
           let left = -132 / 2;
           for (const [segment, slice] of slices.entries()) {
             const start = -132 / 2 + segment * sliceWidth;
@@ -434,13 +638,19 @@ var DM = (() => {
             left += sliceWidth * Math.cos(angle);
           }
         }
+        packetCards.sort((a, b) => a.edgeDepth - b.edgeDepth || a.index - b.index);
+        packetCards.forEach(({ group }, order) => {
+          group.style.zIndex = String(order);
+        });
+        return bridge === 1 && tilt === 0;
       };
     });
   }
 
   // components/deck-motions/riffle-top.ts
+  var isBackList = (back) => Array.isArray(back);
   var segments = 10;
-  function dealOrder(count) {
+  function dealOrder(count, drops) {
     let seed = 82;
     const random = () => {
       seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
@@ -456,7 +666,8 @@ var DM = (() => {
       const run = Math.min(remaining[hand], random() < 0.36 ? 2 : 1);
       remaining[hand] -= run;
       for (let i = 0; i < run; i++) {
-        order.push({ hand, level: levels[hand]++, beat });
+        const from = drops?.[order.length] ?? hand;
+        order.push({ hand: from, level: levels[from]++, beat });
         beat += 0.55 + random() * 0.9;
       }
     }
@@ -464,11 +675,13 @@ var DM = (() => {
   }
   function riffleTop(deck, {
     speed = 1,
-    cards = 20,
+    cards,
+    drops,
     orientation,
     durations = [0.45, 1.35, 0.75, 0.45],
     back = drawNeutralBack
   } = {}) {
+    const count = riffleCardCount({ cards, drops });
     const [enter = 0, release = 0, bridge = 0, exit = 0] = durations;
     return animatePile(deck, { speed, durations, trackPosition: false }, (layer, rect) => {
       const dpr = layer.ownerDocument.defaultView.devicePixelRatio;
@@ -481,14 +694,18 @@ var DM = (() => {
       const landscape = orientation ? orientation.toLowerCase() === "landscape" : width > height;
       const unit = Math.min(width, height);
       const tilt = landscape ? 9 : 14;
-      const count = Math.max(2, Math.round(cards));
       const pitch = unit * 0.092 / (count - 1);
       const document2 = layer.ownerDocument;
       const pad = 2;
-      const face = bitmap(document2, width + 2 * pad, height + 2 * pad, dpr, (paint) => {
-        paint.translate(pad, pad);
-        if (typeof back === "function") back(paint, width, height);
-        else paint.drawImage(back, 0, 0, width, height);
+      const perCard = isBackList(back) ? back.length > 0 : typeof back === "function" && back.length >= 4;
+      const faces = Array.from({ length: perCard ? count : 1 }, (_, index) => {
+        const source = isBackList(back) ? back[index % back.length] ?? drawNeutralBack : back;
+        return bitmap(document2, width + 2 * pad, height + 2 * pad, dpr, (paint) => {
+          paint.translate(pad, pad);
+          if (typeof source !== "function") paint.drawImage(source, 0, 0, width, height);
+          else if (perCard) source(paint, width, height, index);
+          else source(paint, width, height);
+        });
       });
       const shadows = [0, 1].map(() => {
         const el = document2.createElement("div");
@@ -504,15 +721,15 @@ var DM = (() => {
         layer.append(el);
         return el;
       });
-      const packet = dealOrder(count);
+      const packet = dealOrder(count, drops);
       const step = width / segments;
       const radius = width * 0.62;
       const archHeight = height * 0.39;
       const bounds = [Infinity, Infinity, -Infinity, -Infinity];
-      const corner = (px, py) => {
-        bounds[0] = Math.min(bounds[0], px);
+      const corner = (px2, py) => {
+        bounds[0] = Math.min(bounds[0], px2);
         bounds[1] = Math.min(bounds[1], py);
-        bounds[2] = Math.max(bounds[2], px);
+        bounds[2] = Math.max(bounds[2], px2);
         bounds[3] = Math.max(bounds[3], py);
       };
       let draw = {
@@ -536,7 +753,7 @@ var DM = (() => {
       canvas.height = Math.round(overlayHeight * dpr);
       Object.assign(canvas.style, { position: "absolute", left: `${String(left)}px`, top: `${String(top)}px`, width: `${String(overlayWidth)}px`, height: `${String(overlayHeight)}px` });
       layer.append(canvas);
-      draw = stripRenderer(canvas, left - shiftX, top - shiftY, overlayWidth, overlayHeight, face, count * segments, width, height, pad);
+      draw = stripRenderer(canvas, left - shiftX, top - shiftY, overlayWidth, overlayHeight, faces, count * segments, width, height, pad);
       return frame;
       function frame(time) {
         draw.clear?.();
@@ -554,6 +771,7 @@ var DM = (() => {
           shadows[hand].style.opacity = String(mix(0.93, 0.66, press * (1 - square)));
         }
         for (let index = 0; index < count; index++) {
+          draw.selectCard?.(index);
           const { hand, level, beat } = packet[index];
           const side = hand * 2 - 1;
           const fall = ease((drop - 0.04 - beat * 0.72) / 0.22);
@@ -632,9 +850,9 @@ var DM = (() => {
   function shade(slope, lift) {
     return Math.max(-0.55, Math.min(0.39, slope * -0.58 + lift * 0.14));
   }
-  function stripRenderer(canvas, originX, originY, width, height, face, capacity, cardWidth, cardHeight, pad) {
+  function stripRenderer(canvas, originX, originY, width, height, faces, capacity, cardWidth, cardHeight, pad) {
     const gl = canvas.getContext("webgl2", { depth: false, antialias: true });
-    if (!gl) return canvasStrips(canvas, originX, originY, width, height, face, cardWidth, cardHeight, pad);
+    if (!gl) return canvasStrips(canvas, originX, originY, width, height, faces, cardWidth, cardHeight, pad);
     const program = gl.createProgram();
     function attach(type, source) {
       const shader = gl.createShader(type);
@@ -671,12 +889,16 @@ var DM = (() => {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, face);
+    const textures = faces.map((face) => {
+      const texture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, face);
+      return texture;
+    });
     const stride = 8;
     const vertices = new Float32Array(capacity * 4 * stride);
     const indices = new Uint16Array(capacity * 6);
@@ -705,6 +927,14 @@ var DM = (() => {
       vertices[length++] = Math.abs(light);
     }
     return {
+      selectCard(index) {
+        if (textures.length === 1) return;
+        if (length) this.flush();
+        gl.bindTexture(gl.TEXTURE_2D, textures[index]);
+      },
+      clear() {
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      },
       quad(x, y, dx, dy, vx, vy, u0, u1, left, right) {
         {
           const along = pad / ((u1 - u0) * cardWidth);
@@ -726,21 +956,23 @@ var DM = (() => {
         vertex(x + dx + vx, y + dy + vy, u1, 1, right);
       },
       flush() {
-        gl.clear(gl.COLOR_BUFFER_BIT);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices, 0, length);
         gl.drawElements(gl.TRIANGLES, length / (4 * stride) * 6, gl.UNSIGNED_SHORT, 0);
         length = 0;
       }
     };
   }
-  function canvasStrips(canvas, originX, originY, width, height, face, cardWidth, cardHeight, pad) {
+  function canvasStrips(canvas, originX, originY, width, height, faces, cardWidth, cardHeight, pad) {
     const ctx = canvas.getContext("2d");
     const scaleX = canvas.width / width;
     const scaleY = canvas.height / height;
     const color = (light) => light < 0 ? `rgba(19,11,10,${String(-light)})` : `rgba(255,223,173,${String(light)})`;
+    let image = faces[0];
     return {
+      selectCard(index) {
+        image = faces[index] ?? faces[0];
+      },
       quad(x, y, dx, dy, vx, vy, u0, u1, left, right) {
-        const image = face;
         ctx.setTransform(
           dx * scaleX,
           dy * scaleY,
@@ -814,10 +1046,11 @@ var DM = (() => {
   var live = /* @__PURE__ */ new Set();
   var timers = /* @__PURE__ */ new Set();
   var riffling = /* @__PURE__ */ new WeakMap();
+  var underFlights = /* @__PURE__ */ new Set();
   var riffles = /* @__PURE__ */ new Set();
   var sum = (d) => d.reduce((a, b) => a + b, 0);
   var reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var pileElement = (pile) => document.querySelector(`[data-pile="${pile}"]`);
+  var pileElement = (pile) => document.querySelector(`[data-pile="${pile}"]:not([data-motion-under] *)`);
   var topOf = (at) => at.lastElementChild ?? at;
   var resolveAt = (at) => {
     if (typeof at !== "string") return at();
@@ -850,6 +1083,7 @@ var DM = (() => {
       x.r();
     }
     for (const a of [...live]) a.finish();
+    for (const u of underFlights) u.finish();
     for (const r of [...riffles]) r.finish();
   };
   var finishOnInput = (target = window) => {
@@ -868,12 +1102,20 @@ var DM = (() => {
     return f === "down" || (move.faceDown ?? f !== "up");
   };
   function dealFrom(given, o = {}) {
+    if (o.drops) {
+      o = { ...o, drops: [...o.drops] };
+      riffleCardCount(o);
+    }
+    for (const drops of Object.values(o.pileDrops ?? {})) riffleCardCount({ drops });
     const speed = reduced() ? 0 : o.speed ?? 1;
     const moves = given.map((m) => ({ ...m, faceDown: turnsOver(m) }));
     const plan = planDeal(moves, { speed, shuffled: o.shuffled, departs: o.departs, riffleMs: o.durations ? sum(o.durations) : void 0, dealMs: o.dealMs, staggerMs: o.staggerMs });
     const face = o.face ?? ((_id, el) => el.cloneNode(true));
     const ends = [];
     const mine = [];
+    const mineUnder = [];
+    const lastUnder = /* @__PURE__ */ new Map();
+    const startedAt = performance.now();
     const mineTimers = /* @__PURE__ */ new Set();
     const began = (move) => {
       if (!o.signal?.aborted) o.onCardStart?.(moves.indexOf(move), move.id);
@@ -881,16 +1123,23 @@ var DM = (() => {
     if (!plan.timed.length) for (const m of moves) began(m);
     for (const t of plan.timed) {
       const { move } = t;
+      const previous = move.dir === "in" && move.under ? lastUnder.get(move.pile) : void 0;
       if (o.onCardStart) {
         if (t.delay > 0) {
           const x = { t: 0, r: () => {
             mineTimers.delete(x);
             began(move);
           } };
-          x.t = window.setTimeout(() => {
+          const start2 = () => {
+            if (timers.delete(x)) x.r();
+          };
+          const discard = () => {
             timers.delete(x);
             mineTimers.delete(x);
-            began(move);
+          };
+          x.t = window.setTimeout(() => {
+            if (previous) void previous.then(start2, discard);
+            else start2();
           }, t.delay);
           timers.add(x);
           mineTimers.add(x);
@@ -899,7 +1148,10 @@ var DM = (() => {
       const pileEl = resolveAt(move.pile);
       const atEl = resolveAt(move.at);
       if (!pileEl || !atEl || typeof atEl.animate !== "function") continue;
-      const pr = pileEl.getBoundingClientRect();
+      const under = move.dir === "in" && move.under ? pileElement(move.pile) : null;
+      if (under && o.signal?.aborted) continue;
+      const base = under?.querySelector('[data-part="stack-card"]') ?? pileEl;
+      const pr = base.getBoundingClientRect();
       const ar = atEl.getBoundingClientRect();
       const [from, to] = move.dir === "out" ? [pr, ar] : [ar, pr];
       const f0 = move.from;
@@ -910,20 +1162,29 @@ var DM = (() => {
       const rest = move.turn ? `rotate(${String(move.turn)}deg)` : "";
       const start = `translate(${String(dx)}px, ${String(dy)}px) scale(${String(sx)}, ${String(sy)})${f0?.tilt ? ` rotate(${String(f0.tilt)}deg)` : ""}`;
       const end = rest ? `${REST} ${rest}` : REST;
-      const stand = (el2) => {
-        el2.removeAttribute("data-card-id");
-        el2.dataset["motionStandin"] = "";
-        lay(el2, to);
-        return el2;
+      const sides = [];
+      const stand = (render) => {
+        const make = () => {
+          const el = render();
+          el.removeAttribute("data-card-id");
+          el.dataset["motionStandin"] = "";
+          if (!under) lay(el, to);
+          return el;
+        };
+        return { el: make(), make };
       };
-      const fly = (el2, frames) => {
-        const a = el2.animate(frames, { duration: t.ms, delay: t.delay, fill: "both", easing: "ease-in-out" });
+      const fly = ({ el, make }, frames) => {
+        if (under) {
+          sides.push({ el, make, frames });
+          return;
+        }
+        const a = el.animate(frames, { duration: t.ms, delay: t.delay, fill: "both", easing: "ease-in-out" });
         mine.push(a);
-        ends.push(track(a, el2));
+        ends.push(track(a, el));
       };
       if (move.faceDown) {
-        const back = stand((o.back ?? cardBack)(move.pile, from));
-        const card = stand(face(move.id, atEl));
+        const back = stand(() => (o.back ?? cardBack)(move.pile, from));
+        const card = stand(() => face(move.id, atEl));
         const [first, second] = move.dir === "out" ? [back, card] : [card, back];
         const fr = flipFrames({ x: dx, y: dy, sx, sy, rot: f0?.tilt, rest: move.turn }, {
           lift: o.flipLift ?? (t.lift !== 1 ? t.lift : FLIP_LIFT),
@@ -937,11 +1198,20 @@ var DM = (() => {
         });
         fly(first, fr.first);
         fly(second, fr.second);
-        continue;
+      } else {
+        const card = stand(() => face(move.id, atEl));
+        const mid = t.lift !== 1 ? [{ transform: `${end} scale(${String(t.lift)})`, offset: 0.5 }] : [];
+        fly(card, [{ transform: start, offset: 0 }, ...mid, { transform: end, offset: 1, ...t.vanish ? { opacity: 0 } : {} }]);
       }
-      const el = stand(move.faceDown ? (o.back ?? cardBack)(move.pile, from) : face(move.id, atEl));
-      const mid = t.lift !== 1 ? [{ transform: `${end} scale(${String(t.lift)})`, offset: 0.5 }] : [];
-      fly(el, [{ transform: start, offset: 0 }, ...mid, { transform: end, offset: 1, ...t.vanish ? { opacity: 0 } : {} }]);
+      if (under) {
+        const u = underFlight(t, under, to, sides, speed, startedAt, o.lift, previous);
+        lastUnder.set(move.pile, u.done);
+        underFlights.add(u);
+        mineUnder.push(u);
+        ends.push(u.done.finally(() => {
+          underFlights.delete(u);
+        }));
+      }
     }
     let stopRif = () => void 0;
     const rif = plan.shuffling.length ? new Promise((r) => {
@@ -965,6 +1235,7 @@ var DM = (() => {
       }
       stopRif();
       for (const a of mine) a.finish();
+      for (const u of mineUnder) u.finish();
       for (const p of plan.shuffling) {
         const at = pileElement(p);
         if (at) riffling.get(at)?.finish();
@@ -972,12 +1243,17 @@ var DM = (() => {
     };
     if (o.signal?.aborted) abort();
     else o.signal?.addEventListener("abort", abort, { once: true });
-    return { plan, done: Promise.all([...ends, rif]).then(() => {
+    const unbind = () => {
       o.signal?.removeEventListener("abort", abort);
+    };
+    return { plan, done: Promise.all([...ends, rif]).then(unbind, (error) => {
+      unbind();
+      throw error;
     }) };
   }
   var riffle = (deck, speed = 1, o = {}) => startRiffle(deck, sum(o.durations ?? RIFFLE_PHASES_MS) * speed, o)?.done ?? Promise.resolve();
   function startRiffle(deck, duration, o, shake) {
+    const cards = riffleCardCount(o);
     const running = riffling.get(deck);
     if (running !== void 0) return running;
     if (!(duration > 0) || reduced()) return void 0;
@@ -1001,7 +1277,7 @@ var DM = (() => {
       const d = o.durations ?? RIFFLE_PHASES_MS;
       const pile = deck.getAttribute("data-pile") ?? "";
       const back = o.back;
-      const opts = { speed: sum(d) / duration, cards: o.cards ?? RIFFLE_DECK_CARDS, orientation: o.orientation, durations: d.map((ms) => ms / 1e3) };
+      const opts = { speed: sum(d) / duration, cards, drops: o.drops, orientation: o.orientation, durations: d.map((ms) => ms / 1e3) };
       const m = o.view === "side" ? riffleSide(deck, { ...opts, ...back ? { back: (top) => back(pile, top.getBoundingClientRect()) } : {} }) : riffleTop(deck, { ...opts, ...o.topBack ? { back: o.topBack } : {} });
       if (!m.finish) return void 0;
       ended = m.done;
@@ -1020,16 +1296,28 @@ var DM = (() => {
     return motion;
   }
   function registerRiffle(verbs, opts = {}) {
+    if (opts.drops) riffleCardCount(opts);
     verbs.register("riffle", (call) => {
       const deck = (opts.resolvePile ?? pileElement)(call.actor);
       if (!deck) return void 0;
-      return startRiffle(deck, call.step["natural"] === true ? sum(opts.durations ?? RIFFLE_PHASES_MS) : call.dur, opts, call.step["shake"] ?? opts.shake)?.finish;
+      const drops = call.step["drops"];
+      const o = drops ? { ...opts, drops, cards: void 0 } : opts;
+      if (drops) riffleCardCount(o);
+      return startRiffle(deck, call.step["natural"] === true ? sum(o.durations ?? RIFFLE_PHASES_MS) : call.dur, o, call.step["shake"] ?? o.shake)?.finish;
     });
   }
-  var shuffleDecks = (piles, speed = 1, o = {}) => Promise.all([...new Set(piles)].flatMap((p) => {
-    const at = pileElement(p);
-    return at === null ? [] : [riffle(at, speed, o)];
-  })).then(() => void 0);
+  var shuffleDecks = (piles, speed = 1, o = {}) => {
+    if (o.drops) riffleCardCount(o);
+    const own = (p) => {
+      const drops = o.pileDrops?.[p];
+      return drops ? { ...o, drops, cards: void 0 } : o;
+    };
+    for (const drops of Object.values(o.pileDrops ?? {})) riffleCardCount({ drops });
+    return Promise.all([...new Set(piles)].flatMap((p) => {
+      const at = pileElement(p);
+      return at === null ? [] : [riffle(at, speed, own(p))];
+    })).then(() => void 0);
+  };
   return __toCommonJS(ui_exports);
 })();
 
@@ -1055,6 +1343,20 @@ function previewBack() {
   return card;
 }
 
+function previewTopBack(ctx, w, h, index) {
+  DM.drawNeutralBack(ctx, w, h);
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = ['#1d647ac4', '#794f8dc4', '#a15a36a8', '#397260c4'][index % 4];
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#fff0d8';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = Math.round(Math.min(w, h) / 3) + 'px Georgia';
+  ctx.fillText(String(index + 1), w / 2, h / 2);
+  ctx.restore();
+}
+
 function kitOptions(view) {
   const { speed, cards, orientation, durations } = options(view);
   return [speed > 0 ? 1 / speed : 0, { view, cards, orientation, durations: durations.map((s) => Math.round(s * 1000)) }];
@@ -1071,7 +1373,8 @@ function update() {
     panel.querySelector('.note').textContent = speed === 0 ? 'Still at 0×. Phase times are set at 1×.' :
       `Phase times are set at 1×. A full play takes ${(durations.reduce((a, b) => a + b, 0) / speed).toFixed(2)} s. The kit default is ${DM.RIFFLE_MS / 1000} s at 1×.`;
     const [time, o] = kitOptions(view);
-    panel.querySelector('code').textContent = `riffle(deck, ${+time.toFixed(3)}, ${JSON.stringify(o).replace(/"(\w+)":/g, '$1: ').replace(/,/g, ', ').replace(/"/g, "'")})`;
+    const code = JSON.stringify(o).replace(/"(\w+)":/g, '$1: ').replace(/,/g, ', ').replace(/"/g, "'");
+    panel.querySelector('code').textContent = `riffle(deck, ${+time.toFixed(3)}, ${view === 'top' ? code.replace('}', ', topBack: previewTopBack}') : code})`;
     (view === 'top' ? topDeck : sideDeck).toggleAttribute('data-landscape', orientation === 'landscape');
   }
   const rect = topDeck.getBoundingClientRect();
@@ -1085,19 +1388,22 @@ function update() {
   const facePaint = face.getContext('2d');
   facePaint.scale(dpr, dpr);
   facePaint.translate(2, 2);
-  DM.drawNeutralBack(facePaint, w, h);
   const back = topDeck.firstElementChild;
   back.width = Math.round(Math.ceil(w) * dpr);
   back.height = Math.round(Math.ceil(h + (cards - 1) * pitch / dpr) * dpr);
   Object.assign(back.style, { left: Math.round(rect.left) - rect.left + 'px', top: Math.round(rect.top) - rect.top + 'px', width: Math.ceil(w) + 'px', height: back.height / dpr + 'px' });
   const paint = back.getContext('2d');
-  for (let index = 0; index < cards; index++) paint.drawImage(face, -2 * dpr, (cards - 1 - index) * pitch - 2 * dpr);
+  for (let index = 0; index < cards; index++) {
+    facePaint.clearRect(-2, -2, w + 4, h + 4);
+    previewTopBack(facePaint, w, h, index);
+    paint.drawImage(face, -2 * dpr, (cards - 1 - index) * pitch - 2 * dpr);
+  }
 }
 
 function play(view) {
   DM.finishDeckMotions();
   const [time, o] = kitOptions(view);
-  void DM.riffle(view === 'top' ? topDeck : sideDeck, time, view === 'top' ? o : { ...o, back: previewBack });
+  void DM.riffle(view === 'top' ? topDeck : sideDeck, time, { ...o, ...(view === 'top' ? { topBack: previewTopBack } : { back: previewBack }) });
 }
 
 byId('top-play').addEventListener('click', () => play('top'));

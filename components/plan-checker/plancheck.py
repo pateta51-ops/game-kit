@@ -11,7 +11,8 @@ Checks:
   VERIFY V-nn, exceptions CARD-nnn...). An ID defined more than once is reported;
 - every ID a scenario cites (the second column of the scenario catalogue tables) is defined; ranges (`SET-01…11`,
   `SET-01–SET-11`), slash lists (`ACT-01/02/05`) and family wildcards (`RSH-*`) are expanded or matched;
-- every scenario (SC-...) is referenced by some phase in the implementation-phases section;
+- every scenario (SC-...) is referenced by some phase in the implementation-phases section. A numeric scenario ID
+  may end in one lowercase letter. SC-10 and SC-10b are separate IDs in rows and citations;
 - the session plan: every phase heading ("#### Phase N — ...") in the implementation-phases section appears in exactly
   one batch row of the session-plan summary table (first column the batch id, a "Phases" column with comma-separated
   phase ids, ranges like `2–4` allowed), every batch names a phase that exists, and every row has a non-empty "Model"
@@ -38,10 +39,13 @@ Checks:
   only), read from the section whose heading contains "Reuse map" (--reuse TEXT), tables inside code fences skipped
   (cases: test_kit_checks.py beside this file):
   * the reuse map is each table whose header has Layer, Kind and Source cells; every Kind starts with Pull, Kit phase,
-    Pattern, Port or New. A Pull row names in backticks at least one component of the kit at the pin (or the part a
-    Kit phase row of this map builds), and a backticked lower-case name outside parentheses that is neither is a
-    problem. The pin is the first vX.Y.Z on a line of the section that says pin, pinned or tag as a word, else
-    kit/kit.lock.json's ref, else the first vX.Y.Z of the section; Pull rows with no pin at all are a problem. A NOTE
+    Pattern, Port or New. A Pull row names in backticks at least one component available at the pin, at a declared
+    planned pull tag at or above the pin, or from a Kit phase row. With a kit checkout, declare a planned tag on a
+    standalone prose line such as S01 pulls v0.227.2. Fenced examples are ignored. A backticked name matching
+    [a-z0-9]+(?:-[a-z0-9]+)* outside parentheses must resolve when the tag inventories are available. The pin is
+    the first vX.Y.Z on a visible line of the section that says pin, pinned or tag as a word, excluding planned pull lines,
+    else kit/kit.lock.json's ref, else the first visible vX.Y.Z of the section. Fenced lines never supply the pin.
+    Pull rows with no pin at all are a problem. A NOTE
     always says whether the Pull rows were checked and against which tag. With no kit checkout (--kit PATH, $KIT_DIR,
     the checkout holding this script, ~/game-kit), the Pull rows are checked against the game's locked copy (K568):
     kit/ beside the plan's docs folder, or the folder holding this script, when it holds kit.lock.json; its parts are
@@ -76,10 +80,23 @@ Checks:
     gets a WARN naming the part that closed it (its docs/mechanics.json line, else the row's first backticked name or
     leading "name:");
 
+- shared rules (problems prefixed "shared:"; with --shared-optional they are NOTEs, for a plan written before 6 Dec 2026):
+  the template §4.14 table has the fixed quantities, owner functions, owner phase and first-user batch dependency,
+  kit parts, combination and bypass tests, game sheet and build-own links, and owners in the shared preamble.
+  The catalogue (--catalogue PATH, else cards/catalogue.json beside the plan) supplies icon codes shared by multiple
+  card families and interaction IDs. Use --no-catalogue for a game with no printed card text. --kit PATH checks
+  the kit parts and their names against a checkout or a locked copy; an installed kit is used when available.
+  --pending-ok accepts pending owners. --links-optional accepts a table written before 7 Dec 2026 with the older
+  columns and checks.
+- strict applicability (--applicability PATH): a version 1 JSON profile requires cards and llmPlaytest and accepts
+  optional sharedRules. Each entry has mode "required" or "none". Mode "none" needs a nonblank reason.
+  sharedRules with mode "none" excludes the shared-rules checks. If omitted, shared-rules checks run by default.
+
 Extraction (prints and exits, no checks):
   --section 5.3   one numbered section
   --batch S4      a worker's order: the shared preamble, the batch block, its phase blocks, and the line ranges of
                   the sections those phases list under "Read first"
+  --owners        the shared rule owner lines for the shared preamble
 
 Checks, continued:
 - with --sessions-optional: a plan with no session-plan heading is not a problem (the session checks still run when
@@ -94,6 +111,9 @@ Checks, continued:
   from the heading for B up to the heading for C. --tsc-stub TEXT adds TEXT as a last line (a type the plan leaves
   to the code). --tsc-at DIR compiles the blocks as a file inside DIR (a folder of the game checkout, such as
   src/engine/types) instead of a temp folder, so relative imports like ../../kit/engine-core/index.ts resolve.
+  --tsc-prelude FILE prepends TypeScript and removes an optional // stand-in:start ... // stand-in:end block.
+  --tsc-assert FILE type-checks a companion file that can import the contract as 'plancheck-contract'. Both files'
+  imports resolve from the compile folder; pass their filenames relative to the command's working directory.
 
 Sections are found by heading keywords (case-insensitive); override them if your plan names them differently:
   --scenarios "Scenario catalogue"  --phases "Implementation phases"  --types "Type definitions"
@@ -106,9 +126,10 @@ docs/PLAN.md marks done.
 
 Usage: python plancheck.py docs/BUILD_PLAN.md [--tsc] [--scenarios TEXT] [--phases TEXT] [--types TEXT] [--tsc-stub TEXT]
        [--sessions TEXT] [--sessions-optional] [--scenarios-end TEXT] [--cover TEXT] [--cover-rows A,B]
-       [--cover-skip A,B] [--tsc-at DIR] [--cards TEXT] [--done TEXT] [--layers TEXT] [--depth-optional]
+       [--cover-skip A,B] [--tsc-at DIR] [--tsc-prelude FILE] [--tsc-assert FILE] [--cards TEXT] [--done TEXT] [--layers TEXT] [--depth-optional]
        [--cards-optional] [--catalogue PATH] [--max-clauses N] [--max-patterns N] [--kit-optional] [--reuse TEXT] [--kit PATH]
-       [--map PATH] [--sheet-optional] [--applicability PATH]
+       [--map PATH] [--sheet-optional] [--applicability PATH] [--shared-optional] [--links-optional]
+       [--no-catalogue] [--pending-ok]
 Exit code 0 when no problems were found.
 """
 from __future__ import annotations
@@ -127,6 +148,8 @@ from unicodedata import category
 # An ID: uppercase family segments, then a number. Examples: KW-ACQ-02, BOT-RES-10, SET-01, IR-07, INV-03, V-12,
 # CARD-001, L-05. Lowercase-free so prose words never match.
 ID = r"(?:[A-Z][A-Z0-9]*-)+\d{1,3}"
+LETTERED_SCENARIO_ID = r"SC-(?:[A-Z][A-Z0-9]*-)*[0-9]+[a-z]"
+SCENARIO_ROW_ID = rf"(?:SC-[A-Z0-9-]+|{LETTERED_SCENARIO_ID})"
 RANGE_CHARS = "…–-"
 # Source citations look like ids (FAQ #1, RB p.12) but are not; strip them before scanning a scenario's rules cell.
 CITATION = re.compile(r"\b[A-Z]{2,5}\s*#[\d–\-/, ]+|\b[A-Z]{2,4} pp?\.[\d–\-, ]+")
@@ -158,7 +181,7 @@ def applicability() -> dict | None:
     if "--applicability" not in sys.argv:
         return None
     incompatible = {"--cards-optional", "--depth-optional", "--kit-optional", "--sessions-optional", "--sheet-optional",
-                    "--cover-skip", "--skip-without-python", "--section", "--batch"} & set(sys.argv)
+                    "--shared-optional", "--links-optional", "--cover-skip", "--skip-without-python", "--section", "--batch"} & set(sys.argv)
     if incompatible:
         raise ValueError("cannot combine --applicability with " + ", ".join(sorted(incompatible)))
     value = opt("--applicability", "")
@@ -172,10 +195,11 @@ def applicability() -> dict | None:
             out[key] = val
         return out
     data = json.loads(Path(value).read_text(encoding="utf-8"), object_pairs_hook=unique)
-    if (not isinstance(data, dict) or set(data) != {"version", "cards", "llmPlaytest"}
+    required = {"version", "cards", "llmPlaytest"}
+    if (not isinstance(data, dict) or not required <= data.keys() <= required | {"sharedRules"}
             or type(data["version"]) is not int or data["version"] != 1):
-        raise ValueError("expected version 1 with exactly cards and llmPlaytest")
-    for key in ("cards", "llmPlaytest"):
+        raise ValueError("expected version 1 with cards and llmPlaytest and optionally sharedRules")
+    for key in sorted(data.keys() - {"version"}):
         part = data[key]
         if (not isinstance(part, dict) or "mode" not in part or set(part) - {"mode", "reason"}
                 or part["mode"] not in ("required", "none")):
@@ -531,6 +555,28 @@ def strict_inventory(rules: str, rule_rows: list[list[str]], scenarios: list[lis
     return ["applicability: " + problem for problem in problems]
 
 
+# K890: a game with no cards may pull card-language's verb table; the card programme still contradicts cards none.
+NONCARD_EXPORTS = ("VerbTable", "Verb", "VerbTask", "AnyVerbTable", "StepOf", "verbHandler", "effectTasks", "askVerb",
+                   "validateEffect", "validateStep", "describeEffect", "expectVerbs", "verbProblems", "grammarOf",
+                   "posInt", "int", "str", "bool", "oneOf", "listOf", "optional", "effectOf")
+
+
+def noncard_language(cell: str) -> str:
+    """Why a reuse-map Source cell naming card-language is card work under cards none ('' when it is not)."""
+    bad = [m.group(0) for m in re.finditer(r"\bcardPack\b", cell)
+           if not re.search(r"\b(?:no|without)\s*`?$", cell[:m.start()], re.I)]
+    bad += re.findall(r"\b(?:cardTriggers|cardCase|contentGate|cardsCheck)\b", cell)
+    # code names: identifiers inside any code span (N backticks to the next run of exactly N), and every name after a colon that follows [A-Za-z0-9_-]
+    code = {w for span in re.finditer(r"(?<!`)(`+)(?!`)(.*?)(?<!`)\1(?!`)", cell, re.S) for w in re.findall(r"\w+", span.group(2))} | set(re.findall(r"(?<=[A-Za-z0-9_-]):([A-Za-z0-9_]+)", cell))
+    bad += [n for n in ("when", "offer", "inventory", "mutations") if n in code]
+    if bad:
+        return "names " + ", ".join(dict.fromkeys(bad))
+    plain = ("Verb", "int", "str", "bool", "optional")  # ordinary words: count only as code names
+    if not (any(re.search(r"\b" + n + r"\b", cell) for n in NONCARD_EXPORTS if n not in plain) or any(n in code for n in plain)):
+        return "names no verb-table export"
+    return ""
+
+
 def applicability_conflicts(profile: dict, path: Path, src: str, cards: str, phases: str, layers: str,
                             maprows: list[list[str]], sheet: list[list[str]], clauses: int, patterns: list[str]) -> list[str]:
     """Check declared exclusions against known inputs, not arbitrary game code."""
@@ -553,8 +599,13 @@ def applicability_conflicts(profile: dict, path: Path, src: str, cards: str, pha
             found.append("a card-language test programme")
         if re.search(r"\bcardCase\b", src):
             found.append("cardCase in the plan")
-        if any(re.search(r"\bcard-language\b", row[2]) for row in maprows):
-            found.append("card-language in the reuse map")
+        for row in maprows:
+            if re.search(r"\bcard-language\b", row[2]):
+                why = noncard_language(row[2])
+                if why:
+                    found.append(f"card-language in the reuse map (row {row[0]!r}: {why}; with cards none a row passes naming "
+                                 f"at least one of {', '.join(NONCARD_EXPORTS)} (Verb, int, str, bool, optional only in backticks or as "
+                                 f"card-language:<name>) and no card-programme name)")
         for row in sheet:
             question = re.sub(r"\s+", " ", re.sub(r"[*`]", "", row[0])).strip().lower()
             answer = re.sub(r"[*`]", "", row[1]).strip().lower() if len(row) > 1 else ""
@@ -666,9 +717,13 @@ def phase_tokens(cell: str) -> list[str]:
 def expand_ids(text: str) -> list[str]:
     """Every id token in `text`, with `X-01…11`, `X-01…X-11`, `X-01–11` and `X-01/02/05` expanded."""
     out: list[str] = []
-    pat = re.compile(rf"\b((?:[A-Z][A-Z0-9]*-)+)(\d+)((?:/\d+)*)(?:\s*[{RANGE_CHARS}]\s*(?:\1)?(\d+))?(?![\w-])")
+    pat = re.compile(rf"\b(?:(?<!-)({LETTERED_SCENARIO_ID})|"
+                     rf"((?:[A-Z][A-Z0-9]*-)+)(\d+)((?:/\d+)*)(?:\s*[{RANGE_CHARS}]\s*(?:\2)?(\d+))?)(?![\w-])")
     for m in pat.finditer(text):
-        prefix, first, slashes, last = m.group(1), m.group(2), m.group(3), m.group(4)
+        scenario, prefix, first, slashes, last = m.groups()
+        if scenario:
+            out.append(scenario)
+            continue
         width = len(first)
         nums = [first] + [s for s in slashes.split("/") if s]
         if last is not None and int(last) >= int(first):
@@ -797,7 +852,7 @@ def extract(path: Path, lines: list[str], heads: list[tuple[int, int, str]]) -> 
                 briefs.extend(re.findall(r"BRIEF\s*§(\d+(?:\.\d+)*)", l))
                 reads.extend(re.findall(r"(?<!BRIEF )(?<!BRIEF)§(\d+(?:\.\d+)*)", l))
                 for m in re.finditer(r"(BRIEF\s*)?§((?:\d+\.)*)(\d+)\s*[-–]\s*§?\2(\d+)\b", l):  # a range of one major: every section in it
-                    (briefs if m.group(1) else reads).extend(f"{m.group(2)}{i}" for i in range(int(m.group(3)) + 1, int(m.group(4))))
+                    (briefs if m.group(1) else reads).extend(f"{m.group(2)}{i}" for i in range(int(m.group(3)) + 1, int(m.group(4)) + 1))
 
     read_refs(out[-1])
     for t in toks:
@@ -813,7 +868,18 @@ def extract(path: Path, lines: list[str], heads: list[tuple[int, int, str]]) -> 
         print(f"BRIEF §{r}: section {r} of docs/experience/BRIEF.md")
     if reads:
         print(f'"Read first" sections in {path} (Read with these line ranges, or --section N.N):')
+        led = set(reads)
         for r in dict.fromkeys(reads):
+            parts = r.split(".")
+            for p in (".".join(parts[:n]) for n in range(1, len(parts))):  # K788: an unlisted parent's lead text
+                k = None if p in led else numbered(heads, p)
+                led.add(p)
+                if k is not None and k + 1 < len(heads) and heads[k + 1][1] > heads[k][1]:
+                    a, b = heads[k][0], heads[k + 1][0]
+                    while b > a + 1 and not lines[b - 1].strip():
+                        b -= 1
+                    if b > a + 1:
+                        print(f"  §{p} (lead text): lines {a + 1}-{b}  {heads[k][2]}")
             k = numbered(heads, r)
             if k is None:
                 print(f"  §{r}: not found")
@@ -857,6 +923,35 @@ def kit_dir() -> Path | None:
     return None
 
 
+def locked_kit_dir(path: Path) -> Path | None:
+    return next((d for d in (path.resolve().parent.parent / "kit", Path(__file__).resolve().parents[1])
+                 if (d / "kit.lock.json").is_file()), None)
+
+
+def kit_version(tag: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in tag[1:].split("."))
+
+
+def kit_components(kit: Path, ref: str) -> set[str] | None:
+    with contextlib.suppress(OSError):
+        result = subprocess.run(["git", "-C", str(kit), "ls-tree", "-d", "--name-only", ref + ":components"],
+                                capture_output=True, text=True, encoding="utf-8")
+        if result.returncode == 0:
+            return set(result.stdout.split())
+    return None
+
+
+def kit_unchecked_tag(kit: Path, ref: str, label: str) -> str:
+    git = ["git", "-C", str(kit)]
+    with contextlib.suppress(OSError):
+        if subprocess.run([*git, "rev-parse", "--verify", ref], capture_output=True).returncode != 0:
+            return f"{label} not in {kit} (could not be checked: git fetch --tags)"
+        tree = subprocess.run([*git, "ls-tree", "-d", "--name-only", ref, "--", "components"], capture_output=True)
+        if tree.returncode == 0 and not tree.stdout:
+            return f"{label} has no components tree in {kit} and could not be checked"
+    return f"{label} could not be checked in {kit}"
+
+
 def kit_warnings(path: Path, lines: list[str]) -> set[str]:
     out: set[str] = set()
     kit = kit_dir()
@@ -866,17 +961,16 @@ def kit_warnings(path: Path, lines: list[str]) -> set[str]:
         tags = subprocess.run(["git", "-C", str(kit), "tag"], capture_output=True, text=True, encoding="utf-8").stdout.split()
     except OSError:
         return out
-    ver = lambda t: tuple(int(x) for x in re.findall(r"\d+", t)[:3])
     tags = [t for t in tags if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
     if tags:
-        latest = max(tags, key=ver)
+        latest = max(tags, key=kit_version)
         pin = None
         lock = path.resolve().parent.parent / "kit" / "kit.lock.json"
         if lock.is_file():
             try:
                 lk = json.loads(lock.read_text(encoding="utf-8")); refs = [lk["ref"]] if lk.get("ref") else [c.get("ref", "") for c in lk.get("components", {}).values()]
                 refs = [r for r in refs if re.fullmatch(r"v\d+\.\d+\.\d+", r)]
-                pin = min(refs, key=ver) if refs else None
+                pin = min(refs, key=kit_version) if refs else None
             except (ValueError, AttributeError):
                 pass
         if pin is None:
@@ -884,7 +978,7 @@ def kit_warnings(path: Path, lines: list[str]) -> set[str]:
                 if re.search(r"kit.*pin|pin.*kit", l, re.I) and (m := re.search(r"v\d+\.\d+\.\d+", l)):
                     pin = m.group(0)
                     break
-        if pin and (ver(latest)[0] > ver(pin)[0] or (ver(latest)[0] == ver(pin)[0] and ver(latest)[1] - ver(pin)[1] >= 5)):
+        if pin and (kit_version(latest)[0] > kit_version(pin)[0] or (kit_version(latest)[0] == kit_version(pin)[0] and kit_version(latest)[1] - kit_version(pin)[1] >= 5)):
             out.add(f"WARN kit pin {pin} is far behind the latest kit tag {latest}")
     done = {}
     for l in (kit / "docs" / "PLAN.md").read_text(encoding="utf-8").split("\n"):
@@ -903,12 +997,368 @@ def kit_warnings(path: Path, lines: list[str]) -> set[str]:
     return out
 
 
+TSC_INPUTS = ("--tsc-prelude", "--tsc-assert")
+
+
+def tsc_input(flag: str) -> tuple[str, str] | None:
+    if flag not in sys.argv:
+        return None
+    name = opt(flag, "")
+    if not name or name.startswith("--"):
+        raise ValueError(f"{flag}: expected a filename")
+    try:
+        return name, Path(name).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError) as error:
+        raise ValueError(f"{flag}: cannot read {name}: {error}") from error
+
+
+def with_tsc_prelude(code: str, prelude: str) -> str:
+    markers = list(re.finditer(r"^[ \t]*// stand-in:(start|end)[ \t]*$", code, re.M))
+    if markers:
+        if [m[1] for m in markers] != ["start", "end"]:
+            raise ValueError("--tsc-prelude: expected one ordered // stand-in:start and // stand-in:end pair")
+        code = code[:markers[0].start()] + code[markers[1].end():]
+    return prelude + "\n" + code
+
+
+def tsc_input_output(output: str, sources: dict[Path, str], problems: list[str]) -> str:
+    # Resolution traces still name missing imports when @ts-expect-error suppresses their diagnostics.
+    missing = set()
+    for module, importer in re.findall(r"^=+ Resolving module '(.*?)' from '(.*)'\. =+$", output, re.M):
+        source = sources.get(Path(importer))
+        module = module.replace("\\", "/")
+        if not source or not module.startswith(("./", "../")):
+            continue
+        target = Path(os.path.abspath(Path(importer).parent / module))
+        part = next((p for p in (target, *target.parents) if p.parent.name == "kit"), None)
+        if part and re.fullmatch(r"[a-z][a-z0-9-]*", part.name) and not part.is_dir():
+            missing.add((source, part.name))
+    for source, part in sorted(missing):
+        problems.append(f"{source}: kit part {part} is not installed")
+    diagnostic = re.search(r"^(?:.*\(\d+,\d+\): )?(?:error|warning) TS\d+:", output, re.M)
+    return output[diagnostic.start():] if diagnostic else ""
+
+
+SHARED_FIXED = ("free actions available now", "once-per limits", "what counts as a visit or a target", "modified costs",
+                "opponent gains", "lasting effects", "triggers and their order", "final scoring", "hidden information")
+SHARED_COLUMNS = ("quantity (codes)", "source kinds", "owner module: write; read", "owner phase", "first user", "kit part",
+                  "combination test", "bypass test")
+SHARED_LINKS = ("game sheet line", "build-own row")
+SHARED_EMPTY = ("", "—", "-", "none")
+
+
+def shared_tables(text: str):
+    visible, fence = [], ""
+    for line in text.splitlines():
+        run = re.match(r"\s*(`{3,})", line)
+        if run and not fence:
+            fence = run[1]
+        elif run and len(run[1]) >= len(fence) and line.strip() == run[1]:
+            fence = ""
+        visible.append("" if fence or run else line)
+    i = 0
+    while i + 1 < len(visible):
+        if not visible[i].startswith("|") or not re.match(r"\|\s*:?-", visible[i + 1]):
+            i += 1
+            continue
+        header = [cell.strip().lower() for cell in table_cells(visible[i])]
+        rows = []
+        i += 2
+        while i < len(visible) and visible[i].startswith("|"):
+            rows.append([cell.strip() for cell in table_cells(visible[i])])
+            i += 1
+        yield header, rows
+
+
+def shared_table(tables, match):
+    return next(((header, rows) for header, rows in tables if match(header)), ([], []))
+
+
+def shared_quantities(tables):
+    return shared_table(tables, lambda h: h[0].startswith("quantity") and "bypass test" in h)
+
+
+def shared_ticks(cell: str) -> list[str]:
+    return re.findall(r"`([^`]+)`", cell)
+
+
+def shared_owners(text: str) -> int:
+    header, raw = shared_quantities(shared_tables(text))
+    for cells in raw:
+        row = dict(zip(header, cells))
+        owner = row.get("owner module: write; read", "")
+        if not owner.lower().startswith(("not in this game", "pending")):
+            quantity = re.split(r"[`({]", row.get("quantity (codes)", ""), maxsplit=1)[0].strip()
+            print(f"  {quantity}: {owner}")
+    return 0
+
+
+def shared_dependencies(tables):
+    header, rows = shared_table(tables, lambda h: h[0] == "batch" and any("depends on" in c for c in h)
+                                and any("phase" in c for c in h))
+    deps, phase_batches = {}, {}
+    if header:
+        phase = next(i for i, c in enumerate(header) if "phase" in c)
+        depends = next(i for i, c in enumerate(header) if "depends on" in c)
+        for row in rows:
+            if len(row) <= max(phase, depends):
+                continue
+            batch = row[0].strip("`* ")
+            deps[batch] = set(re.findall(r"\b([A-Z]+\d+[a-z]?)\b", row[depends]))
+            for token in re.split(r"[,\s]+", row[phase]):
+                if token.strip("`*."):
+                    phase_batches.setdefault(token.strip("`*."), batch)
+    return header, deps, phase_batches
+
+
+def shared_chain(batch: str, deps: dict[str, set[str]]) -> set[str]:
+    seen = set()
+    remaining = list(deps.get(batch, ()))
+    while remaining:
+        item = remaining.pop()
+        if item not in seen:
+            seen.add(item)
+            remaining.extend(deps.get(item, ()))
+    return seen
+
+
+def shared_block(text: str, kind: str, name: str) -> str | None:
+    match = re.search(r"^#### " + kind + " " + re.escape(name) + r"(?!\w).*?(?=^#{1,4} |\Z)", text, re.M | re.S)
+    return match[0] if match else None
+
+
+def shared_components(kit: Path | None) -> dict[str, Path] | None:
+    if kit is None:
+        return None
+    checkout = (kit / "components").is_dir()
+    root = kit / "components" if checkout else kit
+    try:
+        return {d.name: d for d in root.iterdir() if d.is_dir() and (checkout or (d / "component.json").is_file())}
+    except OSError:
+        return None
+
+
+def shared_export(path: Path, name: str, cache: dict[Path, str]) -> bool:
+    if path not in cache:
+        sources = []
+        for root, dirs, files in os.walk(path):
+            if "node_modules" in dirs:
+                dirs.remove("node_modules")
+            for filename in files:
+                file = Path(root) / filename
+                if file.suffix in (".ts", ".tsx", ".mjs", ".js", ".py", ".md"):
+                    with contextlib.suppress(OSError):
+                        sources.append(file.read_text(encoding="utf-8", errors="ignore"))
+        cache[path] = "\n".join(sources)
+    return re.search(r"\b" + re.escape(name) + r"\b", cache[path]) is not None
+
+
+def shared_catalogue(cat: Path, named: str, links_optional: bool) -> list[str]:
+    try:
+        data = json.loads(cat.read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return [f"{cat}: cannot read catalogue as JSON"]
+    codes: dict[str, set[str]] = {}
+    clause_count = 0
+    pending = [data]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, dict):
+            if isinstance(value.get("text"), str) and "family" in value:
+                clause_count += 1
+                for code in re.findall(r"\{([a-z0-9:-]+)\}", value["text"]):
+                    codes.setdefault(code, set()).add(str(value["family"]).split(" / ")[0])
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
+
+    problems = []
+    if not clause_count:
+        problems.append(f'{cat}: no clause read (each clause needs "text" and "family": cards:catalogue adds the family; stage 5b)')
+    for code, families in sorted(codes.items()):
+        if len(families) > 1 and "{" + code + "}" not in named:
+            problems.append(f'{{{code}}} comes from {len(families)} families ({", ".join(sorted(families))}) and has no Shared rules row')
+    if links_optional:
+        return problems
+
+    interactions = data.get("interactions") if isinstance(data, dict) else None
+    if not isinstance(interactions, list):
+        problems.append(f'{cat}: no "interactions" list (stage 5b)')
+        return problems
+    valid = [e for e in interactions if isinstance(e, dict) and re.fullmatch(r"IX-\d+", str(e.get("id", "")))
+             and (e.get("quantity") or e.get("changes"))]
+    if len(valid) != len(interactions):
+        problems.append(f'{cat}: {len(interactions) - len(valid)} interaction(s) without id "IX-nn" and "quantity" (one group per quantity; stage 5b)')
+    cited = set(re.findall(r"IX-\d+", named))
+    ranges = []
+    for a, b in re.findall(r"IX-(\d+)\s*(?:\.\.|to)\s*IX-(\d+)", named):
+        with contextlib.suppress(ValueError):
+            ranges.append((int(a), int(b), len(a)))
+    for e in valid:
+        interaction = e["id"]
+        if interaction in cited:
+            continue
+        with contextlib.suppress(ValueError):
+            number = int(interaction[3:])
+            if any(a <= number <= b and interaction == f"IX-{number:0{width}d}" for a, b, width in ranges):
+                continue
+        quantity = str(e.get("quantity") or e.get("changes"))[:40]
+        problems.append(f"{interaction} ({quantity}) is cited by no Shared rules row")
+    return problems
+
+
+def shared_rules(text: str, cat: Path | None, kit: Path | None, pending_ok: bool, links_optional: bool,
+                 no_catalogue: bool) -> list[str]:
+    tables = list(shared_tables(text))
+    problems = []
+    report = problems.append
+    header, raw = shared_quantities(tables)
+    if not header:
+        report('no Shared rules table (first header cell "Quantity (codes)", with "Bypass test"; template §4.14)')
+    for column in SHARED_COLUMNS + (() if links_optional else SHARED_LINKS):
+        if header and column not in header:
+            suffix = "; a plan whose table was written before 7 Dec 2026 passes --links-optional" if column in SHARED_LINKS else ""
+            report(f'the table has no "{column}" column (template §4.14{suffix})')
+    for cells in raw:
+        if len(cells) != len(header):
+            report(f"{cells[0][:50]}: {len(cells)} cells, the header has {len(header)}")
+    rows = [dict(zip(header, cells)) for cells in raw]
+    batch_header, deps, phase_batches = shared_dependencies(tables)
+    if not batch_header:
+        report('no batch table (header "Batch | Phases | ... | Depends on"; §11.4)')
+    sheet = shared_table(tables, lambda h: h[0] == "game sheet line")[1]
+    build_own = shared_table(tables, lambda h: "what the game builds" in h[0])[1]
+    components = shared_components(kit)
+    sources: dict[Path, str] = {}
+    preamble = re.search(r"^#{2,4} [^\n]*Shared preamble.*?(?=^#{1,4} |\Z)", text, re.M | re.S)
+    if not links_optional:
+        if components is None:
+            report("pass --kit <game-kit folder>: the kit part cells and the game sheet lines are checked against it")
+        if not sheet:
+            report('no game sheet table (first header cell "Game sheet line"; §4.11)')
+        if not build_own:
+            report('no build-own table (first header cell "What the game builds"; §4.11)')
+        if not preamble:
+            report('no "Shared preamble" section (§11.2)')
+
+    seen = set()
+    for row in rows:
+        quantity = row.get("quantity (codes)", "?")
+        q = quantity[:50]
+        owner = row.get("owner module: write; read", "")
+        title = next((f for f in SHARED_FIXED if quantity.lower().lstrip("*` ").startswith(f)), None)
+        if title:
+            seen.add(title)
+        if owner.lower().startswith("not in this game"):
+            if not title:
+                report(f'{q}: only the nine fixed rows may say "not in this game"')
+            elif len(re.findall(r"\w+", owner.partition(":")[2])) < 6:
+                report(f'{q}: "not in this game" gives no reason of six words or more')
+            continue
+        if owner.lower().startswith("pending"):
+            if not pending_ok:
+                report(f"{q}: owner pending ({owner})")
+            continue
+        match = re.match(r"(.*?):(.*?);(.*)$", owner, re.S)
+        modules, writes, reads = [shared_ticks(cell) for cell in match.groups()] if match else ([], [], [])
+        if not (modules and writes and reads):
+            report(f"{q}: owner needs `module`: `write function`; `read function`")
+        test = [name for name in shared_ticks(row.get("combination test", "")) if "test" in name.lower()][:1]
+        if not test:
+            report(f"{q}: the combination test names no test file in backticks")
+        bypass = row.get("bypass test", "")
+        bypass_names = []
+        if bypass.lower() in SHARED_EMPTY or len(bypass.split()) < 2:
+            report(f"{q}: no bypass test")
+        elif not links_optional:
+            bypass_names = [name for name in shared_ticks(bypass) if name != "owners.json"]
+            if bypass.lower().startswith("spy"):
+                if not any("test" in name.lower() for name in bypass_names):
+                    report(f"{q}: the spy bypass test names no test file in backticks")
+            elif "owners.json" not in bypass or not bypass_names:
+                report(f"{q}: the bypass test names its entry as `owners.json` `<id>`, or a spy test as spy: `<test file>`")
+        phase = row.get("owner phase", "").strip("` ")
+        user = row.get("first user", "").strip("` ")
+        batch = phase_batches.get(phase)
+        if batch_header and not batch:
+            report(f"{q}: owner phase {phase!r} is in no batch of §11.4")
+        if batch_header and user not in deps:
+            report(f"{q}: first user {user!r} is not a batch id of §11.4 (the cell holds the id and nothing else)")
+        elif batch and batch not in shared_chain(user, deps):
+            report(f"{q}: owner batch {batch} is not before {user} in its dependency chain")
+        block = shared_block(text, "Phase", phase)
+        if block is None:
+            report(f'{q}: no "#### Phase {phase}" block')
+        else:
+            for name in writes + reads + test + bypass_names[:1]:
+                if name.rstrip("()*") not in block:
+                    report(f"{q}: Phase {phase} does not name {name}")
+
+        kit_cell = row.get("kit part", "")
+        ticks = shared_ticks(kit_cell)
+        parts = [part for part in ticks if re.fullmatch(r"[a-z0-9-]+:[A-Za-z0-9_]+", part)]
+        if kit_cell.lower().strip("` ") not in SHARED_EMPTY[1:] and (not parts or len(parts) != len(ticks)):
+            report(f"{q}: kit part {kit_cell!r} is not `component:export` parts or none")
+        must_use = re.search(r"^Must use: (.*)$", shared_block(text, "Batch", batch) or "", re.M) if batch else None
+        for part in parts:
+            if batch and part not in (must_use[1] if must_use else ""):
+                report(f"{q}: {part} missing from Batch {batch} Must use")
+            component, export = part.split(":")
+            if components is not None:
+                if component not in components:
+                    report(f"{q}: the kit has no component {component}")
+                elif not shared_export(components[component], export, sources):
+                    report(f"{q}: kit component {component} has no {export}")
+
+        if links_optional:
+            continue
+        own_row, own_text = row.get("build-own row", "").strip("` "), ""
+        if own_row.lower() in SHARED_EMPTY:
+            if any(not module.startswith("kit/") for module in modules):
+                report(f"{q}: the owner is game code and cites no build-own row (its kit searches and the steward's verdict live there)")
+        else:
+            hit = next((r for r in build_own if r[0].lower().strip("`* ").startswith(own_row.lower())), None)
+            if hit:
+                own_text = " | ".join(hit)
+            else:
+                report(f"{q}: build-own row {own_row!r} is not a first cell of the build-own table")
+        lines = [line.strip() for line in row.get("game sheet line", "").split(";") if line.strip().lower() not in SHARED_EMPTY]
+        if not lines:
+            report(f"{q}: no game sheet line")
+        for line in lines:
+            hits = [r for r in sheet if r[0].lower().startswith(line.lower())]
+            if not hits:
+                report(f"{q}: {line!r} is not a line of the game sheet (§4.11)")
+            elif components is not None:
+                if all(len(r) > 1 and r[1].lower().startswith("not in this game") for r in hits):
+                    report(f'{q}: game sheet line {line!r} answers "not in this game"')
+                    continue
+                names = [[c for c in shared_ticks(r[2] if len(r) > 2 else "") if c in components] for r in hits]
+                if all(group and not any(c in kit_cell or c in own_text for c in group) for group in names):
+                    report(f'{q}: game sheet line {line!r} names {", ".join(names[0])}; the kit part cell and the build-own row name none of them')
+        if preamble:
+            for name in writes + reads:
+                if name.rstrip("()*") not in preamble[0]:
+                    report(f"{q}: the shared preamble does not name {name} (sharedrules.py owners <plan> prints the lines)")
+
+    if not links_optional and header:
+        for title in SHARED_FIXED:
+            if title not in seen:
+                report(f'no row for "{title}" (a row whose Quantity cell starts with it; "not in this game: <reason>" in its owner cell when the game has none)')
+    if cat is not None:
+        named = " ".join(row.get("quantity (codes)", "") for row in rows)
+        problems.extend(shared_catalogue(cat, named, links_optional))
+    elif not no_catalogue:
+        report("pass --catalogue docs/cards/catalogue.json, or --no-catalogue for a game with no printed card text")
+    return problems
+
+
 def main() -> int:
     safe_console()
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     for flag in ("--scenarios", "--phases", "--types", "--sessions", "--section", "--batch", "--scenarios-end", "--cover",
                  "--cover-rows", "--cover-skip", "--tsc-stub", "--kit", "--tsc-at", "--cards", "--done", "--layers",
-                 "--catalogue", "--max-clauses", "--max-patterns", "--reuse", "--map", "--applicability"):
+                 "--catalogue", "--max-clauses", "--max-patterns", "--reuse", "--map", "--applicability", *TSC_INPUTS):
         if flag in sys.argv:
             v = opt(flag, "")
             if v in args:
@@ -917,6 +1367,15 @@ def main() -> int:
         print(__doc__)
         return 2
     path = Path(args[0])
+    if "--owners" in sys.argv:
+        with contextlib.suppress(AttributeError, ValueError):
+            sys.stdout.reconfigure(encoding="utf-8")
+        return shared_owners(path.read_text(encoding="utf-8"))
+    if any(flag in sys.argv for flag in TSC_INPUTS) and (
+        "--tsc" not in sys.argv or "--section" in sys.argv or "--batch" in sys.argv
+    ):
+        print("PROBLEM --tsc-prelude and --tsc-assert require --tsc validation")
+        return 1
     try:
         profile = applicability()
     except (ValueError, OSError) as error:
@@ -924,7 +1383,7 @@ def main() -> int:
         return 1
     cards_required = profile is None or profile["cards"]["mode"] == "required"
     llm_required = profile is None or profile["llmPlaytest"]["mode"] == "required"
-    src = path.read_text(encoding="utf-8")
+    raw_src = src = path.read_text(encoding="utf-8")
     lines = src.split("\n")
     original = None
     fences: list[tuple[int, str, str]] = []
@@ -941,7 +1400,7 @@ def main() -> int:
     problems: list[str] = []
     notes: set[str] = set()
     if profile is not None:
-        for name in ("cards", "llmPlaytest"):
+        for name in profile.keys() - {"version"}:
             part = profile[name]
             notes.add(f"applicability: {name} {part['mode']}" + (f" — {part['reason']}" if "reason" in part else ""))
 
@@ -1026,9 +1485,9 @@ def main() -> int:
     # --- scenario citations ---
     scenario_cells = []
     if profile is None:
-        rows = re.findall(r"^\|\s*(SC-[A-Z0-9-]+)\s*\|([^|\n]*)\|", scen_sec, re.M)
+        rows = re.findall(rf"^\|\s*({SCENARIO_ROW_ID})\s*\|([^|\n]*)\|", scen_sec, re.M)
     else:
-        scenario_cells = [cells for i, cells in table_rows if i in scen_lines and re.fullmatch(r"SC-[A-Z0-9-]+", cells[0])]
+        scenario_cells = [cells for i, cells in table_rows if i in scen_lines and re.fullmatch(SCENARIO_ROW_ID, cells[0])]
         rows = [(cells[0], cells[1] if len(cells) > 1 else "") for cells in scenario_cells]
     scenarios = sorted({sc for sc, _ in rows})
     if not scen_sec:
@@ -1271,7 +1730,18 @@ def main() -> int:
         else:
             problems += [f"cards: {d}" for d in cd]
 
-    # --- game-kit reuse: pulls at the pin, the game sheet, the build-own table, the kit-fit review ---
+    if profile is None or profile.get("sharedRules", {}).get("mode") != "none":
+        no_catalogue = "--no-catalogue" in sys.argv
+        shared_cat = cat if "--catalogue" in sys.argv or (not no_catalogue and cat.exists()) else None
+        shared_kit = Path(opt("--kit", "")) if "--kit" in sys.argv else locked_kit_dir(path)
+        shared = shared_rules(raw_src, shared_cat, shared_kit, "--pending-ok" in sys.argv,
+                              "--links-optional" in sys.argv, no_catalogue)
+        if "--shared-optional" in sys.argv:
+            notes |= {f"shared: {problem}" for problem in shared}
+        else:
+            problems += [f"shared: {problem}" for problem in shared]
+
+    # --- game-kit reuse: Pull rows, the game sheet, the build-own table, the kit-fit review ---
     kd: list[str] = []
     norm = lambda c: re.sub(r"\s+", " ", re.sub(r"[*`]", "", c)).strip().lower()
     slug = r"`([a-z0-9]+(?:-[a-z0-9]+)*)`"
@@ -1310,7 +1780,14 @@ def main() -> int:
     if ru and "map" not in seen:
         kd.append("the reuse map has no table with Layer, Kind and Source columns")
     kit, comps = kit_dir(), set()
-    vs = [(m.group(0), l) for l in ru.split("\n") for m in [re.search(r"v\d+\.\d+\.\d+", l)] if m]
+    pull_line = re.compile(r" {0,3}(?:Batch[ \t]+)?[A-Z][A-Z0-9-]*[ \t]+pulls[ \t]+(?:tag[ \t]+)?(`?)(v\d+\.\d+\.\d+)\1\.?[ \t]*")
+    prose = lines if profile is not None else visible_markdown(lines)[0]
+    planned = set()
+    if any(pull_line.fullmatch(l) for l in lines):
+        planned = {m[2] for l in prose if (m := pull_line.fullmatch(l))}
+    pin_section = ru if profile is not None else section(prose, headings(prose), opt("--reuse", "Reuse map"))
+    vs = [(m.group(0), l) for l in pin_section.split("\n") if not planned or not pull_line.fullmatch(l.lstrip())
+          for m in [re.search(r"v\d+\.\d+\.\d+", l)] if m]
     tag = next((v for v, l in vs if re.search(r"\b(pin|pinned|tag)\b", l, re.I)), None)
     if not tag:
         with contextlib.suppress(Exception):
@@ -1318,11 +1795,28 @@ def main() -> int:
     tag = tag or (vs[0][0] if vs else None)
     if not tag and any(norm(r[1]).startswith("pull") for r in maprows):
         kd.append("the reuse map names no kit pin (a line that says pin or tag, with vX.Y.Z)")
+    eligible, planned_tags, unchecked_tags = [], [], []
+    planned_parts, pin_checked = set(), False
     if kit and tag:
-        with contextlib.suppress(OSError):
-            comps = set(subprocess.run(["git", "-C", str(kit), "ls-tree", "-d", "--name-only", tag + ":components"],
-                                       capture_output=True, text=True, encoding="utf-8").stdout.split())
-    locked = None if kit else next((d for d in (path.resolve().parent.parent / "kit", Path(__file__).resolve().parents[1]) if (d / "kit.lock.json").is_file()), None)
+        if planned and re.fullmatch(r"v\d+\.\d+\.\d+", tag):
+            eligible = sorted((t for t in planned - {tag} if kit_version(t) >= kit_version(tag)), key=kit_version)
+        pin_ref = "refs/tags/" + tag if eligible else tag
+        pin_parts = kit_components(kit, pin_ref)
+        comps = pin_parts or set()
+        pin_checked = pin_parts is not None if eligible else bool(comps)
+        if eligible:
+            if not pin_checked:
+                unchecked_tags.append(tag)
+                notes.add(f"kit: Pull rows: {kit_unchecked_tag(kit, pin_ref, f'pin tag {tag}')}")
+            for t in eligible:
+                ref = "refs/tags/" + t
+                if (parts := kit_components(kit, ref)) is not None:
+                    planned_tags.append(t)
+                    planned_parts.update(parts)
+                else:
+                    unchecked_tags.append(t)
+                    notes.add(f"kit: Pull rows: {kit_unchecked_tag(kit, ref, f'planned pull tag {t}')}")
+    locked = None if kit else locked_kit_dir(path)
     if locked and tag:
         with contextlib.suppress(Exception):
             lk = json.loads((locked / "kit.lock.json").read_text(encoding="utf-8"))
@@ -1332,25 +1826,42 @@ def main() -> int:
                 notes.add(f"kit: the plan pins {tag} but {locked / 'kit.lock.json'} holds {lk['ref']}: Pull rows checked against the locked copy")
             tag = lk.get("ref") or tag
         notes.add(f"kit: Pull rows checked against the locked copy {locked} at {tag} (no kit checkout; candidate rows not checked: --kit PATH or $KIT_DIR)" if comps else f"kit: Pull rows NOT checked (no kit checkout; the locked copy {locked} names no component)")
-    else:
-        notes.add(f"kit: Pull rows checked against {tag} in {kit}" if comps else "kit: Pull rows NOT checked ("
+    elif not planned_tags and (not eligible or pin_checked):
+        notes.add(f"kit: Pull rows checked against {tag} in {kit}" if pin_checked else "kit: Pull rows NOT checked ("
               + ("no kit checkout" if not kit else "no kit pin in the reuse map" if not tag else f"tag {tag} not in {kit}: git fetch --tags") + ")")
     ownset = {norm(o[0]) for o in own}
     phased = {n for r in maprows if norm(r[1]).startswith("kit phase") for n in re.findall(slug, r[2])}
+    at_pin = comps | phased
+    allowed = at_pin | planned_parts
+    planned_rows = []
+    checked_at = tag if not eligible or pin_checked else "any checked tag"
+    pull_hint = f" ({', '.join(unchecked_tags)} could not be checked. Run git fetch --tags or correct the tag)" if unchecked_tags else ""
+    if planned_tags:
+        pull_tags = f"planned pull {'tag' if len(planned_tags) == 1 else 'tags'} {', '.join(planned_tags)}"
+        checked_at = f"{tag} or {pull_tags}" if pin_checked else pull_tags
     for layer, kindc, srcc, whole in maprows:
         kind, bare = norm(kindc), srcc
         if not kind.startswith(("pull", "kit phase", "pattern", "port", "new")):
             kd.append(f"reuse map: row {layer!r} has Kind {kindc!r} (use Pull, Kit phase, Pattern, Port or New)")
-        if kind.startswith("pull") and comps:
+        if kind.startswith("pull") and (comps or eligible):
             while (b2 := re.sub(r"\([^()]*\)", "", bare)) != bare:
                 bare = b2
-            if not set(re.findall(slug, srcc)) & (comps | phased):
-                kd.append(f"reuse map: Pull row {layer!r} names no kit part of {tag}")
-            kd += [f"reuse map: `{n}` (row {layer!r}) is no kit part at {tag}" for n in re.findall(slug, bare) if n not in comps and n not in phased]
+            names, bare_names = set(re.findall(slug, srcc)), re.findall(slug, bare)
+            missing = [n for n in bare_names if n not in allowed]
+            if pin_checked and names & allowed and not missing and (not names & at_pin or any(n not in at_pin for n in bare_names)):
+                planned_rows.append(repr(layer))
+            if not names & allowed:
+                kd.append(f"reuse map: Pull row {layer!r} names no kit part of {checked_at}{pull_hint}")
+            kd += [f"reuse map: `{n}` (row {layer!r}) is no kit part at {checked_at}{pull_hint}" for n in missing]
         if kind.startswith("kit phase") and not any(re.match(rf"Phase {re.escape(g)}\b", t) for g in re.findall(r"\bGK\w+", whole) for _, _, t in heads):
             kd.append(f"reuse map: Kit phase row {layer!r} names no GK phase of this plan (GK<n> in the row, 'Phase GK<n>' as a heading)")
         if (kind.startswith(("new", "port", "pattern")) or (kind.startswith("kit phase") and "new" in kind)) and norm(layer) not in ownset:
             kd.append(f"reuse map: {'Kit phase' if kind.startswith('kit') else kind.split()[0].capitalize()} row {layer!r} is not in the build-own table")
+    if planned_tags:
+        pin_label = f"pin {tag} and " if pin_checked else ""
+        rows_label = ", ".join(dict.fromkeys(planned_rows)) or "none"
+        rows_note = f" (rows requiring a planned tag: {rows_label})" if pin_checked else ""
+        notes.add(f"kit: Pull rows checked against {pin_label}{pull_tags} in {kit}{rows_note}")
     mp = Path(opt("--map", "")) if "--map" in sys.argv else path.resolve().parent.parent / "kit" / "recipes" / "mechanics.md"
     if "sheet" not in seen:
         kd.append("the reuse map has no game sheet table (a header cell names 'Game sheet'): stage 5")
@@ -1495,9 +2006,17 @@ def main() -> int:
                 blocks += re.findall(r"```ts\n(.*?)```", "\n".join(lines[start:end]), re.S) if profile is None else [
                     block for i, lang, block in fences if start <= i < end and lang == "ts"]
         code = "\n".join(blocks)
-        if not code:
+        try:
+            prelude = tsc_input("--tsc-prelude")
+            assertions = tsc_input("--tsc-assert")
+            if code and prelude:
+                code = with_tsc_prelude(code, prelude[1])
+        except ValueError as error:
+            problems.append(str(error))
+            code = None
+        if code == "":
             problems.append("--tsc: no ```ts blocks found in the type-definitions section")
-        else:
+        elif code is not None:
             if "--tsc-stub" in sys.argv:
                 code += "\n" + opt("--tsc-stub", "") + "\n"
             local = Path("node_modules") / ".bin" / ("tsc.cmd" if sys.platform == "win32" else "tsc")
@@ -1511,19 +2030,41 @@ def main() -> int:
                     at = None
                 with (contextlib.nullcontext(at) if at else tempfile.TemporaryDirectory()) as tmp:
                     f = Path(tmp) / f"plancheck-contract-{os.getpid()}.ts"
-                    f.write_text(code, encoding="utf-8")
                     cfg = Path(tmp) / f"plancheck-tsconfig-{os.getpid()}.json"
+                    staged = Path(tmp) / f"plancheck-assertions-{os.getpid()}.ts"
+                    options = {"noEmit": True, "strict": True, "exactOptionalPropertyTypes": True,
+                        "noUncheckedIndexedAccess": True, "noImplicitOverride": True, "target": "es2023", "lib": ["es2023", "dom", "dom.iterable"], "jsx": "react-jsx", "module": "esnext",
+                        "moduleResolution": "bundler", "allowImportingTsExtensions": True, "skipLibCheck": True}
+                    files = [f, cfg]
                     try:
-                        cfg.write_text(json.dumps({"compilerOptions": {"noEmit": True, "strict": True, "exactOptionalPropertyTypes": True,
-                            "noUncheckedIndexedAccess": True, "noImplicitOverride": True, "target": "es2023", "lib": ["es2023", "dom", "dom.iterable"], "jsx": "react-jsx", "module": "esnext",
-                            "moduleResolution": "bundler", "allowImportingTsExtensions": True, "skipLibCheck": True},
-                            "files": [f.name]}), encoding="utf-8")  # a config of its own: TS 6 refuses command-line files beside a tsconfig.json
+                        f.write_text(code, encoding="utf-8")
+                        roots = [f.name]
+                        sources = {}
+                        if prelude:
+                            sources[f.resolve()] = f"--tsc-prelude: contract with {prelude[0]}"
+                        if assertions:
+                            files.append(staged)
+                            staged.write_text(assertions[1], encoding="utf-8")
+                            roots.append(staged.name)
+                            sources[staged.resolve()] = f"--tsc-assert: {assertions[0]}"
+                            options["paths"] = {"plancheck-contract": ["./" + f.name]}
+                        if sources:
+                            options["traceResolution"] = True
+                        cfg.write_text(json.dumps({"compilerOptions": options, "files": roots}), encoding="utf-8")  # TS 6 refuses command-line files beside a tsconfig.json
                         r = subprocess.run([tsc, "-p", cfg.name], cwd=tmp, capture_output=True, text=True, encoding="utf-8")
+                        output = tsc_input_output(r.stdout, sources, problems) if sources else r.stdout
+                        if assertions:
+                            count = len(assertions[1].splitlines())
+                            span = f"lines 1–{count}" if count else "empty file"
+                            notes.add(f"--tsc-assert: {assertions[0]} {span} compiled")
+                            output = output.replace(staged.name + "(", assertions[0] + "(")
+                        output += r.stderr
                     finally:
-                        for x in (f, cfg):
+                        for x in files:
                             x.unlink(missing_ok=True)
                     if r.returncode != 0:
-                        problems.append("type contract does not compile:\n" + re.sub(r"\((\d+),(\d+)\): (error|warning) TS", r" line \1:\2 \3 TS", r.stdout + r.stderr)[:3000])  # no "file(1,2): error TS" form: CI's tsc matcher would annotate it as a build error
+                        diagnostics = re.sub(r"\((\d+),(\d+)\): (error|warning) TS", r" line \1:\2 \3 TS", output)  # CI's tsc matcher would annotate the original format
+                        problems.append("type contract does not compile:\n" + (diagnostics if assertions else diagnostics[:3000]))
 
     notes |= kit_warnings(path, lines)
 

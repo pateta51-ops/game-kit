@@ -48,6 +48,7 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
 [data-fx-flipped] .card-back { display: grid; background: #533f55; }
 [data-fx-label] .card-back::after { content: attr(data-fx-label); }
 .table > .fx-source { visibility: hidden; }
+.table[data-verb="page-turn"] > #card { background: #6b4a2b; }
 .table[data-route] > .slot { display: none; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
 .toolbar select, .toolbar button { font: 600 13px var(--body); color: var(--fg); background: #232b2e; border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; }
@@ -70,6 +71,7 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
 #target-card.demo-target { width: 86px; height: 118px; opacity: .62; }
 #target-card.demo-target.demo-token { width: 44px; height: 36px; }
 .table[data-token] > #card, .table[data-token] > .slot { display: none; }
+.table[data-count] .card { display: grid; place-items: center; font: 700 28px var(--display); }
 .demo-banner { position: absolute; inset: auto 6px 6px; border-radius: 4px; background: #513e59; color: #fff; text-align: center; font: 600 12px/2 var(--body); }
 .demo-meter { display: grid; align-items: center; width: 100%; height: 100%; position: relative; overflow: hidden; border-radius: inherit; background: #294a40; }
 .demo-meter [data-part=fill] { height: 100%; width: 0; }
@@ -231,7 +233,83 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
   </div>
   <div class="toolbar">
     <label for="verb">Effect</label>
-    <select id="verb"></select>
+    <select id="verb">
+      <option value="radial-streaks" data-catalog="streak-burst|Bursts streaks of light from a point">radial-streaks</option>
+      <option value="move" data-catalog="move|Slides a piece straight to a place">move</option>
+      <option value="arc-move: three keyframes" data-catalog="arc-move|Flies a piece over in an arc">arc-move: three keyframes</option>
+      <option value="multi-stop-path" data-catalog="round-trip|Flies to each stop, then back home">multi-stop-path</option>
+      <option value="lift" data-catalog="lift|Raises one piece and holds it up">lift</option>
+      <option value="settle" data-catalog="settle|Sets a raised piece back down">settle</option>
+      <option value="flip" data-catalog="flip|Turns a card over by squashing it flat">flip</option>
+      <option value="flip: 3D" data-preview="flip" data-settings='{"flipDirection":"1"}' data-catalog="flip|Turns a card over in 3D">flip: 3D</option>
+      <option value="scale" data-settings='{"scale":1.25}' data-catalog="scale|Grows or shrinks a piece and holds">scale</option>
+      <option value="scale: pulse" data-preview="scale" data-settings='{"scale":1.25,"pulseScale":true}' data-catalog="scale|Swells a piece once and back">scale: pulse</option>
+      <option value="spin" data-catalog="spin|Spins a piece round a few turns">spin</option>
+      <option value="spin: endless" data-preview="spin" data-settings='{"endless":true,"dur":1600,"period":400}' data-catalog="spin|Keeps a piece spinning until the step ends">spin: endless</option>
+      <option value="tap" data-catalog="tap|Turns a card sideways to show it used">tap</option>
+      <option value="untap" data-catalog="untap|Turns a sideways card upright again">untap</option>
+      <option value="collapse-jump" data-catalog="flash-jump|Vanishes in a flash, bursts out at target">collapse-jump</option>
+      <option value="page-turn" data-catalog="page-turn|Turns the old page over its spine">page-turn</option>
+      <option value="ink-bleed" data-catalog="ink-bleed|Spreads ink outward into the paper">ink-bleed</option>
+      <option value="fade-in" data-catalog="fade-in|Fades a piece into view">fade-in</option>
+      <option value="fade-in: large" data-preview="fade-in" data-settings='{"entryFrom":2}' data-catalog="fade-in|Drops in large and shrinks into place">fade-in: large</option>
+      <option value="fade-out" data-catalog="fade-out|Fades a piece out of view">fade-out</option>
+      <option value="show" data-catalog="show|Shows a piece at once">show</option>
+      <option value="hide" data-catalog="hide|Hides a piece at once">hide</option>
+      <option value="unroll" data-catalog="unroll|Unrolls a panel open from one edge">unroll</option>
+      <option value="unroll: reverse" data-preview="unroll" data-settings='{"reverse":true}' data-catalog="unroll|Shuts a panel down to a glowing line">unroll: reverse</option>
+      <option value="banner" data-catalog="banner|Unrolls a banner with text, then fades">banner</option>
+      <option value="text" data-catalog="text|Fades in text rising into place">text</option>
+      <option value="count" data-catalog="count|Counts a number up to its new value">count</option>
+      <option value="glow" data-catalog="glow|Glows once, then fades back">glow</option>
+      <option value="glow: latch" data-preview="glow" data-settings='{"latch":true}' data-catalog="glow|Lights a piece and keeps it lit">glow: latch</option>
+      <option value="glow: dim to dark" data-preview="glow" data-settings='{"end":"dark"}' data-catalog="glow|Dims a lit piece to dark">glow: dim to dark</option>
+      <option value="glow: flash" data-preview="glow" data-settings='{"end":"dark","start":"dark"}' data-catalog="glow|Flashes once and goes dark">glow: flash</option>
+      <option value="shake" data-catalog="shake|Shakes a piece side to side">shake</option>
+      <option value="shake-group" data-catalog="shake-group|Shakes several pieces together">shake-group</option>
+      <option value="trail" data-catalog="trail|Leaves a thin line behind a flying piece">trail</option>
+      <option value="bolt" data-catalog="projectile|Shoots a fast bolt with a tail">bolt</option>
+      <option value="bolt: ribbon" data-preview="bolt" data-settings='{"bolt":"ribbon"}' data-catalog="projectile|Lobs a shot along a fading arc">bolt: ribbon</option>
+      <option value="dissolve" data-catalog="burn-away|Heats up, breaks apart, embers rise">dissolve</option>
+      <option value="dissolve: lift" data-preview="dissolve" data-settings='{"lift":true}' data-catalog="burn-away|Card tilts, lifts and burns to smoke">dissolve: lift</option>
+      <option value="shatter" data-catalog="shatter|Breaks the piece itself into flying shards">shatter</option>
+      <option value="shimmer" data-catalog="shimmer|Flashes an oval glint over a hit piece">shimmer</option>
+      <option value="ring-pulse" data-catalog="ring-pulse|Sends a ring outward from a piece">ring-pulse</option>
+      <option value="ring-pulse: shockwaves" data-preview="ring-pulse" data-settings='{"shockwaves":[{}]}' data-catalog="ring-pulse|Blasts wide rings far beyond the piece">ring-pulse: shockwaves</option>
+      <option value="shield-bubble: breaks" data-preview="shield-bubble" data-settings='{"breaks":true}' data-catalog="shield-bubble|Shield cracks away, the piece stays whole">shield-bubble: breaks</option>
+      <option value="shield-bubble: recharge" data-preview="shield-bubble" data-settings='{"recharge":{}}' data-catalog="shield-bubble|Builds a hex shield up cell by cell">shield-bubble: recharge</option>
+      <option value="stamp" data-catalog="stamp|Stamps a label onto a piece">stamp</option>
+      <option value="stamp: cracked" data-preview="stamp" data-settings='{"cracked":true}' data-catalog="stamp|Stamps a cracked label onto a piece">stamp: cracked</option>
+      <option value="motes" data-catalog="particles-rise|Floats small lights up from a piece">motes</option>
+      <option value="flicker" data-catalog="flicker|Flickers a colour over a piece">flicker</option>
+      <option value="flicker: buzz" data-preview="flicker" data-settings='{"buzz":{}}' data-catalog="flicker|Buzzes a piece like a bad signal">flicker: buzz</option>
+      <option value="bar-fill" data-catalog="bar-fill|Fills a bar from one level to another">bar-fill</option>
+      <option value="bar-fill: pin" data-preview="bar-fill" data-settings='{"pin":{}}' data-catalog="bar-fill|Moves a numbered pin along a track">bar-fill: pin</option>
+      <option value="refresh" data-catalog="refresh|Clears a used card back to ready">refresh</option>
+      <option value="pulse (step)" data-catalog="pulse|Pulses a piece in a steady rhythm">pulse (step)</option>
+      <option value="idle: bob (step)" data-catalog="idle|Bobs a piece gently up and down">idle: bob (step)</option>
+      <option value="idle: breathe (step)" data-catalog="idle|Breathes a piece softly in and out">idle: breathe (step)</option>
+      <option value="idle: orbit (step)" data-catalog="idle|Circles little stars round a piece">idle: orbit (step)</option>
+      <option value="idle: drift (step)" data-catalog="idle|Drifts a piece slowly away and back">idle: drift (step)</option>
+      <option value="fizzle" data-catalog="fizzle|Fizzles a piece out with grey static">fizzle</option>
+      <option value="slash" data-catalog="slash|Slashes strokes across a piece">slash</option>
+      <option value="crumple" data-catalog="crumple|Crumples a card into a ball, throws it">crumple</option>
+      <option value="pulse" data-catalog="startPulse|Pulses a live element until stopped">pulse</option>
+      <option value="idle: bob" data-catalog="startIdle|Keeps a live element bobbing or orbiting">idle: bob</option>
+      <option value="column-beam" data-catalog="light-pillar|Raises a pillar of light over a piece">column-beam</option>
+      <option value="rotating-beam" data-catalog="radar-sweep|Sweeps a turning wedge of light round">rotating-beam</option>
+      <option value="curved-beam" data-catalog="light-pillar|Holds a glowing arc between two pieces">curved-beam</option>
+      <option value="projectile" data-catalog="projectile|Fires a steady beam at another piece">projectile</option>
+      <option value="warp-transfer" data-catalog="light-teleport|Beams a token up here, down there">warp-transfer</option>
+      <option value="spiral" data-catalog="light-teleport|Spirals a ship off the board, trail behind">spiral</option>
+      <option value="shield-bubble" data-catalog="shield-bubble|Flashes a hex shield as a hit lands">shield-bubble</option>
+      <option value="idle: breathe" data-catalog="startIdle|Keeps a live element bobbing or orbiting">idle: breathe</option>
+      <option value="idle: orbit" data-catalog="startIdle|Keeps a live element bobbing or orbiting">idle: orbit</option>
+      <option value="idle: crackle" data-catalog="startIdle|Keeps a live element bobbing or orbiting">idle: crackle</option>
+      <option value="arc-move: via" data-catalog="arc-move|Flies a piece over in an arc">arc-move: via</option>
+      <option value="arc-move: cubic" data-catalog="arc-move|Flies a piece over in an arc">arc-move: cubic</option>
+      <option value="arc-move: quadratic" data-catalog="arc-move|Flies a piece over in an arc">arc-move: quadratic</option>
+    </select>
     <button type="button" id="play">Play</button>
     <button type="button" id="stop" hidden>Stop</button>
     <label><input type="checkbox" id="sequence"> Play a sequence</label>
@@ -245,12 +323,12 @@ legend { font: 700 12px var(--display); text-transform: uppercase; letter-spacin
     <div class="codebar"><h2>These settings in code</h2><button type="button" id="copy">Copy</button></div>
     <pre class="code" id="code"></pre>
   </section>
-  <section class="gl-sec" id="glitch">
+  <section class="gl-sec" id="glitch" data-catalog="createGlitch|Glitches a logo with split colour bursts">
     <h2>Glitch</h2>
     <p class="sub">createGlitch on a wordmark: a two-colour split, slices, a dropout frame and an optional repeat. Burst plays one now; Tear is the longer victory or defeat version.</p>
     <div class="gl-stage"><h1 id="gl-word">SIGNAL</h1></div>
     <div class="gl-bar">
-      <button type="button" id="gl-burst">Burst</button><button type="button" id="gl-tear">Tear</button>
+      <button type="button" id="gl-burst" aria-label="Play glitch burst">Burst</button><button type="button" id="gl-tear">Tear</button>
       <label>Seed <input type="number" id="gl-seed" value="7" step="1"></label>
     </div>
     <div class="presets" role="group" aria-label="Glitch presets"><span>Start from</span><button type="button" id="gl-reset" aria-pressed="true">Kit default</button></div>
@@ -465,9 +543,11 @@ var FX = (() => {
     EFFECT_NAMES: () => EFFECT_NAMES,
     GLITCH_DEFAULTS: () => GLITCH_DEFAULTS,
     HOLD: () => HOLD,
+    INK_BLEED_DEFAULTS: () => INK_BLEED_DEFAULTS,
     MISSION_MS: () => MISSION_MS,
     MISSION_SHINE: () => MISSION_SHINE,
     OLD_IDS: () => OLD_IDS,
+    PAGE_TURN_DEFAULTS: () => PAGE_TURN_DEFAULTS,
     PLASMA_ORB_DEFAULTS: () => PLASMA_ORB_DEFAULTS,
     PROJECTILE_DEFAULTS: () => PROJECTILE_DEFAULTS,
     RETICLE_DEFAULTS: () => RETICLE_DEFAULTS,
@@ -532,8 +612,10 @@ var FX = (() => {
     resolveRect: () => resolveRect,
     shakeAt: () => shakeAt,
     specTime: () => specTime,
+    startFlicker: () => startFlicker,
     startIdle: () => startIdle,
     startPulse: () => startPulse,
+    startSweep: () => startSweep,
     stopTime: () => stopTime,
     syncDriftCloud: () => syncDriftCloud,
     tangentAt: () => tangentAt,
@@ -1622,6 +1704,8 @@ var FX = (() => {
     sparks: { count: 16, life: 380, speed: 0.7, spread: 0.7, width: 2 }
   };
   var CURVED_BEAM_DEFAULTS = { colour: "255,255,255", moteColour: "255,255,255", sparkColour: "white", unit: 1, size: [40, 34], tuck: true };
+  var INK_BLEED_DEFAULTS = { at: [50, 50], across: false, blur: 30, fill: true, ink: "#1b1511" };
+  var PAGE_TURN_DEFAULTS = { spine: "left", perspective: 1400, shade: "var(--fx-page-shade, rgba(40, 30, 20, .45))", page: "#f4ecd8" };
 
   // components/effect-library/beam-dom.ts
   var px = (n) => `${String(n)}px`;
@@ -3471,6 +3555,53 @@ var FX = (() => {
     };
   };
 
+  // components/effect-library/page-ink.ts
+  var pageTurn = ({ call, el, animate }) => {
+    const { spine = PAGE_TURN_DEFAULTS.spine, perspective = PAGE_TURN_DEFAULTS.perspective, shade = PAGE_TURN_DEFAULTS.shade } = call.step;
+    const left2 = spine !== "right";
+    const turn = (deg2) => `perspective(${String(perspective)}px) rotateY(${String(left2 ? -deg2 : deg2)}deg)`;
+    el.style.transformOrigin = left2 ? "left center" : "right center";
+    el.style.backfaceVisibility = "hidden";
+    const cs = getComputedStyle(el);
+    if (/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor) && cs.backgroundImage === "none") el.style.background = `var(--fx-page, ${PAGE_TURN_DEFAULTS.page})`;
+    animate(
+      [
+        { transform: turn(0), boxShadow: "inset 0 0 0 999px transparent" },
+        { transform: turn(90), boxShadow: `inset 0 0 0 999px ${shade}` }
+      ],
+      { visibility: "hidden", transform: turn(90) }
+    );
+    return void 0;
+  };
+  var registered = false;
+  var registerInk = () => {
+    if (registered || typeof CSS === "undefined" || typeof CSS.registerProperty !== "function") return;
+    registered = true;
+    for (const name of ["--fx-ink-r", "--fx-ink-s"]) {
+      try {
+        CSS.registerProperty({ name, syntax: "<percentage>", inherits: false, initialValue: "0%" });
+      } catch {
+      }
+    }
+  };
+  var inkBleed = ({ call, el, animate }) => {
+    const { at: at2 = INK_BLEED_DEFAULTS.at, across = INK_BLEED_DEFAULTS.across, blur = INK_BLEED_DEFAULTS.blur, fill = INK_BLEED_DEFAULTS.fill } = call.step;
+    registerInk();
+    if (fill) {
+      el.replaceChildren();
+      el.style.background = `var(--fx-ink, ${INK_BLEED_DEFAULTS.ink})`;
+    }
+    const r = "var(--fx-ink-r)";
+    const mask = across ? `linear-gradient(to right, #000 calc(${r} - var(--fx-ink-s)), transparent ${r})` : `radial-gradient(circle farthest-corner at ${String(at2[0])}% ${String(at2[1])}%, #000 calc(${r} - var(--fx-ink-s)), transparent ${r})`;
+    el.style.setProperty("mask-image", mask);
+    el.style.setProperty("-webkit-mask-image", mask);
+    animate(
+      [{ "--fx-ink-r": "0%", "--fx-ink-s": `${String(blur)}%` }, { "--fx-ink-r": `${String(100 + blur)}%`, "--fx-ink-s": "0%" }],
+      { maskImage: "none", webkitMaskImage: "none", visibility: "visible" }
+    );
+    return void 0;
+  };
+
   // components/effect-library/signal-motes.ts
   var noise2 = (i, k) => {
     const j = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
@@ -3801,13 +3932,15 @@ var FX = (() => {
     const s = o.speed();
     const frame = o.frame ?? (typeof requestAnimationFrame === "function" ? (f) => requestAnimationFrame(f) : void 0);
     const ms = (o.ms ?? 700) * (typeof s === "number" ? s : 0);
-    if (!frame || !(ms > 0) || from === o.value) {
+    if (!frame || !(ms > 0) || from === o.value || !Number.isFinite(from) || !Number.isFinite(o.value)) {
       o.show(o.value);
       return () => void 0;
     }
     const cancel = o.cancel ?? (typeof cancelAnimationFrame === "function" ? (id2) => cancelAnimationFrame(id2) : void 0);
     const now = o.now ?? (() => performance.now());
     const start = now();
+    const up = from < o.value;
+    let shown = from;
     let id = 0;
     let stopped = false;
     const finish = () => {
@@ -3818,13 +3951,23 @@ var FX = (() => {
     };
     const tick = (t) => {
       if (stopped) return;
-      const k = (t - start) / ms;
-      if (k >= 1 || o.speed() === "instant") {
+      if (o.speed() === "instant") {
         finish();
         return;
       }
-      o.show(countAt(o.value, k, from));
-      id = frame(tick);
+      const k = (t - start) / ms;
+      const target = k >= 1 ? o.value : countAt(o.value, k, from);
+      const limit = up ? Math.floor(shown) + 1 : Math.ceil(shown) - 1;
+      const next = up ? Math.min(limit, target, o.value) : Math.max(limit, target, o.value);
+      if (next === o.value || k >= 1 && limit === shown) {
+        finish();
+        return;
+      }
+      if (up ? next > shown : next < shown) {
+        shown = next;
+        o.show(shown);
+      }
+      if (!stopped) id = frame(tick);
     };
     o.show(from);
     id = frame(tick);
@@ -3865,9 +4008,10 @@ var FX = (() => {
     const colour = call.step["colour"];
     Object.assign(el.style, { opacity: "1", color: typeof colour === "string" ? colour : "var(--fx-text,inherit)" });
     const stop = countUp({ value, from: Number(call.step["from"] ?? 0), ms: call.dur, speed: () => 1, show });
+    const timer = setTimeout(stop, call.dur);
     return () => {
+      clearTimeout(timer);
       stop();
-      show(value);
     };
   };
   var banner = ({ call, el, animate }) => {
@@ -4010,6 +4154,77 @@ var FX = (() => {
     return finish;
   };
 
+  // components/effect-library/sheen.ts
+  var sheen = ({ call, el }) => {
+    if (call.dur <= 0) return void 0;
+    const {
+      angle = SHEEN_DEFAULTS.angle,
+      bandWidth = SHEEN_DEFAULTS.bandWidth,
+      colour = SHEEN_DEFAULTS.colour,
+      stops = SHEEN_DEFAULTS.stops,
+      travel: travel2 = SHEEN_DEFAULTS.travel,
+      background,
+      loop = false,
+      period = call.step.dur,
+      sweep = SHEEN_DEFAULTS.sweep,
+      easing = SHEEN_DEFAULTS.easing,
+      pseudo,
+      hover = false,
+      blend
+    } = call.step;
+    const from = { transform: `translateX(${travel2[0]}%)` };
+    const to = { transform: `translateX(${travel2[1]}%)` };
+    const frames2 = [{ ...from, offset: 0 }, { ...from, offset: sweep[0], easing }, { ...to, offset: sweep[1] }, { ...to, offset: 1 }];
+    const timing = { duration: loop ? period * call.dur / call.step.dur : call.dur, iterations: loop ? Infinity : 1, fill: "both" };
+    const hovered = (a) => {
+      if (!hover) return () => void 0;
+      a.pause();
+      const on = () => a.play();
+      const off = () => a.pause();
+      el.addEventListener("pointerenter", on);
+      el.addEventListener("pointerleave", off);
+      return () => {
+        el.removeEventListener("pointerenter", on);
+        el.removeEventListener("pointerleave", off);
+      };
+    };
+    if (pseudo) {
+      const a = el.animate(frames2, { ...timing, pseudoElement: pseudo });
+      const off = hovered(a);
+      return () => {
+        off();
+        a.cancel();
+      };
+    }
+    const clip = el.ownerDocument.createElement("div");
+    clip.setAttribute("aria-hidden", "true");
+    clip.style.cssText = "position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;container-type:size";
+    const axis = el.ownerDocument.createElement("div");
+    axis.style.cssText = "position:absolute;inset:0";
+    axis.style.rotate = `${angle - 90}deg`;
+    const band = el.ownerDocument.createElement("div");
+    band.style.cssText = "position:absolute;left:0;top:50%;translate:0 -50%;height:calc(100cqw + 100cqh)";
+    band.style.width = `${bandWidth}%`;
+    if (background) band.style.background = background;
+    else band.style.backgroundImage = `linear-gradient(90deg, transparent ${stops[0]}%, ${colour} 50%, transparent ${stops[1]}%)`;
+    if (blend) clip.style.mixBlendMode = blend;
+    axis.append(band);
+    clip.append(axis);
+    el.append(clip);
+    try {
+      const animation = band.animate(frames2, timing);
+      const off = hovered(animation);
+      return () => {
+        off();
+        animation.cancel();
+        clip.remove();
+      };
+    } catch (error) {
+      clip.remove();
+      throw error;
+    }
+  };
+
   // components/effect-library/loops.ts
   function startPulse(el, settings = {}, state = {}) {
     const { frames: frames2 = [{ opacity: 1 }, { opacity: 0.5 }, { opacity: 1 }], period = 1500, easing = "ease-in-out", pseudo, delay, once, keepReduced } = settings;
@@ -4049,6 +4264,23 @@ var FX = (() => {
       ...settings.signal && { signal: settings.signal }
     });
   };
+  var fxOf = (el, step, speed, period, animate) => ({ el, animate, call: { dur: period * speed, step: { ...step, dur: period } } });
+  function startSweep(el, opts = {}, state = {}) {
+    const period = opts.period ?? 1500;
+    return startLoop(el, state, (speed) => sheen(fxOf(el, { ...opts, loop: true }, speed, period, () => void 0)) ?? (() => {
+    }));
+  }
+  function startFlicker(el, opts = {}, state = {}) {
+    const period = opts.period ?? 1e3;
+    return startLoop(el, state, (speed) => {
+      const animations = [];
+      const stop = flicker(fxOf(el, { ...opts, loop: true, period }, speed, period, (keys, _end, o) => void animations.push(el.animate(keys, o))));
+      return () => {
+        stop?.();
+        animations.forEach((a) => a.cancel());
+      };
+    });
+  }
 
   // components/effect-library/idle.ts
   function startIdle(el, settings, state) {
@@ -4495,77 +4727,6 @@ var FX = (() => {
       }), end, delay, "linear", "none");
     }
     return stage.end;
-  };
-
-  // components/effect-library/sheen.ts
-  var sheen = ({ call, el }) => {
-    if (call.dur <= 0) return void 0;
-    const {
-      angle = SHEEN_DEFAULTS.angle,
-      bandWidth = SHEEN_DEFAULTS.bandWidth,
-      colour = SHEEN_DEFAULTS.colour,
-      stops = SHEEN_DEFAULTS.stops,
-      travel: travel2 = SHEEN_DEFAULTS.travel,
-      background,
-      loop = false,
-      period = call.step.dur,
-      sweep = SHEEN_DEFAULTS.sweep,
-      easing = SHEEN_DEFAULTS.easing,
-      pseudo,
-      hover = false,
-      blend
-    } = call.step;
-    const from = { transform: `translateX(${travel2[0]}%)` };
-    const to = { transform: `translateX(${travel2[1]}%)` };
-    const frames2 = [{ ...from, offset: 0 }, { ...from, offset: sweep[0], easing }, { ...to, offset: sweep[1] }, { ...to, offset: 1 }];
-    const timing = { duration: loop ? period * call.dur / call.step.dur : call.dur, iterations: loop ? Infinity : 1, fill: "both" };
-    const hovered = (a) => {
-      if (!hover) return () => void 0;
-      a.pause();
-      const on = () => a.play();
-      const off = () => a.pause();
-      el.addEventListener("pointerenter", on);
-      el.addEventListener("pointerleave", off);
-      return () => {
-        el.removeEventListener("pointerenter", on);
-        el.removeEventListener("pointerleave", off);
-      };
-    };
-    if (pseudo) {
-      const a = el.animate(frames2, { ...timing, pseudoElement: pseudo });
-      const off = hovered(a);
-      return () => {
-        off();
-        a.cancel();
-      };
-    }
-    const clip = el.ownerDocument.createElement("div");
-    clip.setAttribute("aria-hidden", "true");
-    clip.style.cssText = "position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;container-type:size";
-    const axis = el.ownerDocument.createElement("div");
-    axis.style.cssText = "position:absolute;inset:0";
-    axis.style.rotate = `${angle - 90}deg`;
-    const band = el.ownerDocument.createElement("div");
-    band.style.cssText = "position:absolute;left:0;top:50%;translate:0 -50%;height:calc(100cqw + 100cqh)";
-    band.style.width = `${bandWidth}%`;
-    if (background) band.style.background = background;
-    else band.style.backgroundImage = `linear-gradient(90deg, transparent ${stops[0]}%, ${colour} 50%, transparent ${stops[1]}%)`;
-    if (blend) clip.style.mixBlendMode = blend;
-    axis.append(band);
-    clip.append(axis);
-    el.append(clip);
-    try {
-      const animation = band.animate(frames2, timing);
-      const off = hovered(animation);
-      return () => {
-        off();
-        animation.cancel();
-        clip.remove();
-      };
-    } catch (error) {
-      clip.remove();
-      throw error;
-    }
   };
 
   // components/effect-library/fizzle.ts
@@ -5552,6 +5713,8 @@ void main() {
       return () => animations.forEach((a) => a.cancel());
     });
     registerEffect(verbs, "stamp", stamp);
+    registerEffect(verbs, "page-turn", pageTurn);
+    registerEffect(verbs, "ink-bleed", inkBleed);
     registerEffect(verbs, "particles-rise", motes);
     registerEffect(verbs, "flicker", flicker);
     registerEffect(verbs, "bar-fill", barFill);
@@ -5574,7 +5737,7 @@ void main() {
     for (const [id, v] of own) verbs.register(id, v);
     return createEffectLayer(o);
   }
-  var EFFECT_NAMES = ["arc-move", "banner", "bar-fill", "burn-away", "collapse-jump", "column-beam", "count", "crumple", "dash-line", "debris", "dissolve", "fade-in", "fade-out", "fizzle", "flash-jump", "flicker", "flip", "glow", "hide", "idle", "lift", "light-pillar", "light-sweep", "light-teleport", "motes", "move", "multi-stop-path", "particles-rise", "projectile", "pulse", "radar-sweep", "radial-streaks", "refresh", "reticle", "ring-pulse", "rotating-beam", "round-trip", "scale", "settle", "shake", "shake-group", "shatter", "sheen", "shield-bubble", "shimmer", "show", "slash", "spark-burst", "spin", "stamp", "streak-burst", "tap", "target-brackets", "text", "trail", "unroll", "untap", "warp-transfer"];
+  var EFFECT_NAMES = ["arc-move", "banner", "bar-fill", "burn-away", "collapse-jump", "column-beam", "count", "crumple", "dash-line", "debris", "dissolve", "fade-in", "fade-out", "fizzle", "flash-jump", "flicker", "flip", "glow", "hide", "idle", "ink-bleed", "lift", "light-pillar", "light-sweep", "light-teleport", "motes", "move", "multi-stop-path", "page-turn", "particles-rise", "projectile", "pulse", "radar-sweep", "radial-streaks", "refresh", "reticle", "ring-pulse", "rotating-beam", "round-trip", "scale", "settle", "shake", "shake-group", "shatter", "sheen", "shield-bubble", "shimmer", "show", "slash", "spark-burst", "spin", "stamp", "streak-burst", "tap", "target-brackets", "text", "trail", "unroll", "untap", "warp-transfer"];
 
   // components/effect-library/ambience.ts
   function createAmbience(o) {
@@ -6777,7 +6940,7 @@ void main() {
       }
     };
     const reached = (id) => {
-      if (id !== "press") endHolds((item) => item.spec.holdUntil === id);
+      if (id !== "press") endHolds((item) => !item.holdAfter && item.spec.holdUntil === id);
     };
     let pan;
     let returning = false;
@@ -6807,6 +6970,7 @@ void main() {
     };
     const frame = o.frame ?? ((f) => requestAnimationFrame(f));
     let runs = 0;
+    let batching = 0;
     let skipping = false;
     let starting;
     let committing = false;
@@ -6819,6 +6983,7 @@ void main() {
       return { ...i.gate, beat: i.spec.id, leaving: c?.leaving ?? false, ...i.place && { place: i.place } };
     };
     const emit = () => {
+      if (batching > 0) return;
       subs.forEach((f) => {
         f();
       });
@@ -6873,9 +7038,44 @@ void main() {
       if (item.problem) o.onProblem?.(item.problem);
     };
     const snapEnd = (item) => {
+      markSkipped(item);
       drop(variant(item), "skipped");
       snapStart(item);
       safe(`${item.spec.id} onEnd`, () => item.onEnd?.("skipped"));
+    };
+    const markSkipped = (item) => {
+      const mark = item.onSkip;
+      delete item.onSkip;
+      if (mark) safe(`${item.spec.id} onSkip`, mark);
+    };
+    const prepareHold = (item, how) => {
+      const hold = item.holdAfter;
+      if (!hold || how === "skipped") return;
+      holds.set(item, void 0);
+      const release = () => {
+        if (!holds.delete(item)) return;
+        unkeep(item);
+        next();
+        emit();
+      };
+      return () => {
+        if (!holds.has(item)) return;
+        safe(`${item.spec.id} holdAfter`, () => {
+          try {
+            hold(release);
+          } catch (e) {
+            release();
+            throw e;
+          }
+        });
+      };
+    };
+    const snapDone = (item, after) => {
+      const notifyHold = prepareHold(item, "done");
+      snapStart(item);
+      after();
+      safe(`${item.spec.id} onEnd`, () => item.onEnd?.("done"));
+      notifyHold?.();
     };
     const waitForRects = (spec, stage, ready, fail) => {
       const zones = /* @__PURE__ */ new Set([...spec.whenReady ? requiredRects(spec) : [], ...spec.awaitRects ?? []]);
@@ -6909,6 +7109,7 @@ void main() {
     };
     const finish = (c, how, why) => {
       if (!live.delete(c)) return;
+      const notifyHold = prepareHold(c.item, how);
       c.drop?.(why ?? (how === "skipped" ? "skipped" : "cut"));
       if (cur === c) cur = null;
       c.waiting.clear();
@@ -6923,6 +7124,7 @@ void main() {
       });
       safe(`${c.run.timeline.id} end`, () => o.onBeatEnd?.(c.run));
       safe(`${c.run.timeline.id} onEnd`, () => c.item.onEnd?.(how));
+      notifyHold?.();
     };
     const start = (item, spec, stage, factor, parallel) => {
       const swap = item.commit && typeof document !== "undefined" ? spec.swap : void 0;
@@ -7061,16 +7263,18 @@ void main() {
         const endBeat = () => {
           if (!live.has(me)) return;
           reached(spec.id);
-          const delay = (spec.autoContinueMs ?? 0) * factor;
-          if (spec.holdUntil !== void 0 || delay > 0) {
-            const timer = delay > 0 ? setTimeout(() => {
-              if (!holds.has(item)) return;
-              holds.delete(item);
-              unkeep(item);
-              next();
-              emit();
-            }, delay) : void 0;
-            holds.set(item, timer);
+          const delay = item.holdAfter ? 0 : (spec.autoContinueMs ?? 0) * factor;
+          if (item.holdAfter || spec.holdUntil !== void 0 || delay > 0) {
+            if (!item.holdAfter) {
+              const timer = delay > 0 ? setTimeout(() => {
+                if (!holds.has(item)) return;
+                holds.delete(item);
+                unkeep(item);
+                next();
+                emit();
+              }, delay) : void 0;
+              holds.set(item, timer);
+            }
             if (item.keep) {
               kept.set(item, [...open2]);
               open2.clear();
@@ -7083,6 +7287,7 @@ void main() {
       };
       if (!redraw) {
         commit(item);
+        if (!live.has(me)) return;
         item.afterCommit?.(me);
         if (live.has(me)) schedule();
         return;
@@ -7097,6 +7302,7 @@ void main() {
       try {
         const before = swap && measureBoard(swap, swap.leave !== "none");
         commit(item);
+        if (!live.has(me)) return;
         item.afterCommit?.(me);
         if (!live.has(me)) return;
         const cancel = waitForRects(spec, stage, () => {
@@ -7112,7 +7318,7 @@ void main() {
       }
     };
     const next = () => {
-      while (cur === null && drawingHead === void 0 && !skipping && !starting && !committing && !returning) {
+      while (cur === null && drawingHead === void 0 && !skipping && !starting && !committing && !returning && batching === 0) {
         if (queue.length === 0 && live.size === 0 && drawing.size === 0 && holds.size === 0 && pan) {
           const { session, controller } = pan;
           if (controller.signal.aborted) closePan();
@@ -7127,7 +7333,8 @@ void main() {
             return;
           }
         }
-        const index = holds.size === 0 || queue[0]?.skipped ? 0 : queue.findIndex(({ spec }) => spec.id !== "press" && [...holds.keys()].some((i) => i.spec.holdUntil === spec.id));
+        if (!queue[0]?.skipped && [...holds.keys()].some((item2) => item2.holdAfter)) return;
+        const index = holds.size === 0 || queue[0]?.skipped ? 0 : queue.findIndex(({ spec }) => spec.id !== "press" && [...holds.keys()].some((i) => !i.holdAfter && i.spec.holdUntil === spec.id));
         const item = queue[index];
         if (item === void 0 || !item.skipped && item.spec.whenVisible === true && o.visible?.() === false) return;
         if (item.commit && queue.slice(0, index).some((i) => i.commit)) return;
@@ -7165,8 +7372,7 @@ void main() {
     };
     const begin = (item, parallel) => {
       if (item.problem) {
-        snapStart(item);
-        safe(`${item.spec.id} onEnd`, () => item.onEnd?.("done"));
+        snapDone(item, () => void 0);
         return;
       }
       const speed = o.speed();
@@ -7174,20 +7380,20 @@ void main() {
       const { spec: base } = item;
       const spec = reduced ? withVariant(base, base.reduced) : withVariant(base, item.place && base.places?.[item.place.at]);
       if (speed === "instant" || !(speed > 0) || reduced && base.reduced === void 0) {
-        snapStart(item);
-        [...spec.sound ?? []].sort((a, b) => a.t - b.t).forEach((c) => {
-          cue(c.cue, item.spec.id);
+        snapDone(item, () => {
+          [...spec.sound ?? []].sort((a, b) => a.t - b.t).forEach((c) => {
+            cue(c.cue, item.spec.id);
+          });
+          reached(spec.id);
         });
-        reached(spec.id);
-        safe(`${item.spec.id} onEnd`, () => item.onEnd?.("done"));
         return;
       }
       const fail = (e) => {
         reached(spec.id);
-        snapStart(item);
-        drop(spec, "failed");
-        o.onProblem?.(e instanceof Error ? e.message : String(e));
-        safe(`${spec.id} onEnd`, () => item.onEnd?.("done"));
+        snapDone(item, () => {
+          drop(spec, "failed");
+          o.onProblem?.(e instanceof Error ? e.message : String(e));
+        });
       };
       const stage = o.stages[spec.stage ?? "default"] ?? (spec.swap && spec.stage === void 0 ? () => void 0 : void 0);
       if (stage === void 0) {
@@ -7252,7 +7458,7 @@ void main() {
         ready();
         return;
       }
-      drawingHead = item;
+      if (!parallel) drawingHead = item;
       drawing.set(item, undraw);
       void panWork(() => session.ensure(spec.pan), active.controller).then(() => {
         if (!drawing.has(item)) return;
@@ -7290,6 +7496,10 @@ void main() {
       skipping = true;
       snapping.push(waiting);
       try {
+        for (const item of [...holds.keys(), ...[...live].map((c) => c.item), ...waiting, ...kept2]) {
+          if (item.onSkip && snap(item)) markSkipped(item);
+        }
+        if (starting?.onSkip && snap(starting)) markSkipped(starting);
         endHolds(snap);
         for (const [, cancel] of drawingItems) cancel();
         closePan();
@@ -7320,8 +7530,9 @@ void main() {
       play(beat, opts) {
         const end = ender(opts);
         const commit2 = opts?.commit;
-        const spec = typeof beat === "string" && commit2 ? o.specs[beat] : lookup(beat, end);
-        if (spec === void 0 && !commit2) return;
+        const holdAfter = opts?.holdAfter;
+        const spec = typeof beat === "string" && (commit2 || holdAfter) ? o.specs[beat] : lookup(beat, end);
+        if (spec === void 0 && !commit2 && !holdAfter) return;
         const item = {
           spec: spec ?? { id: beat, steps: [] },
           onEnd: end,
@@ -7329,14 +7540,13 @@ void main() {
           commit: commit2,
           data: opts?.data,
           ...opts?.keepUntilReleased && { keep: true },
+          onSkip: opts?.onSkip,
+          holdAfter,
           ...!spec && { problem: `motion-frame: no spec named ${beat}` }
         };
-        if (opts?.parallel === true && !item.commit && (!o.pan || item.spec.pan === void 0)) {
-          if (skipping) {
-            drop(variant(item), "skipped");
-            snapStart(item);
-            safe(`${item.spec.id} onEnd`, () => end?.("skipped"));
-          } else {
+        if (opts?.parallel === true && !item.commit && (opts.parallelPan === true || !o.pan || item.spec.pan === void 0)) {
+          if (skipping) snapEnd(item);
+          else {
             begin(item, true);
             next();
           }
@@ -7345,6 +7555,16 @@ void main() {
           next();
         }
         emit();
+      },
+      batch(enqueue) {
+        batching += 1;
+        try {
+          enqueue();
+        } finally {
+          batching -= 1;
+          next();
+          emit();
+        }
       },
       playRun(beats, opts) {
         const end = ender(opts);
@@ -7357,7 +7577,14 @@ void main() {
         emit();
       },
       hurry(opts) {
-        skip((i) => i.spec.hurry !== "keep", opts);
+        const decisions = /* @__PURE__ */ new Map();
+        skip((item) => {
+          const decided = decisions.get(item);
+          if (decided !== void 0) return decided;
+          const snap = item.spec.hurry !== "keep";
+          if (item.onSkip) decisions.set(item, snap);
+          return snap;
+        }, opts);
       },
       gate,
       afterGate(f) {
@@ -7373,7 +7600,7 @@ void main() {
       held: () => holds.size > 0,
       release() {
         const size = holds.size;
-        endHolds((i) => i.spec.holdUntil === "press");
+        endHolds((i) => !i.holdAfter && i.spec.holdUntil === "press");
         if (size === holds.size) return;
         next();
         emit();
@@ -8074,6 +8301,62 @@ var DEMO = (() => {
       { loop: "startIdle", base: () => ({ kind: "orbit", orbit: { crackle: { period: 1500, at: 150, duration: 480 } } }) }
     )
   });
+  var text = (help) => ({ value: void 0, type: "text", help });
+  var stepLoop = ({ groups, base }, dur, verb) => effect(dur, "Repeats until the step ends.", groups, { base, verb });
+  Object.assign(previews, {
+    banner: effect(1600, "Unroll a banner, show its text and fade out.", [
+      group("Banner", {
+        text: text("Message inside the banner."),
+        axis: choose([["x", "Horizontal"], ["y", "Vertical"]], "Direction in which the banner opens."),
+        unrollMs: ms("Time to open. The kit uses 30% of the step."),
+        fadeMs: ms("Time to fade out. The kit uses 30% of the step."),
+        textAt: ms("When the message appears. The kit uses the end of the unroll.")
+      })
+    ], { base: () => ({ text: "Ready" }) }),
+    count: effect(700, "Count to a new value within the step.", [
+      group("Number", {
+        from: number("", -25, 50, 1, "Starting number."),
+        to: number("", -25, 50, 1, "Final number."),
+        prefix: text("Text before the number."),
+        suffix: text("Text after the number."),
+        colour: text("CSS colour of the number.")
+      })
+    ], { base: () => ({ to: 12 }) }),
+    "pulse (step)": stepLoop(previews.pulse, 3e3, "pulse"),
+    "idle: bob (step)": stepLoop(previews["idle: bob"], 4800, "idle"),
+    "idle: breathe (step)": stepLoop(previews["idle: breathe"], 4800, "idle"),
+    "idle: orbit (step)": stepLoop(previews["idle: orbit"], 4400, "idle"),
+    "idle: drift (step)": effect(5e3, "Drift away from the starting point and back.", [
+      group("Drift", {
+        period: number(" ms", 100, 6e4, 100, "Time to drift out and back. The preview supplies a shorter cycle so you can see it return."),
+        drift: { x: px("Horizontal movement.", -100), y: px("Vertical movement.", -100), scale: ratio("Size at the far end of the drift.") }
+      })
+    ], { verb: "idle", base: () => ({ kind: "drift", period: 5e3, drift: { x: 20, y: -8, scale: 1.05 } }) }),
+    fizzle: effect(1e3, "The card shakes and desaturates as static sputters over its face.", [
+      group("Timing", { shakeMs: ms("Time for the card to shake."), greyMs: ms("Time for the card to lose and regain colour."), sputterMs: ms("Time for the static to sputter.") }),
+      group("Static and card", { colour: text("Static colour as a space-separated RGB triplet."), saturate: fraction("Card saturation at the peak."), brightness: ratio("Card brightness at the peak.") })
+    ]),
+    slash: effect(500, "Draw strokes across the card and fade them out.", [
+      group("Strokes", {
+        count: count("Number of strokes.", 12, 1),
+        angle: deg("Angle of each stroke."),
+        length: ratio("Length relative to the card."),
+        spacing: fraction("Gap between strokes relative to card width."),
+        colour: text("Stroke colour as a comma-separated RGB triplet."),
+        width: px("Outer width of the stroke.", 0.1, 40),
+        alpha: fraction("Opacity of the outer stroke."),
+        coreColour: text("Core colour as a comma-separated RGB triplet."),
+        coreWidth: fraction("Core width relative to the outer stroke."),
+        coreAlpha: fraction("Opacity of the core.")
+      }),
+      group("Timing", { stagger: ms("Gap between stroke starts."), drawMs: ms("Time to draw a stroke."), fade: pair(ms, "Fade start after each stroke starts.", "Fade end after each stroke starts.") })
+    ], { base: () => ({ fade: [120, 260] }) }),
+    crumple: effect(2e3, "Fold the card into a ball and throw it to the target.", [
+      group("Timing", { foldMs: number(" ms", 0, 1200, 10, "Time to fold the card."), holdMs: number(" ms", 0, 500, 10, "Time to hold before throwing."), throwMs: number(" ms", 0, 1200, 10, "Time to fly to the target.") }),
+      group("Fold", { creases: count("Number of ridges and valleys that form in the card.", 24) }),
+      group("Throw", { arc: ratio("Peak arc height relative to card height."), endScale: ratio("Size at landing relative to the original card."), fadeOut: flag("Hide the folded card after landing.") })
+    ], { route: true, canvas: true, base: () => ({ image: neutralImage }) })
+  });
   return __toCommonJS(effect_library_settings_exports);
 })();
 
@@ -8319,7 +8602,7 @@ var MOTION = (() => {
       }
     };
     const reached = (id) => {
-      if (id !== "press") endHolds((item) => item.spec.holdUntil === id);
+      if (id !== "press") endHolds((item) => !item.holdAfter && item.spec.holdUntil === id);
     };
     let pan;
     let returning = false;
@@ -8349,6 +8632,7 @@ var MOTION = (() => {
     };
     const frame = o.frame ?? ((f) => requestAnimationFrame(f));
     let runs = 0;
+    let batching = 0;
     let skipping = false;
     let starting;
     let committing = false;
@@ -8361,6 +8645,7 @@ var MOTION = (() => {
       return { ...i.gate, beat: i.spec.id, leaving: c?.leaving ?? false, ...i.place && { place: i.place } };
     };
     const emit = () => {
+      if (batching > 0) return;
       subs.forEach((f) => {
         f();
       });
@@ -8415,9 +8700,44 @@ var MOTION = (() => {
       if (item.problem) o.onProblem?.(item.problem);
     };
     const snapEnd = (item) => {
+      markSkipped(item);
       drop(variant(item), "skipped");
       snapStart(item);
       safe(`${item.spec.id} onEnd`, () => item.onEnd?.("skipped"));
+    };
+    const markSkipped = (item) => {
+      const mark = item.onSkip;
+      delete item.onSkip;
+      if (mark) safe(`${item.spec.id} onSkip`, mark);
+    };
+    const prepareHold = (item, how) => {
+      const hold = item.holdAfter;
+      if (!hold || how === "skipped") return;
+      holds.set(item, void 0);
+      const release = () => {
+        if (!holds.delete(item)) return;
+        unkeep(item);
+        next();
+        emit();
+      };
+      return () => {
+        if (!holds.has(item)) return;
+        safe(`${item.spec.id} holdAfter`, () => {
+          try {
+            hold(release);
+          } catch (e) {
+            release();
+            throw e;
+          }
+        });
+      };
+    };
+    const snapDone = (item, after) => {
+      const notifyHold = prepareHold(item, "done");
+      snapStart(item);
+      after();
+      safe(`${item.spec.id} onEnd`, () => item.onEnd?.("done"));
+      notifyHold?.();
     };
     const waitForRects = (spec, stage, ready, fail) => {
       const zones = /* @__PURE__ */ new Set([...spec.whenReady ? requiredRects(spec) : [], ...spec.awaitRects ?? []]);
@@ -8451,6 +8771,7 @@ var MOTION = (() => {
     };
     const finish = (c, how, why) => {
       if (!live.delete(c)) return;
+      const notifyHold = prepareHold(c.item, how);
       c.drop?.(why ?? (how === "skipped" ? "skipped" : "cut"));
       if (cur === c) cur = null;
       c.waiting.clear();
@@ -8465,6 +8786,7 @@ var MOTION = (() => {
       });
       safe(`${c.run.timeline.id} end`, () => o.onBeatEnd?.(c.run));
       safe(`${c.run.timeline.id} onEnd`, () => c.item.onEnd?.(how));
+      notifyHold?.();
     };
     const start = (item, spec, stage, factor, parallel) => {
       const swap = item.commit && typeof document !== "undefined" ? spec.swap : void 0;
@@ -8603,16 +8925,18 @@ var MOTION = (() => {
         const endBeat = () => {
           if (!live.has(me)) return;
           reached(spec.id);
-          const delay = (spec.autoContinueMs ?? 0) * factor;
-          if (spec.holdUntil !== void 0 || delay > 0) {
-            const timer = delay > 0 ? setTimeout(() => {
-              if (!holds.has(item)) return;
-              holds.delete(item);
-              unkeep(item);
-              next();
-              emit();
-            }, delay) : void 0;
-            holds.set(item, timer);
+          const delay = item.holdAfter ? 0 : (spec.autoContinueMs ?? 0) * factor;
+          if (item.holdAfter || spec.holdUntil !== void 0 || delay > 0) {
+            if (!item.holdAfter) {
+              const timer = delay > 0 ? setTimeout(() => {
+                if (!holds.has(item)) return;
+                holds.delete(item);
+                unkeep(item);
+                next();
+                emit();
+              }, delay) : void 0;
+              holds.set(item, timer);
+            }
             if (item.keep) {
               kept.set(item, [...open]);
               open.clear();
@@ -8625,6 +8949,7 @@ var MOTION = (() => {
       };
       if (!redraw) {
         commit(item);
+        if (!live.has(me)) return;
         item.afterCommit?.(me);
         if (live.has(me)) schedule();
         return;
@@ -8639,6 +8964,7 @@ var MOTION = (() => {
       try {
         const before = swap && measureBoard(swap, swap.leave !== "none");
         commit(item);
+        if (!live.has(me)) return;
         item.afterCommit?.(me);
         if (!live.has(me)) return;
         const cancel = waitForRects(spec, stage, () => {
@@ -8654,7 +8980,7 @@ var MOTION = (() => {
       }
     };
     const next = () => {
-      while (cur === null && drawingHead === void 0 && !skipping && !starting && !committing && !returning) {
+      while (cur === null && drawingHead === void 0 && !skipping && !starting && !committing && !returning && batching === 0) {
         if (queue.length === 0 && live.size === 0 && drawing.size === 0 && holds.size === 0 && pan) {
           const { session, controller } = pan;
           if (controller.signal.aborted) closePan();
@@ -8669,7 +8995,8 @@ var MOTION = (() => {
             return;
           }
         }
-        const index = holds.size === 0 || queue[0]?.skipped ? 0 : queue.findIndex(({ spec }) => spec.id !== "press" && [...holds.keys()].some((i) => i.spec.holdUntil === spec.id));
+        if (!queue[0]?.skipped && [...holds.keys()].some((item2) => item2.holdAfter)) return;
+        const index = holds.size === 0 || queue[0]?.skipped ? 0 : queue.findIndex(({ spec }) => spec.id !== "press" && [...holds.keys()].some((i) => !i.holdAfter && i.spec.holdUntil === spec.id));
         const item = queue[index];
         if (item === void 0 || !item.skipped && item.spec.whenVisible === true && o.visible?.() === false) return;
         if (item.commit && queue.slice(0, index).some((i) => i.commit)) return;
@@ -8707,8 +9034,7 @@ var MOTION = (() => {
     };
     const begin = (item, parallel) => {
       if (item.problem) {
-        snapStart(item);
-        safe(`${item.spec.id} onEnd`, () => item.onEnd?.("done"));
+        snapDone(item, () => void 0);
         return;
       }
       const speed = o.speed();
@@ -8716,20 +9042,20 @@ var MOTION = (() => {
       const { spec: base } = item;
       const spec = reduced ? withVariant(base, base.reduced) : withVariant(base, item.place && base.places?.[item.place.at]);
       if (speed === "instant" || !(speed > 0) || reduced && base.reduced === void 0) {
-        snapStart(item);
-        [...spec.sound ?? []].sort((a, b) => a.t - b.t).forEach((c) => {
-          cue(c.cue, item.spec.id);
+        snapDone(item, () => {
+          [...spec.sound ?? []].sort((a, b) => a.t - b.t).forEach((c) => {
+            cue(c.cue, item.spec.id);
+          });
+          reached(spec.id);
         });
-        reached(spec.id);
-        safe(`${item.spec.id} onEnd`, () => item.onEnd?.("done"));
         return;
       }
       const fail = (e) => {
         reached(spec.id);
-        snapStart(item);
-        drop(spec, "failed");
-        o.onProblem?.(e instanceof Error ? e.message : String(e));
-        safe(`${spec.id} onEnd`, () => item.onEnd?.("done"));
+        snapDone(item, () => {
+          drop(spec, "failed");
+          o.onProblem?.(e instanceof Error ? e.message : String(e));
+        });
       };
       const stage = o.stages[spec.stage ?? "default"] ?? (spec.swap && spec.stage === void 0 ? () => void 0 : void 0);
       if (stage === void 0) {
@@ -8794,7 +9120,7 @@ var MOTION = (() => {
         ready();
         return;
       }
-      drawingHead = item;
+      if (!parallel) drawingHead = item;
       drawing.set(item, undraw);
       void panWork(() => session.ensure(spec.pan), active.controller).then(() => {
         if (!drawing.has(item)) return;
@@ -8832,6 +9158,10 @@ var MOTION = (() => {
       skipping = true;
       snapping.push(waiting);
       try {
+        for (const item of [...holds.keys(), ...[...live].map((c) => c.item), ...waiting, ...kept2]) {
+          if (item.onSkip && snap(item)) markSkipped(item);
+        }
+        if (starting?.onSkip && snap(starting)) markSkipped(starting);
         endHolds(snap);
         for (const [, cancel] of drawingItems) cancel();
         closePan();
@@ -8862,8 +9192,9 @@ var MOTION = (() => {
       play(beat, opts) {
         const end = ender(opts);
         const commit2 = opts?.commit;
-        const spec = typeof beat === "string" && commit2 ? o.specs[beat] : lookup(beat, end);
-        if (spec === void 0 && !commit2) return;
+        const holdAfter = opts?.holdAfter;
+        const spec = typeof beat === "string" && (commit2 || holdAfter) ? o.specs[beat] : lookup(beat, end);
+        if (spec === void 0 && !commit2 && !holdAfter) return;
         const item = {
           spec: spec ?? { id: beat, steps: [] },
           onEnd: end,
@@ -8871,14 +9202,13 @@ var MOTION = (() => {
           commit: commit2,
           data: opts?.data,
           ...opts?.keepUntilReleased && { keep: true },
+          onSkip: opts?.onSkip,
+          holdAfter,
           ...!spec && { problem: `motion-frame: no spec named ${beat}` }
         };
-        if (opts?.parallel === true && !item.commit && (!o.pan || item.spec.pan === void 0)) {
-          if (skipping) {
-            drop(variant(item), "skipped");
-            snapStart(item);
-            safe(`${item.spec.id} onEnd`, () => end?.("skipped"));
-          } else {
+        if (opts?.parallel === true && !item.commit && (opts.parallelPan === true || !o.pan || item.spec.pan === void 0)) {
+          if (skipping) snapEnd(item);
+          else {
             begin(item, true);
             next();
           }
@@ -8887,6 +9217,16 @@ var MOTION = (() => {
           next();
         }
         emit();
+      },
+      batch(enqueue) {
+        batching += 1;
+        try {
+          enqueue();
+        } finally {
+          batching -= 1;
+          next();
+          emit();
+        }
       },
       playRun(beats, opts) {
         const end = ender(opts);
@@ -8899,7 +9239,14 @@ var MOTION = (() => {
         emit();
       },
       hurry(opts) {
-        skip((i) => i.spec.hurry !== "keep", opts);
+        const decisions = /* @__PURE__ */ new Map();
+        skip((item) => {
+          const decided = decisions.get(item);
+          if (decided !== void 0) return decided;
+          const snap = item.spec.hurry !== "keep";
+          if (item.onSkip) decisions.set(item, snap);
+          return snap;
+        }, opts);
       },
       gate,
       afterGate(f) {
@@ -8915,7 +9262,7 @@ var MOTION = (() => {
       held: () => holds.size > 0,
       release() {
         const size = holds.size;
-        endHolds((i) => i.spec.holdUntil === "press");
+        endHolds((i) => !i.holdAfter && i.spec.holdUntil === "press");
         if (size === holds.size) return;
         next();
         emit();
@@ -8969,32 +9316,110 @@ var MOTION = (() => {
       q.removeEventListener("change", f);
     };
   }
-  function hurryOnInput(player, target, opts) {
-    const f = () => {
-      if (player.pending() > 0) player.hurry(opts?.finishStep ? { finishStep: true } : void 0);
+  function bindMotionInput(player, target, act, pointerOnly = false) {
+    const syntheticPressMs = 200;
+    const touchClickMs = 400;
+    let pointer;
+    let pointerTimer;
+    let waitingForTouchClick = false;
+    const keys = /* @__PURE__ */ new Map();
+    const clearPointer = () => {
+      clearTimeout(pointerTimer);
+      pointer = void 0;
+      waitingForTouchClick = false;
     };
-    target.addEventListener("pointerdown", f, { capture: true });
-    if (!opts?.pointerOnly) target.addEventListener("keydown", f, { capture: true });
+    const clearKeys = () => {
+      for (const timer of keys.values()) clearTimeout(timer);
+      keys.clear();
+    };
+    const press = (event) => {
+      const playing = player.pending() > 0;
+      if (!pointerOnly) {
+        if (event.type === "pointerdown") {
+          const down = event;
+          if (down.isPrimary !== false && !down.button) {
+            clearPointer();
+            if (playing) {
+              pointer = down;
+              if (!down.isTrusted) pointerTimer = setTimeout(clearPointer, syntheticPressMs);
+            }
+          }
+        } else {
+          const { key, repeat } = event;
+          if (typeof key === "string" && (playing || !repeat)) {
+            clearTimeout(keys.get(key));
+            if (playing) keys.set(key, event.isTrusted ? void 0 : setTimeout(() => keys.delete(key), syntheticPressMs));
+            else keys.delete(key);
+          }
+        }
+      }
+      if (playing) act(event);
+    };
+    const click = (event) => {
+      if (pointer && !waitingForTouchClick) return;
+      const { detail, pointerId, pointerType } = event;
+      if (pointer && detail > 0 && (pointerId === void 0 || pointerId === pointer.pointerId || pointerType === "mouse")) {
+        waitingForTouchClick = false;
+        clearTimeout(pointerTimer);
+        pointerTimer = setTimeout(clearPointer, 0);
+        return;
+      }
+      if (keys.size > 0) return;
+      if (player.pending() > 0) act(event);
+    };
+    const releaseKey = (event) => {
+      const { key } = event;
+      if (!keys.has(key)) return;
+      clearTimeout(keys.get(key));
+      keys.set(key, setTimeout(() => keys.delete(key), 0));
+    };
+    const releasePointer = (event) => {
+      if (!pointer || event.pointerId !== pointer.pointerId) return;
+      clearTimeout(pointerTimer);
+      const touch = pointer.pointerType === "touch";
+      pointerTimer = setTimeout(() => {
+        if (!touch) clearPointer();
+        else {
+          waitingForTouchClick = true;
+          pointerTimer = setTimeout(clearPointer, touchClickMs);
+        }
+      }, 0);
+    };
+    const cancelPointer = (event) => {
+      if (pointer && event.pointerId === pointer.pointerId) clearPointer();
+    };
+    const listeners = [["pointerdown", press]];
+    if (!pointerOnly) {
+      const releaseTarget = target.ownerDocument ?? target;
+      listeners.push(
+        ["keydown", press],
+        ["click", click],
+        ["keyup", releaseKey],
+        ["blur", clearKeys],
+        ["pointerup", releasePointer, releaseTarget],
+        ["pointercancel", cancelPointer, releaseTarget]
+      );
+    }
+    for (const [type, listener, listenOn = target] of listeners) listenOn.addEventListener(type, listener, { capture: true });
     return () => {
-      target.removeEventListener("pointerdown", f, { capture: true });
-      target.removeEventListener("keydown", f, { capture: true });
+      for (const [type, listener, listenOn = target] of listeners) listenOn.removeEventListener(type, listener, { capture: true });
+      clearPointer();
+      clearKeys();
     };
   }
+  function hurryOnInput(player, target, opts) {
+    return bindMotionInput(player, target, () => {
+      player.hurry(opts?.finishStep ? { finishStep: true } : void 0);
+    }, opts?.pointerOnly);
+  }
   function skipOnInput(player, target, options = {}) {
-    const skip = (e) => {
-      if (player.pending() <= 0) return;
+    return bindMotionInput(player, target, (e) => {
       player.skipAll();
       if (options.consume) {
         e.preventDefault();
         e.stopPropagation();
       }
-    };
-    target.addEventListener("pointerdown", skip, { capture: true });
-    target.addEventListener("keydown", skip, { capture: true });
-    return () => {
-      target.removeEventListener("pointerdown", skip, { capture: true });
-      target.removeEventListener("keydown", skip, { capture: true });
-    };
+    });
   }
   function releaseOnInput(player, target) {
     const release = () => {
@@ -9042,7 +9467,7 @@ easingProbe.animate = (_, config) => {
   defaultEase = config.easing;
   return { cancel() {} };
 };
-verbs.get('scale')({ dur: 1, step: {} }, { context: { actor: () => easingProbe } })();
+verbs.get('scale')({ dur: 1, step: {} }, { context: { actor: () => easingProbe }, timeline: { ms: 1 } })();
 function colorHex(rgb) {
   return '#' + rgb.match(/\d+/g).slice(0, 3).map((channel) => Number(channel).toString(16).padStart(2, '0')).join('');
 }
@@ -9088,6 +9513,20 @@ const options = {
   settle: [rise],
   'fade-in': enter,
   'fade-out': [row('opacity', 'Final opacity', 0, 1, .01, '', '0 is transparent and 1 is opaque.')],
+  'page-turn': [
+    { ...option('turnSpine', 'Spine side', 'select', 'The page swings away from this side.'), choices: [['left', 'Left'], ['right', 'Right']] },
+    row('turnPerspective', 'Perspective', 200, 3000, 10, ' px', 'Distance used by the 3D turn. Smaller is more dramatic.'),
+    row('turnShade', 'Shade', 0, 1, .01, '', 'How dark the turning page gets as it goes edge-on. Set as the alpha of --fx-page-shade.'),
+    option('turnShadeColour', 'Shade colour', 'color', 'Colour of the shade, set as --fx-page-shade.'),
+  ],
+  'ink-bleed': [
+    row('inkAtX', 'Start point across', 0, 100, 1, '%', 'Where the ink starts, from the left edge of the page.'),
+    row('inkAtY', 'Start point down', 0, 100, 1, '%', 'Where the ink starts, from the top edge of the page.'),
+    option('inkAcross', 'Across', 'checkbox', 'The ink runs across from the left instead of spreading from the start point.'),
+    row('inkBlur', 'Soft edge', 0, 100, 1, '%', 'Width of the soft front as a percent of the spread; it narrows to a sharp edge as the ink soaks in.'),
+    option('inkFill', 'Fill with ink colour', 'checkbox', 'Paints the ink over what is under it. Off keeps the page’s own look.'),
+    option('inkColour', 'Ink colour', 'color', 'The ink colour, set as --fx-ink.'),
+  ],
   show: [],
   hide: [],
   flip: [
@@ -9266,9 +9705,27 @@ Object.assign(KIT, {
   viaWidth: tokenWidth, colour: colorHex('200,208,224'),
 });
 
+const INK = FX.INK_BLEED_DEFAULTS;
+Object.assign(KIT, { inkAtX: INK.at[0], inkAtY: INK.at[1], inkAcross: INK.across, inkBlur: INK.blur, inkFill: INK.fill, inkColour: INK.ink });
+
+const PT = FX.PAGE_TURN_DEFAULTS;
+const [, shadeR, shadeG, shadeB, shadeA] = PT.shade.match(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/);
+const shadeHex = (r, g, b) => '#' + [r, g, b].map((n) => Number(n).toString(16).padStart(2, '0')).join('');
+Object.assign(KIT, { turnSpine: PT.spine, turnPerspective: PT.perspective, turnShade: Number(shadeA), turnShadeColour: shadeHex(shadeR, shadeG, shadeB) });
+
 let s = { ...KIT };
 const picker = $('verb');
-for (const key of [...Object.keys(options), ...Object.keys(flightGroups), ...Object.keys(DEMO.previews)]) picker.add(new Option(key, key));
+const marked = new Map([...picker.options].map((option) => [option.value, option]));
+for (const key of [...Object.keys(options), ...Object.keys(flightGroups), ...Object.keys(DEMO.previews)]) {
+  picker.add(marked.get(key) ?? new Option(key, key));
+  marked.delete(key);
+}
+for (const option of marked.values()) picker.add(option);
+picker.selectedIndex = 0;
+const currentVerb = () => picker.selectedOptions[0].dataset.preview ?? picker.value;
+const preset = () => JSON.parse(picker.selectedOptions[0].dataset.settings ?? '{}');
+let normalSettings = s;
+const variantSettings = new Map();
 
 const initialEffect = new URLSearchParams(location.search).get('effect');
 if ([...picker.options].some(({ value }) => value === initialEffect)) picker.value = initialEffect;
@@ -9276,10 +9733,10 @@ if ([...picker.options].some(({ value }) => value === initialEffect)) picker.val
 const overrides = new Map();
 let stopLoop;
 let running = false;
-const isLoop = () => Boolean(DEMO.previews[picker.value]?.loop);
+const isLoop = () => Boolean(DEMO.previews[currentVerb()]?.loop);
 const cardContent = card.innerHTML;
 const previewValues = () => {
-  if (!overrides.has(picker.value)) overrides.set(picker.value, {});
+  if (!overrides.has(picker.value)) overrides.set(picker.value, preset());
   return overrides.get(picker.value);
 };
 
@@ -9369,6 +9826,10 @@ function buildPreview(preview) {
         input.add(unset);
         for (const [option, title] of field.choices) input.add(new Option(title, String(option)));
         input.value = value === undefined ? '' : String(value);
+      } else if (field.type === 'text') {
+        input.type = 'text';
+        input.value = value ?? '';
+        input.placeholder = 'Kit default';
       } else {
         input.type = 'range';
         Object.assign(input, {
@@ -9393,7 +9854,7 @@ function buildPreview(preview) {
       control.append(name, output, input, help);
       group.append(control);
       input.addEventListener('input', () => {
-        const next = input.type === 'range' ? input.valueAsNumber
+        const next = input.type === 'range' ? input.valueAsNumber : field.type === 'text' ? input.value
           : field.choices.find(([option]) => String(option) === input.value)[0];
         if (arrayPath && !at(values, arrayPath)) {
           put(drafts, keys, next);
@@ -9422,7 +9883,7 @@ function buildPreview(preview) {
 }
 
 function build() {
-  const verb = picker.value;
+  const verb = currentVerb();
   const instant = verb === 'show' || verb === 'hide';
   const timing = [row('speed', 'Motion scale', 0, 2, .05, '×', 'Multiplies time. 0 leaves the preview still.')];
   const preview = DEMO.previews[verb];
@@ -9488,6 +9949,7 @@ function build() {
 function settings(verb) {
   const css = {};
   const step = { dur: s.dur, actor: 'card', do: verb, ease: s.ease };
+  if (verb === 'glow') Object.assign(step, preset());
   switch (verb) {
     case 'move':
     case 'fade-in':
@@ -9526,6 +9988,21 @@ function settings(verb) {
       if (s.textColor !== KIT.textColor) css['--fx-text'] = s.textColor;
       if (s.textSize !== KIT.textSize) css['--fx-text-font'] = `${textFont.weight} ${s.textSize}px/${textFont.lineHeight} ${textFont.family}`;
       css['--fx-text-rise'] = s.textRise + 'px';
+      break;
+    case 'page-turn':
+      if (s.turnSpine !== KIT.turnSpine) step.spine = s.turnSpine;
+      if (s.turnPerspective !== KIT.turnPerspective) step.perspective = s.turnPerspective;
+      if (s.turnShade !== KIT.turnShade || s.turnShadeColour !== KIT.turnShadeColour) {
+        const [r, g, b] = [1, 3, 5].map((i) => parseInt(s.turnShadeColour.slice(i, i + 2), 16));
+        css['--fx-page-shade'] = `rgba(${r}, ${g}, ${b}, ${s.turnShade})`;
+      }
+      break;
+    case 'ink-bleed':
+      if (s.inkAtX !== KIT.inkAtX || s.inkAtY !== KIT.inkAtY) step.at = [s.inkAtX, s.inkAtY];
+      if (s.inkAcross !== KIT.inkAcross) step.across = s.inkAcross;
+      if (s.inkBlur !== KIT.inkBlur) step.blur = s.inkBlur;
+      if (s.inkFill !== KIT.inkFill) step.fill = s.inkFill;
+      if (s.inkColour !== KIT.inkColour) css['--fx-ink'] = s.inkColour;
       break;
     case 'rise-pulse': css['--buff-ms'] = s.buffMs + 'ms'; css['--card-w'] = s.cardW + 'px'; break;
   }
@@ -9615,10 +10092,12 @@ let rects;
 const player = MOTION.createMotionPlayer({
   specs: {}, stages: { default: (id) => rects[id] }, verbs, speed: previewSpeed, context: layer,
   onBeatStart: (run) => {
+    const verb = currentVerb();
+    const replacesCard = verb === 'fade-in' || verb === 'show' || (verb === 'crumple' && previewSpeed() !== 'instant');
     for (const actor of run.timeline.actors) {
-      if (actor.id === 'card' && !actor.hidden) card.classList.add('fx-source');
+      if (actor.id === 'card' && (!actor.hidden || replacesCard) && verb !== 'ink-bleed' && verb !== 'page-turn') card.classList.add('fx-source');
       if (actor.id === 'target-card') $('target-card').classList.add('fx-source');
-      if (actor.id === 'token' && !actor.hidden && DEMO.previews[picker.value]?.token) $('token-source').classList.add('fx-source');
+      if (actor.id === 'token' && !actor.hidden && DEMO.previews[verb]?.token) $('token-source').classList.add('fx-source');
     }
     layer.start(run);
   },
@@ -9665,14 +10144,18 @@ function previewBeat(verb, preview, speed) {
     destination: [table.clientWidth * .72 - to.offsetWidth / 2, table.clientHeight * .46 - to.offsetHeight / 2, to.offsetWidth, to.offsetHeight],
   };
   const actor = preview.token ? 'token' : 'card';
-  const canvasOnly = ['curved-beam', 'radial-streaks', 'spiral'].includes(verb);
+  const canvasOnly = preview.canvas || ['curved-beam', 'radial-streaks', 'spiral'].includes(verb);
   const actors = [{ id: actor, at: 'home', ...(canvasOnly && { hidden: true }) }];
   if (preview.group) actors.push({ id: 'target-card', at: 'destination' });
   const beat = {
     id: 'preview', maxMs: dur, actors,
     steps: [{ t: 0, dur, actor, do: preview.verb ?? verb, ...(preview.route && { to: 'destination' }), ...settings }],
   };
-  player.play(beat);
+  if (verb === 'crumple' && matchMedia('(max-width: 600px), (pointer: coarse)').matches) {
+    $('note').textContent = 'Crumple uses WebGL. Play this preview on a desktop.';
+  } else {
+    player.play(beat);
+  }
   $('code').textContent = `const beat = ${JSON.stringify(beat, null, 2)};
 --motion-scale: ${s.speed};`;
 }
@@ -9694,12 +10177,14 @@ function play() {
   $('token-source').classList.remove('fx-source');
   $('target-card').classList.remove('fx-source');
   card.querySelector('.fx-rise-pulse')?.remove();
-  const verb = picker.value;
+  const verb = currentVerb();
   const preview = DEMO.previews[verb];
   $('play').textContent = preview?.loop ? 'Start' : 'Play';
   $('stop').hidden = !preview?.loop;
   $('stop').disabled = !running;
-  card.innerHTML = preview?.bar ? '<div class="demo-meter"><div data-part="fill"></div><span class="demo-marker"></span></div>' : cardContent;
+  table.toggleAttribute('data-count', verb === 'count');
+  table.dataset.verb = verb;
+  card.innerHTML = verb === 'banner' || verb === 'count' ? '' : preview?.bar ? '<div class="demo-meter"><div data-part="fill"></div><span class="demo-marker"></span></div>' : cardContent;
   card.toggleAttribute('data-fx-flipped', verb === 'flip' && s.flipFace === 'front');
   card.style.setProperty('--preview-card-x', preview?.route ? '28%' : '50%');
   card.style.setProperty('--preview-card-y', preview?.route ? '61%' : '54%');
@@ -9763,7 +10248,7 @@ function play() {
     const actors = step.actor === 'caption'
       ? [{ id: 'caption', at: 'caption' }]
       : [{ id: 'card', at: 'home', hidden: verb === 'show' || verb === 'fade-in' }];
-    const steps = [{ t: 0, ...step }];
+    const steps = [{ t: verb === 'show' ? 150 : 0, ...step }];
     if (sequence) {
       if (step.actor === 'caption') actors.unshift({ id: 'card', at: 'home' });
       if (verb === 'hide' || (verb === 'move' && s.hideAfter) || verb === 'fade-out') {
@@ -9791,12 +10276,21 @@ function play() {
 }
 
 function markPreset() {
-  $('reset').setAttribute('aria-pressed', String(DEMO.previews[picker.value] ? !Object.keys(previewValues()).length && !Object.keys(previewDrafts()).length && s.speed === KIT.speed : Object.keys(KIT).every((key) => s[key] === KIT[key])));
+  const preview = DEMO.previews[currentVerb()];
+  const original = preset();
+  $('reset').setAttribute('aria-pressed', String(preview
+    ? JSON.stringify(previewValues()) === JSON.stringify(original) && !Object.keys(previewDrafts()).length && s.speed === KIT.speed
+    : Object.keys(KIT).every((key) => s[key] === (original[key] ?? KIT[key]))));
 }
 function selectEffect() {
   running = false;
+  s = normalSettings;
+  if (picker.selectedOptions[0].hasAttribute('data-settings') && !DEMO.previews[currentVerb()]) {
+    if (!variantSettings.has(picker.value)) variantSettings.set(picker.value, { ...KIT, ...preset() });
+    s = variantSettings.get(picker.value);
+  }
   markPreset();
-  $('sequence').disabled = Boolean(DEMO.previews[picker.value]) || picker.value === 'rise-pulse' || Boolean(flightGroups[picker.value]);
+  $('sequence').disabled = Boolean(DEMO.previews[currentVerb()]) || currentVerb() === 'rise-pulse' || Boolean(flightGroups[currentVerb()]);
   build();
   play();
 }
@@ -9804,7 +10298,15 @@ picker.addEventListener('change', selectEffect);
 $('sequence').addEventListener('change', () => { build(); play(); });
 $('play').addEventListener('click', () => { running = isLoop(); play(); });
 $('stop').addEventListener('click', () => { running = false; play(); });
-$('reset').addEventListener('click', () => { s = { ...KIT }; overrides.delete(picker.value); draftsByEffect.delete(picker.value); markPreset(); build(); play(); });
+$('reset').addEventListener('click', () => {
+  if (s === normalSettings) normalSettings = { ...KIT };
+  variantSettings.delete(picker.value);
+  overrides.delete(picker.value);
+  draftsByEffect.delete(picker.value);
+  const wasRunning = running;
+  selectEffect();
+  if (wasRunning) { running = true; play(); }
+});
 $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($('code').textContent); $('copy').textContent = 'Copied'; }
   catch {

@@ -12,6 +12,7 @@ Use after `kit.mjs new`, when the stub engine becomes the real game. Each row: t
 | Attacks, armor, and defeat | `combat` (`combatHappen`, `queueCombat`) | [combat](../../components/combat/README.md) | synthetic engine in `components/combat/combat.test.ts` |
 | "Until end of turn" | `engine-core` `addEffect` + `turn-flow` boundaries | [turn-flow](turn-flow.md) step 5 | `rules.ts` (Rally) |
 | State checks (a seat at 0 loses, hand limit) | `engine-core` `cfg.checkpoint` (`StateCheck`) | [timing](timing.md) step 6 | `rules.ts` (`CHECKS`) |
+| Overlapping pieces and placement on a cell grid | `layered-grid` | [layered-grid](../../components/layered-grid/README.md) | none |
 | Hands, decks, hidden zones, each seat's view | `card-zones` | [card-table](card-table.md) | `rules.ts` (`viewOf`) |
 | Card and scenario data with checked ids and references | `content-pack` | [content-pipeline](content-pipeline.md) | `rules.ts` (`loadContent`, `referenceRules`); `tests/acceptance.ts` and `tests/evidence.test.ts` run the loaded records through independent expectations |
 | One game object, one store, undo, autosave | `game-store` | [game-store](game-store.md) | `src/engine/game.ts` (`REF`), `src/ui/store.ts` |
@@ -40,3 +41,7 @@ The [four-card continuation reference](../../components/reference-game/campaign-
 6. Test that scenario 1's result changes scenario 2's setup (the reference game's `tests/smoke.test.ts`).
 
 What a rule says (turn order, who chooses, what a card does) is never decided here: ask the arbiter or write a "Rules question".
+
+- Use a rules clock when steps across a track fire thresholds or use values attached to spaces. [`clock`](../../components/clock/README.md)
+- Store flavor separately and use story beats when a narrative choice needs a recorded prompt. [`story`](../../components/story/README.md)
+- Check whether the game can still be won, an ending can become unreachable, or a rewind should go to a winnable state: search the states the game names. [`reachability`](../../components/reachability/README.md)

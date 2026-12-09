@@ -21,3 +21,5 @@ Pitfalls
 - `startDiceLayer` returns `stop()` (and `null` without WebGL): call it on unmount; it frees the one WebGL context.
 
 Proof: a seeded engine test whose rolls equal on replay; `chance` against the simulated rate; `npm run check`. Demo of the pieces: `mountPiecesDemo` from `pieces-3d`.
+
+- Describe a roll pattern as data and compile it for odds and roll prompts. [`dice-patterns`](../../components/dice-patterns/README.md)

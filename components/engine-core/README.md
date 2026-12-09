@@ -26,14 +26,19 @@ Focused context for `preview` retains all rules in this section, the complete de
 15. Keep a status (stunned, a wound, stealth) with `giveStatus` / `removeStatus` / `hasStatus` / `statusesOf` and one `StatusTable` (K542, "Statuses" below), not a hand-kept list per unit; end it by its `ends` duration, and call `statusLeft` when an object leaves play. Read `given` of the result: a non-stacking status given again does nothing.
 16. Keep a scenario's objectives (a count to reach, steps in or out of order, failures or a round deadline, an owner seat) with `startObjectives` / `advanceObjective` / `markStep` / `failObjective` / `objectivesRoundEnd` (K546, "Objectives" below), not a hand-kept counter or flag; react to done or failed through `objectivesCheck(react)` in `cfg.checkpoint.checks` (or `reportObjectives`), which reports each one once, not by re-reading `objectiveDone` every step.
 17. Decide whether simultaneous triggers ask their order from `triggersFor`'s 4th argument `batch` (every occurrence that happened in that settle, all batches collected together, K696): `interactive` only when the order changes the result, else `silent`; switch a replacement on from card data in `replacementsFor`'s 3rd argument `content` (K697), not by offering it everywhere and declining it later.
+17a. With `TimingConfig.autoOrder` (K591), let the engine check whether an interactive group needs an order prompt. Supply the game handler table if triggers schedule game tasks, and keep those handlers and the comparison view free of side effects outside the draft. Re-record replays when enabling it. See the Auto order section in [the timing guide](timing.md).
 18. Mark a state check `afterBatch: true` (K703) when it must see a whole batch settled (no unit of a side left after one effect removed several): it then runs only when the outermost batch has settled, before that batch's triggers resolve ("state checks before triggers"). Without it a check runs between the occurrences of a batch, as before (`timing.md`, "When state checks run").
 
+18a. Put the facts a trigger, replacement or prevention window needs about an occurrence (threshold data, a space, a mode) in `OccurrenceInput.detail` (K884, plain JSON, copied by reference onto `Occurrence.detail`), not in a side list in the game state; an input without it has no `detail` key. Rely on the id rule: `would` returns batch id `b`, the i-th occurrence of that batch (from 0) has id `b+1+i`, in a nested `would` too; read `b` from `would`, since the next batch id is not predictable (trigger and effect ids share the counter) (`timing.md`, "Facts an occurrence carries").
 19. For state checks at settled engine boundaries, set `GameRules.invariants` to `stateInvariants(config)` (K592) or compose its returned violations with the game's own checks. Select physical instance IDs, conserved pools and permanent flags only; the game declares idle and its queue lengths. Never treat printed card IDs as unique instances. Set `invariantPolicy: 'strict'` when an invalid transition must be rejected, or `'diagnostic'` when the caller can handle violations. Publish state only after a successful strict call. See the [runnable policy example](#run-a-strict-policy).
 
-20. Check `ApplyResult.triggerCap` when validating setup, an action or a debug edit. It marks the first chain that dropped live triggers in that run. `replay` and `restoreSave` locate the first truncation by zero-based action index (null for setup). The engine keeps the settled state and the game's optional capped event. Treat a flagged result as incomplete rule execution even if the state has a terminal result and the hashes match.
+20. (K755) Check `ApplyResult.triggerCap` when validating setup, an action or a debug edit. It marks the first chain that dropped live triggers in that run. `replay` and `restoreSave` locate the first truncation by zero-based action index (null for setup). The engine keeps the settled state and the game's optional capped event. Treat a flagged result as incomplete rule execution even if the state has a terminal result and the hashes match.
+20a. (K749) For replay diagnostics, pass `{ actionFailure: true }` as the fifth argument to `restoreSave`. When replay refuses an action with an error, the failed result can include its zero-based `failedAt` and `actionError`.
+20b. (K596) Read a static ability or restriction printed on a card in play (always on while the card is in a zone, "installed", a "cannot") with `staticsOf` / `hasStatic` / `staticModifiers` / `staticsOn` (a grant to one object, its selector run by the part) over one `StaticTable` (`statics.ts`, "Statics (K596)" below), not with `addEffect` on entering and a remove on leaving, and not stored in state. The game's `seats`, `inEffect`, `entries`, `meets`, `selects`, `map`, `blanked` and `when` conditions must not read statics: a static that needs another kind's statics reads that kind first and passes the result into the second read; a where per entry goes in `requires` and is checked in `meets` (recipes in "Statics (K596)") (an `EngineBugError`); pass the same `EffectsConfig` as to `effectsOf`; the order of statics and lasting effects in one `numberParts` list is the game's ruling (statics first makes a lasting set win under `last`). A "cannot" stays the game's option: `hasStatic` true gives `bar(id, reason)` with the game's reason code.
 
 **Common mistakes:**
 - Using the old `ctx.then` then `ctx.ask` form in new code: it is deprecated.
+- Removing ended duration effects during a turn transition. The configured timing checkpoint calls `expireEffects(ctx)`; import it from engine-core for a game-owned checkpoint.
 - A prompt nobody can answer (fewer enabled options than `min`): `EngineBugError`; give a legal option or skip the prompt.
 - A derived value that keeps changing in the checkpoint: `EngineBugError` after the recompute cap.
 - A modifier whose operation has no step in the `NumberOrder`, a default floor or cap without its step, a `min` on anything but a reduction, or `decreases: 'highestMin'` without split `increase`, `decrease` steps: `EngineBugError`.
@@ -65,7 +70,9 @@ Focused context for `preview` retains all rules in this section, the complete de
 - Derived data on demand (K124, opt-in): `GameRules.queries` by name, read with `query(game, state, content, what, player?, arg?)` (an unknown name is a `GameSetupError`), so a view never carries it.
 - Debug edits as engine actions (`DebugAction`: `set`, `force`, `close` and the game's `GameRules.debug` verbs; `debugVerbs`, K100, opt-in): `debug.md`. The console is `debug-console`.
 - Timing (K93, K111, K94, K96, K112, K95, opt-in): batches of occurrences with `would`, `cancelBatch`, `ignoreBatch`, `insteadOf`, the prevention window (`Prevention` card data, `prevent`) the replacement loop (`Replacement`, `ReplaceResult`, `changeOccurrence`), triggers (`TriggerCandidate`, `PendingTrigger`, `DEFAULT_PRIORITY`, `enteredPlay`), `simultaneously`, continuous effects with durations (`addEffect`, `boundary`, `eventOver` for a named end event and `waitingOn` K541, `effectsOf`, `sumEffects`, `anyEffect`, K96) layered recompute (`layered`, `stampActive`, K112) and the checkpoint after every action (`cfg.checkpoint`: `derive`, `checks`, `RECOMPUTE_CAP`, K95; a check with `afterBatch: true` waits for the whole batch, K703); a game spreads `timingHandlers(cfg)` into its handlers: `timing.md`. K696: `triggersFor(s, occ, content, batch)` also gets every occurrence that happened in its settle (all batches collected together; frozen copies), so a trigger is `interactive` only when the order changes the result; K697: `replacementsFor(s, occ, content)` gets the content, so card data can switch a replacement on (both optional to read; `timing.md`).
+- Auto order (K591, opt-in): `AutoOrderConfig` on `TimingConfig.autoOrder` skips an order prompt when every order ends in the same state. See `timing.md`, Auto order.
 - Statuses (K542, `statuses.ts`, opt-in): `giveStatus`, `removeStatus`, `hasStatus`, `statusCount`, `statusesOf`, `statusLeft` over a game's `StatusTable`; see "Statuses (K542)" below.
+- Statics (K596, `statics.ts`, opt-in): `staticsOf`, `staticsOn`, `hasStatic`, `staticModifiers` over a game's `StaticTable`: static abilities and restrictions read from card data while their card is in effect, never stored; see "Statics (K596)" below.
 - Objectives (K546, `objectives.ts`, opt-in): `startObjectives`, `advanceObjective`, `markStep`, `failObjective`, `objectivesRoundEnd`, `objectiveProgress`, `objectiveDone`, `objectiveFailed`, `objectivesOf`, `reportObjectives`, `objectivesCheck`; see "Objectives (K546)" below.
 - A number with its parts (K526, K582, `numbers.ts`, opt-in): `numberParts(base, modifiers, order, opts?)` applies `NumberModifier`s (set, add, multiply, floor, cap; own minimum, per-unit count, condition, scope) in the game's `NumberOrder` and returns the value with `parts` (`{ source, op, amount, applied, ref? }`), every floor or cap that bit and whether it still holds (`bounds`; `bound` is the last) and, on request, what changed nothing and why; `effectModifiers` maps the lasting effects (`effectsOf`) onto modifiers; `partsDirection`. For stats, costs, payment, `bar` reasons and a breakdown on screen: [numbers.md](numbers.md).
 
@@ -112,6 +119,37 @@ boundary(ctx, { kind: 'turnEnd' }); // the stun ends with the turn
 statusLeft(ctx, STATUSES, 'u1'); // the unit left play: its wounds go (endsOnLeave)
 ```
 
+## Statics (K596)
+
+A static ability or restriction printed on a card ("your hand size is 2 more", "you cannot attack", "while installed, upkeep is waived") counts from the moment its card is in effect and stops the moment it is not, read from the card's data at use (`statics.ts`, from `timed.ts`): no add or remove call, nothing in state, nothing to rebuild on load or replay. The game passes one `StaticTable`: `seats(s)`, `inEffect(s, seat)` (the cards in effect for that seat now, each once: the game decides which zones count and any other test, such as "installed"; it is per card, so a card whose entries count in different zones lists every such card here and gives each entry its where in `requires`, recipe below), `entries(s, card)` (the card's `StaticEntry` list from its own data: `kind`, `value`, optional `when`, `requires`, `payload`) and `meets(s, seat, requires, card)` (needed once an entry has `requires`; a nested requirement is the game's to fold into one). Reads take the game's `EffectsConfig` last, the one `effectsOf` gets: `when` keys come from its `conditions` (a missing key is an `EngineBugError`) and `blanked` sources count for nothing. `staticsOf(s, table, seat?, kind?, cfg?)` returns each entry in effect, for one seat or every seat, in seat, card, entry order, as a `StaticEffect`: a `ContinuousEffect` with `source` the card, `target` the seat, `value`, `when`, `duration` `{ while: 'sourceInPlay' }`, `payload` (the game's data, so a condition or the caller reads the matched step) and `seat`, `card`, `index`, `key` (`seat|card|index`, what tells two apart; `id` is a negative hash of it, stable but not guaranteed unique). `hasStatic(s, table, seat, kind, cfg?)`: one of a kind is in effect (a rule a card switches on; a "cannot" the game turns into `bar(id, reason)` with its own reason code, as below). `staticsOn(s, table, object, kind?, cfg?)`: the statics of every seat that apply to one object (a grant to a unit): the part runs the table's `selects(s, e, object)` on each (needed once one is in effect), and the selector reads printed data. `staticModifiers(s, table, seat, map, kind?, cfg?)` maps them onto `NumberModifier`s as `effectModifiers` does (`map` must not read statics either). Two things are the game's recipe, with no code in the part: the order against lasting effects and a "cannot" reaching `bar` (the block below). Order: a static has no timestamp. Within a step `numberParts` applies modifiers in the order given, so `[...staticModifiers(...), ...effectModifiers(...)]` puts the lasting effects after the statics: under `setters: 'last'` a lasting effect's set wins over a printed one. That order is a ruling: take it from the game's rules, and a game ruled otherwise orders the array itself. No static feeds another: a read from inside `seats`, `inEffect`, `entries`, `meets`, a `when` condition, `blanked`, `map` or `selects` is an `EngineBugError` naming both kinds, so a grant's selector that reads statics throws instead of recursing. The throw is on purpose: a static whose condition or number needs another kind's statics (an area lit by one card, read by a card that loses a keyword while lit; an amount that counts a trait a grant adds) reads that kind first and passes the result into the second read (recipe below), never from inside a callback. No cache: each read walks the cards in effect. Triggered and replacement abilities are not this part (`timing.md`). A game that runs a card's ability itself at a fixed point of its own flow ("after income, each installed card with this ability ...") may find the cards in effect with `staticsOf(state, table, seat, kind)` and run them there; when and in which order they run stays the game's. Tests: `k596.test.ts` (with a comparison against a naive walk on seeded random states).
+
+```ts
+const canAttack = (s: S, seat: string): boolean => !hasStatic(s, TABLE, seat, 'cannotAttack', CFG); // a "cannot" as card data
+const attack = (s: S, seat: string): KernelOption => (canAttack(s, seat) ? { id: 'attack', enabled: true } : bar('attack', 'cannotAttack')); // the game's bar, with its reason code
+const size = (s: S, seat: string): number =>
+  numberParts(5, [...staticModifiers(s, TABLE, seat, toMod, 'handSize', CFG), ...effectModifiers(s, toMod, 'handSize', undefined, CFG)], ORDER).value;
+```
+
+**Recipe: a where per entry.** `StaticEntry` has no where: a card with one entry that counts on the table and another that counts in reserve lists the card in `inEffect` from both zones, puts each entry's where in `requires`, and checks it in `meets`, which gets the card. On the table it counts the first entry only, in reserve the second only, and each entry keeps its index and key (`k596.test.ts`).
+
+```ts
+const WHERE: StaticTable<S, Step, Where> = {
+  seats: (s) => s.seats,
+  inEffect: (s, seat) => [...(s.zones[`table:${seat}`] ?? []), ...(s.zones[`reserve:${seat}`] ?? [])], // every card one of whose entries may count
+  entries: () => SPLIT, // a table-only entry and a reserve-only entry on one card, each with its where in requires
+  meets: (s, seat, r, card) => (s.zones[`${r.where}:${seat}`] ?? []).includes(card), // the where of each entry
+};
+```
+
+**Recipe: a static that needs another kind.** Read the other kind first, then pass its result into the second read's condition (or close a count into `map`). The kind filter runs before `when`, so the first read never evaluates the second kind's condition. Reading it inside the condition throws (`k596.test.ts`).
+
+```ts
+const losesKeyword = (s: S, seat: string): boolean => {
+  const lit = hasStatic(s, LIGHT, seat, 'light', LCFG); // first read: the other kind, whose result the condition needs
+  return hasStatic(s, LIGHT, seat, 'loseKeyword', { ...LCFG, conditions: { ...LCFG.conditions, lit: () => lit } }); // second read: that result passed in
+};
+```
+
 ## Objectives (K546)
 
 An objective (a mission, a scenario goal, a card to clear) is plain state in `s.objectives` (`objectives.ts`, from `timed.ts`), absent until the game starts one. The game passes `ObjectiveDef`s as data: `id`, `kind: 'count'` with `target`, or `kind: 'steps'` with `steps` (and `ordered: true` when only the next step counts), an optional `fail` (`failures`: fails when `failObjective` has recorded that many; `round`: fails when the game calls `objectivesRoundEnd(ctx, round)` for that round or a later one and it is not done) and an optional `owner` seat. Progress is capped at the target: once done or failed an objective is closed and nothing changes it (`markStep` says `why: 'closed'`; `'already'` for a step marked, `'order'` for an ordered step out of turn). Reads: `objectiveProgress(s, id)` (`have`, `need`, `steps`, `failures`, `outcome`), `objectiveDone`, `objectiveFailed`, `objectivesOf(s, owner?)`. `reportObjectives(ctx)` returns each objective that became done or failed since the last call, once; `objectivesCheck(react)` is the same as a checkpoint state check. When a progress threshold and a failure threshold are both met in one game step, the first call that closes it wins: the game decides which comes first by the order of its calls (`advanceObjective` / `markStep` before or after `failObjective`); the kit makes no choice. An unknown id or step, a count (`target`, `n`, `fail.failures`) not a whole number 1 or more, a round (`fail.round`, `objectivesRoundEnd`) not a whole number 0 or more, an empty `fail: {}`, `markStep` on a count or `advanceObjective` on steps, `failObjective` without `fail.failures`, a repeated id: `EngineBugError`. Tests: `k546.test.ts` (with a comparison against a plain model).
@@ -125,6 +163,75 @@ const fired = reportObjectives(ctx); // [{ id: 'escape', outcome: 'done' }], onc
 const late = objectivesRoundEnd(ctx, 5); // ['reach']: not done by the end of round 5
 const mine = objectivesOf(ctx.s, 'p1').map((p) => p.outcome); // ['done']
 ```
+
+## Additional API
+
+- `fnv1a64` hashes UTF-8 text to a 64-bit FNV-1a value in lowercase hex.
+- `hashValue` hashes a value through its canonical JSON representation.
+- `copyState` makes the full JSON working copy used in full-copy action mode.
+- `setStateFreezing` sets whether the engine freezes returned states. The setting defaults to on.
+- `isFreezing` reads the current state-freezing setting.
+- `applyActionWith` applies an action using the caller's task handlers.
+- `isRevealing` checks whether any event in an action revealed hidden information.
+- `isChecking` reads the legacy engine invariant diagnostic switch.
+- `openDraft` sets up action-local copy ownership and returns the previous ownership set.
+- `closeDraft` restores the previous action draft. Call it in a finally block after `openDraft`.
+- `setCowChecks` enables the test guard that detects writes through an unowned parent.
+- `Draft` is the writable form of the read-only game state used inside an action.
+- `draftOf` returns the context's working state with the writable draft type.
+- `makeCtx` builds a kernel context over a working state with an event collector.
+- `GameOver` ends the current procedure after the state records its result.
+- `formatTriggerCap` formats the location and work counts of a trigger-cap diagnostic for display.
+- `OLDER_BUILD` is the shared message for a save from an unsupported older build.
+- `DAMAGED` is the shared message for a damaged save.
+- `UNKNOWN_COMMIT` is the substitute commit value when a build cannot identify itself.
+- `SaveFile` is the versioned replay envelope for a saved game.
+- `RawSave` is the read-only save object before migration.
+- `SaveFormat` sets the save version, migration functions and optional build commit.
+- `DEFAULT_SAVE_FORMAT` selects version 1 of the save envelope.
+- `sealOf` hashes the state and its undo-used flag together.
+- `UndoMode` selects safe or free undo.
+- `History` stores a replayable action list with its cursor and undo-used flag.
+- `IllegalActionError` carries the validation refusal when an action is rejected by the open prompt.
+- `StepHistory` stores the replay base, state and action history used by step-wise undo.
+- `StepResult` reports the step outcome, resulting history, emitted events and any refusal.
+- `seedRng` turns a string seed into four unsigned state words.
+- `randomInt` draws an unbiased integer from zero up to but excluding the supplied bound.
+- `Tracked` adds object-reference tracking to a game state.
+- `isCurrent` checks whether an object reference still has the card's current zone-change counter.
+- `CauseCheck` specifies which events require a cause and optionally validates known causes.
+- `KernelTask` is the task shape read by the kernel, including the kind and optional resume answer or batch.
+- `KernelEvent` is the event shape read by the kernel, including the sequence, reveal mark and cause.
+- `KernelState` is the state shape owned by the kernel, including random state, tasks, prompt and result.
+- `InvariantViolation` pairs a failed invariant's ID with its diagnostic message.
+- `TriggerCapDiagnostic` records the cap, processed count and dropped work when a trigger chain exceeds its budget.
+- `LocatedTriggerCap` adds the action index or setup location to a trigger-cap diagnostic.
+- `CtxRng` provides seeded integer draws and shuffles inside a task context.
+- `Ctx` gives a task handler its state, content, random source and operations for tasks, prompts and events.
+- `TaskHandler` runs one task against the current engine context.
+- `HandlerTable` maps task kinds to their handlers.
+- `Occurrence` represents a numbered occurrence in its timing batch (id `b+1+i` for the i-th of batch `b`), with the game's optional `detail` record (K884).
+- `Boundary` identifies a turn, round or phase boundary for continuous effects.
+- `StateCheck` runs a rule at a checkpoint and reports whether it changed or scheduled work.
+- `TriggerOrder` selects silent, interactive or ranked automatic trigger ordering.
+- `afterGameOver` allows step-wise undo once a game result has been set.
+- `nested` lets preview identify prompts belonging to the current action and stop at a nested choice.
+- `isDecision` lets the port step adapter decide which prompts begin a new undo step.
+- `happen` applies the occurrence at its final amount.
+- `preventions` supplies prevention candidates for the occurrence at the prevention window.
+- `onPrevent` handles payment or use counting after the timing runner applies prevention.
+- `applyReplacement` applies the selected replacement and returns its outcome.
+- `resolveTrigger` runs a pending trigger and may schedule tasks or ask a prompt.
+- `held` keeps a pending trigger waiting until the game schedules the trigger runner again.
+- `turnOrder` supplies the active player first, followed by the other players in turn order.
+- `afterTrigger` runs after the trigger and its scheduled tasks.
+- `batchEndAfterTriggers` keeps end-of-batch effects through the batch's after-trigger chain.
+- `priority` supplies the ranking table for automatically ordered triggers.
+- `orderPrompt` builds the prompt for choosing the next trigger to resolve.
+- `layers` lists continuous-effect layers in application order.
+- `apply` folds one continuous effect into the current derived value.
+- `recomputeCap` bounds checkpoint recomputation passes.
+- `unchanged` includes in-scope number modifiers that did not change the result.
 
 ## Use it in 10 lines
 

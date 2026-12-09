@@ -15035,7 +15035,7 @@ var PIECES = (() => {
       }
     };
     const reached = (id) => {
-      if (id !== "press") endHolds((item) => item.spec.holdUntil === id);
+      if (id !== "press") endHolds((item) => !item.holdAfter && item.spec.holdUntil === id);
     };
     let pan;
     let returning = false;
@@ -15065,6 +15065,7 @@ var PIECES = (() => {
     };
     const frame = o.frame ?? ((f) => requestAnimationFrame(f));
     let runs = 0;
+    let batching = 0;
     let skipping = false;
     let starting;
     let committing = false;
@@ -15077,6 +15078,7 @@ var PIECES = (() => {
       return { ...i.gate, beat: i.spec.id, leaving: c?.leaving ?? false, ...i.place && { place: i.place } };
     };
     const emit = () => {
+      if (batching > 0) return;
       subs.forEach((f) => {
         f();
       });
@@ -15131,9 +15133,44 @@ var PIECES = (() => {
       if (item.problem) o.onProblem?.(item.problem);
     };
     const snapEnd = (item) => {
+      markSkipped(item);
       drop(variant(item), "skipped");
       snapStart(item);
       safe(`${item.spec.id} onEnd`, () => item.onEnd?.("skipped"));
+    };
+    const markSkipped = (item) => {
+      const mark = item.onSkip;
+      delete item.onSkip;
+      if (mark) safe(`${item.spec.id} onSkip`, mark);
+    };
+    const prepareHold = (item, how) => {
+      const hold = item.holdAfter;
+      if (!hold || how === "skipped") return;
+      holds.set(item, void 0);
+      const release = () => {
+        if (!holds.delete(item)) return;
+        unkeep(item);
+        next();
+        emit();
+      };
+      return () => {
+        if (!holds.has(item)) return;
+        safe(`${item.spec.id} holdAfter`, () => {
+          try {
+            hold(release);
+          } catch (e) {
+            release();
+            throw e;
+          }
+        });
+      };
+    };
+    const snapDone = (item, after) => {
+      const notifyHold = prepareHold(item, "done");
+      snapStart(item);
+      after();
+      safe(`${item.spec.id} onEnd`, () => item.onEnd?.("done"));
+      notifyHold?.();
     };
     const waitForRects = (spec, stage, ready, fail) => {
       const zones = /* @__PURE__ */ new Set([...spec.whenReady ? requiredRects(spec) : [], ...spec.awaitRects ?? []]);
@@ -15167,6 +15204,7 @@ var PIECES = (() => {
     };
     const finish2 = (c, how, why) => {
       if (!live.delete(c)) return;
+      const notifyHold = prepareHold(c.item, how);
       c.drop?.(why ?? (how === "skipped" ? "skipped" : "cut"));
       if (cur === c) cur = null;
       c.waiting.clear();
@@ -15181,6 +15219,7 @@ var PIECES = (() => {
       });
       safe(`${c.run.timeline.id} end`, () => o.onBeatEnd?.(c.run));
       safe(`${c.run.timeline.id} onEnd`, () => c.item.onEnd?.(how));
+      notifyHold?.();
     };
     const start = (item, spec, stage, factor, parallel) => {
       const swap = item.commit && typeof document !== "undefined" ? spec.swap : void 0;
@@ -15319,16 +15358,18 @@ var PIECES = (() => {
         const endBeat = () => {
           if (!live.has(me)) return;
           reached(spec.id);
-          const delay = (spec.autoContinueMs ?? 0) * factor;
-          if (spec.holdUntil !== void 0 || delay > 0) {
-            const timer = delay > 0 ? setTimeout(() => {
-              if (!holds.has(item)) return;
-              holds.delete(item);
-              unkeep(item);
-              next();
-              emit();
-            }, delay) : void 0;
-            holds.set(item, timer);
+          const delay = item.holdAfter ? 0 : (spec.autoContinueMs ?? 0) * factor;
+          if (item.holdAfter || spec.holdUntil !== void 0 || delay > 0) {
+            if (!item.holdAfter) {
+              const timer = delay > 0 ? setTimeout(() => {
+                if (!holds.has(item)) return;
+                holds.delete(item);
+                unkeep(item);
+                next();
+                emit();
+              }, delay) : void 0;
+              holds.set(item, timer);
+            }
             if (item.keep) {
               kept.set(item, [...open2]);
               open2.clear();
@@ -15341,6 +15382,7 @@ var PIECES = (() => {
       };
       if (!redraw) {
         commit(item);
+        if (!live.has(me)) return;
         item.afterCommit?.(me);
         if (live.has(me)) schedule();
         return;
@@ -15355,6 +15397,7 @@ var PIECES = (() => {
       try {
         const before = swap && measureBoard(swap, swap.leave !== "none");
         commit(item);
+        if (!live.has(me)) return;
         item.afterCommit?.(me);
         if (!live.has(me)) return;
         const cancel = waitForRects(spec, stage, () => {
@@ -15370,7 +15413,7 @@ var PIECES = (() => {
       }
     };
     const next = () => {
-      while (cur === null && drawingHead === void 0 && !skipping && !starting && !committing && !returning) {
+      while (cur === null && drawingHead === void 0 && !skipping && !starting && !committing && !returning && batching === 0) {
         if (queue.length === 0 && live.size === 0 && drawing.size === 0 && holds.size === 0 && pan) {
           const { session, controller } = pan;
           if (controller.signal.aborted) closePan();
@@ -15385,7 +15428,8 @@ var PIECES = (() => {
             return;
           }
         }
-        const index = holds.size === 0 || queue[0]?.skipped ? 0 : queue.findIndex(({ spec }) => spec.id !== "press" && [...holds.keys()].some((i) => i.spec.holdUntil === spec.id));
+        if (!queue[0]?.skipped && [...holds.keys()].some((item2) => item2.holdAfter)) return;
+        const index = holds.size === 0 || queue[0]?.skipped ? 0 : queue.findIndex(({ spec }) => spec.id !== "press" && [...holds.keys()].some((i) => !i.holdAfter && i.spec.holdUntil === spec.id));
         const item = queue[index];
         if (item === void 0 || !item.skipped && item.spec.whenVisible === true && o.visible?.() === false) return;
         if (item.commit && queue.slice(0, index).some((i) => i.commit)) return;
@@ -15423,8 +15467,7 @@ var PIECES = (() => {
     };
     const begin = (item, parallel) => {
       if (item.problem) {
-        snapStart(item);
-        safe(`${item.spec.id} onEnd`, () => item.onEnd?.("done"));
+        snapDone(item, () => void 0);
         return;
       }
       const speed = o.speed();
@@ -15432,20 +15475,20 @@ var PIECES = (() => {
       const { spec: base } = item;
       const spec = reduced ? withVariant(base, base.reduced) : withVariant(base, item.place && base.places?.[item.place.at]);
       if (speed === "instant" || !(speed > 0) || reduced && base.reduced === void 0) {
-        snapStart(item);
-        [...spec.sound ?? []].sort((a, b) => a.t - b.t).forEach((c) => {
-          cue(c.cue, item.spec.id);
+        snapDone(item, () => {
+          [...spec.sound ?? []].sort((a, b) => a.t - b.t).forEach((c) => {
+            cue(c.cue, item.spec.id);
+          });
+          reached(spec.id);
         });
-        reached(spec.id);
-        safe(`${item.spec.id} onEnd`, () => item.onEnd?.("done"));
         return;
       }
       const fail = (e) => {
         reached(spec.id);
-        snapStart(item);
-        drop(spec, "failed");
-        o.onProblem?.(e instanceof Error ? e.message : String(e));
-        safe(`${spec.id} onEnd`, () => item.onEnd?.("done"));
+        snapDone(item, () => {
+          drop(spec, "failed");
+          o.onProblem?.(e instanceof Error ? e.message : String(e));
+        });
       };
       const stage = o.stages[spec.stage ?? "default"] ?? (spec.swap && spec.stage === void 0 ? () => void 0 : void 0);
       if (stage === void 0) {
@@ -15510,7 +15553,7 @@ var PIECES = (() => {
         ready();
         return;
       }
-      drawingHead = item;
+      if (!parallel) drawingHead = item;
       drawing.set(item, undraw);
       void panWork(() => session.ensure(spec.pan), active.controller).then(() => {
         if (!drawing.has(item)) return;
@@ -15548,6 +15591,10 @@ var PIECES = (() => {
       skipping = true;
       snapping.push(waiting);
       try {
+        for (const item of [...holds.keys(), ...[...live].map((c) => c.item), ...waiting, ...kept2]) {
+          if (item.onSkip && snap(item)) markSkipped(item);
+        }
+        if (starting?.onSkip && snap(starting)) markSkipped(starting);
         endHolds(snap);
         for (const [, cancel] of drawingItems) cancel();
         closePan();
@@ -15578,8 +15625,9 @@ var PIECES = (() => {
       play(beat, opts) {
         const end = ender(opts);
         const commit2 = opts?.commit;
-        const spec = typeof beat === "string" && commit2 ? o.specs[beat] : lookup(beat, end);
-        if (spec === void 0 && !commit2) return;
+        const holdAfter = opts?.holdAfter;
+        const spec = typeof beat === "string" && (commit2 || holdAfter) ? o.specs[beat] : lookup(beat, end);
+        if (spec === void 0 && !commit2 && !holdAfter) return;
         const item = {
           spec: spec ?? { id: beat, steps: [] },
           onEnd: end,
@@ -15587,14 +15635,13 @@ var PIECES = (() => {
           commit: commit2,
           data: opts?.data,
           ...opts?.keepUntilReleased && { keep: true },
+          onSkip: opts?.onSkip,
+          holdAfter,
           ...!spec && { problem: `motion-frame: no spec named ${beat}` }
         };
-        if (opts?.parallel === true && !item.commit && (!o.pan || item.spec.pan === void 0)) {
-          if (skipping) {
-            drop(variant(item), "skipped");
-            snapStart(item);
-            safe(`${item.spec.id} onEnd`, () => end?.("skipped"));
-          } else {
+        if (opts?.parallel === true && !item.commit && (opts.parallelPan === true || !o.pan || item.spec.pan === void 0)) {
+          if (skipping) snapEnd(item);
+          else {
             begin(item, true);
             next();
           }
@@ -15603,6 +15650,16 @@ var PIECES = (() => {
           next();
         }
         emit();
+      },
+      batch(enqueue) {
+        batching += 1;
+        try {
+          enqueue();
+        } finally {
+          batching -= 1;
+          next();
+          emit();
+        }
       },
       playRun(beats, opts) {
         const end = ender(opts);
@@ -15615,7 +15672,14 @@ var PIECES = (() => {
         emit();
       },
       hurry(opts) {
-        skip((i) => i.spec.hurry !== "keep", opts);
+        const decisions = /* @__PURE__ */ new Map();
+        skip((item) => {
+          const decided = decisions.get(item);
+          if (decided !== void 0) return decided;
+          const snap = item.spec.hurry !== "keep";
+          if (item.onSkip) decisions.set(item, snap);
+          return snap;
+        }, opts);
       },
       gate,
       afterGate(f) {
@@ -15631,7 +15695,7 @@ var PIECES = (() => {
       held: () => holds.size > 0,
       release() {
         const size = holds.size;
-        endHolds((i) => i.spec.holdUntil === "press");
+        endHolds((i) => !i.holdAfter && i.spec.holdUntil === "press");
         if (size === holds.size) return;
         next();
         emit();
@@ -17361,6 +17425,8 @@ var PIECES = (() => {
     sparks: { count: 16, life: 380, speed: 0.7, spread: 0.7, width: 2 }
   };
   var CURVED_BEAM_DEFAULTS = { colour: "255,255,255", moteColour: "255,255,255", sparkColour: "white", unit: 1, size: [40, 34], tuck: true };
+  var INK_BLEED_DEFAULTS = { at: [50, 50], across: false, blur: 30, fill: true, ink: "#1b1511" };
+  var PAGE_TURN_DEFAULTS = { spine: "left", perspective: 1400, shade: "var(--fx-page-shade, rgba(40, 30, 20, .45))", page: "#f4ecd8" };
 
   // components/effect-library/beam-dom.ts
   var px = (n) => `${String(n)}px`;
@@ -19210,6 +19276,53 @@ var PIECES = (() => {
     };
   };
 
+  // components/effect-library/page-ink.ts
+  var pageTurn = ({ call, el, animate }) => {
+    const { spine = PAGE_TURN_DEFAULTS.spine, perspective = PAGE_TURN_DEFAULTS.perspective, shade = PAGE_TURN_DEFAULTS.shade } = call.step;
+    const left2 = spine !== "right";
+    const turn = (deg2) => `perspective(${String(perspective)}px) rotateY(${String(left2 ? -deg2 : deg2)}deg)`;
+    el.style.transformOrigin = left2 ? "left center" : "right center";
+    el.style.backfaceVisibility = "hidden";
+    const cs = getComputedStyle(el);
+    if (/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor) && cs.backgroundImage === "none") el.style.background = `var(--fx-page, ${PAGE_TURN_DEFAULTS.page})`;
+    animate(
+      [
+        { transform: turn(0), boxShadow: "inset 0 0 0 999px transparent" },
+        { transform: turn(90), boxShadow: `inset 0 0 0 999px ${shade}` }
+      ],
+      { visibility: "hidden", transform: turn(90) }
+    );
+    return void 0;
+  };
+  var registered = false;
+  var registerInk = () => {
+    if (registered || typeof CSS === "undefined" || typeof CSS.registerProperty !== "function") return;
+    registered = true;
+    for (const name of ["--fx-ink-r", "--fx-ink-s"]) {
+      try {
+        CSS.registerProperty({ name, syntax: "<percentage>", inherits: false, initialValue: "0%" });
+      } catch {
+      }
+    }
+  };
+  var inkBleed = ({ call, el, animate }) => {
+    const { at: at2 = INK_BLEED_DEFAULTS.at, across = INK_BLEED_DEFAULTS.across, blur = INK_BLEED_DEFAULTS.blur, fill = INK_BLEED_DEFAULTS.fill } = call.step;
+    registerInk();
+    if (fill) {
+      el.replaceChildren();
+      el.style.background = `var(--fx-ink, ${INK_BLEED_DEFAULTS.ink})`;
+    }
+    const r = "var(--fx-ink-r)";
+    const mask = across ? `linear-gradient(to right, #000 calc(${r} - var(--fx-ink-s)), transparent ${r})` : `radial-gradient(circle farthest-corner at ${String(at2[0])}% ${String(at2[1])}%, #000 calc(${r} - var(--fx-ink-s)), transparent ${r})`;
+    el.style.setProperty("mask-image", mask);
+    el.style.setProperty("-webkit-mask-image", mask);
+    animate(
+      [{ "--fx-ink-r": "0%", "--fx-ink-s": `${String(blur)}%` }, { "--fx-ink-r": `${String(100 + blur)}%`, "--fx-ink-s": "0%" }],
+      { maskImage: "none", webkitMaskImage: "none", visibility: "visible" }
+    );
+    return void 0;
+  };
+
   // components/effect-library/signal-motes.ts
   var noise2 = (i, k) => {
     const j = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
@@ -19540,13 +19653,15 @@ var PIECES = (() => {
     const s = o.speed();
     const frame = o.frame ?? (typeof requestAnimationFrame === "function" ? (f) => requestAnimationFrame(f) : void 0);
     const ms = (o.ms ?? 700) * (typeof s === "number" ? s : 0);
-    if (!frame || !(ms > 0) || from === o.value) {
+    if (!frame || !(ms > 0) || from === o.value || !Number.isFinite(from) || !Number.isFinite(o.value)) {
       o.show(o.value);
       return () => void 0;
     }
     const cancel = o.cancel ?? (typeof cancelAnimationFrame === "function" ? (id2) => cancelAnimationFrame(id2) : void 0);
     const now = o.now ?? (() => performance.now());
     const start = now();
+    const up = from < o.value;
+    let shown = from;
     let id = 0;
     let stopped = false;
     const finish2 = () => {
@@ -19557,13 +19672,23 @@ var PIECES = (() => {
     };
     const tick = (t) => {
       if (stopped) return;
-      const k = (t - start) / ms;
-      if (k >= 1 || o.speed() === "instant") {
+      if (o.speed() === "instant") {
         finish2();
         return;
       }
-      o.show(countAt(o.value, k, from));
-      id = frame(tick);
+      const k = (t - start) / ms;
+      const target = k >= 1 ? o.value : countAt(o.value, k, from);
+      const limit = up ? Math.floor(shown) + 1 : Math.ceil(shown) - 1;
+      const next = up ? Math.min(limit, target, o.value) : Math.max(limit, target, o.value);
+      if (next === o.value || k >= 1 && limit === shown) {
+        finish2();
+        return;
+      }
+      if (up ? next > shown : next < shown) {
+        shown = next;
+        o.show(shown);
+      }
+      if (!stopped) id = frame(tick);
     };
     o.show(from);
     id = frame(tick);
@@ -19604,9 +19729,10 @@ var PIECES = (() => {
     const colour = call.step["colour"];
     Object.assign(el.style, { opacity: "1", color: typeof colour === "string" ? colour : "var(--fx-text,inherit)" });
     const stop = countUp({ value, from: Number(call.step["from"] ?? 0), ms: call.dur, speed: () => 1, show });
+    const timer = setTimeout(stop, call.dur);
     return () => {
+      clearTimeout(timer);
       stop();
-      show(value);
     };
   };
   var banner = ({ call, el, animate }) => {
@@ -19747,6 +19873,77 @@ var PIECES = (() => {
       { translate: `0 ${px2(-h2)}`, opacity: 0 }
     ], drainMs * factor, drainEase, delay);
     return finish2;
+  };
+
+  // components/effect-library/sheen.ts
+  var sheen = ({ call, el }) => {
+    if (call.dur <= 0) return void 0;
+    const {
+      angle = SHEEN_DEFAULTS.angle,
+      bandWidth = SHEEN_DEFAULTS.bandWidth,
+      colour = SHEEN_DEFAULTS.colour,
+      stops = SHEEN_DEFAULTS.stops,
+      travel: travel2 = SHEEN_DEFAULTS.travel,
+      background,
+      loop = false,
+      period = call.step.dur,
+      sweep = SHEEN_DEFAULTS.sweep,
+      easing = SHEEN_DEFAULTS.easing,
+      pseudo,
+      hover = false,
+      blend
+    } = call.step;
+    const from = { transform: `translateX(${travel2[0]}%)` };
+    const to = { transform: `translateX(${travel2[1]}%)` };
+    const frames2 = [{ ...from, offset: 0 }, { ...from, offset: sweep[0], easing }, { ...to, offset: sweep[1] }, { ...to, offset: 1 }];
+    const timing = { duration: loop ? period * call.dur / call.step.dur : call.dur, iterations: loop ? Infinity : 1, fill: "both" };
+    const hovered = (a) => {
+      if (!hover) return () => void 0;
+      a.pause();
+      const on = () => a.play();
+      const off = () => a.pause();
+      el.addEventListener("pointerenter", on);
+      el.addEventListener("pointerleave", off);
+      return () => {
+        el.removeEventListener("pointerenter", on);
+        el.removeEventListener("pointerleave", off);
+      };
+    };
+    if (pseudo) {
+      const a = el.animate(frames2, { ...timing, pseudoElement: pseudo });
+      const off = hovered(a);
+      return () => {
+        off();
+        a.cancel();
+      };
+    }
+    const clip = el.ownerDocument.createElement("div");
+    clip.setAttribute("aria-hidden", "true");
+    clip.style.cssText = "position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;container-type:size";
+    const axis = el.ownerDocument.createElement("div");
+    axis.style.cssText = "position:absolute;inset:0";
+    axis.style.rotate = `${angle - 90}deg`;
+    const band = el.ownerDocument.createElement("div");
+    band.style.cssText = "position:absolute;left:0;top:50%;translate:0 -50%;height:calc(100cqw + 100cqh)";
+    band.style.width = `${bandWidth}%`;
+    if (background) band.style.background = background;
+    else band.style.backgroundImage = `linear-gradient(90deg, transparent ${stops[0]}%, ${colour} 50%, transparent ${stops[1]}%)`;
+    if (blend) clip.style.mixBlendMode = blend;
+    axis.append(band);
+    clip.append(axis);
+    el.append(clip);
+    try {
+      const animation = band.animate(frames2, timing);
+      const off = hovered(animation);
+      return () => {
+        off();
+        animation.cancel();
+        clip.remove();
+      };
+    } catch (error) {
+      clip.remove();
+      throw error;
+    }
   };
 
   // components/effect-library/loops.ts
@@ -20234,77 +20431,6 @@ var PIECES = (() => {
       }), end, delay, "linear", "none");
     }
     return stage.end;
-  };
-
-  // components/effect-library/sheen.ts
-  var sheen = ({ call, el }) => {
-    if (call.dur <= 0) return void 0;
-    const {
-      angle = SHEEN_DEFAULTS.angle,
-      bandWidth = SHEEN_DEFAULTS.bandWidth,
-      colour = SHEEN_DEFAULTS.colour,
-      stops = SHEEN_DEFAULTS.stops,
-      travel: travel2 = SHEEN_DEFAULTS.travel,
-      background,
-      loop = false,
-      period = call.step.dur,
-      sweep = SHEEN_DEFAULTS.sweep,
-      easing = SHEEN_DEFAULTS.easing,
-      pseudo,
-      hover = false,
-      blend
-    } = call.step;
-    const from = { transform: `translateX(${travel2[0]}%)` };
-    const to = { transform: `translateX(${travel2[1]}%)` };
-    const frames2 = [{ ...from, offset: 0 }, { ...from, offset: sweep[0], easing }, { ...to, offset: sweep[1] }, { ...to, offset: 1 }];
-    const timing = { duration: loop ? period * call.dur / call.step.dur : call.dur, iterations: loop ? Infinity : 1, fill: "both" };
-    const hovered = (a) => {
-      if (!hover) return () => void 0;
-      a.pause();
-      const on = () => a.play();
-      const off = () => a.pause();
-      el.addEventListener("pointerenter", on);
-      el.addEventListener("pointerleave", off);
-      return () => {
-        el.removeEventListener("pointerenter", on);
-        el.removeEventListener("pointerleave", off);
-      };
-    };
-    if (pseudo) {
-      const a = el.animate(frames2, { ...timing, pseudoElement: pseudo });
-      const off = hovered(a);
-      return () => {
-        off();
-        a.cancel();
-      };
-    }
-    const clip = el.ownerDocument.createElement("div");
-    clip.setAttribute("aria-hidden", "true");
-    clip.style.cssText = "position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;container-type:size";
-    const axis = el.ownerDocument.createElement("div");
-    axis.style.cssText = "position:absolute;inset:0";
-    axis.style.rotate = `${angle - 90}deg`;
-    const band = el.ownerDocument.createElement("div");
-    band.style.cssText = "position:absolute;left:0;top:50%;translate:0 -50%;height:calc(100cqw + 100cqh)";
-    band.style.width = `${bandWidth}%`;
-    if (background) band.style.background = background;
-    else band.style.backgroundImage = `linear-gradient(90deg, transparent ${stops[0]}%, ${colour} 50%, transparent ${stops[1]}%)`;
-    if (blend) clip.style.mixBlendMode = blend;
-    axis.append(band);
-    clip.append(axis);
-    el.append(clip);
-    try {
-      const animation = band.animate(frames2, timing);
-      const off = hovered(animation);
-      return () => {
-        off();
-        animation.cancel();
-        clip.remove();
-      };
-    } catch (error) {
-      clip.remove();
-      throw error;
-    }
   };
 
   // components/effect-library/fizzle.ts
@@ -21244,6 +21370,8 @@ void main() {
       return () => animations.forEach((a) => a.cancel());
     });
     registerEffect(verbs, "stamp", stamp);
+    registerEffect(verbs, "page-turn", pageTurn);
+    registerEffect(verbs, "ink-bleed", inkBleed);
     registerEffect(verbs, "particles-rise", motes);
     registerEffect(verbs, "flicker", flicker);
     registerEffect(verbs, "bar-fill", barFill);
@@ -21429,7 +21557,7 @@ const cssNumber = (token) => Number(kitCSS.match(new RegExp(`var\\(${token},\\s*
 const ballSource = paintBall.toString();
 const ballLeather = ballSource.match(/leather: "(#[\da-f]+)"/i)[1];
 const ballSeams = ballSource.match(/look\.stitch === "chevron" \? "(#[\da-f]+)" : "(#[\da-f]+)"/i).slice(1);
-const stitchCount = Number(chevronAt.toString().match(/\bcount = (\d+)/)[1]);
+const stitchCount = Number(chevronAt.toString().match(/\bcount\d* = (\d+)/)[1]);
 const seamShape = twoArcSeam.toString().match(/\bn = (\d+), a = ([\d.]+)/).slice(1).map(Number);
 const seamLineWidth = Number(ballSource.match(/look\.seamLineWidth \?\? ([\d.]+)/)[1]);
 const sample = (help) => help + ' The kit has no default.';

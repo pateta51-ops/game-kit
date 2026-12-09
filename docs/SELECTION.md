@@ -71,7 +71,7 @@ Open check before the lift: the canonical JSON of the Jarl line and of STCC buil
 | Component | Base | Graft from others | Effort |
 |---|---|---|---|
 | Bug reporter | Rome (has Jarl's fixes plus the memory-only notice, scrolled capture, floating button, fake GitHub for tests) | Jarl's dialog state machine; STCC's font embedding in captures | M |
-| Glossary | Warp's (pure matcher, newest, most tests, broadest check) | STCC's linking index; EBR's data-in interface | M |
+| Glossary | Warp's (pure matcher, newest, most tests, broadest check) | STCC's linking index and card-name links (K843, `6eafbe7d`); EBR's data-in interface | M |
 | Card patches | New (arkham.build design: one patch file per reason, applied on import) | | S |
 | Transcription check (K168) | UFS (the only one: two independent transcriptions, diff, owner verification by file hash, gate; generic once the item list and schema are passed in) | - | M |
 | Tutorial engine | STCC (most complete and tested, owner decision notes) | Jarl's pure state machine and placement; Rome's highlight; Warp's deck-order seed script; UFS's coach, first-time tips and driver suggestions with reasons (K170) | L |
@@ -129,7 +129,7 @@ Generic effects: deal, move, flip, shake, highlight, beam, sparks, count-up, ban
 ## Risks to carry into the lifts
 
 - The STCC, EBR and Rome motion code descends from an open-source LOTR LCG project (BSD-3). Its notice file travels with every file taken from it.
-- `audio-gen` (K75): Stable Audio Open 1.0 (Stability AI Community License, gated weights), ACE-Step 1.5 (MIT), Kokoro-82M (Apache-2.0), a General MIDI soundfont the game supplies (GeneralUser GS: its own licence file). Checked from each project's page at lift time, 16 Nov 2026; a game re-checks before shipping anything made with them. No weights or generated audio are in the kit.
+- `audio-gen` (K75): source commit `6b79936` and the game-sfx-review skill's audiogen package, as recorded in the [component manifest](../components/audio-gen/component.json). Stable Audio Open 1.0 (Stability AI Community License, gated weights), ACE-Step 1.5 (MIT), Kokoro-82M (Apache-2.0), a General MIDI soundfont the game supplies (GeneralUser GS: its own licence file). Checked from each project's page at lift time, 16 Nov 2026; a game re-checks before shipping anything made with them. No weights or generated audio are in the kit.
 - No secrets were found in the voice-over files that were scanned; `castElevenLabs.ts` and the Warp's audio key script were not scanned. Scan them at lift time.
 - Random numbers and hashing are determinism-critical: lift byte for byte, with their known-answer tests.
 
@@ -174,6 +174,9 @@ Components with no row above. Each starts from the game and commit in its `compo
 | `scan-ingest` | scanning-pipeline `9ec2378` (K164); K373 boards, pieces, playmats, tone: ER `59e0ad1d`, Unstoppable `e314b5f`, Radiance `fdc42d2` | L |
 | `scaffold` | 7th Inning Stretch `bb71c3fa` (K204; config files and scripts only) | M |
 | `reference-game` | none: written new for the kit (K205; a made-up game generated through `scaffold` as a contract test) | M |
+| `event-storyboard` | Written over motion-frame using an existing playback mechanism and a second game's design (K849) | M |
+| `motion-frame` (`retargetSpec`) | Motion spec position substitution from a game (K852) | S |
+| `motion-frame` (`skipOnInput`, `hurryOnInput`) | Click-only motion input from a game (K866) | S |
 | `token-bag` | Warp's Edge `6790200` (K246: bag3d timeline, mode, scene, exterior, Rest, Draw; BagDock, BagView, bagDraw; faces, print, speed became the game's; K373 supply: Unstoppable `e314b5f` supply.ts) | M |
 | `card-attachments` | Earthborne `b9b06107` (K245: table/geometry.ts tuck, Tokens.tsx rows and boxes) and Imperium `22736b2f` (Garrison stack; the token shapes and fonts became the game's render); Unstoppable `70bf1a46` (K721: sleeve inserts from UpgradeLayers.tsx and scanned/geometry.ts; slot names, words and the notch button left in the game) | M |
 | `token-flights` | Unstoppable `e395a7c4` (K241: flights.ts, flightLedger.ts, TokenFlights.tsx; places, art, lookup and hold became the game's) | M |
@@ -184,3 +187,31 @@ Components with no row above. Each starts from the game and commit in its `compo
 | `app-icons` (K291) | New; starting points: 7th Inning Stretch `scripts/app-icons.ts` (Chromium rendering) and Warp’s Edge `scripts/build-app-icons.ts` (opaque tile and safe sizing); game art remains game-owned | S |
 | `art-pipeline` (K374) | Earthborne Rangers `b9b06107` (art index, fetch, extract, CI cache, PDF render; URLs, pack registry and dossier parsing became config) and 7th Inning Stretch `5e0ad51` (art-build: copy to public with manifest) | L |
 | `clock` (K530) | none: written new for the kit (each game's clock was bespoke) | S |
+
+- `anchored-prompt` (K800, 1 Dec 2026): new in the kit, from `tutorial` placePanel and TutorialHighlight stage units; no game version.
+
+## Additional port records
+
+| Component | Selection | Plan |
+|---|---|---|
+| [`art-pipeline`](../components/art-pipeline/component.json) | Fitting oversized faces in a pixel box before encoding, from a game. | [K853](plan/K853.md) |
+| [`card-hand`](../components/card-hand/component.json) | Lift and neighbour-slide controls from a game, with a focus outline during lift suppression. | [K854](plan/K854.md) |
+| [`card-harness`](../components/card-harness/component.json) | A game's clause dispatch check became an opt-in join between counted tests and run records. | [K859](plan/K859.md) |
+| [`card-harness`](../components/card-harness/component.json) and [`traceability`](../components/traceability/component.json) | A game's scenario run log became a title recorder for asserting passes and a pure comparison against catalogue IDs. | [K860](plan/K860.md) |
+| [`cheat-options`](../components/cheat-options/component.json) | Game-declared setup and round edits generalized as recorded debug actions. | [K738](plan/K738.md) |
+| [`controls`](../components/controls/component.json) | Behavior of four form controls retained and the styling left to the consumer. | [K469](plan/K469.md) |
+| [`coverage-report`](../components/coverage-report/component.json) | Card-pack usage analysis retained as a pure report, CLI and view. | [K364](plan/K364.md) |
+| [`dev-autoplay`](../components/dev-autoplay/component.json) | Development-only autoplay generalized to stop at a named prompt kind. | [K372](plan/K372.md) |
+| [`game-store`](../components/game-store/component.json) | Added an opt-in accepted-action trail with seat views and absolute log positions after a playback review. | [K865](plan/K865.md) |
+| [`guarded-button`](../components/guarded-button/component.json) | A hinged two-tap control generalized with game-owned wording and style. | [K726](plan/K726.md) |
+| [`glossary`](../components/glossary/component.json) | Vertical lookup placement and final geometry for a connector, harvested from a game. | [K857](plan/K857.md) |
+| [`glossary`](../components/glossary/component.json) | Extra content inside glossary entries, harvested from a game as a shared render callback. | [K858](plan/K858.md) |
+| [`llm-playtester`](../components/llm-playtester/component.json) | A numbered-choice playtest loop generalized behind a game-supplied adapter. | [K382](plan/K382.md) |
+| [`plan-checker`](../components/plan-checker/component.json) | Contract compilation from a game generalized to replace stand-ins with kit imports and check a companion assertions file. | [K861](plan/K861.md) |
+| [`plan-checker`](../components/plan-checker/component.json) | A game's floor pin and later batch pull generalized to check reuse-map Pull rows across declared kit tags. | [K867](plan/K867.md) |
+| [`play-stats`](../components/play-stats/component.json) | Finished-game records, summaries and a playing-time clock extracted. | [K62](plan/K62.md) |
+| [`saves`](../components/saves/component.json) | A game’s autosave-and-import screen became an opt-in screen prop. | [K855](plan/K855.md) |
+| [`scan-ingest`](../components/scan-ingest/component.json) | A game’s cross-sheet pairing became a read-only proposal for unique and shared card backs. | [K862](plan/K862.md) |
+| [`saves`](../components/saves/component.json) | A game’s record import showed where to document merging by ID through a named store’s `write`. | [K856](plan/K856.md) |
+| `screens`, `settings`, `character-select`, `saves` | A game’s screen layout overrides became kit CSS variables with the existing defaults. | [K863](plan/K863.md) |
+| [`test-setup`](../components/test-setup/component.json) | DOM stubs and UI fixtures combined with real-data suite setup. | [K377](plan/K377.md) |

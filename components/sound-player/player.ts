@@ -33,6 +33,8 @@ export interface MusicDef {
   fadeMs?: number;
   /** A state sounds at least this long before the next one starts. */
   holdMs?: number;
+  stateHoldMs?: Record<string, number>;
+  holdExempt?: string[];
   /** Layer name to file: loops of equal length. */
   layers: Readonly<Record<string, string>>;
   /** State name to the gain (0 to 1) of each layer it has. */
@@ -142,7 +144,14 @@ export interface SoundPlayer {
   dispose: () => void;
 }
 
-const TIER_DB: Record<Tier, number> = { quiet: -12, normal: -6, loud: 0 };
+export const SOUND_DEFAULTS = Object.freeze({
+  tierDb: Object.freeze({ quiet: -12, normal: -6, loud: 0 }),
+  maxPerCue: 3,
+  maxVoices: 12,
+  lateMs: 200,
+  duck: Object.freeze({ loudDb: 8, voiceDb: 8, ambience: false, timing: 'immediate' }),
+  music: Object.freeze({ fadeMs: 2000, holdMs: 0, beatsPerBar: 4 }),
+});
 const RANK: Record<Tier, number> = { quiet: 0, normal: 1, loud: 2 };
 const BUSES = ['sounds', 'voice', 'music'] as const;
 const clamp01 = (v: number): number => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
@@ -222,7 +231,8 @@ export function createSoundPlayer(o: SoundPlayerOptions): SoundPlayer {
     limiter.release.value = 0.1;
     limiter.connect(ctx.destination);
     const master = fader(ctx, vol.muted || hidden ? 0 : 1, limiter);
-    const scheduledDuck = table.duck?.timing === 'scheduled';
+    const scheduledDuck = (table.duck?.timing ?? SOUND_DEFAULTS.duck.timing) === 'scheduled';
+    const duckAmbience = table.duck?.ambience ?? SOUND_DEFAULTS.duck.ambience;
     const scheduledDucker = scheduledDuck ? fader(ctx, 1, master.node) : null;
     const buses = {
       sounds: fader(ctx, clamp01(vol.sounds), master.node),
@@ -231,7 +241,7 @@ export function createSoundPlayer(o: SoundPlayerOptions): SoundPlayer {
     };
     const ducker = scheduledDucker ?? fader(ctx, 1, buses.music.node);
     const duckedMusic = scheduledDuck ? buses.music.node : ducker.node;
-    const unduckedAmbience = scheduledDuck && table.ambience && !table.duck?.ambience
+    const unduckedAmbience = scheduledDuck && table.ambience && !duckAmbience
       ? fader(ctx, clamp01(vol.music), master.node) : null;
     const levels = (): void => {
       const now = ctx.currentTime;
@@ -261,7 +271,7 @@ export function createSoundPlayer(o: SoundPlayerOptions): SoundPlayer {
         previous = d;
       }
     };
-    const duck = (db = table.duck?.voiceDb ?? 8, start = ctx.currentTime, end = Infinity): (() => void) => {
+    const duck = (db = table.duck?.voiceDb ?? SOUND_DEFAULTS.duck.voiceDb, start = ctx.currentTime, end = Infinity): (() => void) => {
       if (!(db > 0)) return () => undefined;
       const e = { db, start, end };
       ducks.push(e);
@@ -273,7 +283,7 @@ export function createSoundPlayer(o: SoundPlayerOptions): SoundPlayer {
         if (!scheduledDuck || end > ctx.currentTime) reduck();
       };
     };
-    const bed = table.duck?.ambience ? duckedMusic : unduckedAmbience?.node ?? buses.music.node;
+    const bed = duckAmbience ? duckedMusic : unduckedAmbience?.node ?? buses.music.node;
 
     const fb = o.fallback ?? { '.webm': '.m4a' };
     const MIME: Record<string, string> = { '.webm': 'audio/webm; codecs="opus"', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.opus': 'audio/ogg; codecs="opus"', '.mp3': 'audio/mpeg' };
@@ -369,7 +379,7 @@ export function createSoundPlayer(o: SoundPlayerOptions): SoundPlayer {
           lastPick.set(name, tk);
           const buffer = list[tk];
           if (buffer === undefined || ctx.state !== 'running' || hidden) return;
-          const level = lin((table.tierDb?.[def.tier] ?? TIER_DB[def.tier]) + (def.gainDb ?? 0));
+          const level = lin((table.tierDb?.[def.tier] ?? SOUND_DEFAULTS.tierDb[def.tier]) + (def.gainDb ?? 0));
           const fin = Math.max(0, opts.fadeInMs ?? 0);
           const v: Voice = { cue: name, rank: RANK[def.tier], music: true, fade: fader(ctx, fin > 0 ? 0 : level, buses.music.node), srcs: [], left: 1, unduck: null, onEnd: opts.onEnd };
           const src = ctx.createBufferSource();
@@ -436,11 +446,11 @@ export function createSoundPlayer(o: SoundPlayerOptions): SoundPlayer {
           const asked = ctx.currentTime;
           const delay = opts.delayMs ?? 0;
           deferred = true;
-          const giveUp = setTimeout(() => opts.onEnd?.('dropped'), delay + (table.lateMs ?? 200) + 2000);
+          const giveUp = setTimeout(() => opts.onEnd?.('dropped'), delay + (table.lateMs ?? SOUND_DEFAULTS.lateMs) + 2000);
           return void load(name).then(() => {
             clearTimeout(giveUp);
             const ms = (ctx.currentTime - asked) * 1000;
-            if (ms - delay <= (table.lateMs ?? 200)) play(name, { ...opts, delayMs: Math.max(0, delay - ms) });
+            if (ms - delay <= (table.lateMs ?? SOUND_DEFAULTS.lateMs)) play(name, { ...opts, delayMs: Math.max(0, delay - ms) });
             else opts.onEnd?.('dropped');
           }, () => opts.onEnd?.('dropped'));
         }
@@ -452,22 +462,23 @@ export function createSoundPlayer(o: SoundPlayerOptions): SoundPlayer {
         const priority = table.voicePolicy === 'priority';
         const rank = priority ? 4 - (def.priority ?? 2) : RANK[def.tier];
         const same = voices.filter((v) => v.cue === name);
-        const room = voices.length - (same.length >= (def.max ?? table.maxPerCue ?? 3) ? 1 : 0) < (table.maxVoices ?? 12);
+        const cap = def.max ?? table.maxPerCue ?? SOUND_DEFAULTS.maxPerCue;
+        const room = voices.length - (same.length >= cap ? 1 : 0) < (table.maxVoices ?? SOUND_DEFAULTS.maxVoices);
         const victim = room ? undefined : voices
           .filter((v) => !v.music && (v.rank < rank || (v.rank === rank && (!priority || rank > 1))))
           .sort((x, y) => x.rank - y.rank || (priority ? (x.at ?? 0) - (y.at ?? 0) : 0))[0];
         if (!room && victim === undefined) return;
-        if (same[0] !== undefined && same.length >= (def.max ?? table.maxPerCue ?? 3)) stop(same[0]);
+        if (same[0] !== undefined && same.length >= cap) stop(same[0]);
         if (victim !== undefined && voices.includes(victim)) stop(victim);
         lastAt.set(name, when);
         const bus = def.bus ?? 'sounds';
-        const db = def.duckDb ?? (bus === 'voice' ? (table.duck?.voiceDb ?? 8) : def.tier === 'loud' ? (table.duck?.loudDb ?? 8) : 0);
+        const db = def.duckDb ?? (bus === 'voice' ? (table.duck?.voiceDb ?? SOUND_DEFAULTS.duck.voiceDb) : def.tier === 'loud' ? (table.duck?.loudDb ?? SOUND_DEFAULTS.duck.loudDb) : 0);
         const v: Voice = {
           cue: name,
           rank,
           at: when,
           music: bus === 'music',
-          fade: fader(ctx, lin((table.tierDb?.[def.tier] ?? TIER_DB[def.tier]) + (def.gainDb ?? 0)), buses[bus].node),
+          fade: fader(ctx, lin((table.tierDb?.[def.tier] ?? SOUND_DEFAULTS.tierDb[def.tier]) + (def.gainDb ?? 0)), buses[bus].node),
           srcs: [],
           left: 0,
           unduck: !scheduledDuck && db > 0 ? duck(db) : null,
@@ -524,13 +535,13 @@ export function createSoundPlayer(o: SoundPlayerOptions): SoundPlayer {
 
     // ---- music: every layer loops from one start; a state is a set of gains
     const m = table.music;
-    const bar = m ? ((m.beatsPerBar ?? 4) * 60) / m.bpm : 1;
-    const fadeMs = m?.fadeMs ?? 2000;
+    const bar = m ? ((m.beatsPerBar ?? SOUND_DEFAULTS.music.beatsPerBar) * 60) / m.bpm : 1;
+    const fadeMs = m?.fadeMs ?? SOUND_DEFAULTS.music.fadeMs;
     let layers: Map<string, Fader> | null = null;
     let epoch = 0;
     let starting = false;
-    let held: { at: number } | null = null;
-    let pending: { at: number } | null = null;
+    let held: { at: number; name: string | null } | null = null;
+    let pending: { at: number; name: string | null } | null = null;
     let asked: string | null | undefined;
     const tunes = new Map<string, AudioBuffer>();
     let once: { f: Fader; src: AudioBufferSourceNode; at: number; off: number; name: string } | null = null;
@@ -541,13 +552,13 @@ export function createSoundPlayer(o: SoundPlayerOptions): SoundPlayer {
       const now = ctx.currentTime;
       if (pending && pending.at <= now) held = pending;
       let at = now;
-      if (held) at = epoch + Math.ceil((Math.max(now, held.at + (m.holdMs ?? 0) / 1000) - epoch) / bar - 1e-6) * bar;
+      if (held) at = epoch + Math.ceil((Math.max(now, held.at + (wantState !== null && m.holdExempt?.includes(wantState) ? 0 : ((held.name === null ? undefined : m.stateHoldMs?.[held.name]) ?? m.holdMs ?? SOUND_DEFAULTS.music.holdMs)) / 1000) - epoch) / bar - 1e-6) * bar;
       if (wantState !== null && m.states[wantState] === undefined && m.once?.[wantState] === undefined) warn(`music state ${wantState}`, 'not in the table');
       const gains = wantState === null ? {} : (m.states[wantState] ?? {});
       const fade = (wantState === null ? undefined : m.stateFadeMs?.[wantState]) ?? fadeMs;
       for (const [k, f] of layers) f.ramp(clamp01(gains[k] ?? 0), at, fade);
-      if (held) pending = { at };
-      else held = { at };
+      if (held) pending = { at, name: wantState };
+      else held = { at, name: wantState };
       if (once) {
         const len = tunes.get(once.name)?.duration ?? 0;
         if (wantState !== null && wantState !== once.name && m.interludes?.includes(wantState) && !m.interludes.includes(once.name) && once.at < at && at - once.at + once.off < len) shelf = { name: once.name, pos: at - once.at + once.off };

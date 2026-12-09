@@ -27,6 +27,7 @@
     "before": {
       "checkout": {
         "name": "Check the inputs and that the pull request's head is in this repository",
+        "if": "inputs.pr != '' && inputs.ref == ''",
         "working-directory": "${{ github.workspace }}",
         "env": {
           "GH_TOKEN": "${{ github.token }}"

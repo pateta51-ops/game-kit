@@ -3,7 +3,7 @@
 // revealing event or draws randomness): it returns what happened before that task, never what the task found.
 import { applyActionWith, validateAction } from './apply.ts';
 import { canonicalJson } from './canonical.ts';
-import { ctxEvents } from './ctx.ts';
+import { allCtxEvents } from './ctx.ts';
 import type { Ctx, GameRules, GameTypes, HandlerTable, TriggerCapDiagnostic } from './types.ts';
 
 export type PreviewStop = 'complete' | 'choice' | 'hiddenInformation' | 'rejected';
@@ -51,7 +51,7 @@ export function preview<G extends GameTypes>(
       k,
       (ctx: Ctx<G>, t: G['task']) => {
         h(ctx, t);
-        const all = ctxEvents(ctx);
+        const all = allCtxEvents(ctx);
         const fresh = all.slice(next);
         next = all.length;
         if (hides(ctx.s, fresh)) throw STOP;

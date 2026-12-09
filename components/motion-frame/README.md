@@ -17,6 +17,9 @@ Plays motion specs in the director's format (one JSON per beat: `actors`, `steps
 - `withReducedMotion` + `withAutomationOff`: the motion speed setting, still in tests and under reduced motion
 - `validateSpecs`: check that every motion spec names a known verb and zone
 - `motionRate`: share one motion preference across hand, drag and timeline durations by converting a duration factor to a rate
+- `batch`: queue the whole answer before playback starts
+- `holdAfter`: hold a beat through a playback failure
+- `onSkip`: invalidate delayed callbacks when a beat snaps
 <!-- /hooks -->
 
 **What it does:** Plays the director's motion specs as timed beats; verbs draw, the game keeps its state.
@@ -28,7 +31,7 @@ Plays motion specs in the director's format (one JSON per beat: `actors`, `steps
 4. Apply the next game state with `play(beat, { commit, data })`, never from a verb: the player never touches game state.
 5. If sound is wired to `onCue`, also pass `onDroppedCue(cue, beat, why)` (`skipped`, `failed`, `cut`): every cue goes to exactly one of the two, so a sound is lost when a beat is skipped and only `onCue` is wired.
 6. Pass `onProblem`: a throwing verb, hook or cue, or zones still missing after 60 frames, goes there and the queue goes on.
-7. Call `skipAll()` on undo, load and leaving the screen; bind `skipOnInput` / `hurryOnInput` / `releaseOnInput` to the window and keep the unbind.
+7. For a standalone motion player, call `skipAll()` on undo, load and leaving the screen. If the player belongs to [event-storyboard](../event-storyboard/README.md), submit the answer to the storyboard and call its `reset(restoredView)` on those transitions to clear its event callbacks and reading state. Bind `skipOnInput` / `hurryOnInput` / `releaseOnInput` to the window and keep the unbind.
 8. Call `putMotionSpeed(speed, name)` at start and when the setting changes (or `bindMotionSpeed`), and import `view-transition.css` when using `withViewTransition`.
 9. Give swapped board elements unique `data-motion-key` values.
 10. Give `mountMotionLab` a player of its own: on the game's player a press would end the game's beats.
@@ -36,6 +39,13 @@ Plays motion specs in the director's format (one JSON per beat: `actors`, `steps
 12. A hold waits with `holdUntil` and continues on its own with `autoContinueMs`, never with a `setTimeout` / `setInterval` of the game that calls `release`, `next`, `advance`, `continue*`, `resume`, `proceed` or `finish`; an input skips or hurries beats only through `skipOnInput` / `hurryOnInput`, never `skipAll()` / `hurry()` called from your own `keydown`, `pointerdown` or `click` listener (`skipAll()` on undo, load or leaving the screen is fine). `kit check` fails `src/` on these (`hold-on-timer`, `skip-from-own-listener`); `// kit-allow <id>: <reason>` on the line allows one.
 
 13. (K329) Use the run's `onActorStart` subscription for work that must follow actual takeoff. It reports each actor once, immediately before its first registered verb is called; cancelled steps and missing verbs report nothing. Keep the returned unsubscribe. Effect-library uses this automatically for per-actor source visibility.
+14. (K849) Use `batch` to queue a serial group before playback. `skipAll()` and `hurry()` can still snap beats during the batch. With `holdAfter`, advance using the supplied release. Use `onSkip` to invalidate work before skipped beat callbacks run.
+15. (K849) Use `parallelPan: true` with `parallel: true` to let a side beat pan alongside the serial beat. Panned sides share the player's camera session. The game owns arbitration when their `ensure()` calls overlap.
+16. (K852) Map events to zone names or points in the game and pass those positions to `retargetSpec` before playback. Hand-copying the spec can miss steps in reduced and per-place variants. Update any explicit `awaitRects` entries that name the retargeted zone before playback. The player still polls the zones listed in `awaitRects` and times out after 60 frames if a listed zone is missing, even when validation passes. Validate the result against the playback stage. String destinations must resolve on that stage, step actor references must name an actor or stage zone, and actors placed at points need `w` and `h`.
+
+    `retargetSpec(spec: MotionSpec, from: string | Point, to: string | Point, options?: { label?: string }): MotionSpec` returns a new spec. It matches actor `at`, step `actor` and positional step `to` fields, including variant steps. A `Point` is compared by its two coordinates and can replace `at` or `to`. Step actor references take string replacements. Custom verb options and numeric `to` values pass through. Actor labels default to their original values. Pass `{ label }` to set every actor's label.
+
+17. (K866) Bind a Skip button directly with `skipOnInput` and keep the returned unbind. Both input helpers handle `pointerdown`, `keydown` and click-only activations, including those from assistive technology or `button.click()`. After a handled press, follow-up clicks leave playback alone through the release and its event turn. This includes clicks forwarded by a label and clicks scripted by a key handler. During the handled press and through the release and its event turn, the binding suppresses every click it receives, including an unrelated click scripted by other code. A blur clears held keys, and a synthetic press without a release expires after 200 ms. A delayed touch click can still pair with its press for 400 ms after release. With `consume: true`, only the event that skipped is consumed. Use `pointerOnly: true` on `hurryOnInput` for a pointerdown-only binding.
 
 **Common mistakes:**
 - A `holdUntil` beat holds the queue until `release()`, `skipAll()` or `autoContinueMs`: wire a release or the board freezes.
@@ -86,6 +96,9 @@ Player-created runs also provide `run.onActorStart(listener)` before `onBeatStar
 - K448 timing: steps start and end at offsets from one `performance.now()` read at play start (no drift); step times and lengths keep fractional ms. A verb's returned finish may carry `finished` (a promise of its animations, type `Finish`): the step ends when its time is up and the promise settled (100 ms grace after the time if it never settles), and the beat end (`onBeatEnd`, `layer.end`, `onEnd`) waits for those; a skip ends everything at once. The Warp items are K452.
 - K464: every `onBeatStart` is paired with one `onBeatEnd`. A beat that never plays (snapped while queued, skipped, instant, failed or a problem beat) and carries `data` or a `commit` gets `onBeatEnd` with the same run right after its commit, so state a game sets in `onBeatStart` is always cleared.
 - `play(beat, { onEnd? })`: a beat name, or a spec the game built from a template. Beats play in order, one at a time; with `parallel: true` a beat starts at once beside the one playing, outside the queue (for `constant` beats of one answer that overlap). `skipAll`, `pending()` and `busy()` count it.
+- Add `parallelPan: true` to let a parallel beat pan concurrently using the player's pan session.
+- `batch(enqueue)` defers normal serial starts, subscriber notifications and `afterGate` callbacks until the outermost synchronous enqueue callback returns. Parallel beats can start during the callback, and `skipAll()` and `hurry()` can snap beats there.
+- `play(beat, { holdAfter, onSkip })` supports scoped playback controls. `holdAfter(release)` replaces the spec's hold and receives a release for this beat after its end hooks, including at instant speed or on failure, such as an unknown beat name with or without `commit`. The scoped hold gates serial starts, including targets named by another beat's `holdUntil`. Call the supplied release when the game is ready to advance. If `holdAfter` throws, the player releases the hold and reports the error to `onProblem`. Skipping the beat cancels its hold. `onSkip()` runs once before skipping or snapping the beat, including a skip that lets the current step finish.
 - `play(beat, { commit?, data? })`: commit applies the game's next state once, in queue order.
   `onBeatStart` sees `run.data` before commit, including when a queued commit is snapped.
 - `swap: { select?, stagger?, dur?, ease?, enter?, leave?, maxStagger? }` measures before commit
@@ -97,7 +110,7 @@ Player-created runs also provide `run.onActorStart(listener)` before `onBeatStar
   Arrivals carry `data-motion-landing` until they land. Skip, hurry and instant speed snap commits and clear flights.
 - A spec's `pan` is the target passed to the optional `pan(scale, signal)` session factory's
   `ensure(target)` method. It runs before rect polling, the start hook and commit.
-  Panned beats use the ordered queue. One session spans the queue, and its async
+  Panned beats use the ordered queue unless they opt into `parallelPan`. One session spans the queue, and its async
   `back()` returns the view when the queue drains. A factory may return null off phone.
   Pointer, touch, wheel and key input abort the signal and leave the view where it is.
   A held beat keeps the session open. `hurry()` and `skipAll()` cancel it.
@@ -117,7 +130,7 @@ Player-created runs also provide `run.onActorStart(listener)` before `onBeatStar
   The helper is independent of the board swap.
 - `speed()` is read when a beat starts: a factor (1, 0.5) or `'instant'`. Instant builds no timeline: `onEnd` fires at once, and the cues are still called, in order.
 - `busy()`: a `rare` or `once` beat is playing or queued. `constant`, `often` and `each round` never set it. A pan return counts in both `busy()` and `pending()`. `subscribe(f)`.
-- `skipAll()`: everything playing and queued jumps to its end: open verbs finish, every `onEnd` fires, cues not yet due are dropped. `skipOnInput(player, window)` calls it on any press or key. K444: `{ consume: true }` also stops (preventDefault, stopPropagation) the input that skipped, only while something plays; the default never swallows it.
+- `skipAll()`: everything playing and queued jumps to its end: open verbs finish, every `onEnd` fires, cues not yet due are dropped. `skipOnInput(player, target, options?: { consume?: boolean })` returns an unbind. `consume` defaults to false. K444: `{ consume: true }` calls `preventDefault` and `stopPropagation` on the event that skipped, only while something plays.
 - K476: `onDroppedCue(cue, beat, why)` on the player (opt-in; a snapped beat reports the cues of the variant it would have played, reduced or place) is called once per cue its beat did not fire because it ended early (`skipped`: skip, hurry, a snapped queued beat; `failed`: the beat ended on its fail path, so all its cues; `cut`: the beat ended normally but a cue lay after its end, so its timer was cleared), in timeline order, when the beat ends; every cue goes to `onCue` or here, exactly once; kept (`hurry: 'keep'`) beats report none. Without it nothing changes.
 - `onCue(cue, beatId)` at the cue's time. A verb, hook or cue that throws goes to `onProblem`; the queue goes on.
 - `withReducedMotion(speed)`: `'instant'` when the system asks for reduced motion. `BeatTable<Kind>`: type for the game's event-kind to beat-names table, so a kind without an entry fails the type check.
@@ -135,7 +148,7 @@ Player-created runs also provide `run.onActorStart(listener)` before `onBeatStar
   by the beat's speed; without it a hold lasts until `release()` or `skipAll()`. Instant beats open no hold. Read `held()` for the hold state.
   `skipAll()` cancels waits and holds, for example on undo, load or leaving the screen.
 - Stand-ins and soft skips (K437, all opt-in): `play(beat, { keepUntilReleased: true })` keeps the verbs of the steps that last to the beat's end (an enlarged card, a row light, a flicker) until the beat's hold ends (`release()`, `autoContinueMs`, the named beat, a skip); without a hold they finish at the beat's end as before. `skipAll({ finishStep: true })` and `hurry({ finishStep: true })` let the steps in progress play to their end (a grown card shrinks back), then end the beat as `skipped`; later steps and cues never start (so a grow-then-shrink must be one step for the shrink to play, unless the shrink step says `onCut: 'run'`: such an unstarted step plays in full after the steps in progress, holds before it dropped), queued beats snap at once; a second plain skip snaps it. `hurryOnInput(player, target, { pointerOnly: true, finishStep: true })` listens to pointer presses only (capture phase) and passes `finishStep`. `readFollowsSpeed: true` on the player scales `read` holds with the speed (halved at Fast); a `pace` given wins.
-- Big beats (K143): `play(beat, { gate: { before, after } })` opens `gate()` (`{ beat, before, after, leaving, place? }`, `leaving` from the first `leave: true` step) while it plays or waits; `afterGate(f)` runs `f` once it closes; input is never held. `hurry()` (`hurryOnInput(player, target)`) is `skipAll` except beats whose spec says `hurry: 'keep'`. `playRun(beats, opts)` plays several beats under one stage: each its `places` variant (`lone`, `first`, `middle`, `last`), `run.place` is `{ at, k, of }` for a "2 of 3" chip, `onEnd` after the last. `onEnded(how)` beside `onEnd` says `done` or `skipped`. `validateSpec` checks the variants.
+- Big beats (K143): `play(beat, { gate: { before, after } })` opens `gate()` (`{ beat, before, after, leaving, place? }`, `leaving` from the first `leave: true` step) while it plays or waits; `afterGate(f)` runs `f` once it closes; input is never held. `hurry()` is `skipAll` except beats whose spec says `hurry: 'keep'`. `hurryOnInput(player, target, opts?: SkipOptions & { pointerOnly?: boolean })` returns an unbind. `finishStep` and `pointerOnly` both default to false. Both bindings take a `MotionPlayer` and an event target with `addEventListener` and `removeEventListener`. `playRun(beats, opts)` plays several beats under one stage: each its `places` variant (`lone`, `first`, `middle`, `last`), `run.place` is `{ at, k, of }` for a "2 of 3" chip, `onEnd` after the last. `onEnded(how)` beside `onEnd` says `done` or `skipped`. `validateSpec` checks the variants.
 - Lab (`lab.ts`): `mountMotionLab(root, { specs, player })` lists every motion of the catalog as a button (name, `maxMs`, frequency); a press calls `skipAll()` and plays that one on the game's stage, so give the lab its own player: on the game's player a press would end the game's beats too. Mounting again on a root replaces its list. Mount it on a route for the owner's review (in an automated browser, with `?motion=on`); returns the unmount.
 The end state is the game's own screen: the player never touches game state.
 - `classToggle(el, cls, { dur = 200, ease = 'ease', prop = 'transform' })` (K439, Warp's attack lift) puts a class on with an eased transition and returns `off()`, which drops it at once. `classToggleVerb(find, cls, opts?)` is a verb for `register`: `find(call)` returns the element; its `finish` drops the class.
@@ -158,15 +171,43 @@ For the owner's motion review: a clip of the beat on the real screen and a still
 - `recordClip({ ctx, page, waitMs }, { id, out, tmp, spec, ms, play, fps? })` (node only, import from `record`, not `index`): CDP screencast of a Playwright page, `play()` starts the beat and returns, in epoch seconds (`Date.now() / 1000` in the page, the clock of the screencast frames' timestamps; not `performance.now`), when the step begins; writes `out/<id>.webm` (needs `ffmpeg`) and `out/<id>-stills.jpg` (needs `python3` with PIL). Use a 1920-wide viewport with an even height (libvpx-vp9 with yuv420p fails on an odd one). It throws when no frame falls in the clip (a wrong clock).
 - Real play, not a staged state: the game finds a seed and a line of answers that reaches the beat (its own driver), replays them at instant pace in the page, and `play` gives the last answer at normal pace. That part is the game's.
 
+## Additional API
+
+- `Rect` is a stage rectangle as x, y, width and height.
+- `Point` is an x and y coordinate in stage units.
+- `Actor` describes a named animation subject and its starting location.
+- `Step` describes a timed verb on an actor in a motion spec.
+- `MotionSpec` defines a named beat with actors, steps and optional stage and duration settings.
+- `VerbCall` is a resolved invocation with actor, timing and target information.
+- `Speed` sets the motion playback multiplier or instant mode.
+- `Ended` indicates whether playback ended normally or was skipped.
+- `VerbRegistry` stores named motion verbs for the player.
+- `PlayerOptions` supplies specs, stages, verbs and playback hooks when creating the motion player.
+- `PlayOptions` supplies per-beat data, commit and completion callbacks.
+- `prefersReducedMotion` reads the browser's reduced-motion preference and returns false when media queries are unavailable.
+- `automatedWithoutMotion(marker?, env?)` detects a WebDriver browser that has neither the user-agent marker (default `KitMotion`) nor `?motion=on`.
+- `AutomationEnv` supplies the optional `navigator` and `location` fields read by `automatedWithoutMotion` and `withAutomationOff`.
+
 ## Use it in 10 lines
+
+```ts
+import { retargetSpec, type MotionPlayer, type MotionSpec } from '../kit/motion-frame/index'
+
+declare const player: MotionPlayer
+declare const template: MotionSpec
+declare const hitZone: string // the zone resolved from the game's event
+player.play(retargetSpec(template, 'target', hitZone))
+```
 
 ```ts
 import { scrollPan, skipOnInput, type MotionPlayer } from '../kit/motion-frame/index'
 
 declare const player: MotionPlayer
-const off = skipOnInput(player, window, { consume: true }) // the skipping click is not passed on
+declare const skipButton: HTMLButtonElement
+const off = skipOnInput(player, skipButton, { consume: true }) // works with skipButton.click() too
 const pan = scrollPan({ scroller: () => document.body, tabs: () => null, tabWaitMs: 70, panMs: 200 }) // STCC-style fast tab press
-off(); void pan
+off() // on teardown
+void pan
 ```
 
 ```ts
@@ -181,7 +222,7 @@ import { hurryOnInput, type MotionPlayer } from '../kit/motion-frame/index'
 declare const player: MotionPlayer // made with readFollowsSpeed: true, so read holds halve at Fast
 player.play('bot-reveal', { keepUntilReleased: true }) // its row light stays lit through the beat's hold
 const unbind = hurryOnInput(player, window, { pointerOnly: true, finishStep: true }) // a tap lets the step in progress finish
-unbind()
+unbind() // on teardown
 ```
 
 ```tsx

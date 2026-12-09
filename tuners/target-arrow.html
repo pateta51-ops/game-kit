@@ -14738,6 +14738,39 @@ var ARROW = (() => {
   }
   var HEAD_LENGTH = 22;
   var HEAD_WIDTH = 24;
+  var HEADS = {
+    triangle: [
+      { x: 0, y: 0 },
+      { x: -1, y: 0.5 },
+      { x: -1, y: -0.5 }
+    ],
+    barbed: [
+      { x: 0, y: 0 },
+      { x: -1, y: 0.5 },
+      { x: -0.7, y: 0 },
+      { x: -1, y: -0.5 }
+    ],
+    chisel: [
+      { x: 0, y: 0 },
+      { x: -0.75, y: 0.5 },
+      { x: -1, y: 0.18 },
+      { x: -1, y: -0.18 },
+      { x: -0.75, y: -0.5 }
+    ]
+  };
+  function rearOf(outline) {
+    let rear = 0;
+    let previous = outline.at(-1);
+    for (const point of outline) {
+      if (point.y === 0) rear = Math.min(rear, point.x);
+      if (previous !== void 0 && previous.y * point.y < 0) {
+        const crossing = previous.x + (point.x - previous.x) * (-previous.y / (point.y - previous.y));
+        rear = Math.min(rear, crossing);
+      }
+      previous = point;
+    }
+    return rear;
+  }
   var fmt = (n) => String(Math.round(n * 10) / 10);
   var pt = (p) => `${fmt(p.x)} ${fmt(p.y)}`;
   function lengthOf(q) {
@@ -14745,7 +14778,8 @@ var ARROW = (() => {
     const polygon = Math.hypot(q.c.x - q.p0.x, q.c.y - q.p0.y) + Math.hypot(q.p2.x - q.c.x, q.p2.y - q.c.y);
     return (chord + polygon) / 2;
   }
-  function arrowShape(q, headLength = HEAD_LENGTH, headWidth = HEAD_WIDTH) {
+  function arrowShape(q, options = HEAD_LENGTH, width = HEAD_WIDTH) {
+    const { headLength = HEAD_LENGTH, headWidth = HEAD_WIDTH, head = "triangle" } = typeof options === "number" ? { headLength: options, headWidth: width } : options;
     const length = lengthOf(q);
     if (length < 1) return { d: "", head: "", length: 0 };
     let ux = q.p2.x - q.c.x;
@@ -14760,11 +14794,14 @@ var ARROW = (() => {
     const scale = Math.min(1, length / (headLength * 2));
     const hl = headLength * scale;
     const hw = headWidth * scale;
-    const base = { x: q.p2.x - ux * hl, y: q.p2.y - uy * hl };
-    const left = { x: base.x - uy * (hw / 2), y: base.y + ux * (hw / 2) };
-    const right = { x: base.x + uy * (hw / 2), y: base.y - ux * (hw / 2) };
+    const project = ({ x, y }) => ({
+      x: q.p2.x + ux * (hl * x) - uy * (hw * y),
+      y: q.p2.y + uy * (hl * x) + ux * (hw * y)
+    });
+    const outline = typeof head === "string" ? HEADS[head] : head;
+    const base = project({ x: rearOf(outline), y: 0 });
     const d = `M ${pt(q.p0)} Q ${pt(q.c)} ${pt(base)}`;
-    return { d, head: `${pt(q.p2)} ${pt(left)} ${pt(right)}`, length };
+    return { d, head: outline.map((point) => pt(project(point))).join(" "), length };
   }
   function aimedZone(point, zones, pad = 6) {
     let best = null;
@@ -14891,7 +14928,7 @@ var ARROW = (() => {
         el.setAttribute("data-state", "hidden");
         return;
       }
-      const shape = arrowShape(q);
+      const shape = arrowShape(q, now.current.props);
       for (const path of el.querySelectorAll("path")) path.setAttribute("d", shape.d);
       el.querySelector("polygon")?.setAttribute("points", shape.head);
       el.setAttribute("data-state", shape.d === "" ? "hidden" : state);

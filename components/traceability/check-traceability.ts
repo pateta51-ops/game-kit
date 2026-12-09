@@ -42,6 +42,7 @@ export interface Config {
   extraRuleHeadings: string[];
   hollowTitlePrefixes: string[];
   scenarioDigits: string;
+  scenarioSuffix?: string;
   scenarios: 'once' | 'required';
   phaseTable: string;
   progress: string;
@@ -67,6 +68,12 @@ export interface Config {
   /** Independent inventory approved by the game's arbiter, before deferrals. */
   executableRuleIds?: readonly string[];
   allowEmptyExecutableReason?: string;
+  /** Validate pending owners against the existing batch table and progress record. Opt-in. */
+  requirePendingOwners?: boolean;
+  /** Heading of the batch table whose first column names owners; defaults to phaseTable. */
+  pendingOwnerTable?: string;
+  /** Read mandatory scenario-to-rule bindings from an authoritative table, not from execution output. */
+  executableScenarioTable?: { readonly heading: string; readonly rulesColumn: number };
 }
 export const DEFAULT_CONFIG: Config = {
   plan: 'docs/BUILD_PLAN.md',
@@ -90,6 +97,7 @@ export const DEFAULT_CONFIG: Config = {
   extraRuleHeadings: [],
   hollowTitlePrefixes: [],
   scenarioDigits: '3',
+  scenarioSuffix: '',
   scenarios: 'once',
   phaseTable: '',
   progress: 'docs/PROGRESS.md',
@@ -115,15 +123,23 @@ const USAGE = 'usage: node check-traceability.ts [--config path] [--strict] [--r
 /** The pending ids (scripts/traceability-pending.json `pending`: id → the batch that will name it); {} when absent. */
 export function readPending(io: Pick<Io, 'readText'>, cfg: Config): Record<string, string> {
   try {
-    const parsed = JSON.parse(io.readText(cfg.pending)) as { pending?: unknown };
-    const pending = parsed.pending;
+    const parsed: unknown = JSON.parse(io.readText(cfg.pending));
+    const pending = parsed && typeof parsed === 'object' && !Array.isArray(parsed) && 'pending' in parsed ? parsed.pending : undefined;
+    if (cfg.requirePendingOwners) {
+      if (pending === null || typeof pending !== 'object' || Array.isArray(pending)) throw new Error('expected an object with a pending rule-to-owner map');
+      for (const [id, owner] of Object.entries(pending)) {
+        if (!id.trim() || id.trim() !== id || typeof owner !== 'string' || !owner.trim() || owner.trim() !== owner)
+          throw new Error(`${id}: invalid pending owner; use an exact batch id`);
+      }
+    }
     if (typeof pending !== 'object' || pending === null) return {};
     return Object.fromEntries(
       Object.entries(pending as Record<string, unknown>).filter(
         (e): e is [string, string] => typeof e[1] === 'string',
       ),
     );
-  } catch {
+  } catch (error) {
+    if (cfg.requirePendingOwners) throw new Error(`pending file ${cfg.pending}: ${String(error)}`, { cause: error });
     return {};
   }
 }
@@ -144,12 +160,12 @@ const lineIds = (line: string, cfg: Config): string[] =>
 // Rule ids of the plan
 
 /** The lines of section `number` (heading excluded), ignoring headings and lines inside code fences. */
-function sectionLines(markdown: string, number: number, dot = false): string[] | undefined {
+function sectionLines(markdown: string, number: number, dot = false, owner = false): string[] | undefined {
   const out: string[] = [];
   let inFence = false;
   let inSection = false;
   for (const line of markdown.split(/\r?\n/)) {
-    if (/^\s*```/.test(line)) {
+    if ((owner ? /^ {0,3}```/ : /^\s*```/).test(line)) {
       inFence = !inFence;
       continue;
     }
@@ -180,8 +196,87 @@ function headingLines(markdown: string, heading: string): string[] {
   return out;
 }
 
+const BATCH_ID = '[0-9A-Za-z]+(?:[._-][0-9A-Za-z]+)*';
+
+function operativeLines(lines: readonly string[]): string[] {
+  let fence = '';
+  let comment = false;
+  const out = lines.map(line => {
+    const mark = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence) {
+      if (mark !== undefined && mark[0] === fence[0] && mark.length >= fence.length && /^ {0,3}(?:`+|~+)\s*$/.test(line)) fence = '';
+      return '';
+    }
+    if (!comment && mark !== undefined) { fence = mark; return ''; }
+    let visible = '';
+    for (let at = 0; at < line.length;) {
+      if (comment) {
+        const end = line.indexOf('-->', at);
+        if (end < 0) break;
+        comment = false;
+        at = end + 3;
+      } else if (line.startsWith('<!--', at)) {
+        comment = true;
+        at += 4;
+      } else if (line.charAt(at) === '\\') {
+        visible += line.slice(at, at + 2);
+        at += 2;
+      } else {
+        // A balanced inline code span can contain a literal comment delimiter.
+        const ticks = /^`+/.exec(line.slice(at))?.[0];
+        let end = ticks === undefined ? -1 : line.indexOf(ticks, at + ticks.length);
+        while (ticks !== undefined && end >= 0 && (line.charAt(end - 1) === '`' || line.charAt(end + ticks.length) === '`'))
+          end = line.indexOf(ticks, end + ticks.length);
+        if (ticks !== undefined && end >= 0) { visible += line.slice(at, end + ticks.length); at = end + ticks.length; }
+        else { visible += line.charAt(at); at++; }
+      }
+    }
+    const afterComment = /^ {0,3}(`{3,}|~{3,})/.exec(visible)?.[1];
+    if (afterComment !== undefined) { fence = afterComment; return ''; }
+    return visible;
+  });
+  if (fence) throw new Error('unclosed code fence in operative markdown');
+  if (comment) throw new Error('unclosed HTML comment in operative markdown');
+  return out;
+}
+
+function operativeHeadingLines(markdown: string, heading: string): string[] {
+  if (!/^#{1,6} \S/.test(heading)) throw new Error('expected a Markdown heading for the authoritative table');
+  const active = operativeLines(markdown.split(/\r?\n/));
+  const matches = active.map((line, index) => line === heading || line.startsWith(heading + ' ') ? index : -1).filter(index => index >= 0);
+  if (matches.length !== 1) throw new Error(`required heading ${heading} resolves ${String(matches.length)} times; use one current authoritative section`);
+  return headingLines(active.slice(matches[0]).join('\n'), heading);
+}
+
+function tableRows(lines: readonly string[]): string[][] {
+  const rows: string[][] = [];
+  let table = false;
+  for (const line of operativeLines(lines)) {
+    if (!line.trim().startsWith('|')) { table = false; continue; }
+    const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(cell => cell.trim());
+    if (cells.length > 1 && cells.every(cell => /^:?-{3,}:?$/.test(cell))) { table = true; continue; }
+    if (table) rows.push(cells);
+  }
+  return rows;
+}
+
+function pendingOwnerIds(plan: string, cfg: Config): Set<string> {
+  const heading = cfg.pendingOwnerTable || cfg.phaseTable;
+  if (typeof heading !== 'string' || !heading.trim()) throw new Error('requirePendingOwners needs pendingOwnerTable or phaseTable');
+  const owners = new Set<string>();
+  for (const cells of tableRows(operativeHeadingLines(plan, heading))) {
+    const owner = (cells[0] ?? '').replace(/^`([^`]+)`$/, '$1');
+    if (!new RegExp(`^${BATCH_ID}$`).test(owner) || /^(?:unassigned|unknown|tbd)$/i.test(owner))
+      throw new Error(`invalid pending owner ${JSON.stringify(owner)} in ${heading}`);
+    if (owners.has(owner)) throw new Error(`duplicate pending owner ${owner} in ${heading}`);
+    owners.add(owner);
+  }
+  if (owners.size === 0) throw new Error(`pending owner table ${heading} has no batch rows`);
+  return owners;
+}
+
 function ruleLines(markdown: string, cfg: Config): string[] {
-  const lines = sectionLines(markdown, cfg.ruleSection, cfg.headingDot);
+  const lines = sectionLines(markdown, cfg.ruleSection, cfg.headingDot, cfg.requirePendingOwners);
   if (lines === undefined) throw new Error(`section "## ${String(cfg.ruleSection)}." not found in the plan`);
   return [...lines, ...cfg.extraRuleHeadings.flatMap((h) => headingLines(markdown, h))];
 }
@@ -195,8 +290,7 @@ export function extractRuleIds(markdown: string, cfg: Config = DEFAULT_CONFIG): 
   return recognizedRuleIds(markdown, cfg).filter(id => !isDeferred(cfg, id));
 }
 
-function executableInventory(plan: string, cfg: Config): string[] {
-  const discovered = recognizedRuleIds(plan, cfg).filter(id => id.length > 0);
+function validateDeferrals(cfg: Config): void {
   if (!Array.isArray(cfg.deferredPrefixes) || cfg.deferredPrefixes.some(prefix =>
     typeof prefix !== 'string' || !prefix.trim() || prefix.trim() !== prefix)) {
     throw new Error('deferredPrefixes must contain only nonblank rule prefixes');
@@ -210,6 +304,11 @@ function executableInventory(plan: string, cfg: Config): string[] {
       throw new Error('deferred must map rule IDs to nonblank reasons (invalid entry ' + JSON.stringify(id) + ')');
     }
   }
+}
+
+function executableInventory(plan: string, cfg: Config): string[] {
+  const discovered = recognizedRuleIds(plan, cfg).filter(id => id.length > 0);
+  validateDeferrals(cfg);
   const reason = cfg.allowEmptyExecutableReason;
   if (reason !== undefined && (typeof reason !== 'string' || !reason.trim())) {
     throw new Error('allowEmptyExecutableReason must be a nonblank reason');
@@ -452,13 +551,63 @@ export function groupByPrefix(ids: readonly string[]): string[] {
 // ---------------------------------------------------------------------------------------------------------------------
 // Scenarios (§10.3: every SC id of §10.4 appears in exactly one test title)
 
-const scId = (cfg: Config): RegExp => new RegExp(`(?<![A-Za-z0-9-])${cfg.scenarioPrefix}-\\d{${cfg.scenarioDigits}}(?![0-9])`, 'g');
+const scenarioIdPattern = (cfg: Config): string => `${cfg.scenarioPrefix}-\\d{${cfg.scenarioDigits}}(?:${cfg.scenarioSuffix ?? ''})`;
+const scenarioRow = (cfg: Config, flags = ''): RegExp => new RegExp(`^\\| (${scenarioIdPattern(cfg)}) \\|`, flags);
 
 /** The SC ids of the plan's scenario catalogue (table rows starting `| SC-nnn |`). */
 export function extractScenarioIds(markdown: string, cfg: Config = DEFAULT_CONFIG): string[] {
   const out: string[] = [];
-  for (const m of markdown.matchAll(new RegExp(`^\\| (${cfg.scenarioPrefix}-\\d{${cfg.scenarioDigits}}) \\|`, 'gm'))) if (!out.includes(m[1] as string)) out.push(m[1] as string);
+  for (const m of markdown.matchAll(scenarioRow(cfg, 'gm'))) if (!out.includes(m[1] as string)) out.push(m[1] as string);
   return out;
+}
+
+function executableScenarios(plan: string, cfg: Config, known: ReadonlySet<string>, due: ReadonlySet<string>, merged: ReadonlySet<string>, owners: ReadonlySet<string>): {
+  due: { id: string; rules: string[] }[]; future: number;
+} {
+  const selection = cfg.executableScenarioTable;
+  if (selection === undefined) return { due: [], future: 0 };
+  if (!selection || typeof selection.heading !== 'string' || !selection.heading.trim() ||
+    !Number.isSafeInteger(selection.rulesColumn) || selection.rulesColumn < 2 || !cfg.scenarioPrefix)
+    throw new Error('executableScenarioTable needs a heading, a rulesColumn of 2 or more, and scenarioPrefix');
+  const lines = operativeHeadingLines(plan, selection.heading);
+  const idPattern = new RegExp(`^(?:${scenarioIdPattern(cfg)})$`);
+  const waits = inlinePending(lines, line => {
+    const id = (line.split('|')[1] ?? '').trim().replace(/^`([^`]+)`$/, '$1');
+    return idPattern.test(id) ? id : undefined;
+  }, true, cfg.requirePendingOwners);
+  const seen = new Set<string>();
+  const result: { id: string; rules: string[] }[] = [];
+  let future = 0;
+  for (const cells of tableRows(lines)) {
+    const id = (cells[0] ?? '').replace(/^`([^`]+)`$/, '$1');
+    if (!id.startsWith(cfg.scenarioPrefix + '-')) continue;
+    if (!idPattern.test(id)) throw new Error(`${id}: invalid scenario id in ${selection.heading}`);
+    if (seen.has(id)) throw new Error(`${id}: duplicate scenario row in ${selection.heading}`);
+    seen.add(id);
+    const rules = [...new Set((cells[selection.rulesColumn - 1] ?? '').replace(/`([^`]*)`/g, '$1').split(/[,\s]+/).filter(Boolean))];
+    if (rules.length === 0 || rules.some(rule => !known.has(rule)))
+      throw new Error(`${id}: rules column must list discovered full rule IDs; unresolved: ${rules.filter(rule => !known.has(rule)).join(', ') || '(empty)'}. Expand ranges or configure the rule inventory.`);
+    const owner = waits.get(id);
+    if (owner !== undefined && !cfg.requirePendingOwners) throw new Error(`${id}: pending scenarios require requirePendingOwners and an authoritative owner table`);
+    if (owner !== undefined && !owners.has(owner)) throw new Error(`${id}: unknown scenario pending owner ${owner}`);
+    if (owner !== undefined && !merged.has(owner)) { future++; continue; }
+    const absent = rules.filter(rule => !due.has(rule));
+    if (absent.length) throw new Error(`${id}: due scenario requires pending or deferred rules ${absent.join(', ')}`);
+    result.push({ id, rules });
+  }
+  if (seen.size === 0) throw new Error(`executable scenario table ${selection.heading} has no scenario rows`);
+  return { due: result, future };
+}
+
+export function compareScenarioRuns(
+  catalogueIds: readonly string[], records: readonly { readonly ids: readonly string[] }[],
+): { missing: string[]; unknown: string[] } {
+  const catalogue = new Set(catalogueIds);
+  const recorded = new Set(records.flatMap(({ ids }) => ids));
+  return {
+    missing: [...catalogue].filter((id) => !recorded.has(id)),
+    unknown: [...recorded].filter((id) => !catalogue.has(id)).sort(),
+  };
 }
 
 export interface ScenarioCoverage {
@@ -475,9 +624,11 @@ export interface ScenarioCoverage {
 export function scenarioCoverage(plan: string, tests: readonly SourceFile[], cfg: Config = DEFAULT_CONFIG): ScenarioCoverage {
   const ids = extractScenarioIds(plan, cfg);
   const counts = new Map<string, number>();
+  const end = cfg.scenarioSuffix ? '(?![A-Za-z0-9])' : '(?![0-9])';
+  const scId = new RegExp(`(?<![A-Za-z0-9-])${scenarioIdPattern(cfg)}${end}`, 'g');
   for (const file of tests) {
     for (const title of extractTitles(file.text, cfg, file.path)) {
-      for (const id of new Set([...title.matchAll(scId(cfg))].map((m) => m[0]))) counts.set(id, (counts.get(id) ?? 0) + 1);
+      for (const id of new Set([...title.matchAll(scId)].map((m) => m[0]))) counts.set(id, (counts.get(id) ?? 0) + 1);
     }
   }
   return {
@@ -497,10 +648,11 @@ export const familyOf = (id: string): string => id.replace(/-\d+$/, '');
 /** Phase → rule families, from the table under `cfg.phaseTable` (phase in the first column, families in the third). */
 export function phaseFamilies(plan: string, cfg: Config): Map<string, string[]> {
   const out = new Map<string, string[]>();
-  for (const line of headingLines(plan, cfg.phaseTable)) {
-    const cells = line.split('|').map((c) => c.trim());
+  const lines = headingLines(plan, cfg.phaseTable);
+  const rows = cfg.requirePendingOwners ? tableRows(lines).map(cells => ['', ...cells, '']) : lines.map(line => line.split('|').map(c => c.trim()));
+  for (const cells of rows) {
     const phase = cells[1] ?? '';
-    if (cells.length < 5 || !/^(?:\d+[a-z]?|[A-Z][A-Z0-9]{0,2})$/.test(phase)) continue;
+    if (cells.length < 5 || !(cfg.requirePendingOwners ? new RegExp(`^${BATCH_ID}$`) : /^(?:\d+[a-z]?|[A-Z][A-Z0-9]{0,2})$/).test(phase)) continue;
     out.set(
       phase,
       (cells[3] ?? '')
@@ -517,15 +669,32 @@ export function phaseFamilies(plan: string, cfg: Config): Map<string, string[]> 
 export const mergedPhases = (progress: string, cfg: Config): Set<string> =>
   new Set([...progress.matchAll(new RegExp(cfg.phaseDone, 'gm'))].map((m) => m[1] ?? ''));
 
+// Owner mode: operative progress text only, the default pattern reads a whole batch id, and an id followed by `-`, `.` or `_` plus id characters is not that id.
+const OWNER_PHASE_DONE = `^- (?:Phase|Batch) (${BATCH_ID})(?![._-][0-9A-Za-z])`;
+export const mergedOwners = (progress: string, cfg: Config): Set<string> => {
+  const text = operativeLines(progress.split(/\r?\n/)).join('\n');
+  const source = cfg.phaseDone === DEFAULT_CONFIG.phaseDone ? OWNER_PHASE_DONE : cfg.phaseDone;
+  const out = new Set<string>();
+  for (const m of text.matchAll(new RegExp(source, 'gmd'))) {
+    const end = m.indices?.[1]?.[1];
+    if (end !== undefined && /^[._-][0-9A-Za-z]/.test(text.slice(end))) continue;
+    out.add(m[1] ?? '');
+  }
+  return out;
+};
+
 /** id → phase, for the lines carrying `pending: <phase>` or under a line that is only `pending: <phase>` (until the next heading). */
-export function inlinePending(lines: readonly string[], idOf: (line: string) => string | undefined, groups = true): Map<string, string> {
+export function inlinePending(lines: readonly string[], idOf: (line: string) => string | undefined, groups = true, strictOwners = false): Map<string, string> {
   const out = new Map<string, string>();
   let group: string | undefined;
+  const groupPattern = strictOwners ? /^pending: ?(.*?)\s*$/ : /^pending: ?([0-9A-Za-z]+)\.?\s*$/;
+  const inlinePattern = strictOwners ? /\bpending: ?([^\s|`]*)/ : /\bpending: ?([0-9A-Za-z]+)\b/;
+  const owner = (text: string | undefined): string | undefined => strictOwners ? text?.replace(/[.,;:!?()[\]{}]+$/, '') : text;
   for (const line of lines) {
     if (line.startsWith('#')) group = undefined;
-    const g = /^pending: ?([0-9A-Za-z]+)\.?\s*$/.exec(line);
-    if (g !== null && groups) group = g[1];
-    const phase = /\bpending: ?([0-9A-Za-z]+)\b/.exec(line)?.[1] ?? group;
+    const g = groupPattern.exec(line);
+    if (g !== null && groups) group = owner(g[1]);
+    const phase = owner(inlinePattern.exec(line)?.[1]) ?? group;
     const id = idOf(line);
     if (phase !== undefined && id !== undefined) out.set(id, phase);
   }
@@ -597,11 +766,22 @@ export function run(args: readonly string[], io: Io, cfg: Config = DEFAULT_CONFI
   }
   const release = args.includes('--release');
   const quiet = args.includes('--quiet');
+  if (cfg.requirePendingOwners !== undefined && typeof cfg.requirePendingOwners !== 'boolean') {
+    io.err('requirePendingOwners must be a boolean');
+    return 1;
+  }
+  if (cfg.executableScenarioTable !== undefined && cfg.executableSuite === undefined) {
+    io.err('executableScenarioTable requires executableSuite; test titles do not provide execution evidence');
+    return 1;
+  }
 
   let plan: string;
   let discovered: string[] = [];
   try {
     plan = io.readText(cfg.plan);
+    if (cfg.requirePendingOwners) {
+      try { plan = operativeLines(plan.split(/\r?\n/)).join('\n'); } catch (error) { io.err(`pending owners: ${cfg.plan}: ${String(error)}`); return 1; }
+    }
     if (cfg.executableSuite !== undefined) discovered = executableInventory(plan, cfg);
   } catch (error) {
     if (cfg.executableSuite === undefined) throw error;
@@ -613,8 +793,13 @@ export function run(args: readonly string[], io: Io, cfg: Config = DEFAULT_CONFI
   }
   let merged = new Set<string>();
   try {
-    merged = mergedPhases(io.readText(cfg.progress), cfg);
-  } catch {
+    merged = cfg.requirePendingOwners ? mergedOwners(io.readText(cfg.progress), cfg) : mergedPhases(io.readText(cfg.progress), cfg);
+    if (cfg.requirePendingOwners && merged.has('')) throw new Error('phaseDone must capture the completed batch id');
+  } catch (error) {
+    if (cfg.requirePendingOwners) {
+      io.err(`pending owners: cannot read completed batches from ${cfg.progress}: ${String(error)}`);
+      return 1;
+    }
     // no progress file: no phase has merged
   }
   const strict =
@@ -622,7 +807,33 @@ export function run(args: readonly string[], io: Io, cfg: Config = DEFAULT_CONFI
   const tests = io.testFiles();
   const coverage = computeCoverage(plan, tests, io.sourceFiles(), cfg);
   const { ids, covered } = coverage;
-  const pending = readPending(io, cfg);
+  let pending: Record<string, string>;
+  let owners = new Set<string>();
+  try {
+    pending = readPending(io, cfg);
+    if (cfg.requirePendingOwners) {
+      validateDeferrals(cfg);
+      owners = pendingOwnerIds(plan, cfg);
+    }
+  } catch (error) {
+    io.err(`pending owners: ${String(error)}`);
+    return 1;
+  }
+  const ownerProblems: string[] = [];
+  if (cfg.requirePendingOwners) {
+    for (const [id, owner] of Object.entries(pending)) {
+      if (!owners.has(owner)) ownerProblems.push(`${id}: unknown pending owner ${JSON.stringify(owner)} in ${cfg.pendingOwnerTable || cfg.phaseTable}`);
+      else if (merged.has(owner)) ownerProblems.push(`${id}: pending owner ${owner} is completed; obligation is overdue, retire it with evidence or record an explicit deferral`);
+    }
+    for (const [id, owner] of inlinePending(operativeLines(ruleLines(plan, cfg)), line => lineIds(line, cfg)[0], !cfg.rulePendingInlineOnly, true)) {
+      if (!owners.has(owner)) ownerProblems.push(`${id}: unknown inline pending owner ${owner}`);
+    }
+    for (const [id, owner] of inlinePending(operativeLines(plan.split(/\r?\n/)), line => scenarioRow(cfg).exec(line)?.[1], true, true)) {
+      if (!owners.has(owner)) ownerProblems.push(`${id}: unknown scenario pending owner ${owner}`);
+    }
+    for (const problem of ownerProblems) io.err('pending owners: ' + problem);
+    io.out(`pending owners: ${String(Object.values(pending).filter(owner => owners.has(owner) && !merged.has(owner)).length)} future, ${String(ownerProblems.length)} finding(s)`);
+  }
   const known = new Set(ids);
   const stale = Object.keys(pending).filter((id) => !known.has(id));
   const notDue = new Set<string>();
@@ -636,9 +847,10 @@ export function run(args: readonly string[], io: Io, cfg: Config = DEFAULT_CONFI
     due = ids.filter((id) => implemented.has(familyOf(id)));
     implementedList = [...implemented].sort().join(', ');
     const inline = inlinePending(
-      cfg.rulePendingInlineOnly ? (sectionLines(plan, cfg.ruleSection, cfg.headingDot) ?? []) : ruleLines(plan, cfg),
+      cfg.rulePendingInlineOnly ? (sectionLines(plan, cfg.ruleSection, cfg.headingDot, cfg.requirePendingOwners) ?? []) : ruleLines(plan, cfg),
       (l) => lineIds(l, cfg)[0],
       !cfg.rulePendingInlineOnly,
+      cfg.requirePendingOwners,
     );
     for (const id of ids) {
       const ph = inline.get(id);
@@ -673,11 +885,12 @@ export function run(args: readonly string[], io: Io, cfg: Config = DEFAULT_CONFI
   }
   if (coverage.unknown.length > 0 && !quiet)
     io.out(`named in a test title but not defined in the rules section: ${coverage.unknown.join(' ')}`);
+  const scenarioPlan = cfg.requirePendingOwners ? operativeLines(plan.split(/\r?\n/)).join('\n') : plan;
   const sc: ScenarioCoverage =
-    cfg.scenarioPrefix === '' ? { counts: new Map(), missing: [], repeated: [], unknown: [] } : scenarioCoverage(plan, tests, cfg);
+    cfg.scenarioPrefix === '' ? { counts: new Map(), missing: [], repeated: [], unknown: [] } : scenarioCoverage(scenarioPlan, tests, cfg);
   const required = cfg.scenarios === 'required';
-  const scRow = new RegExp(`^\\| (${cfg.scenarioPrefix}-\\d{${cfg.scenarioDigits}}) \\|`);
-  const scWaits = inlinePending(plan.split(/\r?\n/), (l) => scRow.exec(l)?.[1]);
+  const scRow = scenarioRow(cfg);
+  const scWaits = inlinePending(scenarioPlan.split(/\r?\n/), (l) => scRow.exec(l)?.[1], true, cfg.requirePendingOwners);
   const scMissing = required
     ? sc.missing.filter((id) => {
         const ph = scWaits.get(id);
@@ -738,6 +951,7 @@ export function run(args: readonly string[], io: Io, cfg: Config = DEFAULT_CONFI
         typeof suite.adapter.observe !== 'function' || !Array.isArray(suite.cases)) {
         throw new Error('executable suite must export an adapter (setup, act, observe) and a cases array');
       }
+      const cases = suite.cases as ExecutableSuite['cases'];
       const recognized = new Set(discovered);
       const requirements = new Map<string, RuleRequirement>();
       for (const rule of suite.rules ?? []) {
@@ -745,17 +959,31 @@ export function run(args: readonly string[], io: Io, cfg: Config = DEFAULT_CONFI
         requirements.set(rule.id, rule);
       }
       const required = ids.filter(id => pending[id] === undefined && !notDue.has(id));
+      const scenarios = executableScenarios(plan, cfg, recognized, new Set(required), merged, owners);
       io.out(`executable rule inventory: ${String(discovered.length)} recognized, ${String(required.length)} due` +
         (discovered.length === 0 ? ` (allowed empty scope: ${cfg.allowEmptyExecutableReason ?? ''})` : ''));
-      const report = runRuleAssertions(suite.adapter, required.map(id => requirements.get(id) ?? id), suite.cases);
+      const report = runRuleAssertions(suite.adapter, required.map(id => requirements.get(id) ?? id), cases);
       evidenceFailed = report.problems.length > 0;
       for (const problem of report.problems) io.err(problem);
+      if (cfg.executableScenarioTable !== undefined) {
+        let passed = 0;
+        for (const scenario of scenarios.due) {
+          const actual = cases.find(c => c.id === scenario.id);
+          const outcome = report.cases.find(c => c.id === scenario.id);
+          const missing = scenario.rules.filter(rule => !actual?.rules.includes(rule) || !actual.evidence?.some(e => e.rule === rule));
+          if (!actual || !outcome || outcome.problems.length > 0 || missing.length > 0) {
+            io.err(`${scenario.id}: no passing scenario evidence${missing.length ? ` for required rules ${missing.join(', ')}` : ''}`);
+            evidenceFailed = true;
+          } else passed++;
+        }
+        io.out(`executable scenarios: ${String(passed)} of ${String(scenarios.due.length)} due have passing bound assertions; ${String(scenarios.future)} future`);
+      }
     } catch (error) {
       io.err('executable rule evidence: ' + String(error));
       evidenceFailed = true;
     }
   }
-  return evidenceFailed || (strict && failed) ? 1 : 0;
+  return evidenceFailed || ownerProblems.length > 0 || (strict && failed) ? 1 : 0;
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

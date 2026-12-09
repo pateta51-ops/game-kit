@@ -123,6 +123,20 @@ function previewBack() {
   return card;
 }
 
+function previewTopBack(ctx, w, h, index) {
+  DM.drawNeutralBack(ctx, w, h);
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = ['#1d647ac4', '#794f8dc4', '#a15a36a8', '#397260c4'][index % 4];
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#fff0d8';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = Math.round(Math.min(w, h) / 3) + 'px Georgia';
+  ctx.fillText(String(index + 1), w / 2, h / 2);
+  ctx.restore();
+}
+
 function kitOptions(view) {
   const { speed, cards, orientation, durations } = options(view);
   return [speed > 0 ? 1 / speed : 0, { view, cards, orientation, durations: durations.map((s) => Math.round(s * 1000)) }];
@@ -139,7 +153,8 @@ function update() {
     panel.querySelector('.note').textContent = speed === 0 ? 'Still at 0×. Phase times are set at 1×.' :
       `Phase times are set at 1×. A full play takes ${(durations.reduce((a, b) => a + b, 0) / speed).toFixed(2)} s. The kit default is ${DM.RIFFLE_MS / 1000} s at 1×.`;
     const [time, o] = kitOptions(view);
-    panel.querySelector('code').textContent = `riffle(deck, ${+time.toFixed(3)}, ${JSON.stringify(o).replace(/"(\w+)":/g, '$1: ').replace(/,/g, ', ').replace(/"/g, "'")})`;
+    const code = JSON.stringify(o).replace(/"(\w+)":/g, '$1: ').replace(/,/g, ', ').replace(/"/g, "'");
+    panel.querySelector('code').textContent = `riffle(deck, ${+time.toFixed(3)}, ${view === 'top' ? code.replace('}', ', topBack: previewTopBack}') : code})`;
     (view === 'top' ? topDeck : sideDeck).toggleAttribute('data-landscape', orientation === 'landscape');
   }
   const rect = topDeck.getBoundingClientRect();
@@ -153,19 +168,22 @@ function update() {
   const facePaint = face.getContext('2d');
   facePaint.scale(dpr, dpr);
   facePaint.translate(2, 2);
-  DM.drawNeutralBack(facePaint, w, h);
   const back = topDeck.firstElementChild;
   back.width = Math.round(Math.ceil(w) * dpr);
   back.height = Math.round(Math.ceil(h + (cards - 1) * pitch / dpr) * dpr);
   Object.assign(back.style, { left: Math.round(rect.left) - rect.left + 'px', top: Math.round(rect.top) - rect.top + 'px', width: Math.ceil(w) + 'px', height: back.height / dpr + 'px' });
   const paint = back.getContext('2d');
-  for (let index = 0; index < cards; index++) paint.drawImage(face, -2 * dpr, (cards - 1 - index) * pitch - 2 * dpr);
+  for (let index = 0; index < cards; index++) {
+    facePaint.clearRect(-2, -2, w + 4, h + 4);
+    previewTopBack(facePaint, w, h, index);
+    paint.drawImage(face, -2 * dpr, (cards - 1 - index) * pitch - 2 * dpr);
+  }
 }
 
 function play(view) {
   DM.finishDeckMotions();
   const [time, o] = kitOptions(view);
-  void DM.riffle(view === 'top' ? topDeck : sideDeck, time, view === 'top' ? o : { ...o, back: previewBack });
+  void DM.riffle(view === 'top' ? topDeck : sideDeck, time, { ...o, ...(view === 'top' ? { topBack: previewTopBack } : { back: previewBack }) });
 }
 
 byId('top-play').addEventListener('click', () => play('top'));

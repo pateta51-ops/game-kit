@@ -25,6 +25,7 @@ console.log(firstSteps(g, 'r0c0', 'r3c5', { extra }).starts, firstSteps(g, 'r0c0
 
 <!-- hooks: written by scripts/catalog.mjs from docs/catalog-notes.json; do not edit -->
 **Hooks a game calls:**
+- `firstSteps`: find the start of a path through merged grid spaces
 - `gridMap`: a square grid with walls, merged spaces and turnable tiles
 - `neighbours`: the spaces next to a space
 - `distance`: how far, or no way there
@@ -50,7 +51,7 @@ console.log(firstSteps(g, 'r0c0', 'r3c5', { extra }).starts, firstSteps(g, 'r0c0
 8. Check `overflow` from `shortestPaths` before treating `paths` as the full list, and `null` from `distance` (no way there). On `overflow` do not raise `maxPaths` until it fits: to move a piece along a shortest path with ties decided by the player or a rule, call `firstSteps` (the distinct first step, or first `steps` steps, of all shortest paths; it never overflows), move, and ask again.
 9. Take the diagonal at a wall's free end from the game's rulings, never from a guess: `wallEnd: 'closed'` (the default) bars a diagonal step through any corner a wall touches; `wallEnd: 'open'` allows it through the free end of a single wall segment and still bars it where two or more segments meet. Pass the same value to every call that takes it (`neighbours`, `distance`, `shortestPaths`, `firstSteps`, `within`, `adjacent`, `line` with `stopAtWall`).
 10. Give a step the grid bars but the game allows under its own condition (a diagonal past a wall end, a diagonal into a merged space, a door) as `extra: [[a, b], ...]`, built by the game from its state, and pass the same list to every call that takes it (the calls of rule 9). `[a, b]` is a step both ways; `[a, b, 'oneWay']` is a step from `a` to `b` only. Never keep a second neighbour table or your own search beside the grid. `extra` only adds steps: to remove one, add a wall or filter the result.
-11. Keep step costs, movement rules, who blocks whom and what a card may target in the game: filter the ids these calls return.
+11. Keep step costs, movement rules, who blocks whom and what a card may target in the game: filter the ids these calls return. Use [layered-grid](../layered-grid/README.md) for overlapping piece footprints and their contact; use [growing-map](../growing-map/README.md) to add graph spaces at an open edge.
 12. Take sight at the corners from the game's rulings, never from a guess: by default a sight line runs from the corners themselves, and one whose end corner sits on a wall junction or on a wall end at the border is blocked (a corridor walled on both sides sees nothing); `{ insetCorners: true }` starts and ends each line at the corners moved 1/1000 of a side into the cell, so a corridor sees along itself and a wall a space touches still blocks. Pass the same value to `lineOfSight`, `within` and `area`.
 
 **Common mistakes:**

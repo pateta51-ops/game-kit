@@ -14,6 +14,7 @@ import {
   type SourceFile,
   extractScenarioIds,
   scenarioCoverage,
+  compareScenarioRuns,
   phaseFamilies,
   makeIo,
 } from './check-traceability.ts';
@@ -209,6 +210,24 @@ describe('run (the command line)', () => {
 });
 
 describe('the scenario check (§10.3)', () => {
+  it('compares recorded scenario ids with the catalogue as sets', () => {
+    expect(compareScenarioRuns(['SC-003', 'SC-002', 'SC-001', 'SC-003'], [
+      { ids: ['SC-001', 'SC-009'] }, { ids: ['SC-001', 'SC-008', 'SC-009'] },
+    ])).toEqual({ missing: ['SC-003', 'SC-002'], unknown: ['SC-008', 'SC-009'] });
+    expect(compareScenarioRuns(['SC-001'], [])).toEqual({ missing: ['SC-001'], unknown: [] });
+  });
+
+  it('keeps the default gate output byte-identical for a title with no assertions', () => {
+    const r = io({}, [{ path: 'tests/a.test.ts', text: "it('SC-001', () => {});" }]);
+    r.fake.readText = (path) => path.endsWith('.json') ? '{"pending":{}}' : `${PLAN}| SC-001 | setup |\n`;
+    expect(run(['--quiet'], r.fake, CFG)).toBe(0);
+    expect(`${r.out.join('\n')}\n`).toBe(
+      'traceability (warning mode): 6 rule ids in the rules section (deferred ones excluded), 0 titled and cited, 0 pending (traceability-pending.json), 6 not in a test title, 6 not in a code comment\n' +
+      'scenarios: 1 of the catalogue in test titles, 0 not yet (a later batch), 0 in more than one title\n',
+    );
+    expect(r.err.join('\n')).toBe('');
+  });
+
   it('counts each catalogue id in test titles, and reports repeats, unknown ids and ids not yet built', () => {
     const plan = '| SC-001 | R-010 | a | b | c |\n| SC-002 | R-013 | a | b | c |\n| SC-003 | R-120 | a | b | c |\n';
     const tests = [
@@ -220,6 +239,50 @@ describe('the scenario check (§10.3)', () => {
     expect(sc.missing).toEqual(['SC-003']);
     expect(sc.repeated).toEqual(['SC-002']);
     expect(sc.unknown).toEqual(['SC-009']);
+  });
+});
+
+describe('scenarioSuffix', () => {
+  const ids = ['SC-10', 'SC-10b', 'SC-100'];
+  const plan = ['## 3. Rules', '## 10. Tests', ...ids.map(id => `| ${id} | example |`)].join('\n');
+  const mixedWidth = { ...DEFAULT_CONFIG, scenarioDigits: '2,3' };
+  const cfg: Config = { ...mixedWidth, scenarioSuffix: '[a-z]?', scenarios: 'required' };
+  const titles = (names: string[]) => test('tests/scenarios.test.ts', names.map(name => `it('${name}', () => {});`).join('\n'));
+  const gate = (config: Config, names: string[], catalogue = plan) => {
+    const r = io({}, [titles(names)]);
+    r.fake.readText = path => path === config.plan ? catalogue : '{}';
+    return { code: run(['--strict'], r.fake, config), out: r.out, err: r.err };
+  };
+
+  it('extracts mixed-width rows and counts only complete ids in titles', () => {
+    expect(extractScenarioIds(plan + '\n| SC-10beta | example |', cfg)).toEqual(ids);
+    const sc = scenarioCoverage(plan, [titles(['SC-10b/SC-100', 'SC-10beta SC-10B SC-10b2 SC-1000'])], cfg);
+    expect([...sc.counts]).toEqual([['SC-10b', 1], ['SC-100', 1]]);
+    expect(sc.missing).toEqual(['SC-10']);
+  });
+
+  it('reports only the missing variant when its test is removed, unless its row is pending', () => {
+    expect(gate(cfg, ids).code).toBe(0);
+    const remaining = ['SC-10', 'SC-100'];
+    const missing = gate(cfg, remaining);
+    expect(missing.code).toBe(1);
+    expect(missing.err).toEqual(['scenario ids in no test title, and not pending: SC-10b']);
+    expect(gate(cfg, remaining, plan.replace('| SC-10b | example |', '| SC-10b | pending: 2 |')).code).toBe(0);
+  });
+
+  it('preserves the exact legacy report when the suffix is omitted or empty', () => {
+    const { scenarioSuffix, ...legacy } = mixedWidth;
+    const result = gate(legacy, ids);
+    expect(result).toEqual({
+      code: 1,
+      out: [
+        'traceability (error mode): 0 rule ids in the rules section (deferred ones excluded), 0 titled and cited, 0 pending (traceability-pending.json), 0 not in a test title, 0 not in a code comment',
+        'scenarios: 2 of the catalogue in test titles, 0 not yet (a later batch), 1 in more than one title',
+      ],
+      err: ['scenario ids in more than one test title: SC-10'],
+    });
+    expect(gate({ ...legacy, scenarioSuffix: '' }, ids)).toEqual(result);
+    expect(scenarioSuffix).toBe('');
   });
 });
 

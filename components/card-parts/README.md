@@ -35,6 +35,18 @@ The parts a game builds its own card face from: the layout as the game's data, a
 ## Look
 Unstyled: positions only. `cls(part)` gives class names (default `kc-<part>`: face, zone, art, icon, unknown, tokens, token); `data-zone`, `data-kind`, `data-anchor`, `data-icon` mark the parts. A face that is not boxes (STCC's SVG hybrid) uses the layout, text and art parts in its own component.
 
+## Additional API
+
+- `IconDef` supplies accessible text and SVG or image artwork for a rules-text icon.
+- `BRACKETS` is the default double-bracket icon syntax with backslash escaping.
+- `Icon` renders an individual rules-text symbol with its accessible label.
+- `Cls` maps card part names to CSS classes.
+- `concurrency` limits concurrent image work in the cache filler and decoder.
+- `onProgress` receives cache-fill progress as image requests complete.
+- `onChange` reports completed image preparations in batches.
+- `decode` supplies a custom image decoder to `prepareImages`.
+- `decodeTimeoutMs` marks an image as failed when it has not decoded within the given milliseconds. The default is 8000.
+
 ## Use it in 10 lines
 ```ts
 import { checkLayout, parseIconText, placeTokens, plainOf, type CardLayout } from '../kit/card-parts/index'
@@ -53,7 +65,7 @@ export const Face = () => <CardFace layout={layout} zones={{ text: <IconText tex
 ```
 
 ## State banner (K350)
-`<StateBanner word grey? />` (ui): the game's word (never fixed here) lying across a card from bottom-left to top-right, as long as the card's diagonal, turned by atan(h/w) of the card's own box (any shape), letters sized from the word's measured width (any word, any font) so both ends stay inside with a small margin; clipped to the card (`overflow: hidden`, `border-radius: inherit`). Put it last inside the positioned card. `grey` dims the face beneath (backdrop filter). Part: `data-part="state-banner"`, class `kc-state-banner`. Look by CSS variables on the card or above: `--kc-banner-bar`, `--kc-banner-text`, `--kc-banner-edge`, `--kc-banner-font`, `--kc-banner-weight` (font weight, default 700; the fit probe uses the same style, so a heavier weight still fits), `--kc-banner-grey` (a filter). `variant="line"` (default `"bar"`) is only a thin diagonal stroke across the card, no word (`--kc-banner-line`, `--kc-banner-line-width`); `grey` works the same. No word on a bar, nothing; no animation.
+`<StateBanner word grey? />` (ui): the game's word (never fixed here) lying across a card from bottom-left to top-right, as long as the card's diagonal, turned by atan(h/w) of the card's own box (any shape), letters sized from the word's measured width (any word, any font) so both ends stay inside with a small margin; clipped to the card (`overflow: hidden`, `border-radius: inherit`). Put it last inside the positioned card. `grey` dims the face beneath (backdrop filter). Part: `data-part="state-banner"`, class `kc-state-banner`. Look by CSS variables on the card or above: `--kc-banner-bar`, `--kc-banner-text`, `--kc-banner-edge`, `--kc-banner-font`, `--kc-banner-weight` (font weight, default 700; the fit probe uses the same style, so a heavier weight still fits), `--kc-banner-grey` (a filter), `--kc-banner-max` (length in px; an upper limit on the letter size, so the letters are min(fit, cap) and the bar keeps its diagonal; unset = no cap; the `max` prop, a number of px, does the same and the smaller wins). `variant="line"` (default `"bar"`) is only a thin diagonal stroke across the card, no word (`--kc-banner-line`, `--kc-banner-line-width`); `grey` works the same. No word on a bar, nothing; no animation.
 
 ```tsx
 import { StateBanner } from '../kit/card-parts/ui'

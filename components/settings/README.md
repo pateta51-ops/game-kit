@@ -15,6 +15,9 @@ Settings declared as data, a persisted store of their values and a screen drawn 
 6. Put the game's own rows in `extra` (keyed by section id) or `children`; do not portal into the screen by heading text.
 7. For a layout setting use `layoutSetting(...)` and wire phone-mode's viewport with `setting: () => store.getState().values.layout` and `onSetting: (f) => store.subscribe(f)`; for a Resolution use `resolutionSetting(...)`.
 8. Use `onRelease(key, value)` on the screen to play a sample when a slider is let go.
+9. (K863) Set these variables on `.kit-set` or an ancestor. An unlayered game rule setting the same property wins over the kit's layered rule. To migrate an override, set the variable to its value and remove the old property declaration, including any `!important`. Use the native controls to size radios and checkboxes. Plate buttons, selects and sliders have their own sizing.
+   - `--set-section-columns` and `--set-section-rows` (CSS grid track lists) size the section grid. Both default to `none` (implicit tracks, sections stacked).
+   - `--set-control-size` (CSS length) sets native checkbox and radio width and height. The default keeps browser sizing.
 
 **Common mistakes:**
 - Changing a choice's option values: a stored value that is no longer one of the options falls back to the default.
@@ -38,7 +41,7 @@ Settings declared as data, a persisted store of their values and a screen drawn 
 
 ## Look
 
-`settings.css` (loaded by the screen) sets neutral values at zero specificity: `--set-gap`, `--set-text`, `--set-font`, `--set-pad`, `--set-border`, `--set-radius`, `--set-bg`, `--set-row-gap`, `--set-title-font`, `--set-title-color`, `--set-label-weight`, `--set-hint`, `--set-hint-opacity`, `--set-accent`. Classes: `kit-set`, `kit-set-section`, `-title`, `-row`, `-choice`, `-label`, `-option`, `-hint`.
+`settings.css` (loaded by the screen) sets neutral values at zero specificity: with the value type each takes: `--set-gap` (length), `--set-text` (colour), `--set-font` (`font` shorthand), `--set-pad` (length), `--set-border` (`border` shorthand), `--set-radius` (length), `--set-bg` (colour), `--set-row-gap` (length), `--set-title-font` (`font` shorthand), `--set-title-color` (colour), `--set-label-weight` (number or `bold`), `--set-hint` (colour), `--set-hint-opacity` (number), `--set-accent` (colour). Classes: `kit-set`, `kit-set-section`, `-title`, `-row`, `-choice`, `-label`, `-option`, `-hint`.
 
 Tests: `settings.test.ts` (node), `ui.test.tsx` (jsdom).
 
@@ -58,6 +61,13 @@ const schema = {
 const useSettings = createSettingsStore(schema)
 useSettings.getState().set('music', false)
 console.log(defaults(schema).music, useSettings.getState().values.music)
+```
+
+```css
+.kit-set {
+  --set-section-columns: minmax(0, 1fr) minmax(0, 2fr);
+  --set-control-size: 1.4em;
+}
 ```
 
 ## Plate slots

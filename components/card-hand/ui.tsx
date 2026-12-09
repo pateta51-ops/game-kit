@@ -12,6 +12,7 @@ import './card-hand.css';
 import { fanOf, HAND_MS, msAt, PLAY_MS, RISE_MS, type Tilt } from './fan.ts';
 import { bindHoverTilt, type HoverTilt } from './hover-tilt.ts';
 import { noteLaunch, playKeyframes, riseKeyframes, takeLaunch } from './glide.ts';
+import { FanRefan } from './refan.tsx';
 
 export interface CardHandProps {
   /** A zone's view: a `null` card (or a zone with only a count) is a back; no id of it is in the DOM. */
@@ -26,8 +27,14 @@ export interface CardHandProps {
   readonly drag?: Drag;
   /** Animation speed factor; 0, 'instant' or reduced motion: none. */
   readonly speed?: Speed;
+  /** Glide the surviving faces when the fan's card list changes. Defaults to false. */
+  readonly refan?: boolean;
   readonly tilt?: Partial<Tilt>;
   readonly hoverTilt?: HoverTilt;
+  /** K854: keep neighbouring cards still when a card lifts in the fan. */
+  readonly disableNeighbourSlide?: boolean;
+  /** K854: suspend fan lift during hover and focus. The fan outlines the focused card, with a strip outline as a fallback. */
+  readonly suppressLift?: boolean;
   /** The game's words: the fan's name and a card's button name. */
   readonly label?: string;
   readonly cardLabel?: (id: string) => string;
@@ -68,7 +75,7 @@ const animate = (el: Element | null | undefined, frames: Keyframe[], duration: n
   (el as HTMLElement).animate(frames, { duration, easing });
 };
 
-export function CardHand({ view, face, back, pick, drag, speed = 1, tilt, hoverTilt, label, cardLabel, hint, stripProps, onTap, markOf, faceEvents, phone, phoneTap, onSheet, layout, columns, bandHeight, header, empty }: CardHandProps) {
+export function CardHand({ view, face, back, pick, drag, speed = 1, refan = false, tilt, hoverTilt, disableNeighbourSlide, suppressLift, label, cardLabel, hint, stripProps, onTap, markOf, faceEvents, phone, phoneTap, onSheet, layout, columns, bandHeight, header, empty }: CardHandProps) {
   const cards: readonly (string | null)[] = view.cards ?? Array.from({ length: view.count ?? 0 }, () => null);
   const n = cards.length;
   const keys = cards.map((c, i) => c ?? `back:${String(i)}`);
@@ -95,8 +102,10 @@ export function CardHand({ view, face, back, pick, drag, speed = 1, tilt, hoverT
     return bindHoverTilt(root.current, { maxDeg: maxDeg ?? 6, lift: lift ?? 8, speed: tiltSpeed });
   }, [tiltEnabled, tiltSpeed, maxDeg, lift, keyList, grid]);
   const any = (pick?.picks.length ?? 0) > 0;
-  return (
-    <div ref={root} data-part="hand" data-count={n} data-layout={grid ? 'grid' : undefined} data-scroll={grid && bandHeight !== undefined ? '' : undefined} data-face-events={faceEvents === true ? '' : undefined} style={{ '--hand-ms': `${String(hand)}ms`, ...(grid && bandHeight !== undefined ? { '--hand-band-h': bandHeight } : {}) } as CSSProperties} onClickCapture={drag?.onClickCapture}>
+  const content = (
+    <div ref={root} data-part="hand" data-count={n} data-layout={grid ? 'grid' : undefined} data-scroll={grid && bandHeight !== undefined ? '' : undefined} data-face-events={faceEvents === true ? '' : undefined}
+      data-no-neighbour-slide={disableNeighbourSlide === true ? '' : undefined} data-suppress-lift={suppressLift === true ? '' : undefined}
+      style={{ '--hand-ms': `${String(hand)}ms`, ...(grid && bandHeight !== undefined ? { '--hand-band-h': bandHeight } : {}) } as CSSProperties} onClickCapture={drag?.onClickCapture}>
       {grid && header !== undefined ? <div data-part="head">{header}</div> : null}
       {grid && n === 0 && empty !== undefined ? <div data-part="empty">{empty}</div> : <ol data-part={grid ? 'grid' : 'fan'} data-drop-block="" aria-label={label} style={{ '--n': n, ...(grid && columns !== undefined ? { '--cols': columns } : {}) } as CSSProperties}>
         {cards.map((id, i) => {
@@ -142,6 +151,7 @@ export function CardHand({ view, face, back, pick, drag, speed = 1, tilt, hoverT
       </ol>}
     </div>
   );
+  return <FanRefan root={root} keyList={keyList} duration={refan && !grid ? hand : 0}>{content}</FanRefan>;
 }
 
 /** The element that shows a played card in play carries `data-glide="<card id>"` inside `root`; the cards of `ids` that were just tapped in a hand glide in from there. */

@@ -21,6 +21,7 @@
   ],
   "use": "A card or token changes zone: drawn, played, moved on the board.",
   "tags": [
+   "resize",
    "slide",
    "move",
    "travel",
@@ -5876,6 +5877,8 @@
   ],
   "use": "A success, a completion or a reward.",
   "tags": [
+   "colour",
+   "color",
    "sparks",
    "burst",
    "celebrate",
@@ -6776,6 +6779,137 @@
   }
  },
  {
+  "id": "startSweep",
+  "was": [],
+  "title": "Sweeps a light band over a live element",
+  "looks": "A band of light crosses a page element again and again until the game stops it.",
+  "notThis": [
+   {
+    "id": "light-sweep",
+    "diff": "once, inside a beat"
+   }
+  ],
+  "pairs": [
+   "startFlicker"
+  ],
+  "use": "A card or button shines while it waits, outside any beat.",
+  "tags": [
+   "sweep",
+   "shine",
+   "shimmer",
+   "loop",
+   "glint"
+  ],
+  "group": "loops",
+  "ends": "as-started",
+  "needs": "one thing",
+  "ms": 1500,
+  "impactMs": null,
+  "fits": "rare",
+  "draws": {
+   "by": [
+    "elements"
+   ],
+   "phoneSafe": true
+  },
+  "options": {
+   "period": 1500,
+   "angle": "none",
+   "bandWidth": "none",
+   "colour": "none"
+  },
+  "since": "untagged",
+  "usedBy": [],
+  "demo": {
+   "id": "demo-startSweep",
+   "stage": "demo",
+   "maxMs": 1500,
+   "actors": [
+    {
+     "id": "A",
+     "at": "a"
+    },
+    {
+     "id": "B",
+     "at": "b"
+    }
+   ],
+   "steps": [
+    {
+     "t": 0,
+     "dur": 1500,
+     "actor": "A",
+     "do": "startSweep"
+    }
+   ]
+  }
+ },
+ {
+  "id": "startFlicker",
+  "was": [],
+  "title": "Flickers a live element until stopped",
+  "looks": "A colour flashes on and off over a page element until the game stops it.",
+  "notThis": [
+   {
+    "id": "flicker",
+    "diff": "a few times, inside a beat"
+   }
+  ],
+  "pairs": [
+   "startSweep"
+  ],
+  "use": "A piece stays unstable or warned, outside any beat.",
+  "tags": [
+   "flicker",
+   "blink",
+   "warning",
+   "loop",
+   "unstable"
+  ],
+  "group": "loops",
+  "ends": "as-started",
+  "needs": "one thing",
+  "ms": 1000,
+  "impactMs": null,
+  "fits": "rare",
+  "draws": {
+   "by": [
+    "elements"
+   ],
+   "phoneSafe": true
+  },
+  "options": {
+   "period": 1000,
+   "times": "none",
+   "colour": "none"
+  },
+  "since": "untagged",
+  "usedBy": [],
+  "demo": {
+   "id": "demo-startFlicker",
+   "stage": "demo",
+   "maxMs": 1000,
+   "actors": [
+    {
+     "id": "A",
+     "at": "a"
+    },
+    {
+     "id": "B",
+     "at": "b"
+    }
+   ],
+   "steps": [
+    {
+     "t": 0,
+     "dur": 1000,
+     "actor": "A",
+     "do": "startFlicker"
+    }
+   ]
+  }
+ },
+ {
   "id": "countUp",
   "was": [],
   "title": "Counts a number up in the game's text",
@@ -6972,6 +7106,148 @@
      "dur": 500,
      "actor": "A",
      "do": "shakeAt"
+    }
+   ]
+  }
+ },
+ {
+  "id": "page-turn",
+  "was": [],
+  "title": "Turns the old page over its spine",
+  "looks": "The old page swings away from a spine on one side, darkening as it goes edge-on, and the new page lies beneath it.",
+  "notThis": [
+   {
+    "id": "flip",
+    "diff": "turns one card over in place, no spine and no page beneath"
+   }
+  ],
+  "pairs": [
+   "sheen"
+  ],
+  "use": "A book or journal turns between sections and the player must see the page change.",
+  "tags": [
+   "page turn",
+   "book",
+   "page",
+   "turn the page",
+   "spine",
+   "section change"
+  ],
+  "group": "move-and-fly",
+  "ends": "changed",
+  "needs": "one thing",
+  "ms": 700,
+  "impactMs": null,
+  "fits": "each round",
+  "draws": {
+   "by": [
+    "elements"
+   ],
+   "phoneSafe": true
+  },
+  "options": {
+   "spine": "left",
+   "perspective": 1400,
+   "shade": "var(--fx-page-shade, rgba(40, 30, 20, .45))"
+  },
+  "since": "untagged",
+  "usedBy": [],
+  "demo": {
+   "id": "demo-page-turn",
+   "stage": "demo",
+   "maxMs": 700,
+   "actors": [
+    {
+     "id": "A",
+     "at": "a"
+    },
+    {
+     "id": "B",
+     "at": "b"
+    }
+   ],
+   "steps": [
+    {
+     "t": 0,
+     "dur": 700,
+     "actor": "A",
+     "do": "page-turn",
+     "spine": "left"
+    }
+   ]
+  }
+ },
+ {
+  "id": "ink-bleed",
+  "was": [],
+  "title": "Spreads ink outward into the paper",
+  "looks": "Ink grows from a point, or runs across the element, its soft wet front sharpening as it soaks into the paper, and stays.",
+  "notThis": [
+   {
+    "id": "fade-in",
+    "diff": "fades the whole piece evenly, nothing spreads outward from a point"
+   }
+  ],
+  "pairs": [
+   "text"
+  ],
+  "use": "A dramatic ending beat where a stain or dark ink takes over the page.",
+  "tags": [
+   "ink",
+   "bleed",
+   "stain",
+   "spread",
+   "paper",
+   "ending"
+  ],
+  "group": "appear-and-vanish",
+  "ends": "changed",
+  "needs": "one thing",
+  "ms": 700,
+  "impactMs": null,
+  "fits": "each round",
+  "draws": {
+   "by": [
+    "elements"
+   ],
+   "phoneSafe": true
+  },
+  "options": {
+   "at": [
+    50,
+    50
+   ],
+   "across": false,
+   "blur": 30,
+   "fill": true
+  },
+  "since": "untagged",
+  "usedBy": [],
+  "demo": {
+   "id": "demo-ink-bleed",
+   "stage": "demo",
+   "maxMs": 700,
+   "actors": [
+    {
+     "id": "A",
+     "at": "a"
+    },
+    {
+     "id": "B",
+     "at": "b"
+    }
+   ],
+   "steps": [
+    {
+     "t": 0,
+     "dur": 700,
+     "actor": "A",
+     "do": "ink-bleed",
+     "fill": true,
+     "at": [
+      50,
+      50
+     ]
     }
    ]
   }

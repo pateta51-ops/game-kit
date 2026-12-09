@@ -10,10 +10,11 @@ Headless replays, golden games and a determinism check across two checkouts. Nee
 1. Write the engine module exporting `engine: { game, content(), format?, describe? }` for `replay.ts`, and a golden module exporting `simGame` and `goldens` (`format`, `view`, `causes` optional) for `golden.ts`.
 2. Run `node kit/replay-cli/golden.ts check <dir> --game <module>` in CI; exit 1 is a golden that differs, 2 bad usage or an unloadable module.
 3. Use `--update-golden` only after a deliberate rules change, never to silence a failure: read the verdict (CRASHED, DIVERGED, CHANGED, MOVED) first.
-4. For a refactor or performance change record on the base (`golden.ts record`) and `replay` on the head; they must replay the same.
+4. For a refactor or performance change record on the base (`golden.ts record`) and `replay` on the head; they must replay the same. (K892) Golden runs pass drivers no run context, so game-store's `botDriverOf` and `opponentDriverOf` keep the pre-K892 stream here, not the store's: under another driver name, alias or `bySeat` child, or with a list that drew from the rng first, a golden can differ from the store and from `playOne`.
 5. Name each golden with a seed and driver that the game's sim-pool also plays: a golden equals the simulated game of that seed.
 
 6. Read any `trigger-cap` warning even when `replay.ts` exits 0. That exit checks reproducibility. Use the golden-game or fuzz command to validate clean completion.
+7. (K735) Let a scripted golden driver return `undefined` to stop at a deliberate checkpoint before the game ends. Record and replay then use the actions already taken. To watch a recording on the game's table, use [visual-replay](../visual-replay/README.md).
 
 **Common mistakes:**
 - A driver change shows as CHANGED (the stored moves still replay), an engine or content change as DIVERGED.

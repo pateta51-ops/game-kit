@@ -1,0 +1,9 @@
+{
+  "name": "event-storyboard",
+  "source": {
+    "game": "new",
+    "commit": "new",
+    "paths": ["Original implementation over motion-frame, informed by two private event playback designs"]
+  },
+  "needs": ["motion-frame"]
+}
