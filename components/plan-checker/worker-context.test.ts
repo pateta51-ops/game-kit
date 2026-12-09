@@ -17,8 +17,16 @@ const fixture = (text: string, files: Record<string, string> = {}) => {
   return root;
 };
 const run = (root: string, ...flags: string[]) => {
+  const plain = flags.some(f => f.startsWith('--plain'));
+  let script = join(import.meta.dirname, 'plancheck.py');
+  if (flags.includes('--plain-alone')) {
+    const lone = mkdtempSync(join(tmpdir(), 'alone-'));
+    roots.push(lone);
+    script = join(lone, 'plancheck.py');
+    writeFileSync(script, readFileSync(join(import.meta.dirname, 'plancheck.py')));
+  }
   const py = candidates(process.env, process.platform)[0] ?? ['python'];
-  const result = spawnSync(py[0] ?? 'python', [...py.slice(1), '-X', 'utf8', join(import.meta.dirname, 'plancheck.py'), join(root, 'docs/PLAN.md'), '--batch', 'S1', ...flags], { cwd: root, encoding: 'utf8' });
+  const result = spawnSync(py[0] ?? 'python', [...py.slice(1), '-X', 'utf8', script, join(root, 'docs/PLAN.md'), '--batch', 'S1', ...(plain ? [] : ['--context']), ...flags.filter(f => !f.startsWith('--plain'))], { cwd: root, encoding: 'utf8' });
   return { code: result.status, out: result.stdout, err: result.stderr };
 };
 interface Ref { document: string; selector: { kind: string; value: string }; origins: { scope: string; line: number }[] }
@@ -235,5 +243,23 @@ describe('K899 source-qualified worker context', () => {
     const empty = fixture('# Plan\n\n## Shared preamble\n\nThen `Read, in this order: the usual files`.\n\n## Batch S1\n\nBuild.\n');
     expect(manifest(empty).data.complete).toBe(false);
     expect(run(empty, '--strict-refs').code).toBe(1);
+  });
+
+  it('plain --batch is main\'s navigation, needs no worker_context.py, and says nothing of the new reading (K899 opt-in)', () => {
+    const root = fixture(order('`docs/experience/BRIEF.md` §4, §7', '## 7 Engine\n\nPlan seven.\n'), { 'docs/experience/BRIEF.md': '# Brief\n\n## 4 Table\n\nT.\n' });
+    const plain = run(root, '--plain-alone');
+    expect(plain.code, plain.err).toBe(0);
+    expect(plain.out).not.toContain('NOTE context');
+    expect(plain.out).toMatch(/^  §7: lines/m);
+    expect(run(root, '--plain').out).toBe(plain.out);
+    expect(run(root).out).toContain('NOTE context');
+  });
+  it('--context notes a section cited outside a Read instruction instead of dropping it silently (K899)', () => {
+    const root = fixture('# Plan\n\n## Batch S1\n\n**Read first:** §4.\n\nOne PR at the end, body in the template of BUILD_PLAN §15.5.\n\n## 4 Rules\n\nR.\n\n## 15.5 Template\n\nT.\n');
+    const result = run(root);
+    expect(result.code, result.err).toBe(0);
+    expect(result.out).toContain('NOTE context: §15.5 cited outside a Read instruction, not included');
+    expect(result.out).not.toContain('NOTE context: §4 cited');
+    expect(run(root, '--strict-refs').code).toBe(0);
   });
 });
