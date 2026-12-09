@@ -28,7 +28,8 @@ Standalone `paymentPlans` and `preferredPayment` callers follow the complete rul
 2. Start from `template/verbs.ts` and `template/verbs.test.ts`.
 3. Wire the run: put `VerbTask<Step, Env>` in the task union, spread `{ verb: verbHandler<G>(VERBS) }` into `GameRules.handlers`, and push `ctx.then(...effectTasks(card.effect, env))`.
 4. A verb that asks uses `askVerb(ctx, prompt, step, env)` and a `resume(ctx, step, env, answer)` for the answer; a verb answered without `resume` throws.
-5. Use the standard `cardPack(cfg)`: spread its `verbs`, call its `happen` in timing's `cfg.happen`, and pass `{ seat }` as env (a verb run with no env throws); `choosePlayer` and `eachPlayer` need `cfg.seats`.
+5. A game with cards uses the standard `cardPack(cfg)`: spread its `verbs`, call its `happen` in timing's `cfg.happen`, and pass `{ seat }` as env (a verb run with no env throws); `choosePlayer` and `eachPlayer` need `cfg.seats`.
+5b. A game with no cards (one seat, no card zones) writes its own verbs and skips `cardPack`: rules 1-4, 6-8 and `expectVerbs` / `validateEffect` / `describeEffect` apply as written; its test positions are card-harness `Scenario` over a `ScenarioGame` with its own `put` (K890, recipe "A game with no cards").
 6. Print card words with `describeEffect`; keep rule ids in code comments, never in text.
 7. Test with `expectVerbs(VERBS, examples)`: it fails on a verb without handler, text or example, an invalid example, or empty text or text holding a rule id; validate card data with `validateEffect`.
 8. Keep value expressions out of bare lists of steps: only objects in a step position are read as steps.
@@ -201,6 +202,76 @@ runOp(EX, { state: exState, log: () => undefined }, { op: 'gain', coins: 2 }) //
 console.log(describeOps(EX, [{ op: 'gain', coins: 2 }])) // "Gain 2 coins."
 console.log(validateOps(EX, { purse: [{ op: 'gain' }, { op: 'fly' }] })) // missing-field coins, unknown-op fly
 ```
+
+## A game with no cards (K890)
+
+A game with no cards (a gamebook: one seat, no card zones, no `cardPack`) writes its own `VerbTable` and runs it the same way: `verbHandler`, `effectTasks`, `askVerb` with `resume`, `validateEffect`, `describeEffect`, `expectVerbs`. Its test positions come from card-harness `Scenario` over a `ScenarioGame` whose `put` is its own. Nothing here needs card-zones or a seat list.
+
+```ts
+import { createGame, draftOf, type Ctx } from '../kit/engine-core/index';
+import { askVerb, effectOf, describeEffect, effectTasks, expectVerbs, posInt, str, validateEffect, verbHandler, type VerbTable } from '../kit/card-language/index';
+import { Scenario, type ScenarioGame } from '../kit/card-harness/index';
+const VERBS: VerbTable<G, Step> = {
+  lose: { fields: { stamina: posInt }, run: (ctx, s) => void (draftOf(ctx).stamina -= s.stamina), text: (s) => `Lose ${String(s.stamina)} stamina.` },
+  take: { fields: { item: str }, run: (ctx, s) => void (draftOf(ctx).items = [...ctx.s.items, s.item]), text: (s) => `Take the ${s.item}.` },
+  turnTo: {
+    fields: { a: posInt, b: posInt },
+    run: (ctx, s) => askVerb(ctx, { kind: 'turnTo', seat: 'reader', min: 1, max: 1, options: [s.a, s.b].map((n) => ({ id: String(n), enabled: true })) }, s),
+    resume: (ctx, _s, _env, answer) => ctx.then({ kind: 'read', section: Number(answer[0]) }),
+    text: (s) => `Turn to ${String(s.a)} or ${String(s.b)}.`,
+  },
+  need: {
+    fields: { item: str, else: posInt },
+    run: (ctx, s) => void (ctx.s.items.includes(s.item) || ctx.then({ kind: 'read', section: s.else })),
+    text: (s) => `If you have no ${s.item}, turn to ${String(s.else)}.`,
+  },
+  choose: {
+    fields: { a: effectOf(() => VERBS), b: effectOf(() => VERBS) },
+    run: (ctx, s) => askVerb(ctx, { kind: 'choose', seat: 'reader', min: 1, max: 1, options: ['a', 'b'].map((id) => ({ id, enabled: true })) }, s),
+    resume: (ctx, s, _env, answer) => ctx.then({ kind: 'next', steps: answer[0] === 'a' ? s.a : s.b, i: 0, visit: ctx.s.visit }),
+    text: (s) => `Either ${describeEffect(VERBS, s.a)} or ${describeEffect(VERBS, s.b)}`,
+  },
+};
+const EXAMPLES: Step[] = [{ op: 'lose', stamina: 2 }, { op: 'take', item: 'rope' }, { op: 'turnTo', a: 12, b: 40 }, { op: 'need', item: 'lamp', else: 40 }, { op: 'choose', a: [{ op: 'take', item: 'rope' }], b: [{ op: 'lose', stamina: 1 }] }];
+// the game's content check: every verb tested, every section valid, each section's words from the same data
+function checkBook(verbs: VerbTable<G, Step>, book: G['content']): string[] {
+  expectVerbs(verbs, EXAMPLES);
+  return Object.values(book.sections).map((steps) => {
+    const bad = validateEffect(verbs, steps);
+    if (bad.length > 0) throw new Error(bad.join('; '));
+    return describeEffect(verbs, steps);
+  });
+}
+const handlers = {
+  verb: verbHandler<G>(VERBS),
+  // a section runs one step at a time, and goes on only while the reader is still in the visit that started it
+  read: (ctx: Ctx<G>, t: G['task']) => {
+    const section = (t as { section: number }).section;
+    const visit = ctx.s.visit + 1;
+    Object.assign(draftOf(ctx), { section, visit });
+    ctx.then({ kind: 'next', steps: ctx.content.sections[section] ?? [], i: 0, visit });
+  },
+  next: (ctx: Ctx<G>, t: G['task']) => {
+    const { steps, i, visit } = t as Extract<Task, { kind: 'next' }>;
+    if (visit !== ctx.s.visit || i >= steps.length) return;
+    ctx.then(...effectTasks([steps[i] as Step]), { kind: 'next', steps, i: i + 1, visit });
+  },
+};
+// RULES: the game's GameRules<G> with these handlers, its blank state and setup
+const BOOK: ScenarioGame<G, 'pack'> = {
+  rules: RULES,
+  content,
+  start: () => createGame({ ...RULES, setup: () => undefined }, { seed: 's' }, null, content).state,
+  put: (s, item) => ((s.items = [...s.items, item]), item),
+};
+const sc = new Scenario(BOOK, { strict: true });
+sc.put('pack', 'sword');
+sc.run({ kind: 'read', section: 1 });
+sc.answer('40').done();
+// run by k890.test.ts: checkBook prints each section and throws on a bad one; the game runs on engine-core; the scenario answers the asking verb
+```
+
+The recipe's `read` runs a section one step at a time (`next` schedules one step and then itself) and goes on only while the reader is still in the visit that started it, so a move anywhere in a section (`turnTo`, `need`) ends the rest of the old one. A verb's own list of steps (`choose`'s) runs through the same `next` under the same visit, never all at once with `effectTasks(list)`. Guard by the visit, not the section number: a section the reader comes back to would otherwise go on with its old visit's steps.
 
 ## Additional API
 
