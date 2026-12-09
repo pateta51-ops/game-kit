@@ -181,6 +181,10 @@ describe('K896 engine exception paths', () => {
     expect(scanIn('src/engine-rs/x.ts', ['src/engine'])).toHaveLength(1);
     expect(scanIn('src/engineX.ts', ['src/engine'])).toHaveLength(1);
   });
+  it('matches engineAllowed entries as written: ./ and empty entries exempt nothing, as on main', () => {
+    expect(scan('src/engine/types/t.ts', ['./src/engine/types/'])).toHaveLength(1);
+    expect(scan('src/engine/types/t.ts', [''])).toHaveLength(1);
+  });
   it('preserves folder exceptions with or without a trailing slash', () => {
     expect(scan('src/engine/types/a.ts', ['src/engine/types/'])).toEqual([]);
     expect(scan('src/engine/types/a.ts', ['src/engine/types'])).toEqual([]);
