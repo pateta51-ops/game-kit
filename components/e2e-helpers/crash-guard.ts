@@ -61,14 +61,26 @@ export async function eachFreshPage<P extends CrashPage>(
   const failures: Error[] = [];
   for (const flow of flows) {
     guard.flow(flow);
-    const page = guard.page(await newPage());
+    const fail = (error: unknown): void => {
+      failures.push(new Error(`${flow}: ${error instanceof Error ? error.message : String(error)}`, { cause: error }));
+    };
+    let page: P;
+    try {
+      page = guard.page(await newPage());
+    } catch (error) {
+      fail(error);
+      break;
+    }
     try {
       await run(flow, page);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      failures.push(new Error(`${flow}: ${message}`, { cause: error }));
-    } finally {
+      fail(error);
+    }
+    try {
       await guard.closeBounded(page, opts.closeMs);
+    } catch (error) {
+      failures.push(error as Error);
+      break;
     }
     if (guard.crashed) break;
   }
