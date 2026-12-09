@@ -211,4 +211,29 @@ describe('K899 source-qualified worker context', () => {
     expect(result.out).toContain('Mandatory duty retained.');
     expect(result.out).toMatch(/budget/i);
   });
+
+  it('reads "to" and "through" as a section range (K899)', () => {
+    const brief = '# Brief\n\n## 1 One\n\nOne text.\n\n## 2 Two\n\nTwo text.\n\n## 3 Three\n\nThree text.\n';
+    for (const word of ['to', 'through']) {
+      const root = fixture(order(`\`docs/experience/BRIEF.md\` §1 ${word} §3`), { 'docs/experience/BRIEF.md': brief });
+      expect(manifest(root).data.references.map(r => r.selector.value)).toEqual(['1', '2', '3']);
+    }
+  });
+  it('treats a backticked folder as a required folder read, never silently lost (K899)', () => {
+    const root = fixture(order('the accepted `docs/experience/kit/`'), { 'docs/experience/kit/a.md': 'A.\n' });
+    expect(manifest(root).data.references.some(r => r.document === 'docs/experience/kit/')).toBe(true);
+    expect(run(fixture(order('the accepted `docs/nowhere/`')), '--strict-refs').code).toBe(1);
+  });
+  it('warns under --strict-refs for a backticked path on a Read line that resolves to nothing (K899)', () => {
+    const root = fixture(order('`docs/missing/notes` and AGENTS.md'), { 'AGENTS.md': 'Duty.\n' });
+    expect(run(root, '--strict-refs').code).toBe(1);
+  });
+  it('finds a Read instruction inside a wrapped preamble line and does not call an empty one complete (K899)', () => {
+    const wrapped = '# Plan\n\n## Shared preamble\n\nStart every session with `Read, in this order: AGENTS.md, docs/SESSION_HANDOFF.md`.\n\n## Batch S1\n\nBuild.\n';
+    const root = fixture(wrapped, { 'AGENTS.md': 'Duty.\n', 'docs/SESSION_HANDOFF.md': 'Handoff.\n' });
+    expect(manifest(root).data.references.map(r => r.document).sort()).toEqual(['AGENTS.md', 'docs/SESSION_HANDOFF.md']);
+    const empty = fixture('# Plan\n\n## Shared preamble\n\nThen `Read, in this order: the usual files`.\n\n## Batch S1\n\nBuild.\n');
+    expect(manifest(empty).data.complete).toBe(false);
+    expect(run(empty, '--strict-refs').code).toBe(1);
+  });
 });

@@ -124,6 +124,7 @@ describe.skipIf(!python)('pinned public exports (K900)', () => {
   it('rejects a private function of the expected name', () => bad({ files: { 'index.ts': 'function target() {}\nexport const other = 1;' } }, 'no public export target'));
   it('rejects README-only mentions', () => bad({ files: { 'index.ts': 'export const other = 1;', 'README.md': 'Use target.' } }, 'no public export target'));
   it('rejects test-only mentions', () => bad({ files: { 'index.ts': 'export const other = 1;', 'sample.test.ts': 'export const target = 1;' } }, 'no public export target'));
+  it('does not count a name reexported from a test-only file as public (K900)', () => bad({ files: { 'index.ts': 'export { target } from "./sample.test.ts";', 'sample.test.ts': 'export const target = 1;' } }, 'unable to verify'));
   it('resolves named aliases and star reexports from the public entry', () => {
     good({ files: { 'index.ts': 'export * from "./public.ts";', 'public.ts': 'export { actual as target } from "./value.ts";', 'value.ts': 'export const actual = 1;' } }, 'public export verified at declared tag');
   });
