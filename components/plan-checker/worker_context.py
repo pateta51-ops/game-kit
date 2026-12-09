@@ -9,10 +9,11 @@ from pathlib import Path
 
 
 NUMBER = r"\d+(?:\.\d+)*"
-TERM = rf"{NUMBER}(?:\s*[-–…]\s*§?\s*{NUMBER})?"
+RANGE = r"(?:[-–…]|\b(?:to|through)\b)"
+TERM = rf"{NUMBER}(?:\s*{RANGE}\s*§?\s*{NUMBER})?"
 SECTIONS = re.compile(rf"§{{1,2}}\s*{TERM}(?:\s*(?:,\s*(?:and\s+)?|and\s+)§*\s*{TERM})*")
 DOCUMENT = re.compile(r"(?<![\w./-])(?:\.{1,2}/)?(?:[\w.-]+/)*[\w.-]+\.(?i:md|json|jsonl|tsx?|jsx?|mjs|py|ya?ml|txt|csv|css|html|svg|pdf|png|jpe?g|webp)"
-                      r"(?:#(?P<kind>section|rule|scenario|clause|id):(?P<value>[A-Za-z0-9_.#-]+))?|\bBRIEF\b")
+                      r"(?:#(?P<kind>section|rule|scenario|clause|id):(?P<value>[A-Za-z0-9_.#-]+))?|(?<=`)(?:[\w.-]+/)+[\w.-]*(?=`)|\bBRIEF\b")
 IDENTIFIER = re.compile(r"\b(?:[A-Z][A-Z0-9]*-)+\d+[a-z]?(?![\w-])|\b[A-Za-z][\w-]*#\d+[a-z]?(?![\w#-])")
 HISTORICAL = re.compile(r"\b(?:historical|superseded|obsolete|nonoperative|deprecated)\b|\bnot operative\b|\bexamples?\b", re.I)
 SUPERSEDED = re.compile(r"\b(?:historical|superseded|obsolete|nonoperative|deprecated)\b|\bnot operative\b", re.I)
@@ -29,7 +30,7 @@ def section_number(text: str) -> str | None:
 
 def section_values(text: str) -> list[str]:
     out = []
-    for match in re.finditer(rf"({NUMBER})(?:\s*[-–…]\s*§?\s*({NUMBER}))?", text):
+    for match in re.finditer(rf"({NUMBER})(?:\s*{RANGE}\s*§?\s*({NUMBER}))?", text):
         start, end = match[1], match[2]
         if end is None:
             out.append(start)
@@ -75,6 +76,8 @@ def operative_reads(lines: list[str], start: int, end: int, shared: bool, visibl
             active = False
         if active or single:
             yield start + offset, raw
+        elif shared and (inline := re.search(r"\bRead\b", shown)):
+            yield start + offset, raw[inline.start():]
 
 
 def parse_references(text: str, origin: dict, add, problem) -> None:
@@ -182,6 +185,11 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
         if name is None:
             return origin['document'], root / origin['document']
         candidate = Path(name)
+        if name.endswith('/') and not candidate.is_absolute() and '..' not in candidate.parts:
+            if (root / candidate).is_dir():
+                return name, None
+            problem('missing-source', f"required folder {name} is missing", origin)
+            return name, None
         if candidate.is_absolute() or '..' in candidate.parts:
             problem('source', f"source {name} must be repository-relative", origin)
             return name, None
@@ -196,6 +204,8 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
         if len(found) > 1:
             problem('ambiguous', f"ambiguous source {name}: " + ', '.join(p.relative_to(root).as_posix() for p in found), origin)
             return name, None
+        if not found and len(candidate.parts) > 1 and any(p.is_dir() for p in paths):
+            return name + '/', None
         if not found:
             label = paths[0].relative_to(root).as_posix() if paths else name
             problem('missing-source', f"required source {label} is missing or unreadable", origin)
@@ -223,6 +233,7 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
                 groups.append([(row, text)])
         for group in groups:
             parse_references('\n'.join(text for _, text in group), {**origin, 'line': group[0][0] + 1}, add, problem)
+        return len(groups)
 
     load(path)
     for block in blocks:
@@ -231,7 +242,9 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
             problem('missing-phase', block['missing'], origin)
             continue
         material.append({'document': plan, 'startLine': block['start'] + 1, 'endLine': block['end'], 'origins': [origin]})
-        read_directives(docs[plan], block['start'], block['end'], origin, block['kind'] == 'preamble')
+        found = read_directives(docs[plan], block['start'], block['end'], origin, block['kind'] == 'preamble')
+        if block['kind'] == 'preamble' and found and not any(o['scope'] == 'preamble' and o['name'] == block['name'] for r in references.values() for o in r['origins']):
+            problem('unresolved-read', 'the shared preamble has a Read instruction that names no document, section or identifier; name its required sources', origin)
 
     def span(doc, k):
         heads = doc['headings']
