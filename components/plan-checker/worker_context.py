@@ -12,8 +12,13 @@ NUMBER = r"\d+(?:\.\d+)*"
 RANGE = r"(?:[-–…]|\b(?:to|through)\b)"
 TERM = rf"{NUMBER}(?:\s*{RANGE}\s*§?\s*{NUMBER})?"
 SECTIONS = re.compile(rf"§{{1,2}}\s*{TERM}(?:\s*(?:,\s*(?:and\s+)?|and\s+)§*\s*{TERM})*")
-DOCUMENT = re.compile(r"(?<![\w./-])(?:\.{1,2}/)?(?:[\w.-]+/)*[\w.-]+\.(?i:md|json|jsonl|tsx?|jsx?|mjs|py|ya?ml|txt|csv|css|html|svg|pdf|png|jpe?g|webp)"
-                      r"(?:#(?P<kind>section|rule|scenario|clause|id):(?P<value>[A-Za-z0-9_.#-]+))?|(?<=`)(?:[\w.-]+/)+[\w.-]*(?=`)|\bBRIEF\b")
+DOCUMENT = re.compile(r"(?<![\w./\\-])(?:[A-Za-z]:[/\\]|(?<!:)[/\\]{1,2})?(?:\.{1,2}[/\\])?(?:[\w.-]+[/\\])*[\w.-]+\.(?i:md|json|jsonl|tsx?|jsx?|mjs|py|ya?ml|txt|csv|css|html|svg|pdf|png|jpe?g|webp)"
+                      r"(?:#(?P<kind>section|rule|scenario|clause|id):(?P<value>[A-Za-z0-9_.#-]+))?|(?<=[`\x22])(?:[A-Za-z]:[/\\]|[/\\]{1,2})?(?:[\w.-]+[/\\])*[\w.-]+(?: [\w.-]+)+\.(?i:md|json|jsonl|tsx?|jsx?|mjs|py|ya?ml|txt|csv|css|html|svg|pdf|png|jpe?g|webp)(?=[`\x22])|(?<=`)(?:[\w.-]+/)+[\w.-]*(?=`)|\bBRIEF\b")
+
+def refused(raw: str) -> bool:
+    parts = raw.replace('\\', '/')
+    return re.match(r'^(?:[A-Za-z]:|/)', parts) is not None or '..' in parts.split('/')
+
 IDENTIFIER = re.compile(r"\b(?:[A-Z][A-Z0-9]*-)+\d+[a-z]?(?![\w-])|\b[A-Za-z][\w-]*#\d+[a-z]?(?![\w#-])")
 HISTORICAL = re.compile(r"\b(?:historical|superseded|obsolete|nonoperative|deprecated)\b|\bnot operative\b|\bexamples?\b", re.I)
 SUPERSEDED = re.compile(r"\b(?:historical|superseded|obsolete|nonoperative|deprecated)\b|\bnot operative\b", re.I)
@@ -98,13 +103,19 @@ def parse_references(text: str, origin: dict, add, problem) -> None:
                 add(pending, 'file', '', pending_origin)
                 pending = None
             current = None
+        if kind == 'document' and refused(match[0].split('#', 1)[0]):
+            if pending:
+                add(pending, 'file', '', pending_origin)
+            problem('source', f"source {match[0].split('#', 1)[0]} must be repository-relative", here)
+            current, pending, previous_end = None, None, match.end()
+            continue
         if kind == 'document':
             if pending:
                 add(pending, 'file', '', pending_origin)
                 if re.search(r"\bor\b", between, re.I):
                     problem('ambiguous', f"ambiguous alternative documents near {match[0]}; name the required source", here)
             token = match[0]
-            current = 'BRIEF.md' if token == 'BRIEF' else token.split('#', 1)[0]
+            current = 'BRIEF.md' if token == 'BRIEF' else token.split('#', 1)[0].replace('\\', '/')
             pending, pending_origin = current, here
             if match.group('kind'):
                 add(current, match['kind'], match['value'].rstrip('.'), here)
@@ -156,8 +167,8 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
         if hidden_level is not None or not shown.strip() or re.match(r'^\s*>', raw):
             continue
         for match in DOCUMENT.finditer(raw):
-            name = match[0].split('#', 1)[0]
-            if '/' in name and not name.startswith('/') and '..' not in Path(name).parts:
+            name = match[0].split('#', 1)[0].replace('\\', '/')
+            if '/' in name and not refused(name):
                 qualified.setdefault(Path(name).name, set()).add(name)
 
     def problem(code: str, message: str, origin: dict | None = None) -> None:

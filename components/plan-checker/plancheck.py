@@ -905,7 +905,14 @@ def extract(path: Path, lines: list[str], heads: list[tuple[int, int, str]]) -> 
                     a, b = span_of(lines, heads, k)
                     print(f"  §{r}: lines {a + 1}-{b}  {heads[k][2]}")
         return 0
-    from worker_context import build_context, manifest, navigation, packet_text, validate_packet
+    try:
+        from worker_context import build_context, manifest, navigation, packet_text, validate_packet
+    except ModuleNotFoundError as error:
+        if error.name != 'worker_context':
+            raise
+        print("plancheck: worker_context.py must sit beside plancheck.py for --context, --strict-refs and the packet options")
+        return 1
+    sys.stdout.reconfigure(newline='\n')  # type: ignore[union-attr]
     context = build_context(path, lines, bid, blocks, visible_markdown, headings)
     if '--context-budget' in sys.argv:
         try:
