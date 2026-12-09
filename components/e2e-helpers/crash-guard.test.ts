@@ -95,6 +95,39 @@ describe('e2e-helpers crash guard', () => {
     expect((e as AggregateError).errors.map((x: Error) => x.message)).toEqual(['renderer crashed in b']);
     expect(ran).toEqual(['a', 'b']);
   });
+  it('eachFreshPage keeps earlier failures when a close hangs, and stops', async () => {
+    vi.useFakeTimers();
+    const ran: string[] = [];
+    const r = eachFreshPage(() => Promise.resolve(fake(() => new Promise(() => undefined))), ['a', 'b'], (flow) => {
+      ran.push(flow);
+      return Promise.reject(new Error('bad'));
+    }, { closeMs: 100 }).catch((x: unknown) => x);
+    await vi.advanceTimersByTimeAsync(100);
+    const e = await r;
+    expect(e).toBeInstanceOf(AggregateError);
+    expect((e as AggregateError).errors.map((x: Error) => x.message)).toEqual(['a: bad', 'page close hung in a after 100 ms']);
+    expect(ran).toEqual(['a']);
+  });
+  it('eachFreshPage keeps earlier failures when newPage throws, and stops', async () => {
+    let n = 0;
+    const ran: string[] = [];
+    const e = await eachFreshPage(() => (++n === 2 ? Promise.reject(new Error('no page')) : Promise.resolve(fake())), ['a', 'b', 'c'], (flow) => {
+      ran.push(flow);
+      return Promise.reject(new Error('bad'));
+    }).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(AggregateError);
+    expect((e as AggregateError).errors.map((x: Error) => x.message)).toEqual(['a: bad', 'b: no page']);
+    expect(ran).toEqual(['a']);
+  });
+  it('eachFreshPage uses opts.guard', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const guard = crashGuard();
+    await eachFreshPage(() => Promise.resolve(fake()), ['a'], (_f, p) => {
+      p.crash();
+      return Promise.resolve();
+    }, { guard }).catch(() => undefined);
+    expect(guard.crashes).toEqual(['a']);
+  });
   it('watchErrors is unchanged', () => {
     const on: Record<string, (x: unknown) => void> = {};
     const w = watchErrors({ on: (ev: string, fn: (x: unknown) => void) => void (on[ev] = fn) } as unknown as WatchPage);
