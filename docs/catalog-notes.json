@@ -503,10 +503,13 @@
     ]
   },
   "card-harness": {
-    "use": "Testing card effects on real cards with the scenario builder, prompt delivery, choice probe and inventory with stale check; test depth: a full-resolve test per clause and a poor test (expectNotOffered, expectNotFired) per conditional clause. Check semantic mutation coverage across the clause inventory.",
+    "use": "Testing card effects on real cards with the scenario builder, prompt delivery, choice probe and inventory with stale check; test depth: a full-resolve test per clause and a poor test (expectNotOffered, expectNotFired) per conditional clause. Check semantic mutation coverage across the clause inventory. Optionally bind special clause obligations to their pattern, receiver, ruling, owning batch and executed positive/negative cases.",
     "not": "Card rules themselves; those stay in the game.",
     "title": "Test card effects on real cards",
     "tags": [
+      "special card obligation receiver",
+      "clause batch ownership",
+      "required positive negative clause evidence",
       "cards render command",
       "print printed clauses of a card batch",
       "reading judge blind first read",
@@ -639,7 +642,7 @@
       "cardCase: a full-resolve card test that quotes the printed clause",
       "expectNotOffered: test that an ability is not offered",
       "expectNotFired: test that a forced effect did not fire, even with a routine prompt open",
-      "runInventory: every printed clause is cited by a test",
+      "runInventory: check clause citations and optional special clause relationships",
       "cardsCheckMain: the game cards check of clauses and records",
       "recordReadings: refuse a review that certifies a changed record",
       "screenMain: the screen text matches the engine",

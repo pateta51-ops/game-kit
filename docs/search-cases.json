@@ -1558,6 +1558,9 @@
   { "q": "static ability of a card in play", "first": "engine-core/statics", "row": "K596" },
   { "q": "card ability while installed", "first": "engine-core/statics", "row": "K596" },
   { "q": "continuous ability read from card records", "first": "engine-core/statics", "row": "K596" },
+  { "q": "special card obligation receiver", "first": "card-harness", "row": "K903" },
+  { "q": "clause batch ownership", "first": "card-harness", "row": "K903" },
+  { "q": "required positive negative clause evidence", "first": "card-harness", "row": "K903" },
   { "q": "critical operation behavioral adoption", "first": "check-runner", "row": "K901" },
   { "q": "same result public api bypass", "first": "check-runner", "row": "K901" },
   { "q": "adapter substitution adoption evidence", "first": "check-runner", "row": "K901" }

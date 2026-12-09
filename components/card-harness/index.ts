@@ -2,6 +2,7 @@ export { createProbe, type Probe, type RanNote, type RunProbe } from './probe.ts
 export { rulingGroups, Scenario, scenarioLiteral, type ScenarioGame, type ScenarioPort, type ScenarioStep } from './scenario.ts';
 export { Delivery, type Delivered, type DeliveryGame } from './delivery.ts';
 export { cardCasesIn, clauseIds, interactionNeeds, inventory, inventoryFindings, runInventory, testFiles, type CardCaseInfo, type Clause, type Inventory, type InventoryInput, type InventoryIo, type Piece, type RanRecord, readRanLog, type Row, type TestFile } from './inventory.ts';
+export { clauseRelationships, type ClauseObligation, type ClauseRelationships, type ClauseRelationshipReport } from './obligations.ts';
 export { conforms, describeCheck, report, type DescribeOptions, type DescribedCard, type DR, type Is, type Same } from './checks.ts';
 export { diffPaths, roundTripCards } from './roundtrip.ts';
 export { parseCsv } from './csv.ts';
@@ -16,4 +17,4 @@ export { asserts, callsHelper, codeOnly, expectNotFired, expectNotOffered, testC
 export { KNOWN_HEADER, knownCheck, knownGate, parseKnown, readKnown, refuseWrite, writeKnown, writeKnownMain, type KnownFindings, type KnownIo, type KnownLine, type KnownResult } from './known.ts';
 export { PROMPT_LOG_DIR, promptLogOf, promptLogs, readScreenLogs, recordOpened, recordPrompt, type ScreenLogEntry } from './screenLog.ts';
 export { runClauseMutations, type ClauseMutation, type MutationStatus, type MutationResult, type MutationReport, type MutationOptions } from './mutations.ts';
-export { runCardSuite, runtimeCardMain, standardCardCases, type RuntimeAssertion, type RuntimeCardCase, type RuntimeCardNote, type RuntimeCardReport, type RuntimeCardSetup, type RuntimeCardSuite, type RuntimeCaseResult, type RuntimeCaseStatus, type RuntimeClause, type StandardCardRule } from './runtime.ts';
+export { runCardSuite, runtimeCardMain, standardCardCases, type RuntimeAssertion, type RuntimeCardCase, type RuntimeCardNote, type RuntimeCardReport, type RuntimeCardSetup, type RuntimeCardSuite, type RuntimeCaseResult, type RuntimeCaseStatus, type RuntimeClause, type RuntimeReportOptions, type StandardCardRule } from './runtime.ts';
