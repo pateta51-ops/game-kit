@@ -681,3 +681,133 @@ describe('explicit plan applicability', () => {
     expect(result.stdout + result.stderr).toContain('cannot combine');
   });
 });
+
+// K890: a game with no cards pulls card-language's verb table and card-harness's Scenario under cards none.
+const VERB_ROW = '| Section effects | Pull | `card-language` (`VerbTable`, `verbHandler`, `effectTasks`; no `cardPack`) |';
+const HARNESS_ROW = '| Test positions | Pull | `card-harness` (`Scenario` over a `ScenarioGame`: `rules`, `content`, `start()`, `put`) |';
+const OWN_ROW = '| Game verbs | section effects; verb table without cards | `card-language` | game code | The game writes its own verbs, no standard pack; steward not asked |';
+const noCards = (verbRow = VERB_ROW, harnessRow = HARNESS_ROW) => PLAN
+  .replace('| Movement policy | New | game code |', `| Movement policy | New | game code |\n${verbRow}\n${harnessRow}`)
+  .replace('steward not asked |', `steward not asked |\n${OWN_ROW}`);
+function runNoCards(text: string) {
+  const { dir, args } = fixture({ text, fit: 'Movement policy: original fixture rules over the existing grid and engine.\nGame verbs: the game writes its own verbs over the kit verb table.' });
+  writeFileSync(join(dir, 'kit', 'kit.lock.json'), JSON.stringify({ ref: 'v0.276.1', components: Object.fromEntries(['engine-core', 'grid-map', 'card-language', 'card-harness'].map(c => [c, { files: {} }])) }));
+  const result = spawnSync(python![0]!, [...python!.slice(1), script, ...args], { cwd: dir, encoding: 'utf8' });
+  return { code: result.status, output: result.stdout + result.stderr };
+}
+describe('K890 cards none accepts a reuse map naming the verb-table exports', () => {
+  it('K890 passes the three rows of a game with no cards', () => {
+    const result = runNoCards(noCards());
+    expect(result.code, result.output).toBe(0);
+    expect(result.output).not.toContain('cards none contradicts');
+  });
+
+  it.each([
+    ['bare cardPack', '`card-language` (`VerbTable`, `cardPack`)', 'names cardPack'],
+    ['cardTriggers', '`card-language` (`VerbTable`, `cardTriggers`)', 'names cardTriggers'],
+    ['backticked when', '`card-language` (`VerbTable`, `when`)', 'names when'],
+    ['cardCase', '`card-language` (`VerbTable`; tests with cardCase)', 'names cardCase'],
+    ['inventory', '`card-language` (`VerbTable`, `inventory`)', 'names inventory'],
+    ['mutations', '`card-language` (`VerbTable`, `mutations`)', 'names mutations'],
+    ['no allowed export', '`card-language`', 'names no verb-table export'],
+    ['plain-word optional', '`card-language`, optional later', 'names no verb-table export'],
+    ['plain-word Verb', '`card-language`: Verb words come later', 'names no verb-table export'],
+    ['plain-word str, int and bool', '`card-language` for str and int and bool things', 'names no verb-table export'],
+    ['contentGate', '`card-language` (`VerbTable`, `contentGate`)', 'names contentGate'],
+    ['cardsCheck', '`card-language` (`VerbTable`, `cardsCheck`)', 'names cardsCheck'],
+    ['backticked offer', '`card-language` (`VerbTable`, `offer`)', 'names offer'],
+    ['card-language:when', '`card-language` (`VerbTable`, card-language:when)', 'names when'],
+    ['card-language:offer', '`card-language` (`VerbTable`, card-language:offer)', 'names offer'],
+    ['card-language:inventory', '`card-language` (`VerbTable`, card-language:inventory)', 'names inventory'],
+    ['card-language:mutations', '`card-language` (`VerbTable`, card-language:mutations)', 'names mutations'],
+  ])('K890 fails a card-language row naming %s', (_label, cell, why) => {
+    const result = runNoCards(noCards(`| Section effects | Pull | ${cell} |`));
+    expect(result.code, result.output).toBe(1);
+    expect(result.output).toContain(`cards none contradicts card-language in the reuse map (row 'Section effects': ${why}`);
+    expect(result.output).toContain('at least one of VerbTable, Verb, VerbTask');
+    expect(result.output).toContain('(Verb, int, str, bool, optional only in backticks or as card-language:<name>)');
+  });
+
+  it('K890 a card-harness row naming cardCase fails as on main, and the reuse-map rule does not read it', () => {
+    const result = runNoCards(noCards(VERB_ROW, '| Test positions | Pull | `card-harness` (`Scenario`, `cardCase`) |'));
+    expect(result.code, result.output).toBe(1);
+    expect(result.output).toContain('cards none contradicts cardCase in the plan');
+    expect(result.output).not.toContain('card-language in the reuse map');
+    const alone = runNoCards(noCards('| Section effects | New | game code |', '| Test positions | Pull | `card-harness` (`Scenario`, `cardCase`) |'));
+    expect(alone.code, alone.output).toBe(1);
+    expect(alone.output.split(/\r?\n/u).filter(l => l.includes('cards none contradicts'))).toEqual(['PROBLEM applicability: cards none contradicts cardCase in the plan']);
+  });
+
+  it('K890 "without cardPack" and a plain-word when pass', () => {
+    const result = runNoCards(noCards('| Section effects | Pull | `card-language` (`VerbTable` without cardPack; run when a section is read) |'));
+    expect(result.code, result.output).toBe(0);
+    for (const cell of ['`card-language` (`str`, optional later)', '`card-language` (card-language:optional)', "`card-language` (`VerbTable`, `verbHandler`; the hero's inventory stays game code)", '`card-language` (`VerbTable`; sheet mutations are game code)']) {
+      const ok = runNoCards(noCards(`| Section effects | Pull | ${cell} |`));
+      expect(ok.code, ok.output).toBe(0);
+    }
+  });
+});
+
+// K890 fix 3: an independent model of the reading (code names, card-programme names, allowed exports) against noncard_language.
+describe('K890 noncard_language agrees with an independent model of its reading', () => {
+  const PROG_ANY = ['cardPack', 'cardTriggers', 'cardCase', 'contentGate', 'cardsCheck'];
+  const PROG_CODE = ['when', 'offer', 'inventory', 'mutations'];
+  const EXP_ANY = ['VerbTable', 'VerbTask', 'AnyVerbTable', 'StepOf', 'verbHandler', 'effectTasks', 'askVerb', 'validateEffect', 'validateStep', 'describeEffect', 'expectVerbs', 'verbProblems', 'grammarOf', 'posInt', 'oneOf', 'listOf', 'effectOf'];
+  const EXP_CODE = ['Verb', 'int', 'str', 'bool', 'optional'];
+  const word = (c: string) => /[A-Za-z0-9_]/u.test(c);
+  const model = (cell: string): string => {
+    const code = new Set<string>();
+    for (let i = 0; i < cell.length;) {
+      if (cell[i] !== '`') { i++; continue; }
+      let n = 0; while (cell[i + n] === '`') n++;
+      let j = i + n, close = -1;
+      while (j < cell.length && close < 0) {
+        if (cell[j] !== '`') { j++; continue; }
+        let m = 0; while (cell[j + m] === '`') m++;
+        if (m === n) close = j; else j += m;
+      }
+      if (close < 0) { i += n; continue; }
+      let w = '';
+      for (const c of cell.slice(i + n, close) + ' ') { if (word(c)) w += c; else { if (w) code.add(w); w = ''; } }
+      i = close + n;
+    }
+    for (let i = 0; i < cell.length; i++) {
+      if (cell[i] !== ':') continue;
+      let a = i; while (a > 0 && (word(cell[a - 1]!) || cell[a - 1] === '-')) a--;
+      let b = i + 1; while (b < cell.length && word(cell[b]!)) b++;
+      if (a < i && b > i + 1) code.add(cell.slice(i + 1, b));
+    }
+    const plain = [...cell.matchAll(/[A-Za-z0-9_]+/gu)].map((m) => ({ w: m[0], at: m.index }));
+    const anywhere = (n: string) => plain.some((p) => p.w === n && (n !== 'cardPack' || !/(^|[^A-Za-z0-9_])(no|without)$/iu.test(cell.slice(0, p.at).replace(/`$/u, '').replace(/\s+$/u, ''))));
+    const bad = [...PROG_ANY.filter(anywhere), ...PROG_CODE.filter((n) => code.has(n))];
+    if (bad.length) return [...bad].sort().join(',');
+    return [...EXP_ANY.filter(anywhere), ...EXP_CODE.filter((n) => code.has(n))].length ? '' : 'noexport';
+  };
+  const callPy = (cells: string[]) => {
+    const py = "import sys,json,importlib.util as u\ns=u.spec_from_file_location('pc',sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m)\nprint(json.dumps([m.noncard_language(c) for c in json.load(sys.stdin)]))";
+    const run = spawnSync(python[0]!, [...python.slice(1), '-c', py, script], { input: JSON.stringify(cells), encoding: 'utf8', maxBuffer: 1 << 26, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
+    expect(run.status, run.stderr).toBe(0);
+    return JSON.parse(run.stdout) as string[];
+  };
+  it('K890 chained colons and multi-backtick spans', () => {
+    const cases: [string, string][] = [
+      ['`card-language` (`VerbTable`, a:b:inventory)', 'names inventory'],
+      ['`card-language` (card-language:VerbTable:offer)', 'names offer'],
+      ['`card-language` (a:b:str)', ''],
+      ['`card-language` (``inventory``)', 'names inventory'],
+      ['`card-language` (``str``)', ''],
+      ['`card-language` (`VerbTable`, é:inventory)', ''],
+      ['`card-language` (`VerbTable`, card-language:inventoryé)', 'names inventory'],
+    ];
+    expect(callPy(cases.map(([c]) => c))).toEqual(cases.map(([, r]) => r));
+  });
+  it('K890 every generated cell agrees', () => {
+    const forms = (x: string) => [x, `\`${x}\``, `\`${x}()\``, `\`${x}: y\``, `\`a.${x}\``, `\` ${x} \``, `card-language:${x}`, `card-harness:${x}`, `${x}Items`, `[${x}](README.md#${x})`, `no ${x}`, `without ${x}`, `no \`${x}\``, `without \`${x}\``, `WITHOUT ${x}`,
+      `a:b:${x}`, `é:${x}`, `card-language:VerbTable:${x}`, `\`\`${x}\`\``, `\`\` ${x} \`\``, `\`\`\`${x}\`\`\``, `\`${x}\`\``, `\`\`${x}\``, `\`a\`\`${x}\``, `other-part:${x}`, `\`${x}: [...]\``, `Source: ${x}`, `12:30 ${x}`, `https://example.com/${x}`, `\`${x}`,
+      x[0]!.toUpperCase() + x.slice(1), `\`${x[0]!.toUpperCase() + x.slice(1)}\``, `no card-language:${x}`];
+    const cells = [...PROG_ANY, ...PROG_CODE, ...EXP_ANY, ...EXP_CODE].flatMap((x) => forms(x).flatMap((f) => [`\`card-language\` (${f})`, `\`card-language\` (\`VerbTable\`, ${f})`, `\`card-language\` (\`str\`; ${f})`]));
+    const got = callPy(cells).map((r) => (r === '' ? '' : r === 'names no verb-table export' ? 'noexport' : r.slice(6).split(', ').sort().join(',')));
+    const diff = cells.map((c, i) => [c, got[i], model(c)] as const).filter(([, g, m]) => g !== m);
+    expect(diff.slice(0, 8)).toEqual([]);
+  });
+});

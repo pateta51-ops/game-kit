@@ -46,6 +46,15 @@ describe('K901 bounded operation adoption', () => {
     const c = fixture();
     expect((await verifyAdoption(obligation(), { ...c, substitute: c.actual })).problems).toContain('semantic substitution survived the observations');
   });
+  it('fails when the baseline itself is wrong while the substitution still differs (line 93 guard)', async () => {
+    const r = await verifyAdoption(obligation(), { ...fixture(), prepare: price => () => ({ paid: price(3) + 1 }) });
+    expect(r.status).toBe('failed');
+    expect(r.problems).toContain('baseline did not produce the independently expected valid observations');
+  });
+  it('fails when the substitution never calls the operation (line 97 guard)', async () => {
+    const r = await verifyAdoption(obligation(), { ...fixture(), prepare: (() => { let n = 0; return (price: (x: number) => number) => () => (n++ === 0 ? { paid: price(3) } : { paid: 7 }); })() });
+    expect(r.problems).toContain('substitution did not exercise the required operation during the action');
+  });
   it('does not credit crashing or schema-invalid substitutions', async () => {
     for (const substitute of [() => { throw new Error('synthetic crash'); }, () => NaN]) {
       const r = await verifyAdoption(obligation(), { ...fixture(), substitute });

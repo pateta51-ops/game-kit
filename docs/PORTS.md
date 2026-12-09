@@ -9,6 +9,7 @@ Generated from `ports.json` by `node tools/game-server/server.mjs ports-md`; a t
 Panel: local 4170, https://<host>:8440
 
 Tool heavy-queue: local 6005
+Tool local-llm: local 6006
 
 | Game | dev | preview | e2e | e2eAux | phone local | phone URL |
 |---|---|---|---|---|---|---|

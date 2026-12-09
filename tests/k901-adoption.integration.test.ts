@@ -12,7 +12,7 @@ const obligation = (component: string, exported: string, entry = 'index.ts'): Ad
 });
 const finite = (n: number) => Number.isFinite(n) ? [] : ['expected a finite numeric observation'];
 
-type Step = { readonly op: 'gain'; readonly amount: number };
+type Step = { readonly op: 'gain'; readonly amount: number } | { readonly op: 'double' };
 interface Card { readonly id: string; readonly name: string; readonly effect: readonly Step[] }
 interface State extends KernelState { readonly cash: number; readonly result: { readonly cash: number } | null }
 interface Game {
@@ -21,7 +21,8 @@ interface Game {
   readonly content: readonly Card[]; readonly options: { readonly seed: string }; readonly rules: Record<string, never>;
 }
 const cards: readonly Card[] = [{ id: 'sample', name: 'Synthetic', effect: [{ op: 'gain', amount: 3 }] }];
-const verbs: VerbTable<Game, Step> = { gain: { fields: { amount: int }, run: (ctx, step) => { draftOf(ctx).cash += step.amount; }, text: step => `Gain ${String(step.amount)}.` } };
+const verbs: VerbTable<Game, Step> = { gain: { fields: { amount: int }, run: (ctx, step) => { draftOf(ctx).cash += step.amount; }, text: step => `Gain ${String(step.amount)}.` },
+  double: { fields: {}, run: ctx => { draftOf(ctx).cash *= 2; }, text: () => 'Double.' } };
 const runtimeVerb = verbHandler<Game>(verbs);
 const rules = (action: (ctx: Ctx<Game>) => void, runtime = runtimeVerb, before?: (ctx: Ctx<Game>) => void): GameRules<Game> => ({
   handlers: { ...timingHandlers<Game>({ happen: (ctx, o) => { draftOf(ctx).cash -= o.amount ?? 0; }, ...(before ? { before } : {}) }),
@@ -119,6 +120,11 @@ describe('K901 representative behavior depends on effect data', () => {
     expect(resolveData(moved)).toBe(10);
     expect(resolveData(moved, 1)).toBe(13);
     expect(resolveData([{ ...cards[0]!, effect: [] }])).toBe(10);
+  });
+  it('swapping the order of two steps changes the outcome (double then gain vs gain then double)', () => {
+    const gain: Step = { op: 'gain', amount: 3 }, double: Step = { op: 'double' };
+    expect(resolveData([{ ...cards[0]!, effect: [gain, double] }])).toBe(26);
+    expect(resolveData([{ ...cards[0]!, effect: [double, gain] }])).toBe(23);
   });
   it('the same renaming control detects a deliberately introduced identity branch', () => {
     expect(resolveData(cards, 0, true)).toBe(13);
