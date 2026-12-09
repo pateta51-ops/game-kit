@@ -5,6 +5,11 @@ import { pathToFileURL } from 'node:url';
 
 const metricKeys = ['inputTokens', 'outputTokens', 'cachedInputTokens', 'costUsd', 'minutesToPlayable', 'failedCiRuns', 'ruleDefects'];
 const usageKeys = ['inputTokens', 'outputTokens', 'cachedInputTokens', 'costUsd'];
+const controlKeys = ['model', 'reasoningEffort', 'modelConfigSha256', 'startingState', 'acceptanceSha256'];
+const counterKeys = ['toolCalls', 'filesRead', 'searches', 'repeatedSearches', 'implementationAttempts', 'testFailures', 'humanInterventions'];
+const intervalKeys = ['activeMinutes', 'reworkMinutes', 'governanceMinutes'];
+const contextKeys = ['packetCharacters', 'packetTokens'];
+const effortKeys = [...counterKeys, ...intervalKeys, ...contextKeys];
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const object = (value, name) => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(name + ' must be an object');
@@ -39,7 +44,7 @@ const windowOf = value => {
   return { start, end };
 };
 const valueOf = (key, value) => {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || (!['costUsd', 'minutesToPlayable'].includes(key) && !Number.isSafeInteger(value))) throw new Error('unsafe or invalid ' + key);
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || (!['costUsd', 'minutesToPlayable', ...intervalKeys].includes(key) && !Number.isSafeInteger(value))) throw new Error('unsafe or invalid ' + key);
   return value;
 };
 const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
@@ -71,6 +76,88 @@ const missing = reason => ({ kind: 'missing', evidenceStatus: 'missing', reason 
 const measured = (key, value, method, records) => ({ kind: 'measured', value: valueOf(key, value), provenance: 'record-trace', evidenceStatus: 'record-traced',
   trace: { method, records: records.map(record => ({ recordId: record.data.recordId, sha256: record.sha256 })) } });
 
+function controlsOf(value) {
+  if (value === undefined || value === null) return null;
+  keys(value, controlKeys, 'comparison controls');
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => {
+    if (item === null) return [key, null];
+    if (key === 'model' || key === 'reasoningEffort') return [key, label(item, key)];
+    if (key === 'startingState') return [key, revision(item)];
+    if (typeof item !== 'string' || !/^[a-f0-9]{64}$/.test(item)) throw new Error('invalid ' + key);
+    return [key, item];
+  }));
+}
+
+function effortOf(records, window) {
+  const logs = records.filter(record => record.data.kind === 'effort-log');
+  const result = Object.fromEntries(effortKeys.map(key => [key, missing('No complete supporting effort records')]));
+  const spans = Object.fromEntries(intervalKeys.map(key => [key, []]));
+  const ids = Object.fromEntries(intervalKeys.map(key => [key, new Set()]));
+  for (const { data } of logs) {
+    if (data.counters !== undefined) {
+      keys(data.counters, counterKeys, 'effort counters');
+      for (const [key, value] of Object.entries(data.counters)) valueOf(key, value);
+      if (data.counters.repeatedSearches !== undefined && (data.counters.searches === undefined || data.counters.repeatedSearches > data.counters.searches)) throw new Error('repeated searches exceed or lack searches');
+    }
+    if (data.intervals !== undefined) {
+      keys(data.intervals, intervalKeys, 'effort intervals');
+      for (const [key, entries] of Object.entries(data.intervals)) {
+        if (!Array.isArray(entries)) throw new Error('effort intervals must be arrays');
+        for (const entry of entries) {
+          keys(entry, ['id', 'start', 'end'], 'effort interval');
+          unique(ids[key], label(entry.id, 'interval'), key + ' interval');
+          const start = within(window, entry.start), end = within(window, entry.end, true);
+          if (end <= start) throw new Error('effort interval must end after it starts');
+          spans[key].push([Date.parse(start), Date.parse(end)]);
+        }
+      }
+    }
+    if (data.context !== undefined) {
+      keys(data.context, contextKeys, 'effort context');
+      for (const [key, value] of Object.entries(data.context)) valueOf(key, value);
+    }
+  }
+  for (const key of counterKeys) if (logs.length && logs.every(record => record.data.counters?.[key] !== undefined)) {
+    const total = logs.reduce((sum, record) => valueOf(key, sum + record.data.counters[key]), 0);
+    result[key] = measured(key, total, 'sum-recorded-' + key, logs);
+  }
+  for (const key of intervalKeys) {
+    const sorted = spans[key].sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < sorted.length; i++) if (sorted[i][0] < sorted[i - 1][1]) throw new Error('overlapping ' + key + ' intervals');
+    if (logs.length && logs.every(record => record.data.intervals?.[key] !== undefined)) {
+      result[key] = measured(key, sorted.reduce((sum, [start, end]) => sum + (end - start) / 60_000, 0), 'sum-recorded-' + key + '-intervals', logs);
+    }
+  }
+  if (result.activeMinutes.kind === 'measured') {
+    const active = [];
+    for (const span of spans.activeMinutes) {
+      if (active.length && active.at(-1)[1] === span[0]) active.at(-1)[1] = span[1];
+      else active.push([...span]);
+    }
+    for (const key of ['reworkMinutes', 'governanceMinutes']) {
+      if (spans[key].some(([start, end]) => !active.some(([a, b]) => a <= start && end <= b))) throw new Error(key + ' interval is outside recorded active time');
+    }
+  }
+  const contexts = logs.filter(record => record.data.context && Object.keys(record.data.context).length);
+  if (contexts.length > 1) throw new Error('initial context must be recorded once');
+  for (const key of contextKeys) if (contexts[0]?.data.context[key] !== undefined) result[key] = measured(key, contexts[0].data.context[key], 'recorded-initial-' + key, contexts);
+  return result;
+}
+
+function scorecard(outcome, telemetry, effort) {
+  const value = (source, metric) => ({ value: metric.value ?? null, kind: metric.kind, evidenceStatus: metric.evidenceStatus, source });
+  const group = (source, data, selected) => Object.fromEntries(selected.map(key => [key, value(source + '.' + key, data[key])]));
+  return {
+    correctness: { status: outcome.status, observedRuleDefects: value('telemetry.ruleDefects', telemetry.ruleDefects) },
+    firstPassAcceptance: { value: outcome.firstPassAcceptance, evidenceStatus: outcome.firstPassAcceptance === null ? 'missing' : 'record-traced', source: 'outcome.firstPassAcceptance' },
+    context: group('effort', effort, contextKeys),
+    implementation: { ...group('telemetry', telemetry, ['inputTokens', 'outputTokens', 'minutesToPlayable']), ...group('effort', effort, ['toolCalls', 'filesRead', 'searches', 'repeatedSearches', 'implementationAttempts', 'testFailures', 'activeMinutes']) },
+    verifiedComponentAdoption: { value: null, evidenceStatus: 'not-assessed', reason: 'Use the separate receipt-bound component observations report.' },
+    rework: value('effort.reworkMinutes', effort.reworkMinutes), humanIntervention: value('effort.humanInterventions', effort.humanInterventions),
+    governanceOverhead: value('effort.governanceMinutes', effort.governanceMinutes),
+  };
+}
+
 /** Validate bounded local source records; a matching digest is not provider authentication. */
 export function importObservation(file) {
   let input, directory;
@@ -79,19 +166,21 @@ export function importObservation(file) {
   if (input.version !== 1 || !Array.isArray(input.records) || input.records.length > 10_000) throw new Error('unsupported observation version or record inventory');
   const observedIdentity = identity(input.identity), sourceRevision = revision(input.sourceRevision), pin = kitRevision(input.kitRevision), window = windowOf(input.window);
   const protocolSource = readSource(directory, input.protocol), protocol = protocolSource.data;
-  keys(protocol, ['version', 'id', 'identity', 'preparedAt', 'start', 'workerId', 'scope', 'playable', 'quality', 'countingMethod'], 'protocol');
+  keys(protocol, ['version', 'id', 'identity', 'preparedAt', 'start', 'workerId', 'scope', 'playable', 'quality', 'countingMethod', 'controls'], 'protocol');
   if (protocol.version !== 1 || protocol.countingMethod !== 'normalized-records-v1') throw new Error('unsupported observation counting method');
   label(protocol.id, 'protocol'); label(protocol.workerId, 'worker');
   if (!same(identity(protocol.identity), observedIdentity) || utc(protocol.start) !== window.start) throw new Error('protocol/task mismatch');
   if (utc(protocol.preparedAt) > window.start) throw new Error('protocol must be declared before task start');
   for (const field of ['scope', 'playable', 'quality']) if (typeof protocol[field] !== 'string' || !protocol[field].trim()) throw new Error('protocol requires ' + field);
+  const controls = controlsOf(protocol.controls);
   const compatibility = digest(JSON.stringify([protocol.id, protocol.countingMethod, protocol.scope, protocol.playable, protocol.quality]));
   const recordIds = new Set(), recordHashes = new Set(), attempts = new Set(), interventions = new Set();
   const records = input.records.map(reference => {
     const record = readSource(directory, reference), data = record.data;
     object(data, 'source record');
     const extra = data.kind === 'usage' ? ['at', 'inputIncludesCached', 'values'] : data.kind === 'development-log' ? ['ciAttempts', 'interventions']
-      : data.kind === 'endpoint-review' ? ['at', 'reviewerId', 'playable', 'quality', 'ruleDefects'] : [];
+      : data.kind === 'endpoint-review' ? ['at', 'reviewerId', 'playable', 'quality', 'ruleDefects', 'firstPass']
+        : data.kind === 'effort-log' ? ['counters', 'intervals', 'context'] : [];
     if (!extra.length) throw new Error('unsupported normalized record kind');
     keys(data, ['version', 'recordId', 'kind', 'identity', 'sourceRevision', 'kitRevision', 'protocolSha256', 'window', ...extra], 'source record');
     if (data.version !== 1 || !same(identity(data.identity), observedIdentity) || revision(data.sourceRevision) !== sourceRevision || kitRevision(data.kitRevision) !== pin
@@ -118,7 +207,7 @@ export function importObservation(file) {
         within(window, intervention.at);
         unique(interventions, label(intervention.id, 'intervention'), 'intervention');
       }
-    } else {
+    } else if (data.kind === 'endpoint-review') {
       within(window, data.at, true);
       if (label(data.reviewerId, 'reviewer') === protocol.workerId) throw new Error('endpoint requires an independent reviewer');
       keys(data.playable, ['status', 'at'], 'playable endpoint');
@@ -128,6 +217,8 @@ export function importObservation(file) {
       if (playableAt && playableAt > utc(data.at)) throw new Error('playable endpoint follows its review');
       const defects = new Set();
       for (const defect of data.ruleDefects) unique(defects, label(defect, 'rule defect'), 'rule defect');
+      if (data.firstPass !== undefined && typeof data.firstPass !== 'boolean') throw new Error('firstPass must be a boolean');
+      if (data.firstPass === true && (data.playable.status !== 'accepted' || data.quality !== 'accepted')) throw new Error('first-pass acceptance requires an accepted endpoint');
     }
     return record;
   });
@@ -137,7 +228,7 @@ export function importObservation(file) {
   if (reviews.length > 1) throw new Error('ambiguous endpoint reviews: supply one final independent review');
   const review = reviews[0]?.data;
   const accepted = review?.playable.status === 'accepted' && review.quality === 'accepted';
-  const outcome = { status: accepted ? 'accepted' : review && [review.playable.status, review.quality].includes('rejected') ? 'rejected' : 'not-assessed',
+  const outcome = { status: accepted ? 'accepted' : review && [review.playable.status, review.quality].includes('rejected') ? 'rejected' : 'not-assessed', firstPassAcceptance: review?.firstPass ?? null,
     ...(review ? { review: { recordId: review.recordId, sha256: reviews[0].sha256, reviewerId: review.reviewerId } } : {}) };
   const telemetry = Object.fromEntries(metricKeys.map(key => [key, missing('No complete supporting source records')]));
   for (const key of usageKeys) if (usage.length && usage.every(record => record.data.values[key] !== undefined)) {
@@ -148,41 +239,57 @@ export function importObservation(file) {
   if (accepted) telemetry.minutesToPlayable = measured('minutesToPlayable', (Date.parse(review.playable.at) - Date.parse(window.start)) / 60_000, 'elapsed-wall-minutes-to-reviewed-playable', reviews);
   if (development.length) telemetry.failedCiRuns = measured('failedCiRuns', development.flatMap(record => record.data.ciAttempts).filter(attempt => attempt.conclusion === 'failure').length, 'count-failed-unique-run-attempts', development);
   if (review) telemetry.ruleDefects = measured('ruleDefects', review.ruleDefects.length, 'count-unique-rule-findings', reviews);
+  const effort = effortOf(records, window);
   if (input.metrics !== undefined) {
-    keys(input.metrics, metricKeys, 'manual metrics');
+    keys(input.metrics, [...metricKeys, ...effortKeys], 'manual metrics');
     for (const [key, metric] of Object.entries(input.metrics)) {
       keys(metric, ['kind', 'value', 'provenance'], 'manual metric');
       if (metric.kind === 'measured') throw new Error('measured values must come from source records');
       if (!['estimated', 'inferred'].includes(metric.kind)) throw new Error('invalid manual metric kind');
-      if (telemetry[key].kind === 'measured') throw new Error('manual metric conflicts with a record-derived measurement');
-      telemetry[key] = { kind: metric.kind, value: valueOf(key, metric.value), provenance: label(metric.provenance, 'metric provenance'), evidenceStatus: 'operator-reported' };
+      const target = metricKeys.includes(key) ? telemetry : effort;
+      if (target[key].kind === 'measured') throw new Error('manual metric conflicts with a record-derived measurement');
+      target[key] = { kind: metric.kind, value: valueOf(key, metric.value), provenance: label(metric.provenance, 'metric provenance'), evidenceStatus: 'operator-reported' };
     }
   }
   if (telemetry.cachedInputTokens.value !== undefined && (telemetry.inputTokens.value === undefined || telemetry.cachedInputTokens.value > telemetry.inputTokens.value)) throw new Error('cached input exceeds total input or total input is missing');
   const metrics = Object.fromEntries(Object.entries(telemetry).filter(([, metric]) => metric.kind !== 'missing').map(([key, metric]) => [key, { kind: metric.kind, value: metric.value, provenance: metric.provenance }]));
+  const available = [...Object.values(telemetry), ...Object.values(effort)];
   return {
     version: 1, identity: observedIdentity, sourceRevision, kitRevision: pin, window,
-    status: Object.values(telemetry).some(metric => metric.kind === 'measured') ? 'record-traced' : Object.keys(metrics).length ? 'limited' : 'unmeasured',
+    status: available.some(metric => metric.kind === 'measured') ? 'record-traced' : available.some(metric => metric.kind !== 'missing') ? 'limited' : 'unmeasured',
     recordIntegrity: 'matched', sourceBinding: 'declared-in-records',
-    protocol: { id: protocol.id, sha256: protocolSource.sha256, compatibility, preparedAt: utc(protocol.preparedAt) },
+    protocol: { id: protocol.id, sha256: protocolSource.sha256, compatibility, preparedAt: utc(protocol.preparedAt), controls },
     sources: records.map(record => ({ recordId: record.data.recordId, kind: record.data.kind, sha256: record.sha256 })),
-    outcome, telemetry,
+    outcome, telemetry, effort, scorecard: scorecard(outcome, telemetry, effort),
     supplemental: { ciAttempts: development.length ? measured('ciAttempts', attempts.size, 'count-unique-run-attempts', development) : missing('No development log'),
       interventions: development.length ? measured('interventions', interventions.size, 'count-unique-interventions', development) : missing('No development log') },
     legacyTelemetry: pin === 'none' ? null : { identity: observedIdentity, sourceRevision, kitRevision: pin, window: { ...window, protocol: protocol.id }, metrics },
     limitations: ['Record digests establish the supplied bytes, not provider authenticity or collection completeness.', 'Source revisions and task associations are declared by the normalized records.',
       'Protocol preparation times and distinct reviewer identities are declarations, not independently authenticated events.', 'The endpoint review is a recorded independent assessment, not re-execution of its acceptance commands.',
-      'Wall time is not active effort; one observation cannot establish causal savings.', 'The legacy telemetry projection omits record traces and retains only operator-compatible provenance labels; a no-kit observation has no game telemetry projection.'],
+      'Comparison controls and normalized effort counters are supplied declarations, not authenticated provider configuration or complete capture.',
+      'Wall time is not active effort; one observation cannot establish causal savings.', 'The legacy telemetry projection omits effort, controls and record traces and retains only operator-compatible provenance labels; a no-kit observation has no game telemetry projection.'],
   };
 }
 
 export function compareObservations(current, baseline) {
-  const result = { differences: {}, causalSavings: 'not-established' };
+  const result = { differences: {}, relativeDifferences: {}, effortDifferences: {}, effortRelativeDifferences: {}, sampleSize: { current: 1, baseline: baseline ? 1 : 0 }, controlStatus: 'not-supplied', causalSavings: 'not-established' };
   if (!baseline) return { ...result, status: 'missing-baseline' };
+  const controls = [current.protocol.controls, baseline.protocol.controls];
+  if (controls.some(value => value !== null && value !== undefined)) {
+    if (controls.some(value => !value || controlKeys.some(key => value[key] === undefined || value[key] === null))) return { ...result, status: 'incomplete-controls', controlStatus: 'incomplete' };
+    if (controlKeys.some(key => controls[0][key] !== controls[1][key])) return { ...result, status: 'incompatible-controls', controlStatus: 'different-declarations' };
+    result.controlStatus = 'matching-declarations';
+  }
   if (current.protocol.compatibility !== baseline.protocol.compatibility) return { ...result, status: 'incompatible-protocol' };
   if (current.outcome.status !== 'accepted' || baseline.outcome.status !== 'accepted') return { ...result, status: 'unaccepted-outcome' };
-  for (const key of metricKeys) if (current.telemetry[key].evidenceStatus === 'record-traced' && baseline.telemetry[key].evidenceStatus === 'record-traced') result.differences[key] = baseline.telemetry[key].value - current.telemetry[key].value;
-  return { ...result, status: Object.keys(result.differences).length ? 'comparable' : 'no-record-traced-pairs', basis: 'supplied-source-records' };
+  for (const [source, selected, differences, relative] of [['telemetry', metricKeys, result.differences, result.relativeDifferences], ['effort', effortKeys, result.effortDifferences, result.effortRelativeDifferences]]) {
+    for (const key of selected) if (current[source]?.[key]?.evidenceStatus === 'record-traced' && baseline[source]?.[key]?.evidenceStatus === 'record-traced') {
+      const before = baseline[source][key].value, change = before - current[source][key].value;
+      differences[key] = change;
+      relative[key] = before !== 0 && Number.isFinite(change / before) ? change / before : null;
+    }
+  }
+  return { ...result, status: Object.keys(result.differences).length || Object.keys(result.effortDifferences).length ? 'comparable' : 'no-record-traced-pairs', basis: 'supplied-source-records' };
 }
 
 export function main(args) {
