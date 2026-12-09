@@ -1656,12 +1656,12 @@ Headless replays, golden games and a determinism check across two checkouts. Nee
 The repository gate: file sizes, raw scans, secrets, session URLs, tailnet hosts, runner names, card ids and names in rules code, art and repository budgets (the list is at the top of `repo-gate.ts`). Use it as pulled:
 
 - **Also called:** Repository safety check
-- **Words:** reject tracked node modules symlink, repository, safety, check, size, secrets, scans, names, budget, staged node_modules, tracked dependency link, dependency symlink, several content folders, content folder list, card names in engine check nested content
+- **Words:** reject tracked node modules symlink, repository, safety, check, size, secrets, scans, names, budget, staged node_modules, tracked dependency link, dependency symlink, several content folders, content folder list, card names in engine check nested content, required identity sources, missing card data gate, canonical pack coverage
 - **Release:** 1.0; not seen
 - **The game supplies:** The limits and the scan lists in its config file.
 - **Use it when:** A repository gate for file sizes, staged dependency links, secrets, session URLs, runner names, card ids in rules code and art budgets.
 - **Not for:** Code lint or tests.
-- **Key exports:** `RAW_SCAN`, `DEFAULT_CONFIG`, `MAX_FILE_BYTES`, `SESSION_URL`, `TAILNET_HOST`, `GITHUB_TOKEN`, `PRIVATE_KEY`, `namePattern`, `collectIds`, `collectNames`, `namesPattern`, `idsPattern`, `checkFiles`, `decodeText`, and 11 more
+- **Key exports:** `RAW_SCAN`, `DEFAULT_CONFIG`, `MAX_FILE_BYTES`, `SESSION_URL`, `TAILNET_HOST`, `GITHUB_TOKEN`, `PRIVATE_KEY`, `namePattern`, `collectIds`, `collectNames`, `namesPattern`, `idsPattern`, `checkFiles`, `decodeText`, and 15 more
 - **Needs:** nothing
 - **Came from:** jarl
 - **Docs:** [README](../components/repo-gate/README.md) ([rules for agents](../components/repo-gate/README.md#rules-for-agents))
