@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -19,14 +19,14 @@ const fixture = (text: string, files: Record<string, string> = {}) => {
 const run = (root: string, ...flags: string[]) => {
   const plain = flags.some(f => f.startsWith('--plain'));
   let script = join(import.meta.dirname, 'plancheck.py');
-  if (flags.includes('--plain-alone')) {
+  if (flags.includes('--plain-alone') || flags.includes('--alone')) {
     const lone = mkdtempSync(join(tmpdir(), 'alone-'));
     roots.push(lone);
     script = join(lone, 'plancheck.py');
     writeFileSync(script, readFileSync(join(import.meta.dirname, 'plancheck.py')));
   }
   const py = candidates(process.env, process.platform)[0] ?? ['python'];
-  const result = spawnSync(py[0] ?? 'python', [...py.slice(1), '-X', 'utf8', script, join(root, 'docs/PLAN.md'), '--batch', 'S1', ...(plain ? [] : ['--context']), ...flags.filter(f => !f.startsWith('--plain'))], { cwd: root, encoding: 'utf8' });
+  const result = spawnSync(py[0] ?? 'python', [...py.slice(1), '-X', 'utf8', script, join(root, 'docs/PLAN.md'), '--batch', 'S1', ...(plain ? [] : ['--context']), ...flags.filter(f => !f.startsWith('--plain') && f !== '--alone')], { cwd: root, encoding: 'utf8' });
   return { code: result.status, out: result.stdout, err: result.stderr };
 };
 interface Ref { document: string; selector: { kind: string; value: string }; origins: { scope: string; line: number }[] }
@@ -281,5 +281,59 @@ describe('K899 source-qualified worker context', () => {
     expect(result.out).toContain('required folder docs/nowhere/ is missing');
     expect(result.out).not.toContain('folder, not expanded');
     expect(run(root, '--strict-refs').code).toBe(1);
+  });
+
+  const drive = ['Z', ':'].join('');
+  it.each([
+    ['a drive path with backslashes', `${drive}\\some\\dir\\name.txt`],
+    ['a drive path with slashes', `${drive}/some/dir/name.txt`],
+    ['a leading slash', '/some/dir/name.txt'],
+    ['a UNC path', '//host/share/name.txt'],
+    ['a backslash UNC path', '\\\\host\\share\\name.txt'],
+    ['a parent escape with backslashes', '..\\outside\\name.txt'],
+    ['a parent escape', '../outside/name.txt'],
+  ])('refuses %s and never inlines a repository file of the same bare name (K899)', (_, ref) => {
+    const root = fixture(order(`\`${ref}\``), { 'docs/name.txt': 'SECRET-SAME-NAME\n', 'name.txt': 'SECRET-ROOT-NAME\n' });
+    const plain = run(root);
+    expect(plain.code, plain.err).toBe(0);
+    expect(plain.out).toContain('must be repository-relative');
+    expect(plain.out).not.toContain('SECRET');
+    expect(run(root, '--strict-refs').code).toBe(1);
+    const packet = run(root, '--packet');
+    expect(packet.code).toBe(1);
+    expect(packet.out).not.toContain('SECRET');
+    expect(manifest(root).data.references.some(r => r.document.endsWith('name.txt'))).toBe(false);
+  });
+  it('prints a one-line error, not a traceback, when a context flag runs without worker_context.py (K899)', () => {
+    const root = fixture(order('AGENTS.md'), { 'AGENTS.md': 'Duty.\n' });
+    for (const flag of ['--context', '--strict-refs', '--packet', '--packet-manifest', '--context-report']) {
+      const result = run(root, '--alone', flag);
+      expect(result.code, flag).not.toBe(0);
+      expect(`${result.out}${result.err}`).toContain('worker_context.py must sit beside plancheck.py');
+      expect(`${result.out}${result.err}`).not.toContain('Traceback');
+    }
+    expect(run(root, '--plain-alone').code).toBe(0);
+  });
+  it('names a spaced path whole, and resolves it when the file exists (K899)', () => {
+    const missing = run(fixture(order('`d/two words.md`')), '--strict-refs');
+    expect(missing.out).toContain('d/two words.md');
+    expect(missing.out).not.toMatch(/source words\.md/);
+    expect(missing.code).toBe(1);
+    const found = manifest(fixture(order('"d/two words.md"'), { 'd/two words.md': 'Spaced.\n' }));
+    expect(found.data.references.map(r => r.document)).toEqual(['d/two words.md']);
+    expect(found.data.complete).toBe(true);
+  });
+  it.skipIf(process.platform === 'win32')('refuses a symlink inside the repository that points outside it (K899)', () => {
+    const outside = fixture('# Outside\n', { 'secret.md': 'SECRET-OUTSIDE\n' });
+    const root = fixture(order('`docs/link.md`'));
+    symlinkSync(join(outside, 'secret.md'), join(root, 'docs/link.md'));
+    const result = run(root, '--packet');
+    expect(result.code).toBe(1);
+    expect(result.out).not.toContain('SECRET-OUTSIDE');
+    expect(run(root).out).toContain('NOTE context');
+  });
+  it('writes LF line ends in the packet on every platform (K899)', () => {
+    const root = fixture(order('AGENTS.md'), { 'AGENTS.md': 'Duty.\n' });
+    expect(run(root, '--packet').out).not.toContain('\r');
   });
 });
