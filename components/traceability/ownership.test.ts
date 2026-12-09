@@ -191,6 +191,13 @@ describe('owner-mode reading of plan and progress (K898 fix round)', () => {
     expect(r.text).toContain('1 future');
   });
 
+  it('does not let a custom phaseDone complete a longer id by its prefix', () => {
+    const custom = { ...config, phaseDone: '^- Batch ([0-9A-Za-z]+)\\b' };
+    const r = gate({ pending: { 'PAY-01': 'SR6a' } }, '- Batch SR6a-old merged\n', custom);
+    expect(r.code, r.text).toBe(0);
+    expect(r.text).toContain('1 future');
+  });
+
   const two = plan.replace('- **PAY-01** Pay two tokens.\n', '- **PAY-01** Pay two tokens.\n{{x}}- **PAY-02** Refuse.\n');
   it.each([
     ['unclosed comment', '<!-- note\n'],
