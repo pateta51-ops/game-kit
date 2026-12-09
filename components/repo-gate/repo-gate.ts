@@ -139,7 +139,7 @@ export interface Finding {
 const norm = (p: string): string => p.replace(/\\/g, '/').replace(/^\.\//, '');
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const within = (file: string, entry: string): boolean => {
-  const path = norm(file), root = norm(entry).replace(/\/$/, '');
+  const path = norm(file), root = entry.replace(/\/$/, '');
   return root !== '' && (path === root || path.startsWith(root + '/'));
 };
 
