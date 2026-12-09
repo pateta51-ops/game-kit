@@ -544,6 +544,7 @@ The blind matching test's result was not recorded: the PR, its comments and docs
 | K778 | Classify receipt-bound consumer gameplay separately from test, reference and authorized production observations, and label legacy static and operator-reported metrics. | S |  | done |
 | K779 | Reconcile recorded provider usage from a completed Codex CLI turn and its retained rollout for record-traced development observations. | S |  | done |
 | K780 | Use a monotonic clock for check elapsed durations and fail receipt finalization when its observed UTC completion precedes its start. | S |  | done |
+| K781 | Run the pinned context source check with noninteractive stdin so worker shells can verify the installed kit and follow continuation cursors. | S |  | done |
 | K782 | Preview an exact kit release upgrade from a verified lock, with changed installed component trees, dependency and package changes, static references, migration notes and available checks. | S |  | done |
 | K783 | Claim lines: the six-word reason is required when nearest is none, and two phrasings made of the same words fail. | S |  | done |
 | K784 | `scan-ingest`: say which card a crop shows by matching it against the game's built card images (perceptual hash at 4 turns, then a feature-match inlier count), and use it to check that a paired back belongs to its front. | M |  | done |
