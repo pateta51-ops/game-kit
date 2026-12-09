@@ -1572,5 +1572,8 @@
   { "q": "adapter substitution adoption evidence", "first": "check-runner", "row": "K901" },
   {"q": "context verifier stdin", "first": "kit-context"},
   {"q": "sandboxed context source verification", "first": "kit-context"},
-  {"q": "continue pinned context in a worker shell", "first": "kit-context"}
+  {"q": "continue pinned context in a worker shell", "first": "kit-context"},
+  {"q": "leak check slow many secrets", "first": "sim-pool", "row": "K905"},
+  {"q": "hidden information leak check", "first": "sim-pool", "row": "K905"},
+  {"q": "view secrets leak check speed", "first": "sim-pool", "row": "K905"}
 ]
