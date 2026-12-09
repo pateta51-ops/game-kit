@@ -172,3 +172,156 @@ describe('record-traced development observations', () => {
     expect(JSON.parse(run(current.file, '--baseline', f.file).stdout).comparison).toMatchObject({ status: 'unaccepted-outcome', differences: {} });
   });
 });
+
+const controls = () => ({ model: 'synthetic-model', reasoningEffort: 'high', modelConfigSha256: 'c'.repeat(64), startingState: 'd'.repeat(40), acceptanceSha256: 'e'.repeat(64) });
+function setControls(f, value) {
+  f.protocol.controls = value;
+  f.manifest.protocol = f.write('protocol.json', f.protocol);
+  f.common.protocolSha256 = f.manifest.protocol.sha256;
+  for (const ref of [...f.manifest.records]) {
+    const record = JSON.parse(fs.readFileSync(path.join(f.dir, ref.file), 'utf8'));
+    record.protocolSha256 = f.manifest.protocol.sha256;
+    f.replace(ref.file, record);
+  }
+  for (const record of [f.usage, f.development, f.review]) record.protocolSha256 = f.manifest.protocol.sha256;
+  f.save();
+}
+function addEffort(f, value, suffix = 'one') {
+  const record = { ...f.common, recordId: f.common.identity.observationId + '-effort-' + suffix, kind: 'effort-log', ...value };
+  f.manifest.records.push(f.write('effort-' + suffix + '.json', record)); f.save();
+  return record;
+}
+const interval = (f, id, from, to) => ({ id, start: f.time(from), end: f.time(to) });
+
+describe('K897 optional controls and effort observations', () => {
+  it('matches explicitly declared experimental controls and reports one-pair differences without causal claims', () => {
+    const current = fixture(), baseline = fixture({ offset: 1 });
+    setControls(current, controls()); setControls(baseline, controls());
+    baseline.usage.values.inputTokens = 150; baseline.replace('usage.json', baseline.usage);
+    const result = run(current.file, '--baseline', baseline.file);
+    expect(result.status, result.stderr).toBe(0);
+    const comparison = JSON.parse(result.stdout).comparison;
+    expect(comparison).toMatchObject({ status: 'comparable', controlStatus: 'matching-declarations', sampleSize: { current: 1, baseline: 1 },
+      differences: { inputTokens: 30 }, relativeDifferences: { inputTokens: 0.2 }, causalSavings: 'not-established' });
+    expect(read(current.file).protocol.controls).toEqual(controls());
+  });
+
+  it.each(Object.keys(controls()))('refuses controlled comparisons when %s differs', field => {
+    const current = fixture(), baseline = fixture({ offset: 1 });
+    setControls(current, controls());
+    const other = controls(); other[field] = field.endsWith('Sha256') ? 'f'.repeat(64) : field === 'startingState' ? 'f'.repeat(40) : 'different';
+    setControls(baseline, other);
+    const result = run(current.file, '--baseline', baseline.file);
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout).comparison).toMatchObject({ status: 'incompatible-controls', differences: {}, effortDifferences: {} });
+  });
+
+  it('does not promote missing or partial controls to controlled comparability; legacy comparisons remain available', () => {
+    const current = fixture(), baseline = fixture({ offset: 1 });
+    const legacy = run(current.file, '--baseline', baseline.file);
+    expect(legacy.status, legacy.stderr).toBe(0);
+    expect(JSON.parse(legacy.stdout).comparison).toMatchObject({ status: 'comparable', controlStatus: 'not-supplied' });
+    setControls(current, { model: 'synthetic-model' });
+    const partial = run(current.file, '--baseline', baseline.file);
+    expect(partial.status, partial.stderr).toBe(0);
+    expect(JSON.parse(partial.stdout).comparison).toMatchObject({ status: 'incomplete-controls', differences: {} });
+  });
+
+  it('keeps absent effort and first-pass evidence unknown in the generated scorecard', () => {
+    const f = fixture(), result = read(f.file);
+    expect(result.effort.toolCalls.kind).toBe('missing');
+    expect(result.effort.activeMinutes.kind).toBe('missing');
+    expect(result.scorecard.context.packetTokens.value).toBe(null);
+    expect(result.scorecard.implementation.toolCalls.value).toBe(null);
+    expect(result.scorecard.firstPassAcceptance.value).toBe(null);
+    expect(result.scorecard.verifiedComponentAdoption.value).toBe(null);
+    expect(result.scorecard.correctness.status).toBe('accepted');
+  });
+
+  it('retains effort estimates as estimates and excludes them from record-traced differences', () => {
+    const current = fixture(), baseline = fixture({ offset: 1 });
+    for (const f of [current, baseline]) {
+      f.manifest.metrics = { packetTokens: { kind: 'estimated', value: 800, provenance: 'character-estimate' } }; f.save();
+    }
+    const observation = read(current.file);
+    expect(observation.effort.packetTokens).toMatchObject({ kind: 'estimated', value: 800, evidenceStatus: 'operator-reported' });
+    expect(observation.scorecard.context.packetTokens.kind).toBe('estimated');
+    const result = run(current.file, '--baseline', baseline.file);
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout).comparison.effortDifferences).not.toHaveProperty('packetTokens');
+    expect(observation.legacyTelemetry.metrics).not.toHaveProperty('packetTokens');
+    addEffort(current, { context: { packetTokens: 850 } });
+    rejected(run(current.file), 'manual metric conflicts with a record-derived measurement');
+  });
+
+  it('derives counters, active time and scoped overhead from opaque records without equating them with wall time', () => {
+    const f = fixture();
+    f.review.firstPass = true; f.replace('review.json', f.review);
+    addEffort(f, { counters: { toolCalls: 2, filesRead: 1, searches: 2, repeatedSearches: 1,
+      implementationAttempts: 1, testFailures: 0, humanInterventions: 0 },
+    intervals: { activeMinutes: [interval(f, 'active-1', 0, 4), interval(f, 'active-2', 6, 9)],
+      reworkMinutes: [interval(f, 'rework-1', 1, 2)], governanceMinutes: [interval(f, 'governance-1', 2, 3)] },
+    context: { packetCharacters: 3000, packetTokens: 800 } });
+    const result = read(f.file);
+    for (const [key, value] of Object.entries({ toolCalls: 2, filesRead: 1, searches: 2, repeatedSearches: 1, implementationAttempts: 1,
+      testFailures: 0, humanInterventions: 0, activeMinutes: 7, reworkMinutes: 1, governanceMinutes: 1, packetCharacters: 3000, packetTokens: 800 })) {
+      expect(result.effort[key]).toMatchObject({ kind: 'measured', value, evidenceStatus: 'record-traced' });
+      expect(result.effort[key].trace.records.length).toBe(1);
+    }
+    expect(result.telemetry.minutesToPlayable.value).toBe(10);
+    expect(result.scorecard.firstPassAcceptance).toMatchObject({ value: true, evidenceStatus: 'record-traced' });
+    expect(result.scorecard.governanceOverhead.value).toBe(1);
+    expect(result.legacyTelemetry.metrics).not.toHaveProperty('activeMinutes');
+    expect(JSON.stringify(result)).not.toContain(f.dir);
+  });
+
+  it('preserves explicit zero but keeps partially captured counter totals unknown', () => {
+    const f = fixture();
+    addEffort(f, { counters: { toolCalls: 0, filesRead: 0 } });
+    expect(read(f.file).effort.toolCalls.value).toBe(0);
+    addEffort(f, { counters: { toolCalls: 1 } }, 'two');
+    const result = read(f.file);
+    expect(result.effort.toolCalls.value).toBe(1);
+    expect(result.effort.filesRead.kind).toBe('missing');
+    expect(result.effort.packetCharacters.kind).toBe('missing');
+  });
+
+  it('compares supported effort and leaves a zero baseline relative difference undefined', () => {
+    const current = fixture(), baseline = fixture({ offset: 1 });
+    addEffort(current, { counters: { toolCalls: 1, humanInterventions: 0 } });
+    addEffort(baseline, { counters: { toolCalls: 2, humanInterventions: 0 } });
+    const result = run(current.file, '--baseline', baseline.file);
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout).comparison).toMatchObject({ effortDifferences: { toolCalls: 1, humanInterventions: 0 },
+      effortRelativeDifferences: { toolCalls: 0.5, humanInterventions: null } });
+  });
+
+  it.each([
+    ['repeated-exceeds-searches', 'repeated searches exceed or lack searches'],
+    ['counter-overflow', 'unsafe or invalid toolCalls'],
+    ['overlap', 'overlapping activeMinutes intervals'],
+    ['interval-window', 'source/task-window mismatch'],
+    ['rework-outside-active', 'reworkMinutes interval is outside recorded active time'],
+    ['context-twice', 'initial context must be recorded once'],
+    ['fractional-context', 'unsafe or invalid packetTokens'],
+    ['unknown-counter', 'unsupported effort counters field'],
+    ['invalid-control', 'invalid source revision'],
+  ])('rejects %s rather than publishing misleading effort', (kind, reason) => {
+    const f = fixture();
+    if (kind === 'invalid-control') setControls(f, { ...controls(), startingState: 'unverified-short-ref' });
+    else if (kind === 'repeated-exceeds-searches') addEffort(f, { counters: { searches: 1, repeatedSearches: 2 } });
+    else if (kind === 'counter-overflow') { addEffort(f, { counters: { toolCalls: Number.MAX_SAFE_INTEGER } }); addEffort(f, { counters: { toolCalls: 1 } }, 'two'); }
+    else if (kind === 'overlap') { addEffort(f, { intervals: { activeMinutes: [interval(f, 'one', 1, 5)] } }); addEffort(f, { intervals: { activeMinutes: [interval(f, 'two', 4, 6)] } }, 'two'); }
+    else if (kind === 'interval-window') addEffort(f, { intervals: { activeMinutes: [interval(f, 'outside', 0, 61)] } });
+    else if (kind === 'rework-outside-active') addEffort(f, { intervals: { activeMinutes: [interval(f, 'active', 0, 4)], reworkMinutes: [interval(f, 'rework', 3, 5)] } });
+    else if (kind === 'context-twice') { addEffort(f, { context: { packetCharacters: 3000 } }); addEffort(f, { context: { packetCharacters: 3000 } }, 'two'); }
+    else if (kind === 'fractional-context') addEffort(f, { context: { packetTokens: 1.5 } });
+    else addEffort(f, { counters: { inventedCounter: 0 } });
+    rejected(run(f.file), reason);
+  });
+
+  it('rejects a first-pass acceptance claim with a rejected endpoint', () => {
+    const f = fixture(); f.review.firstPass = true; f.review.quality = 'rejected'; f.replace('review.json', f.review);
+    rejected(run(f.file), 'first-pass acceptance requires an accepted endpoint');
+  });
+});

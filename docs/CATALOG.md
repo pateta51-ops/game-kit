@@ -651,15 +651,15 @@ Dev cheats a game declares as data at set-up (more starting units, more actions 
 
 ## check-runner
 
-**What it does:** Scripts a game runs with `node` from its root: the check chain in lanes, a per-item gate with a known-failing list, a cap on whole-game tests, and optional acceptance receipts.
+**What it does:** Scripts a game runs with `node` from its root: the check chain in lanes, a per-item gate with a known-failing list, a cap on whole-game tests, optional acceptance receipts, and a focused test helper for critical public-operation adoption.
 
 - **Also called:** Run all checks in parallel
-- **Words:** monotonic elapsed check receipt, checks, lint, test, parallel, timeout, runner, chain
+- **Words:** monotonic elapsed check receipt, checks, lint, test, parallel, timeout, runner, chain, critical operation behavioral adoption, same result public api bypass, adapter substitution adoption evidence
 - **Release:** 1.0; not seen
 - **The game supplies:** The list of checks and their lanes.
 - **Use it when:** Running `npm run check` lanes in parallel with process-tree timeouts and a drift check; optionally recording and verifying acceptance receipts bound to the consumer, kit pin and authored inputs.
 - **Not for:** Writing the checks themselves.
-- **Key exports:** `DEFAULT_CONFIG`, `checkScripts`, `coverageProblems`, `envOf`, `main`, `acceptanceReceipt`, `verifyReceipt`, `rowOf`, `gate`, `gateAll`, `report`, `wholeGames`, `testCost`, `Plan`, and 8 more
+- **Key exports:** `DEFAULT_CONFIG`, `checkScripts`, `coverageProblems`, `envOf`, `main`, `acceptanceReceipt`, `verifyReceipt`, `rowOf`, `gate`, `gateAll`, `report`, `wholeGames`, `testCost`, `verifyAdoption`, and 14 more
 - **Needs:** nothing
 - **Came from:** ebr
 - **Docs:** [README](../components/check-runner/README.md) ([rules for agents](../components/check-runner/README.md#rules-for-agents))
@@ -1656,12 +1656,12 @@ Headless replays, golden games and a determinism check across two checkouts. Nee
 The repository gate: file sizes, raw scans, secrets, session URLs, tailnet hosts, runner names, card ids and names in rules code, art and repository budgets (the list is at the top of `repo-gate.ts`). Use it as pulled:
 
 - **Also called:** Repository safety check
-- **Words:** reject tracked node modules symlink, repository, safety, check, size, secrets, scans, names, budget, staged node_modules, tracked dependency link, dependency symlink, several content folders, content folder list, card names in engine check nested content
+- **Words:** reject tracked node modules symlink, repository, safety, check, size, secrets, scans, names, budget, staged node_modules, tracked dependency link, dependency symlink, several content folders, content folder list, card names in engine check nested content, required identity sources, missing card data gate, canonical pack coverage
 - **Release:** 1.0; not seen
 - **The game supplies:** The limits and the scan lists in its config file.
 - **Use it when:** A repository gate for file sizes, staged dependency links, secrets, session URLs, runner names, card ids in rules code and art budgets.
 - **Not for:** Code lint or tests.
-- **Key exports:** `RAW_SCAN`, `DEFAULT_CONFIG`, `MAX_FILE_BYTES`, `SESSION_URL`, `TAILNET_HOST`, `GITHUB_TOKEN`, `PRIVATE_KEY`, `namePattern`, `collectIds`, `collectNames`, `namesPattern`, `idsPattern`, `checkFiles`, `decodeText`, and 11 more
+- **Key exports:** `RAW_SCAN`, `DEFAULT_CONFIG`, `MAX_FILE_BYTES`, `SESSION_URL`, `TAILNET_HOST`, `GITHUB_TOKEN`, `PRIVATE_KEY`, `namePattern`, `collectIds`, `collectNames`, `namesPattern`, `idsPattern`, `checkFiles`, `decodeText`, and 15 more
 - **Needs:** nothing
 - **Came from:** jarl
 - **Docs:** [README](../components/repo-gate/README.md) ([rules for agents](../components/repo-gate/README.md#rules-for-agents))

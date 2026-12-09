@@ -952,7 +952,10 @@
       "parallel",
       "timeout",
       "runner",
-      "chain"
+      "chain",
+      "critical operation behavioral adoption",
+      "same result public api bypass",
+      "adapter substitution adoption evidence"
     ],
     "visible": false,
     "release": 1,
@@ -961,7 +964,8 @@
       "check-runner.ts",
       "receipt.ts",
       "gate-all.ts",
-      "test-cost.ts"
+      "test-cost.ts",
+      "adoption.ts"
     ]
   },
   "ci-templates": {
@@ -2228,7 +2232,10 @@
       "dependency symlink",
       "several content folders",
       "content folder list",
-      "card names in engine check nested content"
+      "card names in engine check nested content",
+      "required identity sources",
+      "missing card data gate",
+      "canonical pack coverage"
     ],
     "visible": false,
     "release": 1,
