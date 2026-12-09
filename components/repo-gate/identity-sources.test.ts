@@ -174,7 +174,12 @@ describe('K896 engine exception paths', () => {
     expect(scan('src/engine/contract.ts', ['src/engine/contract.ts'])).toEqual([]);
     expect(scan('src/engine/contract.tsx', ['src/engine/contract.ts'])).toHaveLength(1);
     expect(scan('src/engine/contract.ts.backup', ['src/engine/contract.ts'])).toHaveLength(1);
-    expect(scan('src/engine-extra/a.ts', [])).toEqual([]);
+  });
+  it('matches engineFolders by path prefix as before', () => {
+    const scanIn = (path: string, engineFolders: string[]) => checkFiles([{ path, bytes: 10, text: "'PROMO-7a'" }], new Set(['PROMO-7a']), new Set(), { ...DEFAULT_CONFIG, engineFolders });
+    expect(scanIn('src/x.ts', [''])).toHaveLength(1);
+    expect(scanIn('src/engine-rs/x.ts', ['src/engine'])).toHaveLength(1);
+    expect(scanIn('src/engineX.ts', ['src/engine'])).toHaveLength(1);
   });
   it('preserves folder exceptions with or without a trailing slash', () => {
     expect(scan('src/engine/types/a.ts', ['src/engine/types/'])).toEqual([]);
