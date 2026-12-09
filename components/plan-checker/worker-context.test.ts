@@ -250,7 +250,7 @@ describe('K899 source-qualified worker context', () => {
     const plain = run(root, '--plain-alone');
     expect(plain.code, plain.err).toBe(0);
     expect(plain.out).not.toContain('NOTE context');
-    expect(plain.out).toMatch(/^  §7: lines/m);
+    expect(plain.out).toMatch(/^ {2}§7: lines/m);
     expect(run(root, '--plain').out).toBe(plain.out);
     expect(run(root).out).toContain('NOTE context');
   });
