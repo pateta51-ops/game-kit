@@ -80,8 +80,14 @@ describe('scenario evidence from the authoritative catalogue', () => {
   it('does not accept a saved successful report in place of current execution', () => {
     const previousReport = runRuleAssertions(suite.adapter, suite.rules, suite.cases);
     expect(previousReport.problems).toEqual([]);
-    const stale = { ...suite, cases: [], previousReport };
-    expect(gate(stale).code).toBe(1);
+    const regressed: typeof suite.adapter = { ...suite.adapter, act(state, action) {
+      const result = suite.adapter.act(state, action);
+      return result.accepted ? { ...result, state: { ...result.state, tokens: 0 } } : result;
+    } };
+    const stale = { ...suite, adapter: regressed, previousReport };
+    const result = gate(stale);
+    expect(result.code).toBe(1);
+    expect(result.text).toContain('differs from expected');
   });
 
   it('requires each due scenario even if another scenario covers the same rule', () => {

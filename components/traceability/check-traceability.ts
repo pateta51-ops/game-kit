@@ -201,10 +201,10 @@ const BATCH_ID = '[0-9A-Za-z]+(?:[._-][0-9A-Za-z]+)*';
 function operativeLines(lines: readonly string[]): string[] {
   let fence = '';
   let comment = false;
-  return lines.map(line => {
-    const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+  const out = lines.map(line => {
+    const mark = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
     if (fence) {
-      if (mark !== undefined && mark[0] === fence[0] && mark.length >= fence.length && /^\s*(?:`+|~+)\s*$/.test(line)) fence = '';
+      if (mark !== undefined && mark[0] === fence[0] && mark.length >= fence.length && /^ {0,3}(?:`+|~+)\s*$/.test(line)) fence = '';
       return '';
     }
     if (!comment && mark !== undefined) { fence = mark; return ''; }
@@ -231,10 +231,13 @@ function operativeLines(lines: readonly string[]): string[] {
         else { visible += line.charAt(at); at++; }
       }
     }
-    const afterComment = /^\s*(`{3,}|~{3,})/.exec(visible)?.[1];
+    const afterComment = /^ {0,3}(`{3,}|~{3,})/.exec(visible)?.[1];
     if (afterComment !== undefined) { fence = afterComment; return ''; }
     return visible;
   });
+  if (fence) throw new Error('unclosed code fence in operative markdown');
+  if (comment) throw new Error('unclosed HTML comment in operative markdown');
+  return out;
 }
 
 function operativeHeadingLines(markdown: string, heading: string): string[] {
@@ -666,6 +669,20 @@ export function phaseFamilies(plan: string, cfg: Config): Map<string, string[]> 
 export const mergedPhases = (progress: string, cfg: Config): Set<string> =>
   new Set([...progress.matchAll(new RegExp(cfg.phaseDone, 'gm'))].map((m) => m[1] ?? ''));
 
+// Owner mode: operative progress text only, the default pattern reads a whole batch id, and an id followed by `-`, `.` or `_` plus id characters is not that id.
+const OWNER_PHASE_DONE = `^- (?:Phase|Batch) (${BATCH_ID})(?![._-][0-9A-Za-z])`;
+export const mergedOwners = (progress: string, cfg: Config): Set<string> => {
+  const text = operativeLines(progress.split(/\r?\n/)).join('\n');
+  const source = cfg.phaseDone === DEFAULT_CONFIG.phaseDone ? OWNER_PHASE_DONE : cfg.phaseDone;
+  const out = new Set<string>();
+  for (const m of text.matchAll(new RegExp(source, 'gmd'))) {
+    const end = m.indices?.[1]?.[1];
+    if (end !== undefined && /^[._-][0-9A-Za-z]/.test(text.slice(end))) continue;
+    out.add(m[1] ?? '');
+  }
+  return out;
+};
+
 /** id → phase, for the lines carrying `pending: <phase>` or under a line that is only `pending: <phase>` (until the next heading). */
 export function inlinePending(lines: readonly string[], idOf: (line: string) => string | undefined, groups = true, strictOwners = false): Map<string, string> {
   const out = new Map<string, string>();
@@ -762,7 +779,9 @@ export function run(args: readonly string[], io: Io, cfg: Config = DEFAULT_CONFI
   let discovered: string[] = [];
   try {
     plan = io.readText(cfg.plan);
-    if (cfg.requirePendingOwners) plan = operativeLines(plan.split(/\r?\n/)).join('\n');
+    if (cfg.requirePendingOwners) {
+      try { plan = operativeLines(plan.split(/\r?\n/)).join('\n'); } catch (error) { io.err(`pending owners: ${cfg.plan}: ${String(error)}`); return 1; }
+    }
     if (cfg.executableSuite !== undefined) discovered = executableInventory(plan, cfg);
   } catch (error) {
     if (cfg.executableSuite === undefined) throw error;
@@ -774,7 +793,7 @@ export function run(args: readonly string[], io: Io, cfg: Config = DEFAULT_CONFI
   }
   let merged = new Set<string>();
   try {
-    merged = mergedPhases(io.readText(cfg.progress), cfg);
+    merged = cfg.requirePendingOwners ? mergedOwners(io.readText(cfg.progress), cfg) : mergedPhases(io.readText(cfg.progress), cfg);
     if (cfg.requirePendingOwners && merged.has('')) throw new Error('phaseDone must capture the completed batch id');
   } catch (error) {
     if (cfg.requirePendingOwners) {
