@@ -141,7 +141,7 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
     root = next((parent for parent in path.parents if (parent / '.git').exists() or (parent / 'package.json').is_file() or (parent / 'kit/kit.lock.json').is_file()), path.parent.parent if path.parent.name == 'docs' else path.parent)
     plan = path.relative_to(root).as_posix()
     diagnostics, references, docs = [], {}, {}
-    material, pending_references = [], []
+    material, pending_references, notes = [], [], []
     projected, _, _, _ = visible_markdown(lines)
     qualified = {}
     hidden_level = None
@@ -224,9 +224,13 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
         if file is not None and load(file) is None:
             problem('source', f"required source {label} is not readable UTF-8", origin)
 
+    read_rows = set()
+
     def read_directives(doc, start, end, origin, shared=False):
         groups = []
         for row, text in operative_reads(doc['lines'], start, end, shared, visible_markdown):
+            if doc['document'] == plan:
+                read_rows.add(row)
             if groups and row == groups[-1][-1][0] + 1 and not re.search(r'\bread first\b', text, re.I):
                 groups[-1].append((row, text))
             else:
@@ -245,6 +249,25 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
         found = read_directives(docs[plan], block['start'], block['end'], origin, block['kind'] == 'preamble')
         if block['kind'] == 'preamble' and found and not any(o['scope'] == 'preamble' and o['name'] == block['name'] for r in references.values() for o in r['origins']):
             problem('unresolved-read', 'the shared preamble has a Read instruction that names no document, section or identifier; name its required sources', origin)
+
+    for block in blocks:
+        if 'missing' in block:
+            continue
+        for row in range(block['start'], block['end']):
+            text = docs[plan]['lines'][row]
+            if row in read_rows or not text.strip() or text.lstrip().startswith(('#', '>')):
+                continue
+            documents = list(DOCUMENT.finditer(text))
+            for found in SECTIONS.finditer(text):
+                if any(0 <= found.start() - d.end() <= 3 or d.start() <= found.start() < d.end() for d in documents) or re.search(r'BRIEF\s*$', text[:found.start()]):
+                    continue
+                try:
+                    values = section_values(found[0])
+                except ValueError:
+                    continue
+                for value in values:
+                    if (plan, 'section', value) not in references and value not in {n['section'] for n in notes}:
+                        notes.append({'section': value, 'message': f"§{value} cited outside a Read instruction, not included", 'origin': {'document': plan, 'batch': bid, 'scope': block['kind'], 'name': block['name'], 'line': row + 1}})
 
     def span(doc, k):
         heads = doc['headings']
@@ -350,7 +373,7 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
             'kit': kit, 'complete': not diagnostics,
             'orders': [{'document': plan, 'scope': block['kind'], 'name': block['name'], 'startLine': block['start'] + 1, 'endLine': block['end']} for block in blocks if 'missing' not in block],
             'sources': [{key: doc[key] for key in ('document', 'sha256')} for _, doc in sorted(docs.items())],
-            'references': list(references.values()), 'material': merged, 'diagnostics': diagnostics,
+            'references': list(references.values()), 'material': merged, 'diagnostics': diagnostics, 'notes': notes,
             'context': {'characters': characters, 'utf8Bytes': sum(len(item['text'].encode('utf-8')) for item in merged),
                         'estimatedTokens': {'min': math.ceil(characters / 4.5), 'max': math.ceil(characters / 3.5), 'method': '3.5–4.5 characters/token; not measured usage'}}}
 
@@ -381,6 +404,8 @@ def navigation(context: dict, path: Path) -> None:
     for item in context['diagnostics']:
         origin = item.get('origin', {})
         print(f"NOTE context: {item['message']}" + (f" ({origin['document']}:{origin['line']})" if origin else ''))
+    for item in context['notes']:
+        print(f"NOTE context: {item['message']} ({item['origin']['document']}:{item['origin']['line']})")
     reads = [ref for ref in context['references'] if ref['document'] == context['plan'] and ref['selector']['kind'] == 'section']
     if reads:
         print(f'"Read first" sections in {path} (Read with these line ranges, or --section N.N):')

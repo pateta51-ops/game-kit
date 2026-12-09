@@ -102,6 +102,7 @@ Extraction (prints and exits, no checks):
   --batch S4      a worker's order: the shared preamble, the batch block, its phase blocks, and the line ranges of
                   the sections those phases list under "Read first"
   --owners        the shared rule owner lines for the shared preamble
+  --context       with --batch, the source-qualified reading (K899); without it --batch prints the legacy navigation
   --strict-refs   with --batch, fail missing/ambiguous mandatory reading references
   --packet       with --batch, exact source excerpts; --packet-manifest for fingerprints and ranges
   --context-report / --context-budget N   report selected characters; fail rather than truncate required text
@@ -810,6 +811,9 @@ def numbered(heads: list[tuple[int, int, str]], num: str) -> int | None:
     return next((k for k, (_, _, t) in enumerate(heads) if re.match(rf"§?\s*{re.escape(num)}(?![\d.]*\d)", t)), None)
 
 
+CONTEXT_FLAGS = {'--context', '--strict-refs', '--packet', '--packet-manifest', '--context-report', '--packet-check', '--context-budget'}
+
+
 def extract(path: Path, lines: list[str], heads: list[tuple[int, int, str]]) -> int:
     """--section N.N prints one numbered section. --batch ID prints a worker's order: the shared preamble, the
     batch block, its phase blocks, and the line ranges of the sections those phases list under "Read first"."""
@@ -858,6 +862,49 @@ def extract(path: Path, lines: list[str], heads: list[tuple[int, int, str]]) -> 
             blocks.append({'kind': 'phase', 'name': t, 'start': heads[kb][0], 'missing': f"no 'Phase {t}' heading"})
             continue
         include(k, 'phase', t)
+    if not (CONTEXT_FLAGS & set(sys.argv)):
+        reads: list[str] = []
+        briefs: list[str] = []
+
+        def read_refs(text: str) -> None:
+            on = False
+            for l in text.split("\n"):
+                if "read first" in l.lower():
+                    on = True
+                elif on and (not l.strip() or l.lstrip().startswith(("**", "#"))):
+                    on = False
+                if on:
+                    briefs.extend(re.findall(r"BRIEF\s*§(\d+(?:\.\d+)*)", l))
+                    reads.extend(re.findall(r"(?<!BRIEF )(?<!BRIEF)§(\d+(?:\.\d+)*)", l))
+                    for m in re.finditer(r"(BRIEF\s*)?§((?:\d+\.)*)(\d+)\s*[-–]\s*§?\2(\d+)\b", l):  # a range of one major: every section in it
+                        (briefs if m.group(1) else reads).extend(f"{m.group(2)}{i}" for i in range(int(m.group(3)) + 1, int(m.group(4)) + 1))
+
+        for text in out[1 if kp is not None else 0:]:
+            read_refs(text)
+        print("\n".join(out))
+        for r in dict.fromkeys(briefs):
+            print(f"BRIEF §{r}: section {r} of docs/experience/BRIEF.md")
+        if reads:
+            print(f'"Read first" sections in {path} (Read with these line ranges, or --section N.N):')
+            led = set(reads)
+            for r in dict.fromkeys(reads):
+                parts = r.split(".")
+                for p in (".".join(parts[:n]) for n in range(1, len(parts))):  # K788: an unlisted parent's lead text
+                    k = None if p in led else numbered(heads, p)
+                    led.add(p)
+                    if k is not None and k + 1 < len(heads) and heads[k + 1][1] > heads[k][1]:
+                        a, b = heads[k][0], heads[k + 1][0]
+                        while b > a + 1 and not lines[b - 1].strip():
+                            b -= 1
+                        if b > a + 1:
+                            print(f"  §{p} (lead text): lines {a + 1}-{b}  {heads[k][2]}")
+                k = numbered(heads, r)
+                if k is None:
+                    print(f"  §{r}: not found")
+                else:
+                    a, b = span_of(lines, heads, k)
+                    print(f"  §{r}: lines {a + 1}-{b}  {heads[k][2]}")
+        return 0
     from worker_context import build_context, manifest, navigation, packet_text, validate_packet
     context = build_context(path, lines, bid, blocks, visible_markdown, headings)
     if '--context-budget' in sys.argv:
@@ -881,7 +928,7 @@ def extract(path: Path, lines: list[str], heads: list[tuple[int, int, str]]) -> 
     else:
         print("\n".join(out))
         navigation(context, path)
-    strict = {'--strict-refs', '--packet', '--packet-manifest', '--context-report', '--packet-check', '--context-budget'} & set(sys.argv)
+    strict = CONTEXT_FLAGS - {'--context'} & set(sys.argv)
     return 1 if strict and not context['complete'] else 0
 
 
@@ -1435,7 +1482,7 @@ def main() -> int:
         print("PROBLEM --public-exports cannot be combined with --shared-optional")
         return 1
     path = Path(args[0])
-    if {'--strict-refs', '--packet', '--packet-manifest', '--context-report', '--packet-check', '--context-budget'} & set(sys.argv) and ('--batch' not in sys.argv or '--section' in sys.argv):
+    if CONTEXT_FLAGS & set(sys.argv) and ('--batch' not in sys.argv or '--section' in sys.argv):
         print('PROBLEM worker context options require --batch and cannot combine with --section')
         return 1
     if "--owners" in sys.argv:
