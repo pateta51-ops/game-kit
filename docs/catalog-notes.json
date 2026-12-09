@@ -1988,6 +1988,9 @@
     "not": "Anything but the plan file format.",
     "title": "Check a build plan document",
     "tags": [
+      "source qualified worker packet",
+      "required reading manifest",
+      "batch context provenance",
       "shared rules table check",
       "plan check shared quantity owners",
       "owners of shared quantities in the plan",
@@ -2116,6 +2119,7 @@
     "gameSupplies": "The pack with card faces and the field list."
   },
   "prompt-host": {
+    "entry": ["index.ts", "ui.ts"],
     "use": "Showing the open engine-core prompt on screen: a widget per prompt kind (a missing one fails to compile), the common widgets (pick, amount, order, may, pay) unstyled, forced answers sent from the store in one undo step (answerWithForced), with playback through paced-view or event storyboard, board picks with tap to confirm (one or several). Recipe: docs/recipes/prompts.md.",
     "not": "The game's look or its own kind-specific widgets; board highlights (the game draws those from the option ids).",
     "title": "Question box",
@@ -2524,6 +2528,7 @@
     "gameSupplies": "The game store and a bot."
   },
   "sim-pool": {
+    "entry": ["index.ts", "browser.ts"],
     "use": "Playing many whole games with drivers on worker threads, fuzzing, sanity bands, sweeps, the K200 weight tuner and paired validation; the whole-game check of unreached clauses (proof from counted full-resolve tests, with a trace input built from the game's own log so a static clause applied with an effect counts as proven), coverage rounds and a findings file to replay a failing seed; K737 random debug edits (randomDebug hook, debug N) applied every N actions in a fuzz run, and a driver or hasten returning a debug action. Validate public seat views as JSON, detect hidden information leaks, and check registered driver names before a batch runs. Opt-in EnginePort factories let games with their own engines use fuzzing and whole-game reports with explicit legal answers and completion rules.",
     "not": "Strategy beyond one nested public choice (the game or opponent supplies it).",
     "title": "Bulk game simulator",

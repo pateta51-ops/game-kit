@@ -88,6 +88,11 @@ Checks:
   the kit parts and their names against a checkout or a locked copy; an installed kit is used when available.
   --pending-ok accepts pending owners. --links-optional accepts a table written before 7 Dec 2026 with the older
   columns and checks.
+  Legacy name checks are textual only, not public-export or pin evidence. --public-exports requires --kit pointing
+  to a Git checkout, Node and TypeScript. It resolves public symbols from the pinned tag's index.ts or catalog entry
+  metadata, including reexports. A planned tag applies only after an unambiguous predecessor in the owner's batch
+  dependency chain. Notes distinguish installed, declared-only and planned-not-installed results. Unavailable tags,
+  unreadable metadata and compiler failures are problems. Cannot combine with --shared-optional.
 - strict applicability (--applicability PATH): a version 1 JSON profile requires cards and llmPlaytest and accepts
   optional sharedRules. Each entry has mode "required" or "none". Mode "none" needs a nonblank reason.
   sharedRules with mode "none" excludes the shared-rules checks. If omitted, shared-rules checks run by default.
@@ -97,6 +102,11 @@ Extraction (prints and exits, no checks):
   --batch S4      a worker's order: the shared preamble, the batch block, its phase blocks, and the line ranges of
                   the sections those phases list under "Read first"
   --owners        the shared rule owner lines for the shared preamble
+  --context       with --batch, the source-qualified reading (K899); without it --batch prints the legacy navigation
+  --strict-refs   with --batch, fail missing/ambiguous mandatory reading references
+  --packet       with --batch, exact source excerpts; --packet-manifest for fingerprints and ranges
+  --context-report / --context-budget N   report selected characters; fail rather than truncate required text
+  --packet-check FILE   regenerate and compare a saved packet manifest
 
 Checks, continued:
 - with --sessions-optional: a plan with no session-plan heading is not a problem (the session checks still run when
@@ -801,6 +811,9 @@ def numbered(heads: list[tuple[int, int, str]], num: str) -> int | None:
     return next((k for k, (_, _, t) in enumerate(heads) if re.match(rf"§?\s*{re.escape(num)}(?![\d.]*\d)", t)), None)
 
 
+CONTEXT_FLAGS = {'--context', '--strict-refs', '--packet', '--packet-manifest', '--context-report', '--packet-check', '--context-budget'}
+
+
 def extract(path: Path, lines: list[str], heads: list[tuple[int, int, str]]) -> int:
     """--section N.N prints one numbered section. --batch ID prints a worker's order: the shared preamble, the
     batch block, its phase blocks, and the line ranges of the sections those phases list under "Read first"."""
@@ -833,60 +846,97 @@ def extract(path: Path, lines: list[str], heads: list[tuple[int, int, str]]) -> 
                 header = [c.lower() for c in cells]
             elif header and cells[0].strip("`*") == bid and len(cells) == len(header):
                 toks = phase_tokens(cells[next(i for i, c in enumerate(header) if "phase" in c)])
-    out = []
+    out, blocks = [], []
+    def include(k: int, kind: str, name: str) -> None:
+        a, b = span_of(lines, heads, k)
+        out.append(show(k))
+        blocks.append({'kind': kind, 'name': name, 'start': a, 'end': b})
     kp = find_heading(heads, "Shared preamble")
     if kp is not None:
-        out.append(show(kp))
-    out.append(show(kb))
-    reads: list[str] = []
-    briefs: list[str] = []
-
-    def read_refs(text: str) -> None:
-        on = False
-        for l in text.split("\n"):
-            if "read first" in l.lower():
-                on = True
-            elif on and (not l.strip() or l.lstrip().startswith(("**", "#"))):
-                on = False
-            if on:
-                briefs.extend(re.findall(r"BRIEF\s*§(\d+(?:\.\d+)*)", l))
-                reads.extend(re.findall(r"(?<!BRIEF )(?<!BRIEF)§(\d+(?:\.\d+)*)", l))
-                for m in re.finditer(r"(BRIEF\s*)?§((?:\d+\.)*)(\d+)\s*[-–]\s*§?\2(\d+)\b", l):  # a range of one major: every section in it
-                    (briefs if m.group(1) else reads).extend(f"{m.group(2)}{i}" for i in range(int(m.group(3)) + 1, int(m.group(4)) + 1))
-
-    read_refs(out[-1])
+        include(kp, 'preamble', heads[kp][2])
+    include(kb, 'batch', bid)
     for t in toks:
         k = next((k for k, (_, _, h) in enumerate(heads) if re.match(rf"Phase\s+{re.escape(t)}\b", h)), None)
         if k is None:
             out.append(f"(no 'Phase {t}' heading)\n")
+            blocks.append({'kind': 'phase', 'name': t, 'start': heads[kb][0], 'missing': f"no 'Phase {t}' heading"})
             continue
-        body = show(k)
-        out.append(body)
-        read_refs(body)
-    print("\n".join(out))
-    for r in dict.fromkeys(briefs):
-        print(f"BRIEF §{r}: section {r} of docs/experience/BRIEF.md")
-    if reads:
-        print(f'"Read first" sections in {path} (Read with these line ranges, or --section N.N):')
-        led = set(reads)
-        for r in dict.fromkeys(reads):
-            parts = r.split(".")
-            for p in (".".join(parts[:n]) for n in range(1, len(parts))):  # K788: an unlisted parent's lead text
-                k = None if p in led else numbered(heads, p)
-                led.add(p)
-                if k is not None and k + 1 < len(heads) and heads[k + 1][1] > heads[k][1]:
-                    a, b = heads[k][0], heads[k + 1][0]
-                    while b > a + 1 and not lines[b - 1].strip():
-                        b -= 1
-                    if b > a + 1:
-                        print(f"  §{p} (lead text): lines {a + 1}-{b}  {heads[k][2]}")
-            k = numbered(heads, r)
-            if k is None:
-                print(f"  §{r}: not found")
-            else:
-                a, b = span_of(lines, heads, k)
-                print(f"  §{r}: lines {a + 1}-{b}  {heads[k][2]}")
-    return 0
+        include(k, 'phase', t)
+    if not (CONTEXT_FLAGS & set(sys.argv)):
+        reads: list[str] = []
+        briefs: list[str] = []
+
+        def read_refs(text: str) -> None:
+            on = False
+            for l in text.split("\n"):
+                if "read first" in l.lower():
+                    on = True
+                elif on and (not l.strip() or l.lstrip().startswith(("**", "#"))):
+                    on = False
+                if on:
+                    briefs.extend(re.findall(r"BRIEF\s*§(\d+(?:\.\d+)*)", l))
+                    reads.extend(re.findall(r"(?<!BRIEF )(?<!BRIEF)§(\d+(?:\.\d+)*)", l))
+                    for m in re.finditer(r"(BRIEF\s*)?§((?:\d+\.)*)(\d+)\s*[-–]\s*§?\2(\d+)\b", l):  # a range of one major: every section in it
+                        (briefs if m.group(1) else reads).extend(f"{m.group(2)}{i}" for i in range(int(m.group(3)) + 1, int(m.group(4)) + 1))
+
+        for text in out[1 if kp is not None else 0:]:
+            read_refs(text)
+        print("\n".join(out))
+        for r in dict.fromkeys(briefs):
+            print(f"BRIEF §{r}: section {r} of docs/experience/BRIEF.md")
+        if reads:
+            print(f'"Read first" sections in {path} (Read with these line ranges, or --section N.N):')
+            led = set(reads)
+            for r in dict.fromkeys(reads):
+                parts = r.split(".")
+                for p in (".".join(parts[:n]) for n in range(1, len(parts))):  # K788: an unlisted parent's lead text
+                    k = None if p in led else numbered(heads, p)
+                    led.add(p)
+                    if k is not None and k + 1 < len(heads) and heads[k + 1][1] > heads[k][1]:
+                        a, b = heads[k][0], heads[k + 1][0]
+                        while b > a + 1 and not lines[b - 1].strip():
+                            b -= 1
+                        if b > a + 1:
+                            print(f"  §{p} (lead text): lines {a + 1}-{b}  {heads[k][2]}")
+                k = numbered(heads, r)
+                if k is None:
+                    print(f"  §{r}: not found")
+                else:
+                    a, b = span_of(lines, heads, k)
+                    print(f"  §{r}: lines {a + 1}-{b}  {heads[k][2]}")
+        return 0
+    try:
+        from worker_context import build_context, manifest, navigation, packet_text, validate_packet
+    except ModuleNotFoundError as error:
+        if error.name != 'worker_context':
+            raise
+        print("plancheck: worker_context.py must sit beside plancheck.py for --context, --strict-refs and the packet options")
+        return 1
+    sys.stdout.reconfigure(newline='\n')  # type: ignore[union-attr]
+    context = build_context(path, lines, bid, blocks, visible_markdown, headings)
+    if '--context-budget' in sys.argv:
+        try:
+            budget = int(opt('--context-budget', ''))
+            if budget < 1:
+                raise ValueError()
+            if context['context']['characters'] > budget:
+                context['diagnostics'].append({'code': 'budget', 'message': f"mandatory context exceeds budget {budget} characters; split the batch or stage explicitly; no text was truncated"})
+        except ValueError:
+            context['diagnostics'].append({'code': 'budget', 'message': '--context-budget requires a positive character count'})
+        context['complete'] = not context['diagnostics'] and not any(n.get('incomplete') for n in context['notes'])
+    if '--packet-check' in sys.argv:
+        validate_packet(context, Path(opt('--packet-check', '')))
+    if '--packet-manifest' in sys.argv:
+        print(json.dumps(manifest(context), ensure_ascii=False, indent=2))
+    elif '--context-report' in sys.argv:
+        print(json.dumps({key: context[key] for key in ('batch', 'kit', 'complete', 'context', 'diagnostics')}, ensure_ascii=False, indent=2))
+    elif '--packet' in sys.argv:
+        print(packet_text(context), end='')
+    else:
+        print("\n".join(out))
+        navigation(context, path)
+    strict = CONTEXT_FLAGS - {'--context'} & set(sys.argv)
+    return 1 if strict and not context['complete'] else 0
 
 
 # K584: the game sheet's questions, [id, words]. The one place: scripts/mechanics-check.mjs and scripts/catalog.mjs read this literal (it is JSON too)
@@ -1138,7 +1188,7 @@ def shared_components(kit: Path | None) -> dict[str, Path] | None:
         return None
 
 
-def shared_export(path: Path, name: str, cache: dict[Path, str]) -> bool:
+def shared_mention(path: Path, name: str, cache: dict[Path, str]) -> bool:
     if path not in cache:
         sources = []
         for root, dirs, files in os.walk(path):
@@ -1151,6 +1201,68 @@ def shared_export(path: Path, name: str, cache: dict[Path, str]) -> bool:
                         sources.append(file.read_text(encoding="utf-8", errors="ignore"))
         cache[path] = "\n".join(sources)
     return re.search(r"\b" + re.escape(name) + r"\b", cache[path]) is not None
+
+
+def shared_public_exports(text: str, kit: Path | None, plan: Path, obligations, deps, notes: set[str]) -> list[str]:
+    prose = visible_markdown(text.splitlines())[0]
+    pull = re.compile(r" {0,3}(?:Batch[ \t]+)?([A-Z][A-Z0-9-]*)[ \t]+pulls[ \t]+(?:tag[ \t]+)?(`?)(v\d+\.\d+\.\d+)\2\.?[ \t]*")
+    upgrades = [(m[1], m[3]) for line in prose if (m := pull.fullmatch(line))]
+    reuse = section(prose, headings(prose), opt("--reuse", "Reuse map"))
+    versions = [(m[0], line) for line in reuse.splitlines() if not pull.fullmatch(line)
+                for m in re.finditer(r"v\d+\.\d+\.\d+", line)]
+    pins = {v for v, line in versions if re.search(r"\b(pin|pinned|tag)\b", line, re.I)}
+    installed = locked_kit_dir(plan)
+    actual, lock_ref = "not installed", None
+    if installed:
+        actual = "installed lock unreadable"
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            lock = json.loads((installed / "kit.lock.json").read_text(encoding="utf-8"))
+            lock_ref = lock.get("ref")
+            actual = f"installed {lock_ref}@{lock.get('commit', '?')}"
+    base = next(iter(pins)) if len(pins) == 1 else lock_ref
+    problems, requests, labels = [], [], []
+    for quantity, owner, component, export in obligations:
+        ancestors = shared_chain(owner, deps) if owner else set()
+        eligible = [(batch, ref) for batch, ref in upgrades if batch in ancestors and batch != owner]
+        latest = [(batch, ref) for batch, ref in eligible
+                  if not any(batch != other and batch in shared_chain(other, deps) for other, _ in eligible)]
+        targets = {ref for _, ref in latest}
+        ref = next(iter(targets)) if len(targets) == 1 else base
+        after = ", ".join(sorted({batch for batch, _ in latest}))
+        label = f"{quantity}: {component}:{export}; owner {owner or '?'}; required {ref or '?'}" + (f" (after {after})" if after else "")
+        error = ("ambiguous declared pins" if len(pins) > 1 else
+                 "no declared or installed release tag" if not isinstance(base, str) or not re.fullmatch(r"v\d+\.\d+\.\d+", base) else
+                 "owner dependency chain is missing or cyclic" if owner not in deps or ancestors - deps.keys() or
+                 any(item in shared_chain(item, deps) for item in ancestors | {owner}) else
+                 "ambiguous predecessor upgrades" if len(targets) > 1 else
+                 "planned upgrade precedes the declared pin" if latest and kit_version(ref) < kit_version(base) else None)
+        if error:
+            problems.append(f"{label}; actual {actual}: unable to verify: {error}")
+            continue
+        requests.append({"ref": ref, "component": component, "export": export, "planned": bool(latest)})
+        labels.append(label)
+    if not requests:
+        return problems
+    payload = {"source": str(kit.resolve()) if kit else None, "base": base,
+               "installed": str(installed.resolve()) if installed else None, "requests": requests}
+    try:
+        result = subprocess.run(["node", str(Path(__file__).with_name("public-exports.mjs"))], input=json.dumps(payload),
+                                capture_output=True, text=True, encoding="utf-8", timeout=120, check=True)
+        checked = json.loads(result.stdout)
+        if not isinstance(checked, list) or len(checked) != len(requests) or any(
+            not isinstance(row, dict) or not isinstance(row.get("ok"), bool) or not isinstance(row.get("message"), str)
+            or not isinstance(row.get("actual"), str) for row in checked
+        ):
+            raise ValueError("invalid public export checker result")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return problems + [f"{label}; actual {actual}: unable to verify: public export checker failed (requires Node and TypeScript)" for label in labels]
+    for label, result in zip(labels, checked):
+        message = f"{label}; actual {result['actual']}: {result['message']}"
+        if result["ok"]:
+            notes.add("shared: " + message)
+        else:
+            problems.append(message)
+    return problems
 
 
 def shared_catalogue(cat: Path, named: str, links_optional: bool) -> list[str]:
@@ -1208,7 +1320,7 @@ def shared_catalogue(cat: Path, named: str, links_optional: bool) -> list[str]:
 
 
 def shared_rules(text: str, cat: Path | None, kit: Path | None, pending_ok: bool, links_optional: bool,
-                 no_catalogue: bool) -> list[str]:
+                 no_catalogue: bool, public_plan: Path | None = None, notes: set[str] | None = None) -> list[str]:
     tables = list(shared_tables(text))
     problems = []
     report = problems.append
@@ -1230,6 +1342,7 @@ def shared_rules(text: str, cat: Path | None, kit: Path | None, pending_ok: bool
     build_own = shared_table(tables, lambda h: "what the game builds" in h[0])[1]
     components = shared_components(kit)
     sources: dict[Path, str] = {}
+    obligations = []
     preamble = re.search(r"^#{2,4} [^\n]*Shared preamble.*?(?=^#{1,4} |\Z)", text, re.M | re.S)
     if not links_optional:
         if components is None:
@@ -1304,10 +1417,14 @@ def shared_rules(text: str, cat: Path | None, kit: Path | None, pending_ok: bool
             if batch and part not in (must_use[1] if must_use else ""):
                 report(f"{q}: {part} missing from Batch {batch} Must use")
             component, export = part.split(":")
-            if components is not None:
+            if public_plan is not None:
+                obligations.append((q, batch, component, export))
+            elif components is not None:
+                if notes is not None:
+                    notes.add("shared: textual name checks only; public exports and pins are unverified (use --public-exports)")
                 if component not in components:
                     report(f"{q}: the kit has no component {component}")
-                elif not shared_export(components[component], export, sources):
+                elif not shared_mention(components[component], export, sources):
                     report(f"{q}: kit component {component} has no {export}")
 
         if links_optional:
@@ -1350,6 +1467,8 @@ def shared_rules(text: str, cat: Path | None, kit: Path | None, pending_ok: bool
         problems.extend(shared_catalogue(cat, named, links_optional))
     elif not no_catalogue:
         report("pass --catalogue docs/cards/catalogue.json, or --no-catalogue for a game with no printed card text")
+    if obligations:
+        problems.extend(shared_public_exports(text, kit, public_plan, obligations, deps, notes if notes is not None else set()))
     return problems
 
 
@@ -1358,7 +1477,7 @@ def main() -> int:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     for flag in ("--scenarios", "--phases", "--types", "--sessions", "--section", "--batch", "--scenarios-end", "--cover",
                  "--cover-rows", "--cover-skip", "--tsc-stub", "--kit", "--tsc-at", "--cards", "--done", "--layers",
-                 "--catalogue", "--max-clauses", "--max-patterns", "--reuse", "--map", "--applicability", *TSC_INPUTS):
+                 "--catalogue", "--max-clauses", "--max-patterns", "--reuse", "--map", "--applicability", "--context-budget", "--packet-check", *TSC_INPUTS):
         if flag in sys.argv:
             v = opt(flag, "")
             if v in args:
@@ -1366,7 +1485,13 @@ def main() -> int:
     if not args:
         print(__doc__)
         return 2
+    if "--public-exports" in sys.argv and "--shared-optional" in sys.argv:
+        print("PROBLEM --public-exports cannot be combined with --shared-optional")
+        return 1
     path = Path(args[0])
+    if CONTEXT_FLAGS & set(sys.argv) and ('--batch' not in sys.argv or '--section' in sys.argv):
+        print('PROBLEM worker context options require --batch and cannot combine with --section')
+        return 1
     if "--owners" in sys.argv:
         with contextlib.suppress(AttributeError, ValueError):
             sys.stdout.reconfigure(encoding="utf-8")
@@ -1735,7 +1860,8 @@ def main() -> int:
         shared_cat = cat if "--catalogue" in sys.argv or (not no_catalogue and cat.exists()) else None
         shared_kit = Path(opt("--kit", "")) if "--kit" in sys.argv else locked_kit_dir(path)
         shared = shared_rules(raw_src, shared_cat, shared_kit, "--pending-ok" in sys.argv,
-                              "--links-optional" in sys.argv, no_catalogue)
+                              "--links-optional" in sys.argv, no_catalogue,
+                              path if "--public-exports" in sys.argv else None, notes)
         if "--shared-optional" in sys.argv:
             notes |= {f"shared: {problem}" for problem in shared}
         else:
