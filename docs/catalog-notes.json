@@ -1988,6 +1988,9 @@
     "not": "Anything but the plan file format.",
     "title": "Check a build plan document",
     "tags": [
+      "fenced plan table not executable",
+      "worker context regression suite",
+      "duplicate session section",
       "source qualified worker packet",
       "required reading manifest",
       "batch context provenance",

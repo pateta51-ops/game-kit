@@ -1578,5 +1578,8 @@
   {"q": "view secrets leak check speed", "first": "sim-pool", "row": "K905"},
   {"q": "browser test page crashed", "first": "e2e-helpers", "row": "K906"},
   {"q": "renderer crash fresh page per flow", "first": "e2e-helpers", "row": "K906"},
-  {"q": "playwright target crashed later flows", "first": "e2e-helpers", "row": "K906"}
+  {"q": "playwright target crashed later flows", "first": "e2e-helpers", "row": "K906"},
+  {"q": "fenced plan table not executable", "first": "plan-checker", "row": "K907"},
+  {"q": "worker context regression suite", "first": "plan-checker", "row": "K907"},
+  {"q": "duplicate session section", "first": "plan-checker", "row": "K907"}
 ]
