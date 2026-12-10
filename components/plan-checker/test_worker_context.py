@@ -476,7 +476,7 @@ class ContextTests(unittest.TestCase):
         data = self.check(BASE.replace('Apply the current owners and keep the branch isolated.', read))
         self.assertEqual({document for document, _, _ in self.selects(data)}, {'AGENTS.md', 'docs/SESSION_HANDOFF.md', 'docs/BUILD_PLAN.md'})
 
-    def test_seti_wrapped_command_does_not_select_whole_plan(self):
+    def test_wrapped_command_does_not_select_whole_plan(self):
         self.write('AGENTS.md', '# Agent duty\n')
         self.write('docs/SESSION_HANDOFF.md', '# Handoff\n')
         read = ('You are a worker. Read, in\nthis order: AGENTS.md, docs/SESSION_HANDOFF.md, '
@@ -489,7 +489,7 @@ class ContextTests(unittest.TestCase):
         self.assertNotIn(('docs/future-missing.md', 'file', ''), self.selects(data))
         self.assertLess(data['context']['characters'], 2000)
 
-    def test_exact_supplied_seti_repro_distinguishes_commands_from_section_scope(self):
+    def test_supplied_repro_distinguishes_commands_from_section_scope(self):
         self.write('AGENTS.md', 'Agents.\n')
         self.write('docs/SESSION_HANDOFF.md', 'Handoff.\n')
         self.write('docs/unrelated-audit.md', 'X' * 50000 + '\n')
