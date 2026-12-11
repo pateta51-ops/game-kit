@@ -105,6 +105,7 @@ restrictionProblems({ ...input, words, notPhrases }) // "Zorb the flim." asks fo
 47. (K834) To limit which restrictions a citation can excuse, pass `excuses` to `cardsCheckMain` or `restrictionProblems`. For example, `{ c1: { phase: ['AR-2'] } }` lets a record or step on clause `c1` cite `AR-2` for `phase` only. An omitted clause or key gets no citation excuse. Each clause must occur in the catalogue, each key must occur in `keys` or equal the duration key, and each ruling ID must occur in `rulings`. Use `exceptions` with a record ID for a one-record excuse, independent of this map.
 
 48. (K903) Pass optional `relationships` to `runInventory` for [special clause obligations](obligations-guide.md). Reuse the current catalogue, batch clause assignments, line records, routed verbs and ruling authority. Each obligation names its clause, pattern, receiver, applicable ruling, owning batch and positive/negative acceptance cases. `execute` must run the existing current engine suite with `runCardSuite(suite, { caseKinds: true })`; the gate checks the executed kinds, never a negative-looking title. Give an obligation-specific `negativeInapplicable` reason only when a refusal does not apply; the report says negative not verified. Duplicates, unknown or mismatching relationships and failed evidence fail outside the inventory baseline. Without the option the inventory and runtime report shapes stay unchanged.
+49. (K908) Generate per-record operand mutants with `operandMutants(records, options?)` (`OperandSweepOptions`, re-exported from `index.ts`): it walks non-skipped leaves and multi-element array indices while preserving each record's original `recordIndex`, so `lines` filters still feed directly into `runClauseMutations`. By default it skips `['id', 'clause', 'line', 'why', 'op', 'name', 'activation']` (override with `skipKeys`), extracts `line ?? id` (override with `lineOf`), adds `numberDelta` (default `1`; set `tryDecrement: true` to also subtract `1` when `value > 0`), flips booleans (`flipBooleans`), drops each entry from `|`-delimited strings (`dropPipeEntries`), increments the first integer run in string operands (`incrementStringNumbers`), replaces whole-word `swaps`, and splices elements of arrays with `length > 1` (`dropArrayItems`). Pair with `runClauseMutations`; keep manual semantic or structural mutants where domain rules require them.
 
 **Common mistakes:**
 - (K649, breaking) A game whose prompts showed an amount only inside an icon code, or a counted prompt with two numbers the clause does not print, now fails `cards:screen`: show the amount in words, or list the icon in `iconAmounts`; drop the stray number or pass `value`.
@@ -245,7 +246,25 @@ import { recordCardPrompts } from '../kit/card-harness/promptRecorder'
 recordCardPrompts({ entry: (p) => ({ shown: String((p as { text?: string }).text) }) }) // yours: the words your table shows for prompt p
 ```
 
+Recipe (K908, run by `mutations.test.ts`): generate per-record operand mutants and feed them to `runClauseMutations`.
+
+```ts
+import { operandMutants, runClauseMutations, type SpecGame, type SpecRow } from '../kit/card-harness/index.ts'
+
+type Rec = { line: string; amount: number; color: string }
+const records: readonly Rec[] = [{ line: 'C-1', amount: 2, color: 'red' }]
+const game: SpecGame<Rec, null, string, string, string> = {
+  records,
+  play: (_l, act, rs) => { const r = rs.find((x) => x.line === act); return `${String(r?.amount)}:${String(r?.color)}` },
+  check: (got, want) => (got === want ? undefined : `got ${got}`),
+}
+const rows: readonly SpecRow<null, string, string>[] = [{ line: 'C-1', layout: null, act: 'C-1', expect: '2:red' }]
+const mutants = operandMutants(records, { swaps: { red: 'blue' } })
+const report = runClauseMutations(game, rows, mutants, { validate: () => [] })
+console.log(report.killed, report.total) // 2 2
+```
+
 
 ### Clause mutation testing (K561)
 
-Use `runClauseMutations` from `kit/card-harness` with existing `SpecGame` and `SpecRow` inputs. The [focused guide](mutations-guide.md) shows an engine adapter, an independent inventory of printed clauses, and the validation gate. Its [runnable example](mutation-example.ts) covers killed and surviving mutants, schema errors, engine errors, missing clauses, and an exemption.
+Use `runClauseMutations` (and `operandMutants` for generic operand sweeps) from `kit/card-harness` with existing `SpecGame` and `SpecRow` inputs. The [focused guide](mutations-guide.md) shows an engine adapter, an independent inventory of printed clauses, and the validation gate. Its [runnable example](mutation-example.ts) covers killed and surviving mutants, schema errors, engine errors, missing clauses, and an exemption.
