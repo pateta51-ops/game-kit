@@ -338,7 +338,7 @@
   },
   "boundary-check": {
     "mechanics": "none: build, CI or repository tooling",
-    "use": "Checking a game's layering rules (engine does not import UI) and that a catalogue's faces exist.",
+    "use": "Checking layering rules, import cycles, printed card-text matching, unsafe cast/non-null ceilings, shrink-only baselines, and missing catalogue faces.",
     "not": "General lint; use lint-preset.",
     "title": "Layering and missing-picture checks",
     "tags": [
@@ -348,11 +348,24 @@
       "ui",
       "faces",
       "missing",
-      "check"
+      "check",
+      "cycles",
+      "printed",
+      "text",
+      "ratchet",
+      "casts",
+      "baseline",
+      "shrink"
     ],
     "visible": false,
     "release": 1,
-    "gameSupplies": "The folders to check and the list of catalogue faces."
+    "gameSupplies": "The folders or source maps to check, baseline maps, and catalogue faces.",
+    "hooks": [
+      "cycleCheck: find circular relative imports ignoring type-only imports by default",
+      "printedTextCheck: flag runtime regex or substring matching against printed card text",
+      "castRatchet: count unsafe type casts and non-null assertions against a ceiling",
+      "baselineRatchet: shrink-only diff ratchet for baseline exception files"
+    ]
   },
   "bug-reporter": {
     "mechanics": "none: developer tooling",
