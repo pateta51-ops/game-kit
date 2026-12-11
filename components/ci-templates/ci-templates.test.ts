@@ -62,7 +62,7 @@ describe('K832 full gate prepare', () => {
       return Response.json({head: {repo: {full_name: 'acme/widget'}, sha: process.env.SHA}});
     };`);
     const prepare = (env: Record<string, string>) => spawnSync(process.execPath, ['--import', pathToFileURL(stub).href, script, 'prepare'], {
-      cwd: checkout, encoding: 'utf8', env: { ...process.env, GITHUB_REPOSITORY: 'acme/widget', GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: output, PR: '', SHA: '', REF: '', ...env },
+      cwd: checkout, encoding: 'utf8', env: { ...process.env, GITHUB_REPOSITORY: 'acme/widget', GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_EVENT_PATH: '', GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: output, PR: '', SHA: '', REF: '', ...env },
     });
     return { sha, head, summary, output, prepare, git: (...args: string[]) => git(checkout, ...args) };
   }
