@@ -165,3 +165,189 @@ export function runClauseMutations<R, L, A, E, S>(
   ];
   return { results, problems, missing: [...withoutRows, ...withoutMutants].sort(), exempted, killed: results.filter(r => r.status === 'killed').length, total: results.length };
 }
+
+export interface OperandSweepOptions<R> {
+  /** Line ID extractor (default `(r as { id?: string; line?: string }).line ?? (r as { id?: string }).id`). */
+  lineOf?: (record: R) => string;
+  /** Optional filter selecting which records/lines to sweep (default: all records). */
+  lines?: readonly string[];
+  /** Object keys skipped during recursive leaf traversal (default `['id', 'clause', 'line', 'why', 'op', 'name', 'activation']`). */
+  skipKeys?: readonly string[];
+  /** Whole-word string replacement pairs for game-specific enums/tokens (e.g. `{ red: 'blue', gold: 'wood' }`). */
+  swaps?: Readonly<Record<string, string>>;
+  /** Numeric delta (default `1`). Also try `-1` when `tryDecrement` is true and value > 0. */
+  numberDelta?: number;
+  /** Also try `-1` on positive numeric leaves (`value > 0`, default `false`). */
+  tryDecrement?: boolean;
+  /** Flip boolean leaf fields (default `true`). */
+  flipBooleans?: boolean;
+  /** Drop each entry of a `|`-separated string list (default `true`). */
+  dropPipeEntries?: boolean;
+  /** Increment first integer run inside string operands (default `true`). */
+  incrementStringNumbers?: boolean;
+  /** Drop each element of arrays with length > 1 (default `true`). */
+  dropArrayItems?: boolean;
+}
+
+type PathSegment = string | number;
+const DEFAULT_SKIP_KEYS: readonly string[] = ['id', 'clause', 'line', 'why', 'op', 'name', 'activation'];
+const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function containerAt(root: unknown, path: readonly PathSegment[]): unknown {
+  let cur: unknown = root;
+  for (const seg of path) {
+    if (cur === null || typeof cur !== 'object') return undefined;
+    cur = Array.isArray(cur) ? cur[seg as number] : (cur as Record<string, unknown>)[String(seg)];
+  }
+  return cur;
+}
+
+function setAt<R>(record: R, path: readonly PathSegment[], nextValue: unknown): R {
+  if (!path.length) return structuredClone(nextValue) as R;
+  const copy = structuredClone(record);
+  const parent = containerAt(copy, path.slice(0, -1));
+  const last = path[path.length - 1];
+  if (last === undefined || parent === null || typeof parent !== 'object') return copy;
+  if (Array.isArray(parent)) parent[last as number] = nextValue;
+  else if (typeof last === 'string' && last !== '__proto__') (parent as Record<string, unknown>)[last] = nextValue;
+  return copy;
+}
+
+function spliceAt<R>(record: R, parentPath: readonly PathSegment[], index: number): R {
+  const copy = structuredClone(record);
+  const target = containerAt(copy, parentPath);
+  if (Array.isArray(target)) target.splice(index, 1);
+  return copy;
+}
+
+/** Generate isolated per-record operand mutants for numbers, booleans, strings, swaps, and arrays. */
+export function operandMutants<R>(records: readonly R[], options?: OperandSweepOptions<R>): ClauseMutation<R>[] {
+  const extractLine = options?.lineOf ?? ((r: R) => {
+    const o = r as { id?: unknown; line?: unknown } | null | undefined;
+    return typeof o?.line === 'string' ? o.line : typeof o?.id === 'string' ? o.id : '';
+  });
+  const lineFilter = options?.lines === undefined ? undefined : new Set(options.lines);
+  const skipSet = new Set(options?.skipKeys ?? DEFAULT_SKIP_KEYS);
+  const numberDelta = options?.numberDelta ?? 1;
+  const tryDecrement = options?.tryDecrement ?? false;
+  const flipBooleans = options?.flipBooleans ?? true;
+  const dropPipeEntries = options?.dropPipeEntries ?? true;
+  const incrementStringNumbers = options?.incrementStringNumbers ?? true;
+  const dropArrayItems = options?.dropArrayItems ?? true;
+  const swapRules = Object.entries(options?.swaps ?? {})
+    .filter(([from, to]) => from.length > 0 && from !== to)
+    .map(([from, to]) => {
+      const head = /^\w/.test(from) ? '(?<!\\w)' : '';
+      const tail = /\w$/.test(from) ? '(?!\\w)' : '';
+      return { to, re: new RegExp(`${head}${escapeRegExp(from)}${tail}`, 'g') };
+    });
+
+  const mutants: ClauseMutation<R>[] = [];
+  const counts = new Map<string, number>();
+
+  for (let recordIndex = 0; recordIndex < records.length; recordIndex++) {
+    const record = records[recordIndex];
+    if (record === undefined) continue;
+    const line = extractLine(record);
+    if (typeof line !== 'string' || !line.trim()) continue;
+    if (lineFilter && !lineFilter.has(line)) continue;
+
+    const pushMutant = (dotPath: string, mutate: (current: R) => R): void => {
+      const prefix = `sweep ${line} ${dotPath}`;
+      const n = (counts.get(prefix) ?? 0) + 1;
+      counts.set(prefix, n);
+      mutants.push({ id: `${prefix} ${String(n)}`, line, recordIndex, mutate });
+    };
+
+    const visit = (value: unknown, path: readonly PathSegment[], seen = new WeakSet<object>()): void => {
+      if (typeof value === 'number') {
+        if (!Number.isFinite(value)) return;
+        const produced = new Set<number>([value]);
+        const inc = value + numberDelta;
+        if (Number.isFinite(inc) && !produced.has(inc)) {
+          produced.add(inc);
+          pushMutant(path.length ? path.join('.') : 'value', current => setAt(current, path, inc));
+        }
+        if (tryDecrement && value > 0) {
+          const dec = value - 1;
+          if (!produced.has(dec)) {
+            produced.add(dec);
+            pushMutant(path.length ? path.join('.') : 'value', current => setAt(current, path, dec));
+          }
+        }
+        return;
+      }
+      if (typeof value === 'boolean') {
+        if (flipBooleans) pushMutant(path.length ? path.join('.') : 'value', current => setAt(current, path, !value));
+        return;
+      }
+      if (typeof value === 'string') {
+        const produced = new Set<string>([value]);
+        const dotPath = path.length ? path.join('.') : 'value';
+        if (dropPipeEntries && value.includes('|')) {
+          const parts = value.split('|');
+          if (parts.length > 1) {
+            for (let i = 0; i < parts.length; i++) {
+              const next = parts.filter((_, j) => j !== i).join('|');
+              if (!produced.has(next)) {
+                produced.add(next);
+                pushMutant(dotPath, current => setAt(current, path, next));
+              }
+            }
+          }
+        }
+        if (incrementStringNumbers) {
+          const match = /\d+/.exec(value);
+          if (match) {
+            const nextNum = Number(match[0]) + numberDelta;
+            if (Number.isFinite(nextNum)) {
+              const next = value.slice(0, match.index) + String(nextNum) + value.slice(match.index + match[0].length);
+              if (!produced.has(next)) {
+                produced.add(next);
+                pushMutant(dotPath, current => setAt(current, path, next));
+              }
+            }
+          }
+        }
+        for (const rule of swapRules) {
+          const next = value.replace(rule.re, () => rule.to);
+          if (!produced.has(next)) {
+            produced.add(next);
+            pushMutant(dotPath, current => setAt(current, path, next));
+          }
+        }
+        return;
+      }
+      if (value === null || typeof value !== 'object') return;
+      if (seen.has(value)) return;
+      if (Array.isArray(value)) {
+        seen.add(value);
+        try {
+          for (let i = 0; i < value.length; i++) {
+            if (dropArrayItems && value.length > 1) {
+              pushMutant([...path, i].join('.'), current => spliceAt(current, path, i));
+            }
+            visit(value[i], [...path, i], seen);
+          }
+        } finally {
+          seen.delete(value);
+        }
+        return;
+      }
+      if (value instanceof Date || value instanceof RegExp || value instanceof Map || value instanceof Set) return;
+      seen.add(value);
+      try {
+        for (const key of Object.keys(value)) {
+          if (skipSet.has(key)) continue;
+          visit((value as Record<string, unknown>)[key], [...path, key], seen);
+        }
+      } finally {
+        seen.delete(value);
+      }
+    };
+
+    visit(record, []);
+  }
+
+  return mutants;
+}
