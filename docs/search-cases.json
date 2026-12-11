@@ -1578,5 +1578,8 @@
   {"q": "view secrets leak check speed", "first": "sim-pool", "row": "K905"},
   {"q": "browser test page crashed", "first": "e2e-helpers", "row": "K906"},
   {"q": "renderer crash fresh page per flow", "first": "e2e-helpers", "row": "K906"},
-  {"q": "playwright target crashed later flows", "first": "e2e-helpers", "row": "K906"}
+  {"q": "playwright target crashed later flows", "first": "e2e-helpers", "row": "K906"},
+  {"q": "operand mutant sweep", "first": "card-harness", "row": "K908"},
+  {"q": "whole word swap operand mutant", "first": "card-harness", "row": "K908"},
+  {"q": "pipe list boolean operand mutant", "first": "card-harness", "row": "K908"}
 ]
