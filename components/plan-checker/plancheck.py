@@ -161,6 +161,8 @@ ID = r"(?:[A-Z][A-Z0-9]*-)+\d{1,3}"
 LETTERED_SCENARIO_ID = r"SC-(?:[A-Z][A-Z0-9]*-)*[0-9]+[a-z]"
 SCENARIO_ROW_ID = rf"(?:SC-[A-Z0-9-]+|{LETTERED_SCENARIO_ID})"
 RANGE_CHARS = "…–-"
+ID_REFERENCE = re.compile(rf"\b(?:(?<!-)({LETTERED_SCENARIO_ID})|"
+                          rf"((?:[A-Z][A-Z0-9]*-)+)(\d+)((?:/\d+)*)(?:\s*[{RANGE_CHARS}]\s*(?:\2)?(\d+))?)(?![\w-])")
 # Source citations look like ids (FAQ #1, RB p.12) but are not; strip them before scanning a scenario's rules cell.
 CITATION = re.compile(r"\b[A-Z]{2,5}\s*#[\d–\-/, ]+|\b[A-Z]{2,4} pp?\.[\d–\-, ]+")
 
@@ -389,9 +391,9 @@ def emphasis_lines(lines: list[str], projected: list[str], continuation: list[bo
     return projected
 
 
-def visible_markdown(lines: list[str]) -> tuple[list[str], list[tuple[int, str, str]], bool, list[str]]:
+def visible_markdown(lines: list[str], *, source_links: list[dict] | None = None) -> tuple[list[str], list[tuple[int, str, str]], bool, list[str]]:
     out, blocks, content, anchors = [], [], [], []
-    definitions, reference_uses, openers, brackets, masked = set(), [], [], [], []
+    definitions, reference_uses, openers, brackets, masked, links = {}, [], [], [], [], []
     containers: list[int | None] = []
     fence, html = None, None
     paragraph, unclosed = False, False
@@ -459,7 +461,7 @@ def visible_markdown(lines: list[str]) -> tuple[list[str], list[tuple[int, str, 
             if not label or label.string.startswith(":", label.end()):
                 if (definition := inline_match(lines, i, raw_offset(raw, body), containers, REF_DEF)) and definition[2][1].strip():
                     hidden_row, hidden_end, ref = definition
-                    definitions.add(" ".join(ref[1].split()).casefold())
+                    definitions.setdefault(" ".join(ref[1].split()).casefold(), ref['dest'])
         visible = list(raw)
         while pos < len(raw):
             if i <= hidden_row:
@@ -485,6 +487,8 @@ def visible_markdown(lines: list[str]) -> tuple[list[str], list[tuple[int, str, 
                         row, col, image = brackets.pop()
                         if raw.startswith("(", pos) and (link := inline_match(lines, i, pos, containers, INLINE_LINK)):
                             hidden_row, hidden_end, target = link
+                            if source_links is not None:
+                                links.append((row, col - int(image), hidden_row, hidden_end, target['dest'], 'inline link'))
                             pos = match.start(2)
                             if image:
                                 masked.append((row, col - 1, hidden_row, hidden_end))
@@ -503,7 +507,7 @@ def visible_markdown(lines: list[str]) -> tuple[list[str], list[tuple[int, str, 
                                     continue
                                 label = first[2][1]
                             end_row, end = ref[:2] if ref else (i, pos)
-                            reference_uses.append((" ".join(label.split()).casefold(), row, col, image, i, match.start(2), end_row, end))
+                            reference_uses.append((" ".join(label.split()).casefold(), row, col, image, i, match.start(2), end_row, end, ref is not None))
                 elif (width_of_span := len(match[2]) - escaped) and (end_of_span := inline_end(lines, i, pos, width_of_span, containers)):
                     span_row, span_end = end_of_span
                     pos = span_end if i == span_row else len(raw)
@@ -511,7 +515,9 @@ def visible_markdown(lines: list[str]) -> tuple[list[str], list[tuple[int, str, 
                 break
         out.append("".join(visible))
         paragraph = bool(out[-1].strip()) and not re.match(r"^ {0,3}(?:#{1,6}\s|\||[-_*=]{3,}\s*$)", body)
-    for label, row, start, image, close_row, close, end_row, end in reference_uses:
+    for label, row, start, image, close_row, close, end_row, end, explicit in reference_uses:
+        if source_links is not None and (label in definitions or explicit):
+            links.append((row, start - int(image), end_row, end, definitions.get(label), label))
         if label in definitions:
             if image:
                 masked.append((row, start - 1, end_row, end))
@@ -524,7 +530,29 @@ def visible_markdown(lines: list[str]) -> tuple[list[str], list[tuple[int, str, 
             out[i] = out[i][:a] + " " * (b - a) + out[i][b:]
     for row, start in openers:
         out[row] = out[row][:start] + " " + out[row][start + 1:]
-    return emphasis_lines(lines, out, continuation, offsets), blocks, unclosed or fence is not None, anchors
+    out = emphasis_lines(lines, out, continuation, offsets)
+    if source_links is not None:
+        # Source readers need destinations in place of labels. Keep the ordinary
+        # lint projection unchanged, including its exact columns and masking.
+        selected = []
+        for link in sorted(links, key=lambda item: (item[0], item[1], -item[2], -item[3])):
+            if not any((parent[0], parent[1]) <= (link[0], link[1]) and
+                       (link[2], link[3]) <= (parent[2], parent[3]) for parent in selected):
+                selected.append(link)
+        for row, start, end_row, end, destination, label in reversed(selected):
+            if destination is not None:
+                destination = destination[1:-1] if destination.startswith('<') and destination.endswith('>') else destination
+                destination = re.sub(r'\\([!-/:-@\[-`{-~])', r'\1', destination)
+            replacement = '`' + destination + '`' if destination else ''
+            for i in range(row, end_row + 1):
+                a, b = start if i == row else 0, end if i == end_row else len(out[i])
+                value = replacement if i == row else ''
+                for prior in source_links:
+                    if prior['line'] == i and prior['column'] >= b:
+                        prior['column'] += len(value) - (b - a)
+                out[i] = out[i][:a] + value + out[i][b:]
+            source_links.append({'line': row, 'column': start, 'destination': destination, 'label': label})
+    return out, blocks, unclosed or fence is not None, anchors
 
 
 def strict_inventory(rules: str, rule_rows: list[list[str]], scenarios: list[list[str]], defined: set[str]) -> list[str]:
@@ -727,9 +755,7 @@ def phase_tokens(cell: str) -> list[str]:
 def expand_ids(text: str) -> list[str]:
     """Every id token in `text`, with `X-01…11`, `X-01…X-11`, `X-01–11` and `X-01/02/05` expanded."""
     out: list[str] = []
-    pat = re.compile(rf"\b(?:(?<!-)({LETTERED_SCENARIO_ID})|"
-                     rf"((?:[A-Z][A-Z0-9]*-)+)(\d+)((?:/\d+)*)(?:\s*[{RANGE_CHARS}]\s*(?:\2)?(\d+))?)(?![\w-])")
-    for m in pat.finditer(text):
+    for m in ID_REFERENCE.finditer(text):
         scenario, prefix, first, slashes, last = m.groups()
         if scenario:
             out.append(scenario)
@@ -822,6 +848,39 @@ def extract(path: Path, lines: list[str], heads: list[tuple[int, int, str]]) -> 
     except (AttributeError, ValueError):
         pass
 
+    context_mode = bool(CONTEXT_FLAGS & set(sys.argv))
+    selection_errors, batch_row = [], None
+    if context_mode:
+        try:
+            from worker_context import build_context, manifest, navigation, operative_markdown, packet_text, validate_packet
+        except ModuleNotFoundError as error:
+            if error.name != 'worker_context':
+                raise
+            print("plancheck: worker_context.py must sit beside plancheck.py for --context, --strict-refs and the packet options")
+            return 1
+        projected, _, _, _ = visible_markdown(lines)
+        heads = headings(projected, lines)
+        operative = operative_markdown(lines, projected)
+        active_rows = {row for row, _, _ in headings(operative, lines)}
+    else:
+        operative, active_rows = lines, {row for row, _, _ in heads}
+
+    def matches(pattern: str) -> list[int]:
+        return [k for k, (row, _, text) in enumerate(heads) if row in active_rows and re.match(pattern, text)]
+
+    def selection_error(code: str, message: str) -> None:
+        selection_errors.append({'code': code, 'message': message})
+
+    def context_heading(keyword: str, label: str) -> int | None:
+        choices = [k for k, (row, _, text) in enumerate(heads) if row in active_rows and keyword.lower() in text.lower()]
+        preferred = [k for k in choices if re.sub(r"^[§\d.\s—–-]+", "", heads[k][2].lower()).startswith(keyword.lower())]
+        choices = preferred or choices
+        if len(choices) > 1:
+            selection_error('ambiguous-' + label,
+                            f"expected one executable {keyword!r} section, found {len(choices)}")
+            return None
+        return choices[0] if choices else None
+
     def show(k: int) -> str:
         a, b = span_of(lines, heads, k)
         return "\n".join(lines[a:b]).rstrip() + "\n"
@@ -833,33 +892,69 @@ def extract(path: Path, lines: list[str], heads: list[tuple[int, int, str]]) -> 
         print(show(k))
         return 0
     bid = opt("--batch", "")
-    kb = next((k for k, (_, _, t) in enumerate(heads) if re.match(rf"Batch\s+{re.escape(bid)}\b", t)), None)
-    if kb is None:
+    boundary = r"(?=\s|$|[—–:])" if context_mode else r"\b"
+    batch_matches = matches(rf"Batch\s+{re.escape(bid)}{boundary}")
+    kb = batch_matches[0] if len(batch_matches) == 1 or (batch_matches and not context_mode) else None
+    if kb is None and not context_mode:
         print(f"no 'Batch {bid}' heading")
         return 1
+    if kb is None:
+        selection_error('ambiguous-batch' if batch_matches else 'missing-batch',
+                        f"expected one executable 'Batch {bid}' heading, found {len(batch_matches)}")
     toks: list[str] = []
     header: list[str] = []
-    for l in section(lines, heads, opt("--sessions", "Session plan")).split("\n"):
-        if l.strip().startswith("|"):
-            cells = [c.strip() for c in table_cells(l)]
-            if any("phase" in c.lower() for c in cells) and cells[0].lower().startswith("batch"):
-                header = [c.lower() for c in cells]
-            elif header and cells[0].strip("`*") == bid and len(cells) == len(header):
-                toks = phase_tokens(cells[next(i for i, c in enumerate(header) if "phase" in c)])
+    if context_mode:
+        k = context_heading(opt("--sessions", "Session plan"), 'sessions')
+        mapped = []
+        if k is not None:
+            start, end = span_of(lines, heads, k)
+            for row, labels, rows in strict_tables(operative, lines):
+                lower = [label.lower().strip('`* ') for label in labels]
+                phases = [i for i, label in enumerate(lower) if 'phase' in label]
+                if not start <= row < end or not lower or not lower[0].startswith('batch') or not phases:
+                    continue
+                for line, cells in rows:
+                    if cells and cells[0].strip('`* ') == bid:
+                        mapped.append((line, labels, cells, phases[0]))
+        if k is not None and len(mapped) != 1:
+            selection_error('ambiguous-batch-row' if mapped else 'missing-batch-row',
+                            f"expected one executable session row for {bid}, found {len(mapped)}")
+        elif mapped:
+            row, labels, cells, phase_column = mapped[0]
+            if len(cells) != len(labels):
+                selection_error('batch-row', f"session row for {bid} has {len(cells)} cells, expected {len(labels)}")
+            else:
+                toks = phase_tokens(cells[phase_column])
+                if not toks or len(toks) != len(set(toks)):
+                    selection_error('batch-row', f"session row for {bid} needs a nonempty list of distinct phase IDs")
+                else:
+                    batch_row = {'line': row + 1, 'cells': dict(zip(labels, cells))}
+    else:
+        for l in section(lines, heads, opt("--sessions", "Session plan")).split("\n"):
+            if l.strip().startswith("|"):
+                cells = [c.strip() for c in table_cells(l)]
+                if any("phase" in c.lower() for c in cells) and cells[0].lower().startswith("batch"):
+                    header = [c.lower() for c in cells]
+                elif header and cells[0].strip("`*") == bid and len(cells) == len(header):
+                    toks = phase_tokens(cells[next(i for i, c in enumerate(header) if "phase" in c)])
     out, blocks = [], []
     def include(k: int, kind: str, name: str) -> None:
         a, b = span_of(lines, heads, k)
         out.append(show(k))
         blocks.append({'kind': kind, 'name': name, 'start': a, 'end': b})
-    kp = find_heading(heads, "Shared preamble")
+    kp = context_heading('Shared preamble', 'preamble') if context_mode else find_heading(heads, 'Shared preamble')
     if kp is not None:
         include(kp, 'preamble', heads[kp][2])
-    include(kb, 'batch', bid)
+    if kb is not None:
+        include(kb, 'batch', bid)
     for t in toks:
-        k = next((k for k, (_, _, h) in enumerate(heads) if re.match(rf"Phase\s+{re.escape(t)}\b", h)), None)
+        found = matches(rf"Phase\s+{re.escape(t)}{boundary}")
+        k = found[0] if len(found) == 1 or (found and not context_mode) else None
         if k is None:
             out.append(f"(no 'Phase {t}' heading)\n")
-            blocks.append({'kind': 'phase', 'name': t, 'start': heads[kb][0], 'missing': f"no 'Phase {t}' heading"})
+            if context_mode:
+                selection_error('ambiguous-phase' if found else 'missing-phase',
+                                f"expected one executable 'Phase {t}' heading, found {len(found)}")
             continue
         include(k, 'phase', t)
     if not (CONTEXT_FLAGS & set(sys.argv)):
@@ -905,20 +1000,17 @@ def extract(path: Path, lines: list[str], heads: list[tuple[int, int, str]]) -> 
                     a, b = span_of(lines, heads, k)
                     print(f"  §{r}: lines {a + 1}-{b}  {heads[k][2]}")
         return 0
-    try:
-        from worker_context import build_context, manifest, navigation, packet_text, validate_packet
-    except ModuleNotFoundError as error:
-        if error.name != 'worker_context':
-            raise
-        print("plancheck: worker_context.py must sit beside plancheck.py for --context, --strict-refs and the packet options")
-        return 1
     sys.stdout.reconfigure(newline='\n')  # type: ignore[union-attr]
-    context = build_context(path, lines, bid, blocks, visible_markdown, headings)
+    context = build_context(path, lines, bid, blocks, visible_markdown, headings,
+                            batch_row=batch_row, selection_errors=selection_errors,
+                            id_pattern=ID_REFERENCE, expand_identifiers=expand_ids)
     if '--context-budget' in sys.argv:
         try:
             budget = int(opt('--context-budget', ''))
             if budget < 1:
                 raise ValueError()
+            if context['context']['unmeasuredAttachments']:
+                context['diagnostics'].append({'code': 'budget', 'message': 'required attachments have no text-size bound; provide their viewing context separately'})
             if context['context']['characters'] > budget:
                 context['diagnostics'].append({'code': 'budget', 'message': f"mandatory context exceeds budget {budget} characters; split the batch or stage explicitly; no text was truncated"})
         except ValueError:
@@ -1143,21 +1235,45 @@ def shared_owners(text: str) -> int:
     return 0
 
 
-def shared_dependencies(tables):
+def shared_dependencies(tables, explicit=False):
     header, rows = shared_table(tables, lambda h: h[0] == "batch" and any("depends on" in c for c in h)
                                 and any("phase" in c for c in h))
     deps, phase_batches = {}, {}
     if header:
         phase = next(i for i, c in enumerate(header) if "phase" in c)
         depends = next(i for i, c in enumerate(header) if "depends on" in c)
+        declared = {row[0].strip("`* ") for row in rows if len(row) > max(phase, depends)}
         for row in rows:
             if len(row) <= max(phase, depends):
                 continue
             batch = row[0].strip("`* ")
-            deps[batch] = set(re.findall(r"\b([A-Z]+\d+[a-z]?)\b", row[depends]))
-            for token in re.split(r"[,\s]+", row[phase]):
-                if token.strip("`*."):
-                    phase_batches.setdefault(token.strip("`*."), batch)
+            if explicit:
+                cell, depth = '', 0
+                for char in row[depends]:
+                    if char == '(':
+                        depth += 1
+                    elif char == ')' and depth:
+                        depth -= 1
+                    elif not depth:
+                        cell += char
+                names = sorted(declared, key=len, reverse=True)
+                token = r'(?:' + '|'.join(re.escape(name) for name in names if name) + r'|[A-Z]+\d+[a-z]?)'
+                deps[batch] = set()
+                for part in re.split(r'[,;]', cell):
+                    rest = part.strip(' `*')
+                    while match := re.match(r'(' + token + r')(?![\w-])', rest):
+                        deps[batch].add(match[1])
+                        rest = rest[match.end():].lstrip(' `*')
+                        if not re.match(r'^and\s+', rest):
+                            break
+                        rest = re.sub(r'^and\s+', '', rest)
+                for token in phase_tokens(row[phase]):
+                    phase_batches.setdefault(token, batch)
+            else:
+                deps[batch] = set(re.findall(r"\b([A-Z]+\d+[a-z]?)\b", row[depends]))
+                for token in re.split(r"[,\s]+", row[phase]):
+                    if token.strip("`*."):
+                        phase_batches.setdefault(token.strip("`*."), batch)
     return header, deps, phase_batches
 
 
@@ -1335,7 +1451,7 @@ def shared_rules(text: str, cat: Path | None, kit: Path | None, pending_ok: bool
         if len(cells) != len(header):
             report(f"{cells[0][:50]}: {len(cells)} cells, the header has {len(header)}")
     rows = [dict(zip(header, cells)) for cells in raw]
-    batch_header, deps, phase_batches = shared_dependencies(tables)
+    batch_header, deps, phase_batches = shared_dependencies(tables, explicit=public_plan is not None)
     if not batch_header:
         report('no batch table (header "Batch | Phases | ... | Depends on"; §11.4)')
     sheet = shared_table(tables, lambda h: h[0] == "game sheet line")[1]
