@@ -203,13 +203,14 @@ def parse_references(text: str, origin: dict, add, problem, id_pattern=None, exp
 
 
 def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], visible_markdown, headings,
-                  *, batch_row=None, selection_errors=(), id_pattern=None, expand_identifiers=None) -> dict:
+                  *, batch_row=None, selection_errors=(), id_pattern=None, expand_identifiers=None,
+                  extra_sources=()) -> dict:
     path = path.resolve()
     root = next((parent for parent in path.parents if (parent / '.git').exists() or (parent / 'package.json').is_file() or (parent / 'kit/kit.lock.json').is_file()), path.parent.parent.parent if path.parent.name == 'plan' and path.parent.parent.name == 'docs' else path.parent.parent if path.parent.name == 'docs' else path.parent)
     plan = path.relative_to(root).as_posix()
     diagnostics, references, docs = [], {}, {}
     material, pending_references, notes, attachments, folder_ok = [], [], [], [], set()
-    projected, _, _, _ = visible_markdown(lines, source_links=[])
+    projected, _, unclosed, _ = visible_markdown(lines, source_links=[])
     qualified = {}
     for shown in operative_markdown(lines, projected):
         if not shown.strip():
@@ -321,10 +322,26 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
         return ['\n'.join(text for _, text in group) for group in groups]
 
     load(path)
-    if plan in docs and docs[plan].get('lines') != lines:
+    if unclosed:
+        problem('syntax', f"required source {plan} has an unclosed code fence")
+    if plan in docs and (extra_sources or docs[plan].get('lines') != lines):
         docs[plan]['lines'] = lines
         docs[plan]['visible'] = projected
         docs[plan]['headings'] = headings(projected, lines)
+        docs[plan]['sha256'] = digest('\n'.join(lines).encode('utf-8'))
+    for extra in extra_sources:
+        src_file = Path(extra).resolve()
+        if not src_file.is_relative_to(root) or not src_file.is_file():
+            continue
+        label = src_file.relative_to(root).as_posix()
+        if src_file.suffix.lower() == '.json':
+            if label not in docs:
+                try:
+                    docs[label] = {'document': label, 'sha256': digest(src_file.read_bytes())}
+                except OSError:
+                    problem('source', f"required source {label} is not readable")
+        elif load(src_file) is None:
+            problem('source', f"required source {label} is not readable UTF-8")
     for error in selection_errors:
         problem(error['code'], error['message'])
     for block in blocks:

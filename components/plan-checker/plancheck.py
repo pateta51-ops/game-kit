@@ -842,7 +842,8 @@ def numbered(heads: list[tuple[int, int, str]], num: str) -> int | None:
 CONTEXT_FLAGS = {'--context', '--strict-refs', '--packet', '--packet-manifest', '--context-report', '--packet-check', '--context-budget'}
 
 
-def extract(path: Path, lines: list[str], heads: list[tuple[int, int, str]]) -> int:
+def extract(path: Path, lines: list[str], heads: list[tuple[int, int, str]], *,
+            extra_sources: list[Path] | tuple[Path, ...] = ()) -> int:
     """--section N.N prints one numbered section. --batch ID prints a worker's order: the shared preamble, the
     batch block, its phase blocks, and the line ranges of the sections those phases list under "Read first"."""
     try:
@@ -1005,7 +1006,8 @@ def extract(path: Path, lines: list[str], heads: list[tuple[int, int, str]]) -> 
     sys.stdout.reconfigure(newline='\n')  # type: ignore[union-attr]
     context = build_context(path, lines, bid, blocks, visible_markdown, headings,
                             batch_row=batch_row, selection_errors=selection_errors,
-                            id_pattern=ID_REFERENCE, expand_identifiers=expand_ids)
+                            id_pattern=ID_REFERENCE, expand_identifiers=expand_ids,
+                            extra_sources=extra_sources)
     if '--context-budget' in sys.argv:
         try:
             budget = int(opt('--context-budget', ''))
@@ -1598,21 +1600,21 @@ def shared_rules(text: str, cat: Path | None, kit: Path | None, pending_ok: bool
     return problems
 
 
-def load_plan_source(path: Path) -> tuple[Path, str]:
-    """Load single-file BUILD_PLAN.md or modular docs/plan/ (+ batches/*.md) transparently."""
+def _load_plan_source(path: Path) -> tuple[Path, str, list[Path]]:
+    """Load single-file BUILD_PLAN.md or modular docs/plan/ (+ batches/*.md) and return (base, text, extra_sources)."""
     base = path
     if base.is_dir():
-        for cand in ("index.md", "BUILD_PLAN.md"):
-            if (base / cand).is_file():
-                base = base / cand
-                break
+        resolved_base = next((base / cand for cand in ("index.md", "BUILD_PLAN.md") if (base / cand).is_file()), None)
+        if resolved_base is None:
+            raise FileNotFoundError(f"{base}: directory contains neither index.md nor BUILD_PLAN.md")
+        base = resolved_base
     text = base.read_text(encoding="utf-8")
     batches_dir = (base.parent / "batches") if (base.parent / "batches").is_dir() else (base.parent / "plan" / "batches")
     if not batches_dir.is_dir():
-        return base, text
+        return base, text, []
     batch_files = sorted(p for p in batches_dir.glob("*.md") if p.is_file())
     if not batch_files:
-        return base, text
+        return base, text, []
     # Respect deterministic order from batches.json when present
     order: list[str] = []
     dag_file = batches_dir.parent / "batches.json"
@@ -1628,14 +1630,17 @@ def load_plan_source(path: Path) -> tuple[Path, str]:
     visible_base = "\n".join(visible_markdown(text.split("\n"))[0])
     existing = set(re.findall(r"(?m)^#{2,6}\s+Batch\s+([A-Za-z0-9._-]+)\b", visible_base))
     chunks: list[str] = []
+    included: list[Path] = []
     for bf in batch_files:
         if bf.stem in existing:
             continue
         btxt = bf.read_text(encoding="utf-8").strip()
         if btxt:
             chunks.append(btxt)
+            included.append(bf)
     if not chunks:
-        return base, text
+        return base, text, []
+    extra_sources = ([dag_file] if dag_file.is_file() else []) + included
     joined = "\n\n".join(chunks)
     if "<!-- include-batches -->" in text:
         text = text.replace("<!-- include-batches -->", joined, 1)
@@ -1645,6 +1650,12 @@ def load_plan_source(path: Path) -> tuple[Path, str]:
             text = text[:m.start()] + joined + "\n\n" + text[m.start():]
         else:
             text = text.rstrip() + "\n\n" + joined + "\n"
+    return base, text, extra_sources
+
+
+def load_plan_source(path: Path) -> tuple[Path, str]:
+    """Load single-file BUILD_PLAN.md or modular docs/plan/ (+ batches/*.md) transparently."""
+    base, text, _ = _load_plan_source(path)
     return base, text
 
 
@@ -1671,7 +1682,11 @@ def main() -> int:
     if "--owners" in sys.argv:
         with contextlib.suppress(AttributeError, ValueError):
             sys.stdout.reconfigure(encoding="utf-8")
-        _, owner_src = load_plan_source(path)
+        try:
+            _, owner_src, _ = _load_plan_source(path)
+        except (OSError, ValueError) as error:
+            print(f"PROBLEM {error}")
+            return 1
         return shared_owners(owner_src)
     if any(flag in sys.argv for flag in TSC_INPUTS) and (
         "--tsc" not in sys.argv or "--section" in sys.argv or "--batch" in sys.argv
@@ -1685,7 +1700,11 @@ def main() -> int:
         return 1
     cards_required = profile is None or profile["cards"]["mode"] == "required"
     llm_required = profile is None or profile["llmPlaytest"]["mode"] == "required"
-    path, raw_src = load_plan_source(path)
+    try:
+        path, raw_src, extra_sources = _load_plan_source(path)
+    except (OSError, ValueError) as error:
+        print(f"PROBLEM {error}")
+        return 1
     src = raw_src
     lines = src.split("\n")
     original = None
@@ -1699,7 +1718,7 @@ def main() -> int:
         src = "\n".join(lines)
     heads = headings(lines, original)
     if "--section" in sys.argv or "--batch" in sys.argv:
-        return extract(path, lines, heads)
+        return extract(path, lines, heads, extra_sources=extra_sources)
     problems: list[str] = []
     notes: set[str] = set()
     if profile is not None:

@@ -405,4 +405,71 @@ describe('K911 plan-checker Worker column & modular docs/plan/ support', () => {
     const pyText = readFileSync(pyScript, 'utf-8');
     expect(pyText).not.toMatch(/[A-Z]:[/\\]projects/i);
   });
+
+  it('invalidates --packet-check when a modular batch file changes with identical byte length', () => {
+    const { root, docsDir } = createRepoWithSupport('k911-packet-check-');
+    const planDir = join(docsDir, 'plan');
+    const batchesDir = join(planDir, 'batches');
+    mkdirSync(batchesDir, { recursive: true });
+
+    writeFileSync(join(planDir, 'index.md'), buildIndexMarkdown());
+    writeFileSync(join(planDir, 'batches.json'), JSON.stringify({ batches: [{ id: 'C01' }] }));
+    const c01Path = join(batchesDir, 'C01.md');
+    writeFileSync(
+      c01Path,
+      '#### Batch C01 — First cards\n\n**Phases, in order:** E1. **Confidence:** 90%.\n**Read first:** §3\n**Touches:** `src/alpha.ts`\nMust use: card-harness:cardCase\n',
+    );
+    writeFileSync(join(batchesDir, 'C02.md'), '#### Batch C02\n\n**Phases, in order:** E2.\nMust use: none\n');
+    writeFileSync(join(batchesDir, 'Z01.md'), '#### Batch Z01\n\n**Phases, in order:** E3.\nMust use: none\n');
+
+    const manifestRes = runPy(planDir, '--batch', 'C01', '--packet-manifest');
+    expect(manifestRes.status, manifestRes.stderr + manifestRes.stdout).toBe(0);
+    const manifestPath = join(root, 'packet-manifest.json');
+    writeFileSync(manifestPath, manifestRes.stdout);
+
+    const freshCheck = runPy(planDir, '--batch', 'C01', '--packet-check', manifestPath);
+    expect(freshCheck.status, freshCheck.stderr + freshCheck.stdout).toBe(0);
+
+    // Same-byte-length edit to batches/C01.md ('alpha' -> 'bravo') must fail --packet-check (exit 1)
+    writeFileSync(c01Path, readFileSync(c01Path, 'utf-8').replace('alpha', 'bravo'));
+    const staleCheck = runPy(planDir, '--batch', 'C01', '--packet-check', manifestPath);
+    expect(staleCheck.status).toBe(1);
+    expect(staleCheck.stdout).toMatch(/stale/i);
+  });
+
+  it('fails --packet with exit 1 when an unclosed code fence appears inside a modular batch file', () => {
+    const { docsDir } = createRepoWithSupport('k911-unclosed-fence-');
+    const planDir = join(docsDir, 'plan');
+    const batchesDir = join(planDir, 'batches');
+    mkdirSync(batchesDir, { recursive: true });
+
+    writeFileSync(join(planDir, 'index.md'), buildIndexMarkdown());
+    writeFileSync(join(planDir, 'batches.json'), JSON.stringify({ batches: [{ id: 'C01' }] }));
+    writeFileSync(
+      join(batchesDir, 'C01.md'),
+      '#### Batch C01 — First cards\n\n**Phases, in order:** E1. **Confidence:** 90%.\n**Read first:** §3\nMust use: card-harness:cardCase\n\n```ts\nconst broken = 1;\n',
+    );
+    writeFileSync(join(batchesDir, 'C02.md'), '#### Batch C02\n\n**Phases, in order:** E2.\nMust use: none\n');
+    writeFileSync(join(batchesDir, 'Z01.md'), '#### Batch Z01\n\n**Phases, in order:** E3.\nMust use: none\n');
+
+    const unclosedPacket = runPy(planDir, '--batch', 'C01', '--packet');
+    expect(unclosedPacket.status).toBe(1);
+    expect(unclosedPacket.stdout).toContain('unclosed code fence');
+    expect(unclosedPacket.stdout).toContain('Explicit references: INCOMPLETE');
+  });
+
+  it('emits PROBLEM and exits 1 without traceback when given a directory missing index.md and BUILD_PLAN.md', () => {
+    const { docsDir } = createRepoWithSupport('k911-empty-dir-');
+    const emptyDir = join(docsDir, 'empty-plan');
+    mkdirSync(emptyDir, { recursive: true });
+    writeFileSync(join(emptyDir, 'notes.md'), 'Not an index.\n');
+
+    for (const extra of [[], ['--owners'], ['--batch', 'C01']] as const) {
+      const r = runPy(emptyDir, ...extra);
+      expect(r.status).toBe(1);
+      expect(r.stdout).toContain('PROBLEM');
+      expect(`${r.stdout}${r.stderr}`).not.toContain('Traceback');
+    }
+    expect(main(['--plan', emptyDir])).toBe(1);
+  });
 });
