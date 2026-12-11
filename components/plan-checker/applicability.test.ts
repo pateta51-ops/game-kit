@@ -811,3 +811,46 @@ describe('K890 noncard_language agrees with an independent model of its reading'
     expect(diff.slice(0, 8)).toEqual([]);
   });
 });
+
+// K914: the kit map is part of the reuse map of every kit.rules >= 3 game. A plan that is not a game's build plan (the scaffold's
+// starter plan, which the game's own build plan replaces) may declare kitMap none with a reason; a build plan may not.
+describe('K914 kitMap applicability', () => {
+  const RULES3 = JSON.stringify({ scripts: { check: 'node fixture-check.mjs' }, kit: { rules: 3 } });
+  const STARTER = { ...NONE, kitMap: { mode: 'none', reason: 'The starter plan only: the game\'s own build plan replaces it and carries the kit map.' } };
+  const NO_MAP = "PROBLEM kit: the reuse map has no kit map table (a header cell names 'Kit map')";
+  const MAP = PLAN + '\n| Kit map | Answer | Order | Brings | Core action | Checked |\n|---|---|---|---|---|---|\n';
+
+  it.each([
+    ['omitted', NONE],
+    ['required', { ...NONE, kitMap: { mode: 'required' } }],
+  ])('requires the kit map under kit.rules 3 when kitMap is %s', (_label, profile) => {
+    fails({ profile, rawPackage: RULES3 }, NO_MAP);
+  });
+
+  it('accepts kitMap none with a reason on a plan that is not a build plan, and says so', () => {
+    const result = run({ profile: STARTER, rawPackage: RULES3 });
+    expect(result.code, result.output).toBe(0);
+    expect(result.output).toContain('NOTE applicability: kitMap none — The starter plan only');
+    expect(result.output).not.toContain('kit map table');
+  });
+
+  it.each([
+    ['a blank reason', { mode: 'none', reason: ' ' }, 'needs a nonblank reason'],
+    ['no reason', { mode: 'none' }, 'needs a nonblank reason'],
+    ['an unknown mode', { mode: 'later' }, 'needs mode required or none'],
+  ])('rejects kitMap with %s', (_label, kitMap, expected) => {
+    fails({ profile: { ...NONE, kitMap }, rawPackage: RULES3 }, `PROBLEM applicability: kitMap ${expected}`);
+  });
+
+  it('refuses kitMap none on a build plan, whatever the reason', () => {
+    const { dir, args } = fixture({ profile: STARTER, rawPackage: RULES3 });
+    writeFileSync(join(dir, 'docs', 'BUILD_PLAN.md'), PLAN);
+    const result = spawnSync(python[0]!, [...python.slice(1), script, 'docs/BUILD_PLAN.md', ...args.slice(1)], { cwd: dir, encoding: 'utf8' });
+    expect(result.status, result.stdout + result.stderr).toBe(1);
+    expect(result.stdout).toContain('PROBLEM applicability: kitMap none contradicts the plan file BUILD_PLAN.md: a game\'s build plan carries the kit map');
+  });
+
+  it('refuses kitMap none on a plan that carries a kit map table', () => {
+    fails({ profile: STARTER, rawPackage: RULES3, text: MAP }, 'PROBLEM applicability: kitMap none contradicts the plan\'s own kit map table');
+  });
+});

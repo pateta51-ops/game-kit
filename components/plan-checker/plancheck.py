@@ -102,8 +102,11 @@ Checks:
   dependency chain. Notes distinguish installed, declared-only and planned-not-installed results. Unavailable tags,
   unreadable metadata and compiler failures are problems. Cannot combine with --shared-optional.
 - strict applicability (--applicability PATH): a version 1 JSON profile requires cards and llmPlaytest and accepts
-  optional sharedRules. Each entry has mode "required" or "none". Mode "none" needs a nonblank reason.
+  optional sharedRules and kitMap. Each entry has mode "required" or "none". Mode "none" needs a nonblank reason.
   sharedRules with mode "none" excludes the shared-rules checks. If omitted, shared-rules checks run by default.
+  kitMap with mode "none" excludes only the K914 demand for a kit map table under kit.rules >= 3, for a plan that is
+  not a game's build plan (the scaffold's starter plan). It is refused on a file named BUILD_PLAN*.md and on a plan
+  that carries a kit map table. If omitted, the kit map is required as kit.rules says.
 
 Extraction (prints and exits, no checks):
   --section 5.3   one numbered section
@@ -216,9 +219,9 @@ def applicability() -> dict | None:
         return out
     data = json.loads(Path(value).read_text(encoding="utf-8"), object_pairs_hook=unique)
     required = {"version", "cards", "llmPlaytest"}
-    if (not isinstance(data, dict) or not required <= data.keys() <= required | {"sharedRules"}
+    if (not isinstance(data, dict) or not required <= data.keys() <= required | {"sharedRules", "kitMap"}
             or type(data["version"]) is not int or data["version"] != 1):
-        raise ValueError("expected version 1 with cards and llmPlaytest and optionally sharedRules")
+        raise ValueError("expected version 1 with cards and llmPlaytest and optionally sharedRules and kitMap")
     for key in sorted(data.keys() - {"version"}):
         part = data[key]
         if (not isinstance(part, dict) or "mode" not in part or set(part) - {"mode", "reason"}
@@ -2317,7 +2320,13 @@ def main() -> int:
     krules = 0
     with contextlib.suppress(Exception):
         krules = int(json.loads((docs_dir.resolve().parent / "package.json").read_text(encoding="utf-8"))["kit"]["rules"])
-    if "kitmap" not in seen and krules >= 3:
+    if profile is not None and profile.get("kitMap", {}).get("mode") == "none":
+        # the one exemption, for a plan that is not a game's build plan (the scaffold's starter plan, which the build plan replaces)
+        if re.match(r"BUILD_PLAN", path.name, re.I):
+            problems.append(f"applicability: kitMap none contradicts the plan file {path.name}: a game's build plan carries the kit map")
+        if "kitmap" in seen:
+            problems.append("applicability: kitMap none contradicts the plan's own kit map table (set kitMap to required, or leave it out)")
+    elif "kitmap" not in seen and krules >= 3:
         kd.append("the reuse map has no kit map table (a header cell names 'Kit map'): one row per game sheet line that is in this game, from the kit librarian's answers")
     if "kitmap" in seen:
         order = r"[a-z0-9-]+:[A-Za-z0-9_$*]+"
