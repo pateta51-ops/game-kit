@@ -1,4 +1,7 @@
 [
+  { "q": "modular plan directory with batch files", "first": "plan-checker", "row": "K911" },
+  { "q": "capability tier worker column in session plan", "first": "plan-checker", "row": "K911" },
+  { "q": "splice batch markdown files in batches json order", "first": "plan-checker", "row": "K911" },
   { "q": "completed batch pending rule evidence", "first": "traceability", "row": "K898" },
   { "q": "overdue pending rule owner", "first": "traceability", "row": "K898" },
   { "q": "scenario evidence rule catalogue", "first": "traceability", "row": "K898" },

@@ -619,7 +619,8 @@ def applicability_conflicts(profile: dict, path: Path, src: str, cards: str, pha
                             maprows: list[list[str]], sheet: list[list[str]], clauses: int, patterns: list[str]) -> list[str]:
     """Check declared exclusions against known inputs, not arbitrary game code."""
     problems, scripts = [], {}
-    package = path.resolve().parent.parent / "package.json"
+    docs_dir = plan_docs_dir(path)
+    package = docs_dir.resolve().parent / "package.json"
     if package.exists():
         try:
             data = json.loads(package.read_text(encoding="utf-8"))
@@ -656,7 +657,8 @@ def applicability_conflicts(profile: dict, path: Path, src: str, cards: str, pha
                 for name, command in scripts.items()):
             found.append("a cards script declaration")
         # Always inspect the conventional catalogue too: --catalogue must not hide known work.
-        catalogues = {path.parent / "cards" / "catalogue.json", Path(opt("--catalogue", str(path.parent / "cards" / "catalogue.json")))}
+        default_cat = docs_dir / "cards" / "catalogue.json"
+        catalogues = {default_cat, Path(opt("--catalogue", str(default_cat)))}
         for catalogue in sorted(catalogues):
             if not catalogue.exists():
                 continue
@@ -840,7 +842,8 @@ def numbered(heads: list[tuple[int, int, str]], num: str) -> int | None:
 CONTEXT_FLAGS = {'--context', '--strict-refs', '--packet', '--packet-manifest', '--context-report', '--packet-check', '--context-budget'}
 
 
-def extract(path: Path, lines: list[str], heads: list[tuple[int, int, str]]) -> int:
+def extract(path: Path, lines: list[str], heads: list[tuple[int, int, str]], *,
+            extra_sources: list[Path] | tuple[Path, ...] = ()) -> int:
     """--section N.N prints one numbered section. --batch ID prints a worker's order: the shared preamble, the
     batch block, its phase blocks, and the line ranges of the sections those phases list under "Read first"."""
     try:
@@ -1003,7 +1006,8 @@ def extract(path: Path, lines: list[str], heads: list[tuple[int, int, str]]) -> 
     sys.stdout.reconfigure(newline='\n')  # type: ignore[union-attr]
     context = build_context(path, lines, bid, blocks, visible_markdown, headings,
                             batch_row=batch_row, selection_errors=selection_errors,
-                            id_pattern=ID_REFERENCE, expand_identifiers=expand_ids)
+                            id_pattern=ID_REFERENCE, expand_identifiers=expand_ids,
+                            extra_sources=extra_sources)
     if '--context-budget' in sys.argv:
         try:
             budget = int(opt('--context-budget', ''))
@@ -1058,6 +1062,14 @@ SHEET_QUESTIONS = [
 SHEET_LINES = tuple(w.lower() for _, w in SHEET_QUESTIONS)
 
 
+def plan_docs_dir(path: Path) -> Path:
+    """Resolve the game's docs/ folder for both docs/BUILD_PLAN.md and modular docs/plan/index.md."""
+    resolved = path.resolve()
+    if resolved.parent.name == "plan" and resolved.parent.parent.name == "docs":
+        return path.parent.parent if path.parent.name == "plan" and path.parent.parent.name == "docs" else resolved.parent.parent
+    return path.parent
+
+
 def kit_dir() -> Path | None:
     for c in ([Path(opt("--kit", ""))] if "--kit" in sys.argv else ([Path(os.environ["KIT_DIR"])] if os.environ.get("KIT_DIR") else []) + [Path(__file__).resolve().parents[2], Path.home() / "game-kit"]):
         if (c / "docs" / "PLAN.md").is_file() and (c / "components").is_dir() and (c / "kit.mjs").is_file():
@@ -1066,7 +1078,7 @@ def kit_dir() -> Path | None:
 
 
 def locked_kit_dir(path: Path) -> Path | None:
-    return next((d for d in (path.resolve().parent.parent / "kit", Path(__file__).resolve().parents[1])
+    return next((d for d in (plan_docs_dir(path).resolve().parent / "kit", Path(__file__).resolve().parents[1])
                  if (d / "kit.lock.json").is_file()), None)
 
 
@@ -1107,7 +1119,7 @@ def kit_warnings(path: Path, lines: list[str]) -> set[str]:
     if tags:
         latest = max(tags, key=kit_version)
         pin = None
-        lock = path.resolve().parent.parent / "kit" / "kit.lock.json"
+        lock = plan_docs_dir(path).resolve().parent / "kit" / "kit.lock.json"
         if lock.is_file():
             try:
                 lk = json.loads(lock.read_text(encoding="utf-8")); refs = [lk["ref"]] if lk.get("ref") else [c.get("ref", "") for c in lk.get("components", {}).values()]
@@ -1588,6 +1600,65 @@ def shared_rules(text: str, cat: Path | None, kit: Path | None, pending_ok: bool
     return problems
 
 
+def _load_plan_source(path: Path) -> tuple[Path, str, list[Path]]:
+    """Load single-file BUILD_PLAN.md or modular docs/plan/ (+ batches/*.md) and return (base, text, extra_sources)."""
+    base = path
+    if base.is_dir():
+        resolved_base = next((base / cand for cand in ("index.md", "BUILD_PLAN.md") if (base / cand).is_file()), None)
+        if resolved_base is None:
+            raise FileNotFoundError(f"{base}: directory contains neither index.md nor BUILD_PLAN.md")
+        base = resolved_base
+    text = base.read_text(encoding="utf-8")
+    batches_dir = (base.parent / "batches") if (base.parent / "batches").is_dir() else (base.parent / "plan" / "batches")
+    if not batches_dir.is_dir():
+        return base, text, []
+    batch_files = sorted(p for p in batches_dir.glob("*.md") if p.is_file())
+    if not batch_files:
+        return base, text, []
+    # Respect deterministic order from batches.json when present
+    order: list[str] = []
+    dag_file = batches_dir.parent / "batches.json"
+    if dag_file.is_file():
+        try:
+            dag = json.loads(dag_file.read_text(encoding="utf-8"))
+            raw_batches = dag.get("batches") if isinstance(dag, dict) else None
+            order = [str(b.get("id", "")) for b in raw_batches if isinstance(b, dict) and b.get("id")] if isinstance(raw_batches, list) else []
+        except Exception:
+            order = []
+    rank = {bid: i for i, bid in enumerate(order)}
+    batch_files.sort(key=lambda p: (rank.get(p.stem, len(order)), p.name.lower()))
+    visible_base = "\n".join(visible_markdown(text.split("\n"))[0])
+    existing = set(re.findall(r"(?m)^#{2,6}\s+Batch\s+([A-Za-z0-9._-]+)\b", visible_base))
+    chunks: list[str] = []
+    included: list[Path] = []
+    for bf in batch_files:
+        if bf.stem in existing:
+            continue
+        btxt = bf.read_text(encoding="utf-8").strip()
+        if btxt:
+            chunks.append(btxt)
+            included.append(bf)
+    if not chunks:
+        return base, text, []
+    extra_sources = ([dag_file] if dag_file.is_file() else []) + included
+    joined = "\n\n".join(chunks)
+    if "<!-- include-batches -->" in text:
+        text = text.replace("<!-- include-batches -->", joined, 1)
+    else:
+        m = re.search(r"(?m)^##\s+12\.", text)
+        if m:
+            text = text[:m.start()] + joined + "\n\n" + text[m.start():]
+        else:
+            text = text.rstrip() + "\n\n" + joined + "\n"
+    return base, text, extra_sources
+
+
+def load_plan_source(path: Path) -> tuple[Path, str]:
+    """Load single-file BUILD_PLAN.md or modular docs/plan/ (+ batches/*.md) transparently."""
+    base, text, _ = _load_plan_source(path)
+    return base, text
+
+
 def main() -> int:
     safe_console()
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -1611,7 +1682,12 @@ def main() -> int:
     if "--owners" in sys.argv:
         with contextlib.suppress(AttributeError, ValueError):
             sys.stdout.reconfigure(encoding="utf-8")
-        return shared_owners(path.read_text(encoding="utf-8"))
+        try:
+            _, owner_src, _ = _load_plan_source(path)
+        except (OSError, ValueError) as error:
+            print(f"PROBLEM {error}")
+            return 1
+        return shared_owners(owner_src)
     if any(flag in sys.argv for flag in TSC_INPUTS) and (
         "--tsc" not in sys.argv or "--section" in sys.argv or "--batch" in sys.argv
     ):
@@ -1624,7 +1700,12 @@ def main() -> int:
         return 1
     cards_required = profile is None or profile["cards"]["mode"] == "required"
     llm_required = profile is None or profile["llmPlaytest"]["mode"] == "required"
-    raw_src = src = path.read_text(encoding="utf-8")
+    try:
+        path, raw_src, extra_sources = _load_plan_source(path)
+    except (OSError, ValueError) as error:
+        print(f"PROBLEM {error}")
+        return 1
+    src = raw_src
     lines = src.split("\n")
     original = None
     fences: list[tuple[int, str, str]] = []
@@ -1637,7 +1718,7 @@ def main() -> int:
         src = "\n".join(lines)
     heads = headings(lines, original)
     if "--section" in sys.argv or "--batch" in sys.argv:
-        return extract(path, lines, heads)
+        return extract(path, lines, heads, extra_sources=extra_sources)
     problems: list[str] = []
     notes: set[str] = set()
     if profile is not None:
@@ -1853,7 +1934,7 @@ def main() -> int:
                     problems.append(f"{batch}: no model")
                 if not re.search(r"\d+\s*%", cells[cols["confidence"]]):
                     problems.append(f"{batch}: confidence is not a percentage")
-                for name, need in (("worker", r"claude|codex|director"), ("touches", r"\w"), ("gate", r"check|full"),
+                for name, need in (("worker", r"claude|codex|director|antigravity|gemini|agent|strong|fast"), ("touches", r"\w"), ("gate", r"check|full"),
                                    ("owner", r"\S")):
                     c = next((k for k, h in enumerate(header) if name in h), None)
                     if c is None:
@@ -1930,7 +2011,8 @@ def main() -> int:
         problems += [f"depth: {d}" for d in depth]
 
     # --- card encoding: catalogue, AR map, modifier order, screen-text scan, whole-game check, batch size ---
-    cat = Path(opt("--catalogue", str(path.parent / "cards" / "catalogue.json")))
+    docs_dir = plan_docs_dir(path)
+    cat = Path(opt("--catalogue", str(docs_dir / "cards" / "catalogue.json")))
     if not cat.exists():
         cd.append(f"no catalogue ({cat}): stage 5b")
     if "ar-map.md" not in src:
@@ -2033,7 +2115,7 @@ def main() -> int:
     tag = next((v for v, l in vs if re.search(r"\b(pin|pinned|tag)\b", l, re.I)), None)
     if not tag:
         with contextlib.suppress(Exception):
-            tag = json.loads((path.resolve().parent.parent / "kit" / "kit.lock.json").read_text(encoding="utf-8")).get("ref")
+            tag = json.loads((docs_dir.resolve().parent / "kit" / "kit.lock.json").read_text(encoding="utf-8")).get("ref")
     tag = tag or (vs[0][0] if vs else None)
     if not tag and any(norm(r[1]).startswith("pull") for r in maprows):
         kd.append("the reuse map names no kit pin (a line that says pin or tag, with vX.Y.Z)")
@@ -2104,7 +2186,7 @@ def main() -> int:
         rows_label = ", ".join(dict.fromkeys(planned_rows)) or "none"
         rows_note = f" (rows requiring a planned tag: {rows_label})" if pin_checked else ""
         notes.add(f"kit: Pull rows checked against {pin_label}{pull_tags} in {kit}{rows_note}")
-    mp = Path(opt("--map", "")) if "--map" in sys.argv else path.resolve().parent.parent / "kit" / "recipes" / "mechanics.md"
+    mp = Path(opt("--map", "")) if "--map" in sys.argv else docs_dir.resolve().parent / "kit" / "recipes" / "mechanics.md"
     if "sheet" not in seen:
         kd.append("the reuse map has no game sheet table (a header cell names 'Game sheet'): stage 5")
     else:
@@ -2160,7 +2242,7 @@ def main() -> int:
         ph = next((m.group(0) for _, _, t in heads for m in [re.match(rx, t)] if m), None)
         if ph and not any(norm(o[0]).startswith(w) for o in own):
             kd.append(f"build-own table: the plan builds {w} code ({ph}) but has no '{w.capitalize()}' row (one per {w} part the game writes, '{w.capitalize()}: <part>', or '{w.capitalize()}: none' with a reason of six words or more)")
-    fit =path.parent / "plan-review" / "kit-fit.md"
+    fit = docs_dir / "plan-review" / "kit-fit.md"
     fit_text = fit.read_text(encoding="utf-8", errors="replace") if fit.is_file() else ""
     fitt = norm("\n".join(visible_markdown(fit_text.split("\n"))[0]) if profile is not None else fit_text)
     if not fitt:
