@@ -338,7 +338,7 @@
   },
   "boundary-check": {
     "mechanics": "none: build, CI or repository tooling",
-    "use": "Checking a game's layering rules (engine does not import UI) and that a catalogue's faces exist.",
+    "use": "Checking layering rules, import cycles, printed card-text matching, unsafe cast/non-null ceilings, shrink-only baselines, and missing catalogue faces.",
     "not": "General lint; use lint-preset.",
     "title": "Layering and missing-picture checks",
     "tags": [
@@ -348,11 +348,24 @@
       "ui",
       "faces",
       "missing",
-      "check"
+      "check",
+      "cycles",
+      "printed",
+      "text",
+      "ratchet",
+      "casts",
+      "baseline",
+      "shrink"
     ],
     "visible": false,
     "release": 1,
-    "gameSupplies": "The folders to check and the list of catalogue faces."
+    "gameSupplies": "The folders or source maps to check, baseline maps, and catalogue faces.",
+    "hooks": [
+      "cycleCheck: find circular relative imports ignoring type-only imports by default",
+      "printedTextCheck: flag runtime regex or substring matching against printed card text",
+      "castRatchet: count unsafe type casts and non-null assertions against a ceiling",
+      "baselineRatchet: shrink-only diff ratchet for baseline exception files"
+    ]
   },
   "bug-reporter": {
     "mechanics": "none: developer tooling",
@@ -503,10 +516,14 @@
     ]
   },
   "card-harness": {
-    "use": "Testing card effects on real cards with the scenario builder, prompt delivery, choice probe and inventory with stale check; test depth: a full-resolve test per clause and a poor test (expectNotOffered, expectNotFired) per conditional clause. Check semantic mutation coverage across the clause inventory. Optionally bind special clause obligations to their pattern, receiver, ruling, owning batch and executed positive/negative cases.",
+    "use": "Testing card effects on real cards with the scenario builder, prompt delivery, choice probe and inventory with stale check; test depth: a full-resolve test per clause and a poor test (expectNotOffered, expectNotFired) per conditional clause. Check semantic mutation coverage across the clause inventory and sweep per-record operands (numbers, booleans, pipe lists, string numbers, whole-word swaps, multi-item arrays). Optionally bind special clause obligations to their pattern, receiver, ruling, owning batch and executed positive/negative cases.",
     "not": "Card rules themselves; those stay in the game.",
     "title": "Test card effects on real cards",
     "tags": [
+      "operand mutant sweep",
+      "whole word swap operand mutant",
+      "pipe list boolean operand mutant",
+      "drop array element operand mutant",
       "special card obligation receiver",
       "clause batch ownership",
       "required positive negative clause evidence",
