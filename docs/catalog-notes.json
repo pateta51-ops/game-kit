@@ -1988,6 +1988,9 @@
     "not": "Anything but the plan file format.",
     "title": "Check a build plan document",
     "tags": [
+      "modular plan directory with batch files",
+      "capability tier worker column in session plan",
+      "splice batch markdown files in batches json order",
       "fenced plan table not executable",
       "worker context regression suite",
       "duplicate session section",
