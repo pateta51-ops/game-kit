@@ -2008,6 +2008,9 @@
     "not": "Anything but the plan file format.",
     "title": "Check a build plan document",
     "tags": [
+      "kit map table in the plan",
+      "kit librarian answers per game sheet line",
+      "adoption line for a core action",
       "modular plan directory with batch files",
       "capability tier worker column in session plan",
       "splice batch markdown files in batches json order",

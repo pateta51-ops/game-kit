@@ -31,6 +31,8 @@ export function byHand(win: boolean, dir: string): string
 export const realBg: Bg & { start: (cmd: string, args: string[], dir: string, env?: Record<string, string>, sp?: unknown) => void }
 export function kitImports(files: [string, string][]): Map<string, Set<string>>
 export function srcImports(repo: string): Map<string, Set<string>>
+export function ownImports(repo: string, changed: string[], tests?: boolean): Map<string, Set<string>>
+export function adoptionTests(repo: string, base: string, po: { entries: Set<string>; adopt: { at: string; cells: string[] }[] }): { probs: string[]; files: string[] }
 export function orders(body: string, imports: Map<string, Set<string>>): { line: string; probs: string[] }
 export const E2E_PATHS: string[]
 export function e2eNeeded(paths: string[]): string[]

@@ -9,6 +9,7 @@ Use these checkout commands to regenerate kit documentation and inspect check ev
 5. Use `node kit.mjs state` for open work and pins. Start worker commands through `kit.mjs worktree`, `finish` and `teardown` as appropriate for your checkout. The workflow recipe explains the kit and game proof requirements. [Agent workflow](../docs/recipes/agent-workflow.md)
 6. (K848) The Must use check in `finish` reads the game’s committed build plan from the merge base with main. It supports plans larger than 1 MB.
 7. Use the coverage reporter, baseline selector and comparator on retained evidence from the checked Git trees. Use `node scripts/platform-cases.mjs <windows|pdf> <new-report.json>` to record the named platform's executed test cases. [Coverage evidence](../docs/recipes/agent-workflow.md#coverage-evidence) · [Platform case evidence](../docs/recipes/agent-workflow.md#platform-case-evidence)
+8. (K914) Run `node scripts/librarian-load.mjs` at the start of a kit librarian session: it prints the files to read in full, the kit tag and the part count, and exits 1 when the catalogue's count differs from the components folder. Under `kit.rules >= 3`, `finish` counts a plan-ordered Must use export only when a file the branch changed imports it, and holds each `Adoption:` row of the batch's block to its unchanged `verifyAdoption` test. `finish --orders-only` runs the checks that come before the run and prints `orders passed <sha>`, never `PASS <sha>`. [Agent workflow](../docs/recipes/agent-workflow.md)
 
 ## Use it in 10 lines
 
@@ -18,4 +19,5 @@ node scripts/catalog.mjs
 node kit.mjs search --check
 node scripts/mechanics-check.mjs
 node scripts/readme-examples.mjs
+node scripts/librarian-load.mjs
 ```

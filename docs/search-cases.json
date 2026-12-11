@@ -1596,5 +1596,8 @@
   { "q": "pipe list boolean operand mutant", "first": "card-harness", "row": "K908" },
   { "q": "certified day one starter", "first": "scaffold", "row": "K913" },
   { "q": "scaffold boundary adoption", "first": "scaffold", "row": "K913" },
-  { "q": "starter owners sim smoke", "first": "scaffold", "row": "K913" }
+  { "q": "starter owners sim smoke", "first": "scaffold", "row": "K913" },
+  { "q": "kit map table in the plan", "first": "plan-checker", "row": "K914" },
+  { "q": "kit librarian answers per game sheet line", "first": "plan-checker", "row": "K914" },
+  { "q": "adoption line for a core action", "first": "plan-checker", "row": "K914" }
 ]

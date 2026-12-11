@@ -1,7 +1,7 @@
 // Plain-node worker commands, no install and no tsx: node kit.mjs worktree|finish|teardown (also: node scripts/agent.mjs <cmd> ...).
 //   worktree --branch <b> [--repo .] [--dir d] [--base origin/main] [--shared <dir with node_modules>] [--no-fetch]   new worktree + node_modules link
 //   worktree --here [--branch <b>] [--shared d]   for a worker already inside a worktree: link node_modules from the main checkout (or --shared); --branch also switches to a new branch
-//   finish [--repo .] [--check "npm run check"] [--install "npm ci"] [--tail 15] [--comment] [--detach] | finish --result   clone + install + check in WSL (bash on Linux); prints PASS <sha> or FAIL <sha>; refuses (exit 3) while the queue holds `finish <branch>`; a line a minute while it waits and runs; --detach returns at once, --result reads the stored outcome (exit 4 while running) (K572); the WSL run writes a start marker first: if it is not there after 45 s finish exits 6 with `the run did not start` and the command to run by hand (K644); with --check the line is check passed|failed <sha> (check: <command>), never PASS, so it cannot pass for the gate (K416)
+//   finish [--repo .] [--check "npm run check"] [--install "npm ci"] [--tail 15] [--comment] [--detach] | finish --orders-only | finish --result   clone + install + check in WSL (bash on Linux); prints PASS <sha> or FAIL <sha>; refuses (exit 3) while the queue holds `finish <branch>`; a line a minute while it waits and runs; --detach returns at once, --result reads the stored outcome (exit 4 while running) (K572); the WSL run writes a start marker first: if it is not there after 45 s finish exits 6 with `the run did not start` and the command to run by hand (K644); with --check the line is check passed|failed <sha> (check: <command>), never PASS, so it cannot pass for the gate (K416)
 //   finish also reads the PR body (gh pr view, or --body <file>) and fails before any run unless every file added under src/ since the merge base with main (not tests, *.d.ts, or package.json kit.builtNew.ignore globs) is named in a "Built new" section, one line each: - <file or folder> | search: <words>; <other words> | nearest: <kit part or none> | why: <reason> (K684; not with --check; renames are not new; a folder line covers files only two levels below src/; no merge base fails). K688: each line's two searches run again with the game's kit/kit.mjs search, and when a search's first 3 lines name parts and none is the line's nearest it fails (check: search finds <part>); kit.builtNew.ignore entries are { glob, why } (no bare string, no empty why, no glob covering most of src/ such as src/** or src/**/*.ts, at most 10); a new top-level export or top-level setTimeout/setInterval/createMachine added to a changed src/ file needs a line naming <file>#<export> or the file (renames, edits and newly exported old names do not count). K698: also (not with --check) every added or changed line, since the merge base, of docs/experience/**, docs/BUILD_PLAN.md, docs/handoff/** (plus package.json kit.claimDocs globs) that claims the kit lacks something (CLAIM_WORDS: kit gap, not in the kit, Built new, new effect, game-own, kit ships no, not covered by the kit ..., or a Gap: label;; headings skipped) needs search: <words>; <other words>; each phrasing runs with kit/kit.mjs search and effects, and when the first 3 lines name a part (after "not in the kit by that name" only the guesses sharing a word) the line needs nearest: <that part> and a why of six words or more (check: search finds <part>); a K<n> on a claim line whose row is done in kit/plan or the sibling game-kit/docs/plan fails (the kit row is done: pull it). K712: also (not with --check) the PR body is read when the branch changes anything; with no PR body (no PR yet) it fails (no PR body: open the draft PR first); a "Must use: <part>:<export>, ..." line is an order (K715: a bare <part> with no :<export> fails; <part>:* for a part used whole; K717: a testOnly part counts imports from tests/ too): each export must be imported (a value import; import type and inline type names do not count; comments and strings are stripped first) under src/ (tests skipped) from kit/<part>/ (or kit/components/<part>/), else FAIL naming the part; K830: "Waived: <part>:<export> | architect | <why>" clears that ordered export, an unordered export is a problem, and <part> or <part>:* waives the whole part; every line of the "Kit gap" section (from a Kit gap(s) heading or label, whose text after the colon is a line too, to the next heading, bold label, or non-list paragraph after a blank line; none is empty) needs readme: "<quoted README line>" and tried: <command or test> -> <result>, and a Kit gap line naming a Must use part fails; K785: the orders are also read from the game's build plan as committed on the merge base with main: the branch names the batch (batch/<id>-..., codex/<id>-..., claude/<id>-...), every docs/BUILD_PLAN*.md is searched for a heading "Batch <id>" (any level, any case; the block ends at the next heading of the same or a higher level; fenced code skipped), and its one "Must use: <part>:<export>, ..." or "Must use: none" line is merged with the PR body's orders (same import and Waived rules; two lines in a block or an entry not <part>:<export> / <part>:* is a problem naming the line); none counts only as the whole value; with package.json kit.rules >= 2 (read on the merge base; the working tree only when package.json is not there) a plan-order problem is a FAIL naming the plan file and batch, below that (or absent) it prints as warning: lines and never fails; with kit.rules >= 2, a branch that names no batch while a plan block holds a Must use line, or no merge base, prints one warning: line that the plan's orders were not checked; ORDERS n/m (parts imported or waived of those listed, then the missing ones) prints on PASS and FAIL (ORDERS 0/0 with no Must use line); e2e is decided from the changed paths: any change matching the default UI paths or package.json kit.e2eRoots appends the e2e command (package.json kit.e2e, else npm run e2e, else npm run test:e2e and test:e2e:phone) to the gate check and prints E2E: runs (<command> (<where it came from>)); with no such command, or one made only of shell no-ops (true, :, echo, exit 0, empty, also through npm run), it fails
 //   teardown --worktree <dir> [--repo .] [--force]
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
@@ -341,6 +341,15 @@ export function srcImports(repo, tests = false) {
   if (tests) for (const d of ['tests', 'test', 'e2e']) walk(d)
   return kitImports(files)
 }
+// K914: the kit imports of the files the branch itself changed, read as srcImports reads them
+export function ownImports(repo, changed, tests = false) {
+  const files = []
+  for (const r of changed) {
+    if (!/\.[mc]?[jt]sx?$/.test(r) || !(r.startsWith('src/') ? tests || !skip(r, []) : tests && /^(tests|test|e2e)\//.test(r))) continue
+    try { files.push([r, fs.readFileSync(path.join(repo, r), 'utf8')]) } catch { /* deleted on the branch */ }
+  }
+  return kitImports(files)
+}
 // K717: a part whose component.json says testOnly (card-harness, test-setup) is ordered for tests: its imports count from src/ and tests/, test files included (a re-export through a local file counts)
 export function testParts(repo) {
   const out = new Set()
@@ -356,7 +365,7 @@ const hasCommittedWaiver = (target, committed) => {
   const part = at < 0 ? target : target.slice(0, at)
   return committed.has(part) || committed.has(part + ':*')
 }
-export function orders(body, imps, timps = imps, tparts = new Set(), planEntries, allowedWaivers) {
+export function orders(body, imps, timps = imps, tparts = new Set(), planEntries, allowedWaivers, own) {
   const lines = body.split(/\r?\n/), want = new Map(), waived = new Set(), probs = []
   for (const l of lines) {
     const mu = lineOf(l, 'must use')
@@ -380,12 +389,16 @@ export function orders(body, imps, timps = imps, tparts = new Set(), planEntries
   for (const [p, xs] of want) {
     if (isWaived(p)) continue
     const got = (tparts.has(p) ? timps : imps).get(p), lack = [...xs].filter((x) => x !== '*' && !isWaived(p, x) && !got?.has(x) && !got?.has('*'))
-    if (lack.length || (!got && (!xs.size || xs.has('*')))) missing.push({ part: p, exports: lack })
+    if (lack.length || (!got && (!xs.size || xs.has('*')))) { missing.push({ part: p, exports: lack }); continue }
+    // K914: own holds the imports of the files the branch changed; an ordered export imported only in other files is an earlier batch's use, not this one's
+    const mine = own && (tparts.has(p) ? own.timps : own.imps).get(p), far = own ? [...xs].filter((x) => !isWaived(p, x) && !(x === '*' ? mine : mine?.has(x) || mine?.has('*'))) : []
+    if (far.length) missing.push({ part: p, exports: far.filter((x) => x !== '*'), far: true })
   }
   for (const m of missing) {
-    const scoped = m.exports.length && [...waived].some((w) => w.startsWith(m.part + ':'))
+    const scoped = m.exports.length && (m.far || [...waived].some((w) => w.startsWith(m.part + ':')))
     const target = scoped ? m.part + ':' + m.exports[0] : m.part
-    probs.push(`must use: ${m.part}${m.exports.length ? ' (' + m.exports.join(', ') + ')' : ''} is not imported under ${tparts.has(m.part) ? 'src/ or tests/' : 'src/'} from kit/${m.part}/; use it, or the architect writes Waived: ${target} | architect | <why>`)
+    const under = tparts.has(m.part) ? 'src/ or tests/' : 'src/'
+    probs.push(`must use: ${m.part}${m.exports.length ? ' (' + m.exports.join(', ') + ')' : ''} is ${m.far ? `imported under ${under}, but in no file this branch changed; the batch itself builds with it (import it in a file the batch touches)` : `not imported under ${under} from kit/${m.part}/; use it`}, or the architect writes Waived: ${target} | architect | <why>`)
   }
   // K712 review: the section starts at a "Kit gap(s)" heading or label (text after its colon is a line of it) and ends at a heading, a bold label, or a non-list paragraph after a blank line
   let gap = false, seen = false, blank = false
@@ -463,7 +476,7 @@ function planOrders(repo, branch, base, includeModular = true) {
   if (!base) return { skip: 'no merge base with origin/main or main, so the committed plan cannot be read' }
   const files = planFiles(repo, base, includeModular)
   const head = new RegExp('^(#{1,6})\\s+Batch\\s+' + (id ? id.replace(/\./g, '\\.') + '(?!\\w|\\.\\w)' : '\\S'), 'i'), anyHead = /^(#{1,6})\s+Batch\s+\S/i, where = [], probs = []
-  const entries = new Set()
+  const entries = new Set(), adopt = []
   let anyMustUseFile = ''
   for (const file of files) {
     let lvl = 0, anyLvl = 0, fence = false, seen = false
@@ -478,6 +491,9 @@ function planOrders(repo, branch, base, includeModular = true) {
         if (am) anyLvl = am[1].length; else if (h[1].length <= anyLvl) anyLvl = 0
         continue
       }
+      // K914: "Adoption: <part>:<export> | <action> | <expected result> | <test file>" in the batch's block; a line without | is prose
+      const ad = lvl ? lineOf(l, 'adoption') : undefined
+      if (ad?.includes('|')) { adopt.push({ at, cells: ad.replace(/`|\*\*/g, '').split('|').map((y) => y.trim()) }); continue }
       const mu = (lvl || anyLvl) ? lineOf(l, 'must use') : undefined
       if (mu === undefined) continue
       if (!anyMustUseFile) anyMustUseFile = file
@@ -492,9 +508,25 @@ function planOrders(repo, branch, base, includeModular = true) {
       for (const e of es) if (!bad.includes(e)) entries.add(e)
     }
   }
-  if (where.length) return { where: where.join('; '), entries, probs }
+  if (where.length) return { where: where.join('; '), entries, probs, adopt }
   if (id && anyMustUseFile) return { skip: `branch ${branch} names batch "${id}", which has no matching Batch block in ${anyMustUseFile}`, unmatched: true }
   return null
+}
+// K914: each adoption row of the batch names a verifyAdoption test (kit/check-runner/adoption.ts) written before dispatch by someone other than the worker and committed on main as <test file>.pending; the batch renames it to <test file> without a change, and finish runs it after the check
+export function adoptionTests(repo, base, po) {
+  const probs = [], files = [], show = (ref) => { try { return git(repo, ['show', ref]) } catch { return null } }
+  for (const { at, cells: [target = '', action, expected, file = ''] } of po.adopt) {
+    const row = `plan ${at}: adoption row ${target || '(no export)'}`, [p, x] = target.split(':')
+    if (!/^[\w-]+:[\w$]+$/.test(target) || !action || !expected || !/^tests\/[\w./-]+\.test\.tsx?$/.test(file) || file.includes('..')) { probs.push(`${row} is not "Adoption: <part>:<export> | <action> | <expected result> | tests/<file>.test.ts"`); continue }
+    if (!po.entries.has(target) && !po.entries.has(p + ':*')) { probs.push(`${row} names an export the batch's Must use line does not order`); continue }
+    const was = show(`${base}:${file}.pending`) ?? show(`${base}:${file}`), now = show(`HEAD:${file}`)
+    if (was === null) probs.push(`${row}: ${file}.pending is not committed on main; the adoption test is written before dispatch, by someone other than the worker`)
+    else if (now === null) probs.push(`${row}: ${file} is missing; rename ${file}.pending to it without a change`)
+    else if (now !== was) probs.push(`${row}: ${file} differs from the copy committed on main; a batch never edits its own adoption test`)
+    else if (!/\bverifyAdoption\s*\(/.test(now) || !new RegExp(`['"\`]${x.replace(/\$/g, '\\$')}['"\`]`).test(now)) probs.push(`${row}: ${file} does not call verifyAdoption and name the export '${x}' in quotes`)
+    else if (!files.includes(file)) files.push(file)
+  }
+  return { probs, files }
 }
 export const E2E_PATHS = ['src/ui/**', 'src/main.tsx', 'index.html', 'src/screen/**', 'src/app/**']
 export function e2eNeeded(paths, roots = []) {
@@ -530,8 +562,8 @@ export function e2eCommand(repo) {
   return got(names.map((n) => 'npm run ' + n).join(' && '), 'package.json scripts ' + names.join(', '))
 }
 export function finish(args, io, exec = real, win = process.platform === 'win32', bg = exec === real ? realBg : null) {
-  const f = parse(args, ['comment', 'detach', 'result'])
-  if (!f) { io.err('usage: finish [--repo <worktree>] [--check "npm run check"] [--install "npm ci"] [--tail 15] [--comment] [--detach] [--body <PR body file>] | finish --result [--repo <worktree>] [--comment]'); return 2 }
+  const f = parse(args, ['comment', 'detach', 'result', 'orders-only'])
+  if (!f || (f['orders-only'] && f.check)) { io.err('usage: finish [--repo <worktree>] [--check "npm run check"] [--install "npm ci"] [--tail 15] [--comment] [--detach] [--body <PR body file>] | finish --orders-only [--repo <worktree>] [--body <PR body file>] | finish --result [--repo <worktree>] [--comment]'); return 2 }
   const repo = path.resolve(f.repo ?? '.')
   if (!win) {
     let gf = ''
@@ -570,6 +602,9 @@ export function finish(args, io, exec = real, win = process.platform === 'win32'
     const tp = testParts(repo), si = srcImports(repo), ti = tp.size ? srcImports(repo, true) : undefined, po = planOrders(repo, branch, base, rules >= 3)
     const batchId = (branch.match(BATCH_BRANCH) ?? [])[1] ?? ''
     const cw = rules >= 3 ? committedWaivers(repo, base, batchId) : undefined
+    // K914: under kit.rules >= 3 the plan's orders are met in the batch's own changed files (a fix/<id> branch leans on the landed batch)
+    const own = rules >= 3 && po?.entries && !branch.startsWith('fix/') ? { imps: ownImports(repo, changed), timps: tp.size ? ownImports(repo, changed, true) : undefined } : undefined
+    if (own) own.timps ??= own.imps
     let ord = orders(body ?? '', si, ti, tp, po?.entries, cw), warn = ''
     if (po?.skip) {
       if (rules >= 3 && changed.some((p) => /^(?:src|tests|content|scripts)\//.test(p))) {
@@ -577,12 +612,15 @@ export function finish(args, io, exec = real, win = process.platform === 'win32'
       } else if (rules >= 3 || (!po.unmatched && rules >= 2)) warn = `\nwarning: the build plan's Must use orders were not checked: ${po.skip}`
     } else if (po) {
       // K785: plan orders are merged with the PR body's; a plan-order problem fails with package.json kit.rules >= 2, below that it is a warning
-      const all = orders('Must use: ' + [...po.entries].join(', ') + '\n' + (body ?? ''), si, ti, tp, undefined, cw), pp = [...po.probs, ...all.probs.filter((p) => !ord.probs.includes(p)).map((p) => `${p} (ordered by the plan: ${po.where})`)]
+      const all = orders('Must use: ' + [...po.entries].join(', ') + '\n' + (body ?? ''), si, ti, tp, undefined, cw, own), pp = [...po.probs, ...all.probs.filter((p) => !ord.probs.includes(p)).map((p) => `${p} (ordered by the plan: ${po.where})`)]
       if (rules >= 2) ord = { line: all.line, probs: [...ord.probs, ...pp] }
       else warn = pp.map((p) => '\nwarning: ' + p).join('')
     }
     O = '\n' + ord.line + warn
     if (ord.probs.length) { io.out(`FAIL ${sha} (${branch}; orders: a Must use part is not imported or waived, or a Kit gap line lacks its proof; nothing was run)\n${ord.probs.join('\n')}${O}`); return 1 }
+    const ad = rules >= 3 && po?.adopt?.length ? adoptionTests(repo, base, po) : null
+    if (ad?.probs.length) { io.out(`FAIL ${sha} (${branch}; adoption: an adoption row of the batch lacks its unchanged verifyAdoption test; nothing was run)\n${ad.probs.join('\n')}${O}`); return 1 }
+    if (ad?.files.length) { check = `${check} && npx vitest run ${ad.files.join(' ')}`; O += `\nADOPTION: runs ${ad.files.length} test${ad.files.length > 1 ? 's' : ''} (${ad.files.join(', ')})` }
     const roots = e2eLayout(repo)
     if (roots === null) { io.out(`FAIL ${sha} (${branch}; package.json kit.e2eRoots must be an array of repository-relative directory names with slash separators; nothing was run)${O}`); return 1 }
     const e2 = e2eNeeded(changed, roots)
@@ -606,6 +644,8 @@ export function finish(args, io, exec = real, win = process.platform === 'win32'
     const probs = cd.probs.length ? cd.probs : cl.some((l) => isClaim(l)) ? claims(cl, kitSearch(repo), planDirs(repo)) : []
     if (probs.length) { io.out(`FAIL ${sha} (${branch}; kit claims: a line in ${cd.globs.join(', ')} says the kit lacks something; nothing was run)\n${probs.join('\n')}\neach claim line carries: search: <words>; <other words> | nearest: <kit part or none> | why: <reason of six words or more>${O}`); return 1 }
   }
+  // K914: the orders checks alone, for a re-run at a PR head; the line is never PASS <sha>, so it cannot pass for the gate
+  if (f['orders-only']) { io.out(`orders passed ${sha} (${branch}; nothing was run)${O}`); return 0 }
   const label = 'finish ' + branch
   const unavailable = (e) => { io.out(`FAIL ${sha} (${branch}; could not run the check: ${win ? 'WSL is unavailable' : 'bash is unavailable'}${e ? ' - ' + e.message : ''}; the check never runs on local Windows)${O}`); return 1 }
   const q0 = queueJob(exec, win, label)

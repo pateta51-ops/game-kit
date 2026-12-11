@@ -70,6 +70,14 @@ Checks:
     "steward not asked";
   * every Modifier order row holds a backticked name or the words "build-own", in its "Kit function" cell when the
     table has one;
+  * K914, the kit map (a header cell names "Kit map"; columns: game sheet line, answer, order, what the part brings,
+    core action, checked at): required when package.json beside the docs folder has kit.rules >= 3, checked below
+    that when the table is there. A row for every game sheet line that is in this game; an answer that starts with
+    in the kit, partly or gap; an in-the-kit or partly row names `part:export` orders that a batch's Must use line
+    carries and says what the part brings; a gap row names its build-own row; the last cell holds the kit tag the
+    row was checked at, or "librarian not asked" with a kit-fit review line that names the row and its re-checked
+    answer; a row with a core action has an "Adoption: <part>:<export> | <action> | <expected result> |
+    tests/<file>.test.ts" line in a batch block whose Must use line orders that export;
   * K584, the mechanics map (kit/recipes/mechanics.md beside the plan's docs folder, or --map PATH; skipped when the
     file is missing or with --sheet-optional): its lines sit under "## <question>" headings. Warnings only, never a
     problem: a sheet row answering "not in this game", or build-own with no backticked part, while the map has a built
@@ -2084,7 +2092,7 @@ def main() -> int:
             th = None
         elif th is None:
             low = [norm(c) for c in cells]
-            th = ("sheet" if any("game sheet" in c for c in low) else "own" if any("what the game builds" in c for c in low)
+            th = ("kitmap" if any("kit map" in c for c in low) else "sheet" if any("game sheet" in c for c in low) else "own" if any("what the game builds" in c for c in low)
                   else "map" if all(any(w in c for c in low) for w in ("layer", "kind", "source")) else "x")
             seen.add(th)
             if th == "map":
@@ -2304,6 +2312,57 @@ def main() -> int:
             mh = next((k for k, c in enumerate(c0) if "kit function" in c.lower()), -1)
         elif not re.fullmatch(r"[\s:-]*", c0[0]) and not c0[0].startswith("<") and not named(c0[mh] if 0 <= mh < len(c0) else l):
             kd.append(f"Modifier order: row {c0[0]!r} names no kit function (in backticks) and no build-own row")
+    # K914: the kit map, the kit librarian's answer for every game sheet line that is in this game: required under kit.rules >= 3
+    # (package.json beside the docs folder), checked below that when the table is there
+    krules = 0
+    with contextlib.suppress(Exception):
+        krules = int(json.loads((docs_dir.resolve().parent / "package.json").read_text(encoding="utf-8"))["kit"]["rules"])
+    if "kitmap" not in seen and krules >= 3:
+        kd.append("the reuse map has no kit map table (a header cell names 'Kit map'): one row per game sheet line that is in this game, from the kit librarian's answers")
+    if "kitmap" in seen:
+        order = r"[a-z0-9-]+:[A-Za-z0-9_$*]+"
+        mused, adopts, bmu, blevel = set(), [], None, 0
+        for l in prose:
+            if (h := re.match(r"(#{1,6})\s+(Batch\s+\S+)?", l)):
+                if h[2] or len(h[1]) <= blevel:
+                    bmu, blevel = (set(), len(h[1])) if h[2] else (None, 0)
+            elif (m := re.match(r"[\s>*`-]*must use\**\s*:\**\s*(.*)", l, re.I)):
+                mused |= (names := set(re.findall(order, m[1])))
+                if bmu is not None:
+                    bmu |= names
+            elif (m := re.match(r"[\s>*`-]*adoption\**\s*:\**\s*(.*\|.*)", l, re.I)):
+                adopts.append(([c.strip() for c in re.sub(r"[*`]", "", m[1]).split("|")], bmu))
+        ordered = lambda o, names: o in names or o.split(":")[0] + ":*" in names
+        kmap = tabs.get("kitmap", [])
+        for r in sheet:
+            t = next((x for x in SHEET_LINES if norm(r[0]).startswith(x)), norm(r[0]))
+            if len(r) > 1 and norm(r[1]).strip("-—– ") and not norm(r[1]).startswith("not in this game") and not any(norm(k[0]).startswith(t) for k in kmap):
+                kd.append(f"kit map: no row for the game sheet line {r[0]!r}")
+        for k in kmap:
+            k = k + [""] * (6 - len(k))
+            ans, od, row = norm(k[1]), re.findall(f"`({order})`", k[2]), f"kit map: row {k[0]!r}"
+            kitted, asked = ans.startswith(("in the kit", "partly")), "librarian not asked" not in k[5].lower()
+            if not kitted and not ans.startswith("gap"):
+                kd.append(f"{row} has no answer (the cell starts with in the kit, partly or gap)")
+                continue
+            if kitted and not od:
+                kd.append(f"{row} is {ans.split(':')[0]!r} but names no order (`part:export` in backticks)")
+            kd += [f"{row}: `{o}` is in no batch's Must use line" for o in od if kitted and not ordered(o, mused)]
+            if kitted and len(k[3].split()) < 3:
+                kd.append(f"{row} does not say what the part brings (three words or more: the tests, state or checks it comes with)")
+            if not kitted and "build-own" not in k[2].lower():
+                kd.append(f"{row} is a gap but names no build-own row")
+            if asked and not re.search(r"\bv\d+\.\d+\.\d+\b", k[5]):
+                kd.append(f"{row} names no kit tag it was checked at (vX.Y.Z), and does not say 'librarian not asked'")
+            if not asked and not any(norm(k[0]) in (x := norm(f)) and re.search(r"\b(in the kit|partly|gap)\b", x) for f in fit_text.split("\n")):
+                kd.append(f"{row} says 'librarian not asked' and the kit-fit review has no line that names the row with its re-checked answer (in the kit, partly or gap)")
+            if kitted and norm(k[4]).strip("-—– ") not in ("", "none") and not any(c[0] in od for c, _ in adopts):
+                kd.append(f"{row} names a core action, and no batch block has an 'Adoption: <part>:<export> | <action> | <expected result> | <test file>' line for its order")
+        for c, names in adopts:
+            if len(c) != 4 or not re.fullmatch(r"[a-z0-9-]+:[A-Za-z0-9_$]+", c[0]) or not c[1] or not c[2] or not re.fullmatch(r"tests/[\w./-]+\.test\.tsx?", c[3]) or ".." in c[3]:
+                kd.append(f"adoption line {' | '.join(c)!r} is not 'Adoption: <part>:<export> | <action> | <expected result> | tests/<file>.test.ts'")
+            elif names is None or not ordered(c[0], names):
+                kd.append(f"adoption line for {c[0]}: the Must use line of its batch block does not order that export")
     if "--kit-optional" in sys.argv:
         notes |= {f"kit: {d}" for d in kd}
     else:
