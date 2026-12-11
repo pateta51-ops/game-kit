@@ -54,7 +54,7 @@ export function releaseCheck(release: string, files: Record<string, string>): st
 }
 
 type TokKind = 'ident' | 'str' | 'num' | 'regex' | 'punct';
-interface Tok { kind: TokKind; text: string; value?: string; line: number; isControlHeaderClose?: boolean }
+interface Tok { kind: TokKind; text: string; value?: string; line: number; isControlHeaderClose?: boolean; isPostfixNonNull?: boolean }
 
 const REGEX_BEFORE_KEYWORDS = new Set([
   'return', 'throw', 'case', 'default', 'in', 'of', 'instanceof', 'typeof', 'void', 'delete',
@@ -257,6 +257,18 @@ function scanSource(src: string): { tokens: Tok[]; masked: string } {
       if (braceDepth > 0) braceDepth--;
       tokens.push({ kind: 'punct', text: '}', line });
       canStartRegex = true;
+    } else if (punct === '!') {
+      const prev = tokens[tokens.length - 1];
+      const exprEndPrev = prev !== undefined && (
+        (prev.kind === 'ident' && !NON_EXPR_END_KW.has(prev.text)) ||
+        (prev.kind === 'punct' && (prev.text === ']' || (prev.text === ')' && !prev.isControlHeaderClose) || (prev.text === '!' && prev.isPostfixNonNull === true)))
+      );
+      let nextNonWs = i;
+      while (nextNonWs < n && (src[nextNonWs] === ' ' || src[nextNonWs] === '\t' || src[nextNonWs] === '\r' || src[nextNonWs] === '\n')) nextNonWs++;
+      const nextIsDot = src[nextNonWs] === '.' || (src[nextNonWs] === '?' && src[nextNonWs + 1] === '.');
+      const isPostfixNonNull = exprEndPrev && (prev.line === line || nextIsDot);
+      tokens.push({ kind: 'punct', text: '!', line, isPostfixNonNull });
+      canStartRegex = !isPostfixNonNull;
     } else {
       tokens.push({ kind: 'punct', text: punct, line });
       canStartRegex = punct !== ']' && punct !== '++' && punct !== '--';
@@ -562,14 +574,15 @@ export function printedTextCheck(files: Record<string, string>, options?: { prop
   if (props.length === 0) return [];
   const propAlt = props.map(escapeRegExp).join('|');
   const methodRe = new RegExp(
-    String.raw`(?:\?\.)?\.(?:${propAlt})(?![\w$])(?:\s*(?:\?\.)?\.(?:toLowerCase|toUpperCase|trim)\s*\(\s*\))*\s*(?:\?\.)?\.(?:includes|match|matchAll|search|indexOf|lastIndexOf|startsWith|endsWith)\s*\(`,
+    String.raw`(?:\?\.|\.)(?:${propAlt})(?![\w$])(?:\s*(?:\?\.|\.)(?:toLowerCase|toUpperCase|trim)\s*\(\s*\))*\s*(?:\?\.|\.)(?:includes|match|matchAll|search|indexOf|lastIndexOf|startsWith|endsWith)\s*\(`,
     'g',
   );
-  const regexCallRe = /(?:\?\.)?\.(?:test|exec)\s*\(/g;
-  const propAccessRe = new RegExp(String.raw`(?:\?\.)?\.(?:${propAlt})(?![\w$])`);
+  const regexCallRe = /(?:\?\.|\.)(?:test|exec)\s*\(/g;
+  const propAccessRe = new RegExp(String.raw`(?:\?\.|\.)(?:${propAlt})(?![\w$])`);
   const out: string[] = [];
 
-  for (const [file, text] of Object.entries(files)) {
+  for (const file of Object.keys(files).sort()) {
+    const text = files[file] ?? '';
     const rawLines = text.split(/\r?\n/);
     const { masked } = scanSource(text);
     const lineStarts = [0];
@@ -636,7 +649,6 @@ export function castRatchet(
     let exportBraceMode = false;
     let exportBraceDepth = 0;
     let skipAsIdx = -1;
-    let prevPostfixNonNull = false;
 
     for (let i = 0; i < tokens.length; i++) {
       const t = tokens[i]!;
@@ -656,7 +668,6 @@ export function castRatchet(
         if (!afterDot && t.text === 'import') {
           if (next?.kind === 'str') {
             i++;
-            prevPostfixNonNull = false;
             continue;
           }
           if (!(next?.kind === 'punct' && (next.text === '(' || next.text === '.'))) importClause = true;
@@ -673,7 +684,6 @@ export function castRatchet(
         }
       }
 
-      let curPostfixNonNull = false;
       if (!importClause && !exportBraceMode && i !== skipAsIdx) {
         if (t.kind === 'ident' && t.text === 'as') {
           const validPrev = prev !== undefined && (
@@ -681,7 +691,13 @@ export function castRatchet(
             prev.kind === 'num' ||
             prev.kind === 'str' ||
             prev.kind === 'regex' ||
-            (prev.kind === 'punct' && (prev.text === ')' || prev.text === ']' || prev.text === '}'))
+            (prev.kind === 'punct' && (
+              prev.text === ')' ||
+              prev.text === ']' ||
+              prev.text === '}' ||
+              prev.text === '>' ||
+              (prev.text === '!' && prev.isPostfixNonNull === true)
+            ))
           );
           const validNext = next !== undefined && !(next.kind === 'ident' && next.text === 'const') && (
             next.kind === 'ident' ||
@@ -690,19 +706,10 @@ export function castRatchet(
             (next.kind === 'punct' && (next.text === '{' || next.text === '[' || next.text === '('))
           );
           if (validPrev && validNext) asCasts++;
-        } else if (countNonNull && t.kind === 'punct' && t.text === '!') {
-          const exprEndPrev = prev !== undefined && (
-            (prev.kind === 'ident' && !NON_EXPR_END_KW.has(prev.text)) ||
-            (prev.kind === 'punct' && (prev.text === ']' || (prev.text === ')' && !prev.isControlHeaderClose) || (prev.text === '!' && prevPostfixNonNull)))
-          );
-          const sameLineOrDot = prev !== undefined && (prev.line === t.line || (next?.kind === 'punct' && (next.text === '.' || next.text === '?.')));
-          if (exprEndPrev && sameLineOrDot) {
-            nonNulls++;
-            curPostfixNonNull = true;
-          }
+        } else if (countNonNull && t.kind === 'punct' && t.text === '!' && t.isPostfixNonNull === true) {
+          nonNulls++;
         }
       }
-      prevPostfixNonNull = curPostfixNonNull;
 
       if (t.kind === 'punct') {
         if (t.text === '{' || t.text === '${') brace++;

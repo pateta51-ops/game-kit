@@ -88,7 +88,7 @@ describe('K910 cycleCheck', () => {
 describe('K910 printedTextCheck', () => {
   it('flags runtime regex and substring matching on printed text properties', () => {
     const files = {
-      'engine.ts': [
+      'z-engine.ts': [
         "const a = card.text.includes('draw');",
         "const b = [...card.printed.matchAll(/gain (\\d+)/g)];",
         "const c = /exhaust/i.test(card.text);",
@@ -98,16 +98,30 @@ describe('K910 printedTextCheck', () => {
         'const g = /multi/.test(',
         '  card.text,',
         ');',
+        "const h = card.text?.includes('opt');",
+        "const i = card.text?.toLowerCase().includes('opt2');",
+        "const j = card.text.toLowerCase()?.includes('opt3');",
+        'const k = card.description?.match(/opt4/);',
+        'const l = re?.test(card?.text);',
+        "const m = a! / 2 + card.text.includes('div') + b! / 3;",
       ].join('\n'),
+      'a-first.ts': "const first = card.text.includes('alpha');",
     };
     expect(printedTextCheck(files)).toEqual([
-      "engine.ts:1: printed-text match: const a = card.text.includes('draw');",
-      'engine.ts:2: printed-text match: const b = [...card.printed.matchAll(/gain (\\d+)/g)];',
-      'engine.ts:3: printed-text match: const c = /exhaust/i.test(card.text);',
-      "engine.ts:4: printed-text match: const d = pattern.exec(card?.description ?? '');",
-      "engine.ts:5: printed-text match: const e = card.effectText.toLowerCase().startsWith('when');",
-      'engine.ts:6: printed-text match: const f = `hit ${card.text.includes("x")}`;',
-      'engine.ts:7: printed-text match: const g = /multi/.test(',
+      "a-first.ts:1: printed-text match: const first = card.text.includes('alpha');",
+      "z-engine.ts:1: printed-text match: const a = card.text.includes('draw');",
+      'z-engine.ts:2: printed-text match: const b = [...card.printed.matchAll(/gain (\\d+)/g)];',
+      'z-engine.ts:3: printed-text match: const c = /exhaust/i.test(card.text);',
+      "z-engine.ts:4: printed-text match: const d = pattern.exec(card?.description ?? '');",
+      "z-engine.ts:5: printed-text match: const e = card.effectText.toLowerCase().startsWith('when');",
+      'z-engine.ts:6: printed-text match: const f = `hit ${card.text.includes("x")}`;',
+      'z-engine.ts:7: printed-text match: const g = /multi/.test(',
+      "z-engine.ts:10: printed-text match: const h = card.text?.includes('opt');",
+      "z-engine.ts:11: printed-text match: const i = card.text?.toLowerCase().includes('opt2');",
+      "z-engine.ts:12: printed-text match: const j = card.text.toLowerCase()?.includes('opt3');",
+      'z-engine.ts:13: printed-text match: const k = card.description?.match(/opt4/);',
+      'z-engine.ts:14: printed-text match: const l = re?.test(card?.text);',
+      "z-engine.ts:15: printed-text match: const m = a! / 2 + card.text.includes('div') + b! / 3;",
     ]);
   });
 
@@ -179,6 +193,19 @@ describe('K910 castRatchet', () => {
 
     const withoutNonNull = castRatchet(files, 5, { countNonNull: false });
     expect(withoutNonNull).toEqual({ count: 5, asCasts: 5, nonNulls: 0, problems: [] });
+  });
+
+  it('handles non-null before as, generic chained as, and division after postfix !', () => {
+    const files = {
+      'edge.ts': [
+        'const a = maybe! as Foo;',
+        'const b = raw as Gen<T> as Foo;',
+        'const c = a! / 2 + (x as Bar) + b! / 3;',
+        'const d = !/re/.test(val);',
+      ].join('\n'),
+    };
+    expect(castRatchet(files, 7)).toEqual({ count: 7, asCasts: 4, nonNulls: 3, problems: [] });
+    expect(castRatchet(files, 4, { countNonNull: false })).toEqual({ count: 4, asCasts: 4, nonNulls: 0, problems: [] });
   });
 });
 
