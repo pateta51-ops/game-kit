@@ -411,12 +411,15 @@ export function orders(body, imps, timps = imps, tparts = new Set(), planEntries
   const n = want.size - missing.length
   return { line: `ORDERS ${n}/${want.size}${missing.length ? ' missing: ' + missing.map((m) => m.part + (m.exports.length ? ' (' + m.exports.join(', ') + ')' : '')).join(', ') : ''}`, probs }
 }
-// K785 & K912: the batch's Must use line in the build plan as committed on the merge base (docs/BUILD_PLAN*.md or docs/plan/batches/*.md); the batch id comes from the branch (batch|codex|claude|antigravity|gemini|fix/<id>-...); null when there is no id, no plan or no block
+// K785 & K912: the batch's Must use line in the build plan as committed on the merge base (docs/BUILD_PLAN*.md, plus docs/plan/index.md and docs/plan/batches/*.md under kit.rules >= 3); the batch id comes from the branch (batch|codex|claude|antigravity|gemini|fix/<id>-...); null when there is no id, no plan or no block
 const BATCH_BRANCH = /^(?:batch|codex|claude|antigravity|gemini|fix)\/([A-Za-z0-9.]+)(?:-|$)/
-function planFiles(repo, base) {
+function planFiles(repo, base, includeModular = true) {
   const files = []
   try { for (const f of git(repo, ['ls-tree', '--name-only', base, 'docs/']).split('\n')) if (/^docs\/BUILD_PLAN[^/]*\.md$/.test(f)) files.push(f) } catch { /* no docs */ }
-  try { for (const f of git(repo, ['ls-tree', '--name-only', base, 'docs/plan/batches/']).split('\n')) if (/^docs\/plan\/batches\/[^/]+\.md$/.test(f)) files.push(f) } catch { /* no modular batches */ }
+  if (includeModular) {
+    try { for (const f of git(repo, ['ls-tree', '--name-only', base, 'docs/plan/index.md']).split('\n')) if (f === 'docs/plan/index.md') files.push(f) } catch { /* no modular index */ }
+    try { for (const f of git(repo, ['ls-tree', '--name-only', base, 'docs/plan/batches/']).split('\n')) if (/^docs\/plan\/batches\/[^/]+\.md$/.test(f)) files.push(f) } catch { /* no modular batches */ }
+  }
   return files
 }
 export function committedWaivers(repo, base, batchId) {
@@ -438,7 +441,7 @@ export function committedWaivers(repo, base, batchId) {
   } catch { /* no docs/waivers.json on base */ }
   if (batchId) {
     const head = new RegExp('^(#{1,6})\\s+Batch\\s+' + batchId.replace(/\./g, '\\.') + '(?!\\w|\\.\\w)', 'i')
-    for (const file of planFiles(repo, base)) {
+    for (const file of planFiles(repo, base, true)) {
       let lvl = 0, fence = false
       for (const l of git(repo, ['show', `${base}:${file}`]).split(/\r?\n/)) {
         if (/^\s*(```|~~~)/.test(l)) { fence = !fence; continue }
@@ -448,29 +451,38 @@ export function committedWaivers(repo, base, batchId) {
         const w = lvl ? lineOf(l, 'waived') : undefined
         if (w === undefined) continue
         const [p, who, why] = w.replace(/`/g, '').split('|').map((y) => y.trim())
-        if (p && who?.toLowerCase() === 'architect' && why) out.add(p)
+        const by = who?.toLowerCase()
+        if (p && (by === 'architect' || by === 'planner') && why) out.add(p)
       }
     }
   }
   return out
 }
-function planOrders(repo, branch, base) {
+function planOrders(repo, branch, base, includeModular = true) {
   const id = (branch.match(BATCH_BRANCH) ?? [])[1]
   if (!base) return { skip: 'no merge base with origin/main or main, so the committed plan cannot be read' }
-  const files = planFiles(repo, base)
-  const head = new RegExp('^(#{1,6})\\s+Batch\\s+' + (id ? id.replace(/\./g, '\\.') + '(?!\\w|\\.\\w)' : '\\S'), 'i'), where = [], probs = []
+  const files = planFiles(repo, base, includeModular)
+  const head = new RegExp('^(#{1,6})\\s+Batch\\s+' + (id ? id.replace(/\./g, '\\.') + '(?!\\w|\\.\\w)' : '\\S'), 'i'), anyHead = /^(#{1,6})\s+Batch\s+\S/i, where = [], probs = []
   const entries = new Set()
+  let anyMustUseFile = ''
   for (const file of files) {
-    let lvl = 0, fence = false, seen = false
+    let lvl = 0, anyLvl = 0, fence = false, seen = false
     const at = `${file}, Batch ${id}`
     for (const l of git(repo, ['show', `${base}:${file}`]).split(/\r?\n/)) {
       if (/^\s*(```|~~~)/.test(l)) { fence = !fence; continue }
       if (fence) continue
       const h = l.match(/^(#{1,6})\s/)
-      if (h) { const m = l.match(head); if (m) { lvl = m[1].length; seen = false; if (!where.includes(at)) where.push(at) } else if (h[1].length <= lvl) lvl = 0; continue }
-      const mu = lvl ? lineOf(l, 'must use') : undefined
+      if (h) {
+        const m = l.match(head), am = l.match(anyHead)
+        if (m) { lvl = m[1].length; seen = false; if (!where.includes(at)) where.push(at) } else if (h[1].length <= lvl) lvl = 0
+        if (am) anyLvl = am[1].length; else if (h[1].length <= anyLvl) anyLvl = 0
+        continue
+      }
+      const mu = (lvl || anyLvl) ? lineOf(l, 'must use') : undefined
       if (mu === undefined) continue
+      if (!anyMustUseFile) anyMustUseFile = file
       if (!id) return { skip: `the branch ${branch} names no batch (batch/<id>-..., codex/<id>-..., claude/<id>-..., antigravity/<id>-..., gemini/<id>-... or fix/<id>-...; id of letters, digits and dots), and ${file} holds Must use lines` }
+      if (!lvl) continue
       if (seen) { probs.push(`plan ${at}: two Must use lines in one batch block (one line per batch): ${l.trim()}`); continue }
       seen = true
       const es = mu.replace(/`|\*\*/g, '').split(',').map((x) => x.trim()).filter(Boolean)
@@ -480,7 +492,9 @@ function planOrders(repo, branch, base) {
       for (const e of es) if (!bad.includes(e)) entries.add(e)
     }
   }
-  return where.length ? { where: where.join('; '), entries, probs } : null
+  if (where.length) return { where: where.join('; '), entries, probs }
+  if (id && anyMustUseFile) return { skip: `branch ${branch} names batch "${id}", which has no matching Batch block in ${anyMustUseFile}`, unmatched: true }
+  return null
 }
 export const E2E_PATHS = ['src/ui/**', 'src/main.tsx', 'index.html', 'src/screen/**', 'src/app/**']
 export function e2eNeeded(paths, roots = []) {
@@ -549,18 +563,18 @@ export function finish(args, io, exec = real, win = process.platform === 'win32'
       // K712 review: without the body the Must use orders cannot be read
       if (body === null) { io.out(`FAIL ${sha} (${branch}; ${bodyErr}; the Must use orders and the Built new and Kit gap sections are read from it; nothing was run)`); return 1 }
     }
-    const tp = testParts(repo), si = srcImports(repo), ti = tp.size ? srcImports(repo, true) : undefined, po = planOrders(repo, branch, base)
     // K785: kit.rules from package.json on the merge base (a branch cannot lower it); the working tree only when it is not there
     let rules = 1
     const pkg = () => { try { if (base) return git(repo, ['show', `${base}:package.json`]) } catch { /* not on the base */ } return fs.readFileSync(path.join(repo, 'package.json'), 'utf8') }
     try { rules = Number(JSON.parse(pkg()).kit?.rules ?? 1) } catch { /* no package.json */ }
+    const tp = testParts(repo), si = srcImports(repo), ti = tp.size ? srcImports(repo, true) : undefined, po = planOrders(repo, branch, base, rules >= 3)
     const batchId = (branch.match(BATCH_BRANCH) ?? [])[1] ?? ''
     const cw = rules >= 3 ? committedWaivers(repo, base, batchId) : undefined
     let ord = orders(body ?? '', si, ti, tp, po?.entries, cw), warn = ''
     if (po?.skip) {
       if (rules >= 3 && changed.some((p) => /^(?:src|tests|content|scripts)\//.test(p))) {
         ord.probs.push(`the build plan's Must use orders were not checked: ${po.skip} (kit.rules >= 3 requires a batch branch for code changes)`)
-      } else if (rules >= 2) warn = `\nwarning: the build plan's Must use orders were not checked: ${po.skip}`
+      } else if (rules >= 3 || (!po.unmatched && rules >= 2)) warn = `\nwarning: the build plan's Must use orders were not checked: ${po.skip}`
     } else if (po) {
       // K785: plan orders are merged with the PR body's; a plan-order problem fails with package.json kit.rules >= 2, below that it is a warning
       const all = orders('Must use: ' + [...po.entries].join(', ') + '\n' + (body ?? ''), si, ti, tp, undefined, cw), pp = [...po.probs, ...all.probs.filter((p) => !ord.probs.includes(p)).map((p) => `${p} (ordered by the plan: ${po.where})`)]

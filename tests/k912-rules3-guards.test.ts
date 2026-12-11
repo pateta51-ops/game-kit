@@ -36,6 +36,7 @@ beforeAll(() => {
   });
   put(path.join(kitSrc, 'components/plan-checker/component.json'), { name: 'plan-checker' });
   put(path.join(kitSrc, 'components/sim-pool/component.json'), { name: 'sim-pool' });
+  put(path.join(kitSrc, 'components/ci-templates/component.json'), { name: 'ci-templates' });
   git(kitSrc, 'add', '-A');
   git(kitSrc, 'commit', '-qm', 'v1');
   git(kitSrc, 'tag', '-a', 'v1', '-m', 'v1');
@@ -171,6 +172,42 @@ describe('K912: kit.rules >= 3 enforcement guards (backwards-compatible with <= 
       });
       expect(clean.status).toBe(0);
       expect(clean.stderr).toBe('');
+
+      const unrelatedScript = kitCheck(['plan-checker'], {
+        'docs/BUILD_PLAN.md': '# Plan\n',
+        'package.json': {
+          kit: { rules: 3 },
+          scripts: {
+            plancheck: 'python kit/plan-checker/plancheck.py docs/BUILD_PLAN.md',
+            other: 'node tools/other.mjs --links-optional',
+          },
+        },
+        'scripts/check-runner.config.json': lanes('plancheck', 'other'),
+      });
+      expect(unrelatedScript.status).toBe(0);
+      expect(unrelatedScript.stderr).toBe('');
+
+      const forwardedFlag = kitCheck(['plan-checker'], {
+        'docs/BUILD_PLAN.md': '# Plan\n',
+        'package.json': {
+          kit: { rules: 3 },
+          scripts: {
+            plancheck: 'python kit/plan-checker/plancheck.py docs/BUILD_PLAN.md',
+            check: 'npm run plancheck -- --links-optional',
+          },
+        },
+        'scripts/check-runner.config.json': lanes('check'),
+      });
+      expect(forwardedFlag.status).toBe(1);
+      expect(forwardedFlag.stderr).toContain('plancheck script passes --links-optional or --shared-optional');
+
+      const rules2Modular = kitCheck(['plan-checker'], {
+        'docs/plan/index.md': '# Index\n',
+        'package.json': { kit: { rules: 2 }, scripts: { test: 'vitest run' } },
+        'scripts/check-runner.config.json': lanes('test'),
+      });
+      expect(rules2Modular.status).toBe(0);
+      expect(rules2Modular.stderr).toBe('');
     });
   });
 
@@ -240,6 +277,34 @@ describe('K912: kit.rules >= 3 enforcement guards (backwards-compatible with <= 
       );
       expect(rules2.status).toBe(0);
       expect(rules2.stderr).toBe('');
+
+      const narrowedFolderToFile = kitCheck(
+        ['engine-core'],
+        {
+          ...baseMain,
+          'src/engine/sub/nested.ts': 'export const n = 0;\n',
+          'owners.json': JSON.stringify([{ ...OWNER_RULE, owner: ['src/engine/'] }]),
+        },
+        {
+          'owners.json': JSON.stringify([{ ...OWNER_RULE, owner: [OWNER_FILE, 'src/engine/sub/'] }]),
+        },
+      );
+      expect(narrowedFolderToFile.status).toBe(0);
+      expect(narrowedFolderToFile.stderr).toBe('');
+
+      const siblingDirRejected = kitCheck(
+        ['engine-core'],
+        {
+          ...baseMain,
+          'src/engine-extra/stock.ts': 'export const s = 0;\n',
+          'owners.json': JSON.stringify([{ ...OWNER_RULE, owner: ['src/engine/'] }]),
+        },
+        {
+          'owners.json': JSON.stringify([{ ...OWNER_RULE, owner: ['src/engine-extra/stock.ts'] }]),
+        },
+      );
+      expect(siblingDirRejected.status).toBe(1);
+      expect(siblingDirRejected.stderr).toContain('owners.json entry "stock" widened owner paths on this branch');
     });
   });
 
@@ -276,6 +341,14 @@ describe('K912: kit.rules >= 3 enforcement guards (backwards-compatible with <= 
       expect(raised.status).toBe(1);
       expect(raised.stderr).toContain('kit.maxKitAllows raised from 1 to 2 on this branch: restore it in package.json');
       expect(raised.stderr).toContain('src/ has 2 kit-allow bypass(es), exceeding kit.maxKitAllows (1)');
+
+      for (const badVal of [-1, 1.5, '2']) {
+        const malformed = kitCheck(['engine-core'], {
+          'package.json': { kit: { rules: 3, maxKitAllows: badVal } },
+        });
+        expect(malformed.status, `expected maxKitAllows=${String(badVal)} to fail`).toBe(1);
+        expect(malformed.stderr).toContain('package.json kit.maxKitAllows must be a non-negative integer');
+      }
     });
 
     it('passes within cap or when lowering cap; leaves kit.rules 2 unchanged', () => {
@@ -312,14 +385,26 @@ describe('K912: kit.rules >= 3 enforcement guards (backwards-compatible with <= 
       expect(unknownScript.status).toBe(1);
       expect(unknownScript.stderr).toContain('kit/sim-pool is pulled: set ci.config.json gate.simScript');
 
-      for (const noopCmd of ['true', ':', 'echo ok', 'exit 0', '', 'npm run helper']) {
+      for (const noopCmd of ['true', 'true # skip', ':', ': noop', 'echo ok', "printf 'ok\\n'", 'exit 0', '', 'npm run helper', 'npm run -s helper', 'npm run-script --silent helper2']) {
         const noop = kitCheck(['sim-pool'], {
-          'package.json': { kit: { rules: 3 }, scripts: { 'sim:smoke': noopCmd, helper: 'echo fake' } },
+          'package.json': { kit: { rules: 3 }, scripts: { 'sim:smoke': noopCmd, helper: 'echo fake', helper2: ': noop' } },
           'ci.config.json': { repo: 'acme/widget', runnerLabel: 'widget', gate: { simScript: 'sim:smoke' } },
         });
         expect(noop.status, `expected noop "${noopCmd}" to fail`).toBe(1);
         expect(noop.stderr).toContain('kit/sim-pool is pulled: set ci.config.json gate.simScript');
       }
+
+      const missingCiCfg = kitCheck(['sim-pool', 'ci-templates'], {
+        'package.json': { kit: { rules: 3 }, scripts: { 'sim:smoke': 'node scripts/sim.mjs' } },
+      });
+      expect(missingCiCfg.status).toBe(1);
+      expect(missingCiCfg.stderr).toContain('ci.config.json is missing while sim-pool and ci-templates are pulled');
+
+      const rules2MissingCiCfg = kitCheck(['sim-pool', 'ci-templates'], {
+        'package.json': { kit: { rules: 2 }, scripts: { 'sim:smoke': 'node scripts/sim.mjs' } },
+      });
+      expect(rules2MissingCiCfg.status).toBe(0);
+      expect(rules2MissingCiCfg.stderr).toBe('');
     });
 
     it('warns under kit.rules 2 and passes under kit.rules 3 when wired to a real script', () => {
@@ -399,6 +484,32 @@ describe('K912: kit.rules >= 3 enforcement guards (backwards-compatible with <= 
       const r3 = runFinish(fromBlock, 'Waived: card-zoom:transcribe | architect | deferred in plan\n');
       expect(r3.rc).toBe(0);
       expect(r3.text).toContain('ORDERS 2/2');
+
+      const fromIndexPlanner = makeFinishRepo(
+        'batch/b2-hand',
+        {
+          'package.json': { kit: { rules: 3 } },
+          'docs/plan/index.md': PLAN_SINGLE + 'Waived: card-zoom:transcribe | planner | deferred by planner\n',
+          'src/engine/a.ts': '',
+        },
+        { 'src/engine/a.ts': HAND_ONLY },
+      );
+      const r4 = runFinish(fromIndexPlanner, '');
+      expect(r4.rc).toBe(0);
+      expect(r4.text).toContain('ORDERS 2/2');
+
+      const indexMissingImport = makeFinishRepo(
+        'batch/b2-hand',
+        {
+          'package.json': { kit: { rules: 3 } },
+          'docs/plan/index.md': PLAN_SINGLE,
+          'src/engine/a.ts': '',
+        },
+        { 'src/engine/a.ts': HAND_ONLY },
+      );
+      const r5 = runFinish(indexMissingImport, '');
+      expect(r5.rc).toBe(1);
+      expect(r5.text).toContain('docs/plan/index.md, Batch b2');
     });
 
     it('rejects wrong-batch, worker-authored, or narrowed waivers; preserves PR-body waivers under kit.rules 2', () => {
@@ -462,6 +573,23 @@ describe('K912: kit.rules >= 3 enforcement guards (backwards-compatible with <= 
         expect(r.text).toContain("the build plan's Must use orders were not checked:");
         expect(r.text).toContain('(kit.rules >= 3 requires a batch branch for code changes)');
       }
+
+      for (const fakeBranch of ['fix/dodge-plan', 'batch/b99-fake']) {
+        const repo = makeFinishRepo(
+          fakeBranch,
+          {
+            'package.json': { kit: { rules: 3 } },
+            'docs/BUILD_PLAN.md': PLAN_SINGLE,
+            'src/engine/a.ts': '',
+          },
+          { 'src/engine/a.ts': 'const x = 1;\n' },
+        );
+        const r = runFinish(repo, '');
+        expect(r.rc, `expected unmatched branch ${fakeBranch} to fail`).toBe(1);
+        expect(r.ran).toBe(false);
+        expect(r.text).toContain('which has no matching Batch block in docs/BUILD_PLAN.md');
+        expect(r.text).toContain('(kit.rules >= 3 requires a batch branch for code changes)');
+      }
     });
 
     it('keeps docs-only changes on non-batch branches as a warning under kit.rules 3, and preserves warning for code under kit.rules 2', () => {
@@ -474,6 +602,25 @@ describe('K912: kit.rules >= 3 enforcement guards (backwards-compatible with <= 
       expect(rDocs.rc).toBe(0);
       expect(rDocs.ran).toBe(true);
       expect(rDocs.text).toContain("warning: the build plan's Must use orders were not checked:");
+
+      const unmatchedDocs = makeFinishRepo(
+        'fix/docs-typo',
+        { 'package.json': { kit: { rules: 3 } }, 'docs/BUILD_PLAN.md': PLAN_SINGLE, 'docs/notes.md': 'old\n' },
+        { 'docs/notes.md': 'new\n' },
+      );
+      const rUnmatchedDocs = runFinish(unmatchedDocs, '');
+      expect(rUnmatchedDocs.rc).toBe(0);
+      expect(rUnmatchedDocs.ran).toBe(true);
+      expect(rUnmatchedDocs.text).toContain('which has no matching Batch block in docs/BUILD_PLAN.md');
+
+      const rules2Unmatched = makeFinishRepo(
+        'batch/b99-fake',
+        { 'package.json': { kit: { rules: 2 } }, 'docs/BUILD_PLAN.md': PLAN_SINGLE, 'src/engine/a.ts': '' },
+        { 'src/engine/a.ts': HAND_ONLY },
+      );
+      const r2u = runFinish(rules2Unmatched, '');
+      expect(r2u.rc).toBe(0);
+      expect(r2u.text).not.toContain('warning:');
 
       const rules2Code = makeFinishRepo(
         'chore/dodge-plan',

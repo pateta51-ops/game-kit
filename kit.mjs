@@ -516,34 +516,6 @@ if (cmd === 'pull') {
   // K786 & K912: guards that need a game setting. package.json kit.rules >= 2 (written by `new`): each unset one fails; below 2: a warning. K912 adds stricter guards under kit.rules >= 3
   const J = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) } catch { return {} } }
   const pj = J('package.json'), sc = pj.scripts ?? {}, CR = 'scripts/check-runner.config.json', unset = [], rules3Only = [], rules3Fails = [], sl = (s) => String(s).replace(/\\/g, '/')
-  let rg = {}
-  try { if (fs.existsSync('repo-gate.config.json')) rg = JSON.parse(fs.readFileSync('repo-gate.config.json', 'utf8')) } catch (e) { rg = null; unset.push('repo-gate.config.json could not be read (' + e.message.split('\n')[0] + '): fix it, kit check reads engineFolders and cardIdLiteral from it') }
-  const eng = rg && (rg.engineFolders ?? ['src/engine/']).map((d) => sl(d).replace(/^\.\//, '').replace(/\/$/, '')).filter((d) => fs.existsSync(d)).flatMap(walk).find((f) => /\.(m?[jt]sx?|cjs)$/.test(f) && (rg.engineTests === true || !/\.test\.[^/]+$|(^|\/)__tests__\//.test(f)) && /['"][^'"\n]*kit\/card-language[/'"]/.test(fs.readFileSync(f, 'utf8')))
-  if (eng && !rg.cardIdLiteral) unset.push(eng + ' imports kit/card-language: set "cardIdLiteral" (the regexp of a quoted card id) in repo-gate.config.json, so repo-gate fails card ids written in engine code (CONTENT_ID)')
-  // the scripts the check runs: those named in the check-runner config (all of package.json without one), and the scripts they run with npm
-  const ran = new Set()
-  const reach = (s) => { if (!Object.hasOwn(sc, s) || ran.has(s)) return; ran.add(s); for (const m of String(sc[s]).matchAll(/npm(?: run(?:-script)?)?((?: -\S+)*) ([\w:.-]+)/g)) reach(m[2]) }
-  for (const s of fs.existsSync(CR) ? [...JSON.stringify(J(CR)).matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]) : Object.keys(sc)) reach(s)
-  const runs = (re) => [...ran].some((s) => re.test(sl(sc[s])) || sl(sc[s]).split(/\s+/).some((w) => /\.(m?[jt]s|cjs|py|sh)$/.test(w) && !w.startsWith('kit/') && fs.existsSync(w) && re.test(fs.readFileSync(w, 'utf8'))))
-  const wire = ' to package.json and to a lane of ' + CR
-  const plan = lock.components['plan-checker'] && (
-    (fs.existsSync('docs') && fs.readdirSync('docs').find((f) => /^BUILD_PLAN.*\.md$/.test(f))) ||
-    (fs.existsSync('docs/plan/batches.json') && 'plan/batches.json') ||
-    (fs.existsSync('docs/plan/index.md') && 'plan/index.md')
-  )
-  if (plan && !runs(/plancheck\.(py|ts)/)) unset.push('kit/plan-checker is pulled and docs/' + plan + ' exists: add a script that runs kit/plan-checker/plancheck.py on it' + wire)
-  if (plan && runs(/plancheck\.(py|ts)/) && runs(/--(?:links|shared)-optional(?![\w-])/)) {
-    rules3Only.push('plancheck script passes --links-optional or --shared-optional (disables shared-rules and interaction checks): remove the legacy flag')
-  }
-  if (lock.components.traceability && !runs(/kit\/traceability\//)) unset.push('kit/traceability is pulled: add a script that runs kit/traceability/check-traceability.ts' + wire)
-  const isNoop = (c, d = 0) => String(c).split(/&&|\|\||;/).map((v) => v.trim()).every((v) => { const r = v.match(/^npm run (\S+)$/); return r && d < 5 ? Object.hasOwn(sc, r[1]) && isNoop(sc[r[1]], d + 1) : /^(true|:|echo\b.*|exit\s+0|)$/.test(v) })
-  if (lock.components['sim-pool'] && fs.existsSync('ci.config.json')) {
-    const ciCfg = J('ci.config.json')
-    const sim = ciCfg?.gate?.simScript
-    if (typeof sim !== 'string' || !sim.trim() || !Object.hasOwn(sc, sim) || isNoop(sc[sim])) {
-      rules3Only.push('kit/sim-pool is pulled: set ci.config.json gate.simScript to a working npm script in package.json')
-    }
-  }
   // kit.rules cannot be lowered on a branch: the value at the merge base with origin/main (else main) counts when it is higher
   let wasPkg = null
   const gt = (...v) => { try { return x('git', v, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return '' } }
@@ -552,6 +524,51 @@ if (cmd === 'pull') {
   const was = Number(wasPkg?.kit?.rules) || 0
   const now = Number(pj.kit?.rules ?? 1) || 0
   const effectiveRules = Math.max(now, was)
+  let rg = {}
+  try { if (fs.existsSync('repo-gate.config.json')) rg = JSON.parse(fs.readFileSync('repo-gate.config.json', 'utf8')) } catch (e) { rg = null; unset.push('repo-gate.config.json could not be read (' + e.message.split('\n')[0] + '): fix it, kit check reads engineFolders and cardIdLiteral from it') }
+  const eng = rg && (rg.engineFolders ?? ['src/engine/']).map((d) => sl(d).replace(/^\.\//, '').replace(/\/$/, '')).filter((d) => fs.existsSync(d)).flatMap(walk).find((f) => /\.(m?[jt]sx?|cjs)$/.test(f) && (rg.engineTests === true || !/\.test\.[^/]+$|(^|\/)__tests__\//.test(f)) && /['"][^'"\n]*kit\/card-language[/'"]/.test(fs.readFileSync(f, 'utf8')))
+  if (eng && !rg.cardIdLiteral) unset.push(eng + ' imports kit/card-language: set "cardIdLiteral" (the regexp of a quoted card id) in repo-gate.config.json, so repo-gate fails card ids written in engine code (CONTENT_ID)')
+  // the scripts the check runs: those named in the check-runner config (all of package.json without one), and the scripts they run with npm
+  const ran = new Set()
+  const reach = (s) => { if (!Object.hasOwn(sc, s) || ran.has(s)) return; ran.add(s); for (const m of String(sc[s]).matchAll(/npm(?: run(?:-script)?)?((?: -\S+)*) ([\w:.-]+)/g)) reach(m[2]) }
+  for (const s of fs.existsSync(CR) ? [...JSON.stringify(J(CR)).matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]) : Object.keys(sc)) reach(s)
+  const scriptFiles = (cmd) => sl(cmd).split(/\s+/).filter((w) => /\.(m?[jt]s|cjs|py|sh)$/.test(w) && !w.startsWith('kit/') && fs.existsSync(w))
+  const scriptText = (s) => [sl(sc[s]), ...scriptFiles(sc[s]).map((w) => fs.readFileSync(w, 'utf8'))].join('\n')
+  const runs = (re) => [...ran].some((s) => re.test(scriptText(s)))
+  const wire = ' to package.json and to a lane of ' + CR
+  const singlePlan = lock.components['plan-checker'] && fs.existsSync('docs') && fs.readdirSync('docs').find((f) => /^BUILD_PLAN.*\.md$/.test(f))
+  const modularPlan = lock.components['plan-checker'] && ((fs.existsSync('docs/plan/batches.json') && 'plan/batches.json') || (fs.existsSync('docs/plan/index.md') && 'plan/index.md'))
+  if (singlePlan && !runs(/plancheck\.(py|ts)/)) unset.push('kit/plan-checker is pulled and docs/' + singlePlan + ' exists: add a script that runs kit/plan-checker/plancheck.py on it' + wire)
+  if (effectiveRules >= 3 && !singlePlan && modularPlan && !runs(/plancheck\.(py|ts)/)) rules3Fails.push('kit/plan-checker is pulled and docs/' + modularPlan + ' exists: add a script that runs kit/plan-checker/plancheck.py on it' + wire)
+  const legacyFlagRe = /--(?:links|shared)-optional(?![\w-])/
+  const hasLegacyPlancheckFlag = () => [...ran].some((s) => {
+    const t = scriptText(s)
+    if (/plancheck\.(py|ts)/.test(t) && legacyFlagRe.test(t)) return true
+    return sl(sc[s]).split(/&&|\|\||;/).some((seg) => {
+      if (!legacyFlagRe.test(seg)) return false
+      const m = seg.match(/npm(?: run(?:-script)?)?(?: -\S+)* ([\w:.-]+)/)
+      return Boolean(m && Object.hasOwn(sc, m[1]) && /plancheck\.(py|ts)/.test(scriptText(m[1])))
+    })
+  })
+  if ((singlePlan || (effectiveRules >= 3 && modularPlan)) && hasLegacyPlancheckFlag()) {
+    rules3Only.push('plancheck script passes --links-optional or --shared-optional (disables shared-rules and interaction checks): remove the legacy flag')
+  }
+  if (lock.components.traceability && !runs(/kit\/traceability\//)) unset.push('kit/traceability is pulled: add a script that runs kit/traceability/check-traceability.ts' + wire)
+  const isNoop = (c, d = 0) => String(c).split(/&&|\|\||;/).map((v) => v.replace(/(^|\s)#.*$/, '').trim()).every((v) => {
+    const r = v.match(/^npm\s+run(?:-script)?(?:\s+(?:-s|--silent))*\s+([\w:.-]+)(?:\s+--.*)?$/)
+    return r && d < 5 ? Object.hasOwn(sc, r[1]) && isNoop(sc[r[1]], d + 1) : /^(?:true|:(?:\s.*)?|echo(?:\s.*)?|printf(?:\s.*)?|exit\s+0|)$/.test(v)
+  })
+  if (lock.components['sim-pool']) {
+    if (fs.existsSync('ci.config.json')) {
+      const ciCfg = J('ci.config.json')
+      const sim = ciCfg?.gate?.simScript
+      if (typeof sim !== 'string' || !sim.trim() || !Object.hasOwn(sc, sim) || isNoop(sc[sim])) {
+        rules3Only.push('kit/sim-pool is pulled: set ci.config.json gate.simScript to a working npm script in package.json')
+      }
+    } else if (effectiveRules >= 3 && lock.components['ci-templates']) {
+      rules3Fails.push('ci.config.json is missing while sim-pool and ci-templates are pulled')
+    }
+  }
   if (effectiveRules >= 3 && mb) {
     let baseOwners = null
     try { const parsed = JSON.parse(gt('show', mb + ':./owners.json')); if (Array.isArray(parsed)) baseOwners = parsed } catch { /* no owners.json on base */ }
@@ -560,24 +577,34 @@ if (cmd === 'pull') {
         rules3Fails.push('owners.json was removed on this branch: restore it')
       } else {
         const curOwners = JSON.parse(fs.readFileSync('owners.json', 'utf8'))
-        const normOwner = (p) => { const s = posix.normalize(String(p).replace(/\\/g, '/')); return s.endsWith('/') ? s : s.replace(/\/$/, '') }
+        const normOwner = (p) => { const s = posix.normalize(String(p).replace(/\\/g, '/')); return s === '.' || s === './' ? '.' : s.replace(/^\.\//, '') }
         for (const b of baseOwners) {
           if (!b || typeof b.id !== 'string') continue
           const matches = curOwners.filter((c) => c.id === b.id)
           if (!matches.length) { rules3Fails.push('owners.json entry "' + b.id + '" was removed on this branch'); continue }
-          const baseSet = new Set((Array.isArray(b.owner) ? b.owner : []).map(normOwner))
+          const baseNorm = (Array.isArray(b.owner) ? b.owner : []).map(normOwner)
+          const baseSet = new Set(baseNorm)
+          const baseDirs = baseNorm.filter((d) => d === '.' || d.endsWith('/'))
+          const covered = (raw) => { const n = normOwner(raw); return baseSet.has(n) || baseDirs.some((d) => d === '.' || n.startsWith(d)) }
           for (const c of matches) {
             if (c.match !== b.match || (c.flags ?? '') !== (b.flags ?? '')) rules3Fails.push('owners.json entry "' + b.id + '" changed match or flags on this branch')
-            if ((Array.isArray(c.owner) ? c.owner : []).some((p) => !baseSet.has(normOwner(p)))) rules3Fails.push('owners.json entry "' + b.id + '" widened owner paths on this branch')
+            if ((Array.isArray(c.owner) ? c.owner : []).some((p) => !covered(p))) rules3Fails.push('owners.json entry "' + b.id + '" widened owner paths on this branch')
           }
         }
       }
     }
   }
   if (effectiveRules >= 3) {
-    const nowMax = typeof pj.kit?.maxKitAllows === 'number' && Number.isFinite(pj.kit.maxKitAllows) ? pj.kit.maxKitAllows : 0
-    const wasMax = mb && was >= 3 ? (typeof wasPkg?.kit?.maxKitAllows === 'number' && Number.isFinite(wasPkg.kit.maxKitAllows) ? wasPkg.kit.maxKitAllows : 0) : nowMax
-    if (mb && was >= 3 && nowMax > wasMax) rules3Fails.push('kit.maxKitAllows raised from ' + wasMax + ' to ' + nowMax + ' on this branch: restore it in package.json')
+    const rawNowMax = pj.kit?.maxKitAllows
+    const validMax = (v) => Number.isInteger(v) && v >= 0
+    let nowMax = 0
+    if (rawNowMax !== undefined) {
+      if (!validMax(rawNowMax)) rules3Fails.push('package.json kit.maxKitAllows must be a non-negative integer')
+      else nowMax = rawNowMax
+    }
+    const rawWasMax = wasPkg?.kit?.maxKitAllows
+    const wasMax = mb && was >= 3 ? (validMax(rawWasMax) ? rawWasMax : 0) : nowMax
+    if (mb && was >= 3 && validMax(rawNowMax ?? 0) && nowMax > wasMax) rules3Fails.push('kit.maxKitAllows raised from ' + wasMax + ' to ' + nowMax + ' on this branch: restore it in package.json')
     const cap = (mb && was >= 3) ? Math.min(nowMax, wasMax) : nowMax
     if (kitAllows.length > cap) rules3Fails.push('src/ has ' + kitAllows.length + ' kit-allow bypass(es), exceeding kit.maxKitAllows (' + cap + '): ' + kitAllows.slice(0, 5).join(', '))
   }
