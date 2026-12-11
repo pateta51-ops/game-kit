@@ -1580,6 +1580,6 @@
   {"q": "renderer crash fresh page per flow", "first": "e2e-helpers", "row": "K906"},
   {"q": "playwright target crashed later flows", "first": "e2e-helpers", "row": "K906"},
   { "q": "circular relative import cycles", "first": "boundary-check", "row": "K910" },
-  { "q": "printed card text regex match ban", "first": "boundary-check", "row": "K910" },
+  { "q": "printed card text regex match", "first": "boundary-check", "row": "K910" },
   { "q": "shrink only cast and baseline ratchet", "first": "boundary-check", "row": "K910" }
 ]
