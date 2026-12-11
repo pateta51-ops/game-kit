@@ -12,16 +12,34 @@ NUMBER = r"\d+(?:\.\d+)*"
 RANGE = r"(?:[-–…]|\b(?:to|through)\b)"
 TERM = rf"{NUMBER}(?:\s*{RANGE}\s*§?\s*{NUMBER})?"
 SECTIONS = re.compile(rf"§{{1,2}}\s*{TERM}(?:\s*(?:,\s*(?:and\s+)?|and\s+)§*\s*{TERM})*")
-DOCUMENT = re.compile(r"(?<![\w./\\-])(?:[A-Za-z]:[/\\]|(?<!:)[/\\]{1,2})?(?:\.{1,2}[/\\])?(?:[\w.-]+[/\\])*[\w.-]+\.(?i:md|json|jsonl|tsx?|jsx?|mjs|py|ya?ml|txt|csv|css|html|svg|pdf|png|jpe?g|webp)"
+DOCUMENT = re.compile(r"(?<![\w./\\-])(?:[A-Za-z]:[/\\]|(?<!:)[/\\]{1,2})?(?:\.{1,2}[/\\])?(?:[\w.-]+[/\\])*[\w.-]+\.(?i:md|json|jsonl|tsx?|jsx?|mjs|py|ya?ml|txt|csv|css|html|svg|pdf|png|jpe?g|webp)(?![\w-])"
                       r"(?:#(?P<kind>section|rule|scenario|clause|id):(?P<value>[A-Za-z0-9_.#-]+))?|(?<=[`\x22])(?:[A-Za-z]:[/\\]|[/\\]{1,2})?(?:[\w.-]+[/\\])*[\w.-]+(?: [\w.-]+)+\.(?i:md|json|jsonl|tsx?|jsx?|mjs|py|ya?ml|txt|csv|css|html|svg|pdf|png|jpe?g|webp)(?=[`\x22])|(?<=`)(?:[\w.-]+/)+[\w.-]*(?=`)|\bBRIEF\b")
+EXPLICIT_FILE = re.compile(r"(?<![\w./\\-])(?:[A-Za-z]:[/\\]|[/\\])?(?:\.{1,2}[/\\])?(?:[\w.-]+[/\\])+[\w.-]+\.[A-Za-z0-9]+(?![\w/\\-])")
 
 def refused(raw: str) -> bool:
     parts = raw.replace('\\', '/')
     return re.match(r'^(?:[A-Za-z]:|/)', parts) is not None or '..' in parts.split('/')
 
-IDENTIFIER = re.compile(r"\b(?:[A-Z][A-Z0-9]*-)+\d+[a-z]?(?![\w-])|\b[A-Za-z][\w-]*#\d+[a-z]?(?![\w#-])")
+IDENTIFIER = re.compile(r"\b(?:[A-Z][A-Z0-9]*-)+\d+[a-z]?(?![\w-])|\b[A-Za-z][\w-]*#\d+[a-z]?(?![\w#-])|\bD\d+(?![\w-])")
 HISTORICAL = re.compile(r"\b(?:historical|superseded|obsolete|nonoperative|deprecated)\b|\bnot operative\b|\bexamples?\b", re.I)
 SUPERSEDED = re.compile(r"\b(?:historical|superseded|obsolete|nonoperative|deprecated)\b|\bnot operative\b", re.I)
+EMPTY_READ = re.compile(r':\s*(?:\*\*)?\s*(?:none|not applicable)\.?\s*$', re.I)
+MEDIA_TYPES = {'.pdf': 'application/pdf', '.png': 'image/png', '.jpg': 'image/jpeg',
+               '.jpeg': 'image/jpeg', '.webp': 'image/webp'}
+
+
+def operative_markdown(lines: list[str], visible: list[str]) -> list[str]:
+    out, hidden_level = [], None
+    for raw, shown in zip(lines, visible):
+        heading = re.match(r'^\s*(#{1,6})\s+(.*)', shown)
+        if heading:
+            level = len(heading[1])
+            if hidden_level is not None and level <= hidden_level:
+                hidden_level = None
+            if hidden_level is None and HISTORICAL.search(heading[2]):
+                hidden_level = level
+        out.append(' ' * len(shown) if hidden_level is not None or re.match(r'^\s*>', raw) else shown)
+    return out
 
 
 def digest(data: bytes) -> str:
@@ -49,48 +67,68 @@ def section_values(text: str) -> list[str]:
     return out
 
 
-def operative_reads(lines: list[str], start: int, end: int, shared: bool, visible_markdown):
-    body = lines[start:end].copy()
+def operative_reads(lines: list[str], start: int, end: int, shared: bool, visible_markdown, projection=None):
+    source = lines.copy() if shared else lines
+    body = source[start:end]
     if shared:
         # The shared order itself may be a text fence; nested examples remain fenced.
         first = next((i for i, line in enumerate(body[1:], 1) if line.strip()), None)
         if first is not None and (opening := re.match(r"^\s*(`{3,}|~{3,})(?:text|md|markdown)?\s*$", body[first])):
             close = next((i for i in range(first + 1, len(body)) if re.fullmatch(rf"\s*{re.escape(opening[1][0])}{{{len(opening[1])},}}\s*", body[i])), None)
             if close is not None:
-                body[first] = body[close] = ''
-    visible, _, _, _ = visible_markdown(body)
-    active, hidden_level = False, None
-    for offset, (raw, shown) in enumerate(zip(body, visible)):
+                source[start + first] = source[start + close] = ''
+    if projection is None:
+        links = []
+        visible, _, _, _ = visible_markdown(source, source_links=links)
+        visible = operative_markdown(source, visible)
+    else:
+        visible, links = projection
+    active, reading_list, sentence_read = False, False, False
+    for offset in range(start, end):
+        raw, shown = source[offset], visible[offset]
         heading = re.match(r"^\s*(#{1,6})\s+(.*)", shown)
         if heading:
-            level = len(heading[1])
-            if hidden_level is not None and level <= hidden_level:
-                hidden_level = None
-            if HISTORICAL.search(heading[2]):
-                hidden_level = level
             active = False
-        if hidden_level is not None or not shown.strip() or re.match(r"^\s*>", raw):
+        if not shown.strip():
             if not raw.strip():
                 active = False
             continue
         begins = re.match(r"^\s*(?:[-*]\s*)?(?:\*\*|__)?Read first\b", shown, re.I)
-        single = re.match(r"^\s*(?:[-*]\s*)?(?:\*\*|__)?Read\b", shown)
-        if begins:
+        single = re.match(r"^\s*(?:[-*]\s*)?(?:\*\*|__)?Read(?![\w-])", shown, re.I)
+        inline = re.search(r'(?<![\w"\'])\bRead(?![\w-])', shown) if shared and not single else None
+        if begins or single or inline:
             active = True
-        elif active and (heading or raw.lstrip().startswith('**')):
+            reading_list = begins is not None or (not inline and re.search(r'[:;,]\s*(?:\*\*)?\s*$', shown) is not None)
+            sentence_read = begins is None
+        elif active and (heading or raw.lstrip().startswith('**') or
+                         (re.match(r'^\s*(?:[-+*]|\d+[.)])\s+', shown) and not reading_list)):
             active = False
-        if active or single:
-            yield start + offset, raw
-        elif shared and (inline := re.search(r"\bRead\b", shown)):
-            yield start + offset, raw[inline.start():]
+        if active:
+            first = inline.start() if inline else 0
+            text = shown[first:]
+            # An executable code span is an instruction to run, not a file-reading list.
+            text = re.sub(r'(`+)([^`]+)\1', lambda m: ' ' * len(m[0]) if
+                          re.match(r'\s*(?:python[\d.]*|py|node|npm|npx|pnpm|bash|sh|git)\s', m[2])
+                          else m[0], text)
+            if sentence_read and not reading_list and (stop := re.search(r'[.!?](?=\s|$)', text)):
+                text, active = text[:stop.end()], False
+            selected_links = [link for link in links if link['line'] == offset and
+                              first <= link['column'] <= first + len(text)]
+            yield offset, text, selected_links
 
 
-def parse_references(text: str, origin: dict, add, problem) -> None:
+def parse_references(text: str, origin: dict, add, problem, id_pattern=None, expand_identifiers=None) -> None:
     docs = list(DOCUMENT.finditer(text))
+    for path in EXPLICIT_FILE.finditer(text):
+        if not any(doc.start() <= path.start() and path.end() <= doc.end() for doc in docs):
+            problem('unsupported-source', f"unsupported required source {path[0]}; name a supported readable source or an explicit separate attachment", origin)
     sections = [m for m in SECTIONS.finditer(text) if not any(d.start() <= m.start() < d.end() for d in docs)]
-    ids = [m for m in IDENTIFIER.finditer(text) if not any(m.start() < d.end() and m.end() > d.start() for d in docs + sections)]
+    expanded = list(id_pattern.finditer(text)) if id_pattern is not None else []
+    identifiers = expanded + [m for m in IDENTIFIER.finditer(text)
+                              if not any(m.start() < other.end() and m.end() > other.start() for other in expanded)]
+    ids = [m for m in identifiers if not any(m.start() < d.end() and m.end() > d.start() for d in docs + sections)]
     tokens = sorted([(m.start(), 'document', m) for m in docs] + [(m.start(), 'section', m) for m in sections] + [(m.start(), 'id', m) for m in ids])
-    if not tokens and re.search(r'\bread first\b', text, re.I) and not re.search(r':\s*(?:\*\*)?\s*(?:none|not applicable)\.?\s*$', text, re.I):
+    if not tokens and re.search(r'\bread first\b', text, re.I) and not EMPTY_READ.search(text):
         problem('unresolved-read', 'Read first has no explicit document, section or identifier; name its required sources', origin)
     current, pending, pending_origin, previous_end, skipped = None, None, origin, 0, set()
     for index, (_, kind, match) in enumerate(tokens):
@@ -109,11 +147,21 @@ def parse_references(text: str, origin: dict, add, problem) -> None:
             problem('source', f"source {match[0].split('#', 1)[0]} must be repository-relative", here)
             current, pending, previous_end = None, None, match.end()
             continue
+        if ((kind == 'document' and (match.group('kind') or text[match.end():].startswith('#')))
+                or kind in ('id', 'section')) and re.match(r'[\w/\\#?&=+%@-]|:(?=\S)|\.(?=[\w/\\#])', text[match.end():]):
+            problem('ambiguous', f"unsupported selector suffix after {match[0]}; name its exact selector explicitly", here)
+            pending = None
+            previous_end = match.end()
+            continue
         if kind == 'document':
             if pending:
                 add(pending, 'file', '', pending_origin)
                 if re.search(r"\bor\b", between, re.I):
                     problem('ambiguous', f"ambiguous alternative documents near {match[0]}; name the required source", here)
+            if re.search(r'\b(?:sections?|chapters?)\s+(?:of|in|from)\s*[`"]?$', between, re.I):
+                problem('unresolved-read', f"name the required sections of {match[0]} explicitly", here)
+                current, pending, previous_end = None, None, match.end()
+                continue
             token = match[0]
             current = 'BRIEF.md' if token == 'BRIEF' else token.split('#', 1)[0].replace('\\', '/')
             pending, pending_origin = current, here
@@ -140,33 +188,33 @@ def parse_references(text: str, origin: dict, add, problem) -> None:
             pending = None
         elif kind == 'id':
             value = match[0]
-            add(current, 'scenario' if value.startswith('SC-') else 'clause' if '#' in value else 'rule', value, here)
+            if match.re is id_pattern and match[5] is not None and (int(match[5]) < int(match[3]) or int(match[5]) - int(match[3]) > 1000):
+                problem('ambiguous', f"invalid or oversized identifier range {value}; name its required IDs explicitly", here)
+            elif re.match(r'\s*(?:[-–…/]|\b(?:to|through)\b)\s*(?:[A-Za-z][\w-]*[#-])?\d', text[match.end():]):
+                problem('ambiguous', f"unsupported identifier range after {value}; name its required IDs explicitly", here)
+            else:
+                values = (expand_identifiers(value) if expand_identifiers is not None else []) or [value]
+                for selected in values:
+                    add(current, 'scenario' if selected.startswith('SC-') else 'clause' if '#' in selected else 'rule', selected, here)
             pending = None
         previous_end = match.end()
     if pending:
         add(pending, 'file', '', pending_origin)
 
 
-def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], visible_markdown, headings) -> dict:
+def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], visible_markdown, headings,
+                  *, batch_row=None, selection_errors=(), id_pattern=None, expand_identifiers=None) -> dict:
     path = path.resolve()
     root = next((parent for parent in path.parents if (parent / '.git').exists() or (parent / 'package.json').is_file() or (parent / 'kit/kit.lock.json').is_file()), path.parent.parent if path.parent.name == 'docs' else path.parent)
     plan = path.relative_to(root).as_posix()
     diagnostics, references, docs = [], {}, {}
-    material, pending_references, notes, folder_ok = [], [], [], set()
-    projected, _, _, _ = visible_markdown(lines)
+    material, pending_references, notes, attachments, folder_ok = [], [], [], [], set()
+    projected, _, _, _ = visible_markdown(lines, source_links=[])
     qualified = {}
-    hidden_level = None
-    for raw, shown in zip(lines, projected):
-        heading = re.match(r'^\s*(#{1,6})\s+(.*)', shown)
-        if heading:
-            level = len(heading[1])
-            if hidden_level is not None and level <= hidden_level:
-                hidden_level = None
-            if HISTORICAL.search(heading[2]):
-                hidden_level = level
-        if hidden_level is not None or not shown.strip() or re.match(r'^\s*>', raw):
+    for shown in operative_markdown(lines, projected):
+        if not shown.strip():
             continue
-        for match in DOCUMENT.finditer(raw):
+        for match in DOCUMENT.finditer(shown):
             name = match[0].split('#', 1)[0].replace('\\', '/')
             if '/' in name and not refused(name):
                 qualified.setdefault(Path(name).name, set()).add(name)
@@ -183,6 +231,9 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
         if label not in docs:
             try:
                 raw = file.read_bytes()
+                if file.suffix.lower() in MEDIA_TYPES:
+                    docs[label] = {'document': label, 'sha256': digest(raw), 'mediaType': MEDIA_TYPES[file.suffix.lower()]}
+                    return docs[label]
                 source = raw.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n').split('\n')
             except (OSError, UnicodeError):
                 return None
@@ -239,11 +290,25 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
         if file is not None and load(file) is None:
             problem('source', f"required source {label} is not readable UTF-8", origin)
 
-    read_rows = set()
+    read_rows, read_projections = set(), {}
 
     def read_directives(doc, start, end, origin, shared=False):
         groups = []
-        for row, text in operative_reads(doc['lines'], start, end, shared, visible_markdown):
+        projection = None
+        if not shared:
+            if doc['document'] not in read_projections:
+                links = []
+                shown, _, _, _ = visible_markdown(doc['lines'], source_links=links)
+                read_projections[doc['document']] = (operative_markdown(doc['lines'], shown), links)
+            projection = read_projections[doc['document']]
+        for row, text, links in operative_reads(doc['lines'], start, end, shared, visible_markdown, projection):
+            for link in links:
+                destination = link['destination']
+                token = '`' + destination + '`' if destination else ''
+                matched = DOCUMENT.search(token)
+                if not destination or matched is None or matched.span() != (1, len(token) - 1):
+                    problem('unresolved-link', f"required link {link['label']!r} has no supported explicit source destination" +
+                            (f": {destination}" if destination else ''), {**origin, 'line': row + 1})
             if doc['document'] == plan:
                 read_rows.add(row)
             if groups and row == groups[-1][-1][0] + 1 and not re.search(r'\bread first\b', text, re.I):
@@ -251,10 +316,13 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
             else:
                 groups.append([(row, text)])
         for group in groups:
-            parse_references('\n'.join(text for _, text in group), {**origin, 'line': group[0][0] + 1}, add, problem)
-        return len(groups)
+            parse_references('\n'.join(text for _, text in group), {**origin, 'line': group[0][0] + 1}, add, problem,
+                             id_pattern, expand_identifiers)
+        return ['\n'.join(text for _, text in group) for group in groups]
 
     load(path)
+    for error in selection_errors:
+        problem(error['code'], error['message'])
     for block in blocks:
         origin = {'document': plan, 'batch': bid, 'scope': block['kind'], 'name': block['name'], 'line': block['start'] + 1}
         if 'missing' in block:
@@ -262,7 +330,8 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
             continue
         material.append({'document': plan, 'startLine': block['start'] + 1, 'endLine': block['end'], 'origins': [origin]})
         found = read_directives(docs[plan], block['start'], block['end'], origin, block['kind'] == 'preamble')
-        if block['kind'] == 'preamble' and found and not any(o['scope'] == 'preamble' and o['name'] == block['name'] for r in references.values() for o in r['origins']):
+        if (block['kind'] == 'preamble' and found and not all(EMPTY_READ.search(text) for text in found)
+                and not any(o['scope'] == 'preamble' and o['name'] == block['name'] for r in references.values() for o in r['origins'])):
             problem('unresolved-read', 'the shared preamble has a Read instruction that names no document, section or identifier; name its required sources', origin)
 
     for block in blocks:
@@ -289,11 +358,27 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
         row, level, _ = heads[k]
         return row, next((line for line, depth, _ in heads[k + 1:] if depth <= level), len(doc['lines']))
 
+    def superseded_at(doc, row):
+        parents = []
+        for line, level, title in doc['headings']:
+            if line > row:
+                break
+            while parents and parents[-1][0] >= level:
+                parents.pop()
+            parents.append((level, title))
+        return next((title for _, title in parents if SUPERSEDED.search(title)), None)
+
     for ref in pending_references:
         doc = docs.get(ref['document'])
         if doc is None:
             continue
         kind, value = ref['selector']['kind'], ref['selector']['value']
+        if 'mediaType' in doc:
+            if kind != 'file':
+                problem('selector', f"required attachment {ref['document']} has no text selectors", ref['origins'][0])
+            else:
+                attachments.append({**doc, 'required': True, 'origins': ref['origins']})
+            continue
         heads, source = doc['headings'], doc['lines']
         spans = []
         if kind == 'file':
@@ -304,8 +389,8 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
                 problem('ambiguous' if matches else 'missing-section', f"{'ambiguous' if matches else 'missing'} required section {ref['document']} §{value}", ref['origins'][0])
                 continue
             k = matches[0]
-            if SUPERSEDED.search(heads[k][2]):
-                problem('superseded', f"required section {ref['document']} §{value} is marked historical or superseded", ref['origins'][0])
+            if retired := superseded_at(doc, heads[k][0]):
+                problem('superseded', f"required section {ref['document']} §{value} is under historical or superseded heading {retired!r}", ref['origins'][0])
             parts = value.split('.')
             for n in range(1, len(parts)):
                 parent = '.'.join(parts[:n])
@@ -329,16 +414,18 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
             matching_heads = [k for k, (_, _, text) in enumerate(heads) if re.match(rf"(?:\*\*)?{escaped}(?![\w#-])", text)]
             rows = set(heads[k][0] for k in matching_heads)
             for row, shown in enumerate(doc['visible']):
-                if re.match(rf"^\s*(?:[-*]\s*)?\*\*{escaped}\*\*", source[row]) and shown.strip():
+                if re.match(rf"^\s*(?:[-*]\s*)?\*\*{escaped}\*\*", shown):
                     rows.add(row)
                 if shown.lstrip().startswith('|'):
-                    first = source[row].strip().strip('|').split('|')[0].strip().strip('`*')
+                    first = shown.strip().strip('|').split('|')[0].strip().strip('`*')
                     if first == value:
                         rows.add(row)
             if len(rows) != 1:
                 problem('ambiguous' if rows else 'missing-id', f"{'ambiguous' if rows else 'missing'} required {kind} {value} in {ref['document']}", ref['origins'][0])
                 continue
             a = next(iter(rows))
+            if retired := superseded_at(doc, a):
+                problem('superseded', f"required {kind} {value} in {ref['document']} is under historical or superseded heading {retired!r}", ref['origins'][0])
             if matching_heads:
                 a, b = span(doc, matching_heads[0])
             elif source[a].lstrip().startswith('|'):
@@ -386,11 +473,14 @@ def build_context(path: Path, lines: list[str], bid: str, blocks: list[dict], vi
     return {'schemaVersion': 1, 'batch': bid, 'plan': plan,
             'generator': {'name': 'plan-checker', 'sha256': digest(Path(__file__).read_bytes() + Path(__file__).with_name('plancheck.py').read_bytes())},
             'kit': kit, 'complete': not diagnostics and not any(n.get('incomplete') for n in notes),
+            'batchRow': {'document': plan, **batch_row} if batch_row is not None else None,
+            'attachments': attachments,
             'orders': [{'document': plan, 'scope': block['kind'], 'name': block['name'], 'startLine': block['start'] + 1, 'endLine': block['end']} for block in blocks if 'missing' not in block],
             'sources': [{key: doc[key] for key in ('document', 'sha256')} for _, doc in sorted(docs.items())],
             'references': list(references.values()), 'material': merged, 'diagnostics': diagnostics, 'notes': notes,
             'context': {'characters': characters, 'utf8Bytes': sum(len(item['text'].encode('utf-8')) for item in merged),
-                        'estimatedTokens': {'min': math.ceil(characters / 4.5), 'max': math.ceil(characters / 3.5), 'method': '3.5–4.5 characters/token; not measured usage'}}}
+                        'unmeasuredAttachments': [item['document'] for item in attachments],
+                        'estimatedTokens': {'min': math.ceil(characters / 4.5), 'max': math.ceil(characters / 3.5), 'method': 'text only; 3.5–4.5 characters/token; not measured usage'}}}
 
 
 def manifest(context: dict) -> dict:
@@ -412,7 +502,10 @@ def navigation(context: dict, path: Path) -> None:
         if ref['document'] == context['plan']:
             continue
         kind, value = ref['selector']['kind'], ref['selector']['value']
-        if Path(ref['document']).name == 'BRIEF.md' and kind == 'section':
+        attachment = next((item for item in context['attachments'] if item['document'] == ref['document']), None)
+        if attachment:
+            print(f"{ref['document']}: mandatory attachment ({attachment['mediaType']}; SHA-256 {attachment['sha256']}); view separately, context cost unmeasured")
+        elif Path(ref['document']).name == 'BRIEF.md' and kind == 'section':
             print(f"BRIEF §{value}: section {value} of {ref['document']}")
         elif ref['document'].endswith('/') and any(n.get('folder') == ref['document'] for n in context['notes']):
             print(f"{ref['document']} folder, not expanded")
@@ -448,6 +541,10 @@ def packet_text(context: dict) -> str:
         out.append(f"CONTEXT ERROR: {item['message']}")
     for item in context['notes']:
         out.append(f"NOTE context: {item['message']}")
+    if context['attachments']:
+        out.append('## Mandatory attachments\n\nOpen or attach these sources separately. Their fingerprints confirm the selected files; they do not prove viewing, and their context cost is not included in the text estimate.')
+        for item in context['attachments']:
+            out.append(f"- {item['document']} ({item['mediaType']}; SHA-256 {item['sha256']})")
     for item in context['material']:
         out.extend([f"## Source: {item['document']} lines {item['startLine']}–{item['endLine']}", item['text']])
     return '\n\n'.join(out) + '\n'
