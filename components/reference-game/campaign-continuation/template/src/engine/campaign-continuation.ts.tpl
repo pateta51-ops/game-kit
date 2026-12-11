@@ -1,12 +1,12 @@
 import { begin, campaignRoster, changeCampaignRoster, count, emptyLog, end, fieldKey, has, linear, newCampaign, readSave, record, remainingCampaignCards, retry, scheduleCalendarEntry, startCalendarDay, type CampaignCardBox, type CampaignLog, type CampaignPlayer, type CampaignRosterEdit, type CampaignSave, type FieldDef, type Instruction, type Step } from '../../kit/campaign/index.ts';
 import { newZones } from '../../kit/card-zones/index.ts';
-import { createSave, draftOf, hashValue, type AnswerAction, type Ctx, type Draft, type SaveFile } from '../../kit/engine-core/index.ts';
+import { createSave, draftOf, hashValue, type AnswerAction, type Ctx, type SaveFile } from '../../kit/engine-core/index.ts';
 import { botOpponent, createGameStore, defineGame, type GameDef, type GameStore } from '../../kit/game-store/index.ts';
 import { newAutomaDeck } from '../../kit/automa/index.ts';
 import { startFlow } from '../../kit/turn-flow/index.ts';
 import { autoAnswer } from '../../kit/prompt-host/index.ts';
 import type { Bot } from '../../kit/sim-pool/index.ts';
-import { BASE_CARDS, loadContent, MODES, referenceRules, SEATS, viewOf, WORDS, type Ref, type RefPrompt, type RefState, type RefView, type Seat } from './rules.ts';
+import { BASE_CARDS, loadContent, MODES, referenceRules, SEATS, viewOf, WORDS, type Ref, type RefPrompt, type RefView, type Seat } from './rules.ts';
 
 export const VARIANT = 'four-card-continuation-v1';
 export interface ContinuationLog extends CampaignLog {
@@ -52,11 +52,21 @@ function rosterProblem(players: readonly CampaignPlayer[]): string | undefined {
   return undefined;
 }
 const rosterRules = (config: ContinuationConfig) => ({ box: config.box, allow: (_before: readonly CampaignPlayer[], after: readonly CampaignPlayer[]) => rosterProblem(after) });
+function isStringArray(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every(item => typeof item === 'string');
+}
+function isBetweenSessions(value: unknown): value is ContinuationLog['betweenSessions'] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const season: unknown = Reflect.get(value, 'season');
+  const notes: unknown = Reflect.get(value, 'notes');
+  return typeof season === 'string' && isStringArray(notes);
+}
+function isContinuationLog(log: CampaignLog): log is ContinuationLog {
+  return isStringArray(Reflect.get(log, 'journal')) && isBetweenSessions(Reflect.get(log, 'betweenSessions'));
+}
 function gameLog(log: CampaignLog): ContinuationLog {
-  const value = log as ContinuationLog;
-  if (!Array.isArray(value.journal) || !value.journal.every(item => typeof item === 'string') || typeof value.betweenSessions?.season !== 'string'
-    || !Array.isArray(value.betweenSessions.notes) || !value.betweenSessions.notes.every(item => typeof item === 'string')) throw new Error('invalid game-owned campaign fields');
-  return value;
+  if (!isContinuationLog(log)) throw new Error('invalid game-owned campaign fields');
+  return log;
 }
 function validateLog(config: ContinuationConfig, log: CampaignLog, completed: number, begun: boolean) {
   gameLog(log);
@@ -80,9 +90,10 @@ function validateLog(config: ContinuationConfig, log: CampaignLog, completed: nu
 }
 function canonicalStep(value: unknown): number {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return -1;
-  const step = value as Partial<Step>;
-  if (step.kind !== 'scenario' || Object.keys(step).some(name => name !== 'kind' && name !== 'id')) return -1;
-  return STEPS.findIndex(candidate => candidate.id === step.id);
+  const kind: unknown = Reflect.get(value, 'kind');
+  const id: unknown = Reflect.get(value, 'id');
+  if (kind !== 'scenario' || typeof id !== 'string' || Object.keys(value).some(name => name !== 'kind' && name !== 'id')) return -1;
+  return STEPS.findIndex(candidate => candidate.id === id);
 }
 const completedInLog = (log: CampaignLog, completed: number) => log?.v === 1 && Array.isArray(log.recorded)
   && STEPS.every((step, index) => has(log, key('finished-' + step.id)) === (index < completed));
@@ -173,8 +184,9 @@ function playBegun(config: ContinuationConfig, campaign: CampaignSave, log: Camp
   const hands = { 0: allocate(lead), 1: allocate(partner) };
   const rules = { ...referenceRules(content), setup(ctx: Ctx<Ref>) {
     const state = draftOf(ctx);
-    state.zones = newZones({ deck: { seen: 'count', cards: [] }, 'hand:0': { seen: 'owner', owner: '0', cards: hands[0] },
-      'hand:1': { seen: 'owner', owner: '1', cards: hands[1] }, 'play:0': { seen: 'all' }, 'play:1': { seen: 'all' }, discard: { seen: 'all' } }) as Draft<RefState['zones']>;
+    const built = newZones({ deck: { seen: 'count', cards: [] }, 'hand:0': { seen: 'owner', owner: '0', cards: hands[0] },
+      'hand:1': { seen: 'owner', owner: '1', cards: hands[1] }, 'play:0': { seen: 'all' }, 'play:1': { seen: 'all' }, discard: { seen: 'all' } });
+    state.zones = Object.fromEntries(Object.entries(built).map(([id, zone]) => [id, { cards: [...zone.cards], seen: zone.seen, ...(zone.owner === undefined ? {} : { owner: zone.owner }) }]));
     state.automa = newAutomaDeck(MODES, ctx.rng);
     startFlow(ctx);
   } };
@@ -230,21 +242,32 @@ export function serializeContinuation(config: ContinuationConfig, campaign: Camp
   const scenario = session ? createSave(session.definition.rules, { ...session.store.saved(), savedAt: savedAt ?? '' }, session.definition.content, { version: 1, appCommit: VARIANT }) : undefined;
   return JSON.stringify({ version: 1, variant: VARIANT, configuration: config.id, configDigest: hashValue(config), campaign, ...(scenario ? { scenario } : {}) });
 }
+function isSaveFile(value: unknown): value is SaveFile<Ref> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
 export function restoreContinuation(config: ContinuationConfig, text: string) {
-  const input = JSON.parse(text) as { version?: unknown; variant?: unknown; configuration?: unknown; configDigest?: unknown; campaign?: unknown; scenario?: SaveFile<Ref> } | null;
-  if (!input || input.version !== 1 || input.variant !== VARIANT || input.configuration !== config.id || input.configDigest !== hashValue(config)) throw new Error('continuation variant or configuration mismatch');
-  const campaign = readSave(input.campaign, version(config));
+  const raw: unknown = JSON.parse(text);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('continuation variant or configuration mismatch');
+  const versionField: unknown = Reflect.get(raw, 'version');
+  const variant: unknown = Reflect.get(raw, 'variant');
+  const configuration: unknown = Reflect.get(raw, 'configuration');
+  const configDigest: unknown = Reflect.get(raw, 'configDigest');
+  const campaignField: unknown = Reflect.get(raw, 'campaign');
+  const scenarioField: unknown = Reflect.get(raw, 'scenario');
+  if (versionField !== 1 || variant !== VARIANT || configuration !== config.id || configDigest !== hashValue(config)) throw new Error('continuation variant or configuration mismatch');
+  const campaign = readSave(campaignField, version(config));
   if (!campaign) throw new Error('invalid continuation archive');
   validateSave(config, campaign);
-  if (!input.scenario) {
+  if (!scenarioField) {
     if (campaign.attempt) throw new Error('archive is missing its active scenario');
     return { status: 'between' as const, campaign };
   }
   if (!campaign.attempt) throw new Error('archive has no campaign attempt for its scenario');
+  if (!isSaveFile(scenarioField)) throw new Error('invalid scenario archive');
   const session = playBegun(config, campaign, campaign.attempt.logBefore);
   const start = session.definition.start(String(campaign.attempt.seed));
-  if (hashValue(input.scenario.options) !== hashValue(start.options) || hashValue(input.scenario.rules) !== hashValue(start.rules)) throw new Error('scenario setup does not match continuation snapshot');
-  const error = session.store.load(input.scenario);
+  if (hashValue(scenarioField.options) !== hashValue(start.options) || hashValue(scenarioField.rules) !== hashValue(start.rules)) throw new Error('scenario setup does not match continuation snapshot');
+  const error = session.store.load(scenarioField);
   if (error !== null) throw new Error(error);
   return { status: 'playing' as const, session };
 }

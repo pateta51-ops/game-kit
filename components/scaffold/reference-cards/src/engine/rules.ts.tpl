@@ -30,7 +30,7 @@ export type RefEvent =
   | { readonly type: 'played'; readonly seat: Seat; readonly card: string; readonly seq: number }
   | { readonly type: 'hurt'; readonly seat: string; readonly n: number; readonly seq: number; readonly batch?: number; readonly occurrence?: number }
   | { readonly type: 'healed' | 'warded' | 'shed'; readonly seat: string; readonly seq: number }
-  | { readonly type: 'flip'; readonly seat: Seat; readonly mode: Mode; readonly seq: number }
+  | { readonly type: 'flip'; readonly seat: Seat; readonly mode: Mode; readonly reveal: true; readonly seq: number }
   | { readonly type: 'drew'; readonly seat: Seat; readonly reveal: true; readonly seq: number };
 export interface CardDef { readonly name: string; readonly effect: readonly RefStep[]; readonly stay?: true; readonly when?: readonly When<RefStep>[]; readonly text?: string }
 export interface CardRecord extends CardDef { readonly id: string; readonly line: string; readonly copies: number }
@@ -149,7 +149,7 @@ const FLOW: FlowConfig<Ref> = {
         const r = drawAutoma(s.automa as AutomaDeck<Mode>, ctx.rng);
         s.automa = r.deck;
         s.mode = r.card;
-        if (r.card !== null) ctx.emit({ type: 'flip', seat, mode: r.card });
+        if (r.card !== null) ctx.emit({ type: 'flip', seat, mode: r.card, reveal: true });
       }
       if (cardsIn(s, 'deck').length > 0) ctx.then(...effectTasks(DRAW, { seat }));
     } else if (pos.phase === 'main') {
@@ -267,7 +267,7 @@ export function referenceRules(content = CONTENT, limits: Pick<TimingConfig<Ref>
   contentHash: (content) => hashValue(content),
   invariantPolicy: 'strict',
   invariants: (state, data, events, prev) => [...zoneProblems(state, Object.keys(data.cards).length).map((message) => ({ id: 'REF-01', message })), ...physicalCards(state, data, events, prev)],
-  revealWords: () => 'A card was drawn',
+  revealWords: (event) => (event.type === 'flip' ? 'The automa flipped a card' : 'A card was drawn'),
   };
 }
 export const GAME = referenceRules();

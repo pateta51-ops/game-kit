@@ -30,6 +30,8 @@ describe('reference game (K205)', () => {
     runner.pr.lanes.push(['traceability']);
     fs.writeFileSync(runnerFile, JSON.stringify(runner, null, 2) + '\n');
     expect(fs.existsSync(path.join(out, 'tests', 'tactical.test.ts'))).toBe(true);
+    const simSmoke = spawnSync(process.execPath, ['tests/sim-smoke.mjs'], { cwd: out, encoding: 'utf8' });
+    expect(simSmoke.status, simSmoke.stdout + simSmoke.stderr).toBe(0);
     const chk = spawnSync('npm', ['run', 'check'], { cwd: out, encoding: 'utf8', shell: true });
     expect(chk.status, chk.stdout + chk.stderr).toBe(0);
   }, 240_000);

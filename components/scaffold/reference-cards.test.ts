@@ -96,6 +96,7 @@ describe('bounded reference card assembly', () => {
         ['node_modules/typescript/bin/tsc', '-b', '--noEmit'],
         ['node_modules/vitest/vitest.mjs', 'run'],
         ['node_modules/eslint/bin/eslint.js', 'src', 'tests'],
+        ['tests/sim-smoke.mjs'],
         ['kit/plan-checker/plancheck.ts', '--plan', 'docs/PLAN.md', '--applicability', 'docs/check-applicability.json', '--cover', 'Rules'],
       ]) {
         const checked = consumer(dir, ...args);

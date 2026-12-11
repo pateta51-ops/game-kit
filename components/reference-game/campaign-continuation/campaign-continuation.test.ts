@@ -64,6 +64,8 @@ describe('generated campaign continuation', () => {
     for (const args of [
       [path.join(kit, 'node_modules/typescript/bin/tsc'), '-b', '--noEmit'],
       [path.join(kit, 'node_modules/eslint/bin/eslint.js'), 'src/engine/campaign-continuation.ts', 'tests/campaign-acceptance.ts', 'tests/campaign-progress.ts', 'tests/campaign.test.ts'],
+      [path.join(kit, 'node_modules/vitest/vitest.mjs'), 'run', 'tests/boundaries.test.ts'],
+      ['tests/sim-smoke.mjs'],
       [path.join(kit, 'kit.mjs'), 'check', '--source', kit],
     ]) {
       const checked = run(args);
