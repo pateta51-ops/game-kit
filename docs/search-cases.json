@@ -1593,5 +1593,8 @@
   { "q": "shrink only cast and baseline ratchet", "first": "boundary-check", "row": "K910" },
   { "q": "operand mutant sweep", "first": "card-harness", "row": "K908" },
   { "q": "whole word swap operand mutant", "first": "card-harness", "row": "K908" },
-  { "q": "pipe list boolean operand mutant", "first": "card-harness", "row": "K908" }
+  { "q": "pipe list boolean operand mutant", "first": "card-harness", "row": "K908" },
+  { "q": "certified day one starter", "first": "scaffold", "row": "K913" },
+  { "q": "scaffold boundary adoption", "first": "scaffold", "row": "K913" },
+  { "q": "starter owners sim smoke", "first": "scaffold", "row": "K913" }
 ]

@@ -143,4 +143,12 @@ describe('kit.mjs new (K214)', () => {
     expect(fs.readFileSync(path.join(dir, '.github/workflows/ci.yml'), 'utf8')).toBe('mine');
     expect(fs.readdirSync(dir)).toEqual(['.github']);
   });
+  it('K913: stamps kit.rules 3 and maxKitAllows 0 on a brand-new package.json without clobbering an explicit ceiling', () => {
+    const r = rig();
+    r.go({ remote: false });
+    expect(JSON.parse(fs.readFileSync(path.join(r.tmp, 'g/package.json'), 'utf8'))).toEqual({ kit: { rules: 3, maxKitAllows: 0 } });
+    const q = rig();
+    q.go({ remote: false, scaffold: (o: { dir: string }) => { fs.mkdirSync(o.dir, { recursive: true }); fs.writeFileSync(path.join(o.dir, 'package.json'), JSON.stringify({ kit: { e2eRoots: ['src/ui'], maxKitAllows: 2 } })); } });
+    expect(JSON.parse(fs.readFileSync(path.join(q.tmp, 'g/package.json'), 'utf8'))).toEqual({ kit: { e2eRoots: ['src/ui'], rules: 3, maxKitAllows: 2 } });
+  });
 });

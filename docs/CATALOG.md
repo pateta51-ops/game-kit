@@ -1723,7 +1723,7 @@ Saved games in IndexedDB over engine-core's `SaveFile`, and a screen for them. `
 Generate an empty starter or a supported, explicitly configured game slice from the kit. Run it from the game-kit checkout; the game's repo does not carry this component.
 
 - **Also called:** Start a new game project
-- **Words:** resolve game spec and exact kit pin, new, game, start, project, setup, create, repo, starter, scaffold, executable card composition, configured card game, generated acceptance receipt, scaffold browser smoke, stub chromium, step undo browser smoke
+- **Words:** resolve game spec and exact kit pin, new, game, start, project, setup, create, repo, starter, scaffold, executable card composition, configured card game, generated acceptance receipt, scaffold browser smoke, stub chromium, step undo browser smoke, certified day one starter, scaffold boundary adoption, starter owners sim smoke
 - **Release:** 1.0; not seen
 - **The game supplies:** The game id/name; for an executable composition, its approved supported records, independent rules and setup.
 - **Use it when:** Start an empty working game repo, or generate a pinned executable courier or bounded card composition from a declarative specification. Run its declared non-browser checks and separate Chromium acceptance.
