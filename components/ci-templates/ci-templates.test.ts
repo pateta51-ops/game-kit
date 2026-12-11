@@ -766,3 +766,238 @@ describe('watch-run.mjs (K238)', () => {
     srv.close();
   });
 });
+
+describe('K909: opt-in statePathsIgnore, gate.autoOnReady, simScript & previewScript', () => {
+  type Step = { id?: string; name?: string; if?: string; run?: string; uses?: string; env?: Record<string, string>; 'timeout-minutes'?: number };
+  type Job = { name?: string; needs?: string; if?: string; 'runs-on'?: unknown; 'timeout-minutes'?: number; steps: Step[] };
+  type Doc = { name?: string; 'run-name'?: string; on: Record<string, Record<string, unknown>>; concurrency?: { group?: string }; jobs: Record<string, Job> };
+  const dir = mkdtempSync(join(tmpdir(), 'ci-k909-'));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  const setup = (name: string, cfg: object) => {
+    const root = join(dir, name);
+    mkdirSync(join(root, 'kit'), { recursive: true });
+    cpSync(here, join(root, 'kit/ci-templates'), { recursive: true });
+    writeFileSync(join(root, 'ci.config.json'), JSON.stringify(cfg));
+    const run = (...args: string[]) => spawnSync(process.execPath, ['kit/ci-templates/render.mjs', ...args], { cwd: root, encoding: 'utf8' });
+    const parse = (f: string): Doc => YAML.parse(readFileSync(join(root, '.github/workflows', f), 'utf8')) as Doc;
+    return { root, run, parse };
+  };
+
+  it('keeps plain and examples/*.json fixtures unchanged when opt-in flags are absent', () => {
+    const plain = setup('plain', { repo: 'acme/widget', runnerLabel: 'widget', queueWaitMinutes: false, docsSkip: false });
+    expect(plain.run().status).toBe(0);
+    expect(plain.run('--check').status).toBe(0);
+    for (const f of ['ci.yml', 'full-gate.yml']) {
+      expect(readFileSync(join(plain.root, '.github/workflows', f), 'utf8'), f).toBe(read(`examples/plain.${f}`));
+    }
+    for (const g of ['ebr', 'imp', 'warps', 'stcc']) {
+      const cfg = JSON.parse(read(`examples/${g}.json`)) as { workflows?: string[] };
+      const ex = setup(`ex-${g}`, cfg);
+      expect(ex.run().status, g).toBe(0);
+      expect(ex.run('--check').status, g).toBe(0);
+      for (const f of cfg.workflows ?? ['ci.yml', 'full-gate.yml']) {
+        const text = readFileSync(join(ex.root, '.github/workflows', f), 'utf8');
+        expect(text).not.toContain('docs/SESSION_HANDOFF.md');
+        expect(text).not.toContain('sim_smoke');
+        expect(text).not.toContain('preview_e2e');
+        if (f === 'full-gate.yml') {
+          expect(text).not.toMatch(/^\s*pull_request\s*:/m);
+          expect(text).not.toMatch(/^\s*pull_request_target\s*:/m);
+        }
+      }
+    }
+  });
+
+  it('statePathsIgnore: true adds state-doc paths to ci.yml push.paths-ignore (deduped) and --check enforces it', () => {
+    const base = { repo: 'acme/widget', runnerLabel: 'widget', docsSkip: false };
+    const only = setup('state-only', { ...base, statePathsIgnore: true });
+    expect(only.run().status).toBe(0);
+    expect(only.run('--check').status).toBe(0);
+    const pushOnly = only.parse('ci.yml').on.push as { 'paths-ignore'?: string[] };
+    expect(pushOnly['paths-ignore']).toEqual(['docs/SESSION_HANDOFF.md', 'docs/PROGRESS.md', 'docs/ipc/**']);
+    expect(readFileSync(join(only.root, '.github/workflows/full-gate.yml'), 'utf8')).not.toContain('paths-ignore');
+
+    const merged = setup('state-merged', { ...base, pathsIgnore: ['bugs/**', 'docs/PROGRESS.md'], statePathsIgnore: true });
+    expect(merged.run().status).toBe(0);
+    expect(merged.run('--check').status).toBe(0);
+    const pushMerged = merged.parse('ci.yml').on.push as { 'paths-ignore'?: string[] };
+    expect(pushMerged['paths-ignore']).toEqual(['bugs/**', 'docs/PROGRESS.md', 'docs/SESSION_HANDOFF.md', 'docs/ipc/**']);
+
+    const ciPath = join(merged.root, '.github/workflows/ci.yml');
+    writeFileSync(ciPath, readFileSync(ciPath, 'utf8').replace('bugs/**', 'other/**'));
+    expect(merged.run('--check').status).toBe(1);
+  });
+
+  it('gate.autoOnReady: true adds pull_request trigger, changes job honoring docsRunsOn/docsPaths, and guards gate', () => {
+    const auto = setup('auto-def', { repo: 'acme/widget', runnerLabel: 'widget', gate: { autoOnReady: true } });
+    const r = auto.run();
+    expect(r.status, r.stderr).toBe(0);
+    expect(auto.run('--check').status).toBe(0);
+    const raw = readFileSync(join(auto.root, '.github/workflows/full-gate.yml'), 'utf8');
+    expect(raw).not.toMatch(/^\s*pull_request_target\s*:/m);
+    const doc = auto.parse('full-gate.yml');
+    expect(Object.keys(doc.on)).toEqual(['workflow_dispatch', 'pull_request']);
+    expect(doc.on.pull_request).toEqual({ types: ['ready_for_review', 'synchronize'] });
+    expect(doc['run-name']).toContain('github.event.pull_request.number');
+    expect(doc['run-name']).toContain('github.event.pull_request.head.sha');
+    expect(doc.concurrency?.group).toContain('github.event.pull_request.number');
+
+    const ch = doc.jobs.changes!;
+    expect(ch['runs-on']).toBe('ubuntu-latest');
+    expect(ch['timeout-minutes']).toBe(5);
+    expect(ch.if).toBe("github.event_name == 'pull_request' && github.repository_owner == 'acme' && !github.event.pull_request.draft");
+    expect(JSON.stringify(ch.steps)).toContain('kit/ci-templates/docs-only.mjs');
+
+    const gate = doc.jobs.gate!;
+    expect(gate.needs).toBe('changes');
+    expect(gate.if).toContain('!cancelled()');
+    expect(gate.if).toContain("github.event_name == 'workflow_dispatch' && github.actor == 'acme'");
+    expect(gate.if).toContain("github.event_name == 'pull_request' && github.repository_owner == 'acme' && !github.event.pull_request.draft && needs.changes.outputs.docs != 'true'");
+
+    const fgPath = join(auto.root, '.github/workflows/full-gate.yml');
+    writeFileSync(fgPath, raw.replace('ready_for_review, synchronize', 'opened'));
+    expect(auto.run('--check').status).toBe(1);
+
+    const self = setup('auto-self', { repo: 'acme/widget', runnerLabel: 'widget', docsRunsOn: 'self', docsPaths: ['docs/**', '*.md'], gate: { autoOnReady: true } });
+    expect(self.run().status).toBe(0);
+    expect(self.run('--check').status).toBe(0);
+    const selfCh = self.parse('full-gate.yml').jobs.changes!;
+    expect(selfCh['runs-on']).toEqual(['self-hosted', 'widget']);
+    expect(selfCh['timeout-minutes']).toBe(5);
+    expect(selfCh.steps[1]?.env?.DOCS_PATHS).toBe('docs/**,*.md');
+
+    const noSkip = setup('auto-no-skip', { repo: 'acme/widget', runnerLabel: 'widget', gate: { autoOnReady: true, autoSkipDocs: false } });
+    expect(noSkip.run().status).toBe(0);
+    expect(noSkip.run('--check').status).toBe(0);
+    const noSkipDoc = noSkip.parse('full-gate.yml');
+    expect(noSkipDoc.jobs.changes).toBeUndefined();
+    expect(noSkipDoc.jobs.gate?.needs).toBeUndefined();
+    expect(noSkipDoc.jobs.gate?.if).toContain("github.repository_owner == 'acme' && !github.event.pull_request.draft");
+    expect(noSkipDoc.jobs.gate?.if).toContain("github.event_name == 'workflow_dispatch' && github.actor == 'acme'");
+
+    const bad = setup('auto-bad-ci', { repo: 'acme/widget', runnerLabel: 'widget', ci: { autoOnReady: true } });
+    expect(bad.run().status).toBe(2);
+  });
+
+  it('full-gate.mjs prepare handles pull_request events via GITHUB_EVENT_PATH and refuses external heads', () => {
+    const root = mkdtempSync(join(dir, 'pr-ev-'));
+    const origin = join(root, 'origin');
+    const checkout = join(root, 'checkout');
+    const git = (cwd: string, ...args: string[]): string =>
+      execFileSync('git', ['-c', 'user.name=gate', '-c', 'user.email=gate@invalid', ...args], { cwd, encoding: 'utf8' }).trim();
+    git(root, 'init', '-q', '-b', 'main', origin);
+    git(origin, 'commit', '-q', '--allow-empty', '-m', 'base');
+    git(origin, 'switch', '-qc', 'topic');
+    git(origin, 'commit', '-q', '--allow-empty', '-m', 'topic');
+    const head = git(origin, 'rev-parse', 'HEAD');
+    git(origin, 'update-ref', 'refs/pull/7/head', head);
+    git(origin, 'switch', '-q', 'main');
+    git(origin, 'commit', '-q', '--allow-empty', '-m', 'main');
+    git(root, 'clone', '-q', pathToFileURL(origin).href, checkout);
+    const script = join(root, 'full-gate.mjs');
+    const stub = join(root, 'fetch.mjs');
+    const evFile = join(root, 'event.json');
+    const summary = join(root, 'summary');
+    writeFileSync(script, read('full-gate.mjs').replaceAll('{{REPO_SLUG}}', 'acme/widget'));
+    writeFileSync(stub, `globalThis.fetch = url => {
+      if (url !== 'https://api.github.com/repos/acme/widget/pulls/7') throw Error('unexpected fetch ' + url);
+      return Response.json({head: {repo: {full_name: process.env.API_REPO || 'acme/widget'}, sha: process.env.API_SHA || ''}});
+    };`);
+    const prep = (env: Record<string, string>) =>
+      spawnSync(process.execPath, ['--import', pathToFileURL(stub).href, script, 'prepare'], {
+        cwd: checkout,
+        encoding: 'utf8',
+        env: { ...process.env, GITHUB_REPOSITORY: 'acme/widget', GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: evFile, GITHUB_STEP_SUMMARY: summary, PR: '', SHA: '', REF: '', API_SHA: head, ...env },
+      });
+
+    // external fork in event payload: refused before fetch/merge
+    const mainSha = git(checkout, 'rev-parse', 'HEAD');
+    writeFileSync(evFile, JSON.stringify({ pull_request: { number: 7, head: { sha: head, repo: { full_name: 'evil/widget' } } } }));
+    const forkEv = prep({});
+    expect(forkEv.status).toBe(1);
+    expect(forkEv.stderr).toContain('not in acme/widget: refused');
+    expect(git(checkout, 'rev-parse', 'HEAD')).toBe(mainSha);
+
+    // deleted fork (repo: null): refused
+    writeFileSync(evFile, JSON.stringify({ pull_request: { number: 7, head: { sha: head, repo: null } } }));
+    const nullEv = prep({});
+    expect(nullEv.status).toBe(1);
+    expect(nullEv.stderr).toContain('not in acme/widget: refused');
+
+    // API returns external repo even if event payload omitted head.repo: still refused
+    writeFileSync(evFile, JSON.stringify({ pull_request: { number: 7, head: { sha: head } } }));
+    const apiFork = prep({ API_REPO: 'evil/widget' });
+    expect(apiFork.status).toBe(1);
+    expect(apiFork.stderr).toContain('not in acme/widget: refused');
+    expect(git(checkout, 'rev-parse', 'HEAD')).toBe(mainSha);
+
+    // missing GITHUB_EVENT_PATH: refused
+    const missing = prep({ GITHUB_EVENT_PATH: join(root, 'missing.json') });
+    expect(missing.status).toBe(1);
+
+    // valid same-repo pull_request event: merges pr-head into main
+    writeFileSync(evFile, JSON.stringify({ pull_request: { number: 7, head: { sha: head, repo: { full_name: 'acme/widget' } } } }));
+    writeFileSync(summary, '');
+    const ok = prep({});
+    expect(ok.status, ok.stderr).toBe(0);
+    const line = `Tested ${git(checkout, 'rev-parse', '--short', 'HEAD')} = main ${git(checkout, 'rev-parse', '--short', 'origin/main')} + PR #7 head ${head.slice(0, 7)}\n`;
+    expect(ok.stdout).toBe(line);
+    expect(readFileSync(summary, 'utf8')).toBe(line);
+    expect(git(checkout, 'show', '-s', '--format=%P')).toBe(`${mainSha} ${head}`);
+  });
+
+  it('gate.simScript and gate.previewScript emit receipt-tracked steps right after check and e2e', () => {
+    const s = setup('sim-prev', { repo: 'acme/widget', runnerLabel: 'widget', gate: { simScript: 'sim:smoke', previewScript: 'test:e2e:preview' } });
+    const r = s.run();
+    expect(r.status, r.stderr).toBe(0);
+    expect(s.run('--check').status).toBe(0);
+
+    const doc = s.parse('full-gate.yml');
+    const steps = doc.jobs.gate!.steps;
+    const ids = steps.map((x) => x.id);
+    const checkIdx = ids.indexOf('check');
+    const simIdx = ids.indexOf('sim_smoke');
+    const browsersIdx = ids.indexOf('browsers');
+    const e2eIdx = ids.indexOf('e2e');
+    const prevIdx = ids.indexOf('preview_e2e');
+    const receiptIdx = ids.indexOf('receipt');
+
+    expect(simIdx).toBe(checkIdx + 1);
+    expect(browsersIdx).toBe(simIdx + 1);
+    expect(prevIdx).toBe(e2eIdx + 1);
+    expect(receiptIdx).toBe(prevIdx + 1);
+
+    expect(steps[simIdx]?.run).toBe('npm run sim:smoke');
+    expect(steps[simIdx]?.['timeout-minutes']).toBe(30);
+    expect(steps[prevIdx]?.['timeout-minutes']).toBe(30);
+    expect(steps[prevIdx]?.run).toContain('full-gate.mjs e2e');
+    expect(steps[prevIdx]?.env?.E2E_SCRIPTS).toBe('test:e2e:preview');
+
+    const writer = steps[receiptIdx]!;
+    const lanes = JSON.parse(writer.env!.LANES!) as Record<string, string>;
+    expect(Object.keys(lanes)).toEqual(['node', 'install', 'check', 'sim_smoke', 'browsers', 'e2e', 'preview_e2e']);
+    expect(lanes.sim_smoke).toBe('${{ steps.sim_smoke.outcome }}');
+    expect(lanes.preview_e2e).toBe('${{ steps.preview_e2e.outcome }}');
+
+    const runDir = mkdtempSync(join(dir, 'receipt-out-'));
+    const sha = 'b'.repeat(40);
+    const startedAt = '2026-01-01T00:00:00.000Z';
+    const laneValues = JSON.stringify(Object.fromEntries(Object.keys(lanes).map((k) => [k, 'success'])));
+    const rec = spawnSync(process.execPath, ['-e', writer.run!], {
+      cwd: runDir,
+      encoding: 'utf8',
+      env: { ...process.env, RUNNER_TEMP: runDir, REF: 'v2', RELEASE_SHA: sha, STARTED_AT: startedAt, RUN_URL: 'https://github.com/acme/widget/actions/runs/9', LANES: laneValues },
+    });
+    expect(rec.status, rec.stderr).toBe(0);
+    const parsed = JSON.parse(readFileSync(join(runDir, 'full-gate-receipt.json'), 'utf8')) as { lanes: { name: string; result: string }[] };
+    expect(parsed.lanes.map((l) => l.name)).toEqual(['node', 'install', 'check', 'sim_smoke', 'browsers', 'e2e', 'preview_e2e']);
+
+    const fgPath = join(s.root, '.github/workflows/full-gate.yml');
+    writeFileSync(fgPath, readFileSync(fgPath, 'utf8').replace('npm run sim:smoke', 'npm run sim:other'));
+    expect(s.run('--check').status).toBe(1);
+
+    expect(setup('sim-ci', { repo: 'acme/widget', runnerLabel: 'widget', ci: { simScript: 'sim:smoke' } }).run().status).toBe(2);
+    expect(setup('sim-empty', { repo: 'acme/widget', runnerLabel: 'widget', gate: { simScript: ' ' } }).run().status).toBe(2);
+  });
+});

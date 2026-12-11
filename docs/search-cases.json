@@ -1578,5 +1578,8 @@
   {"q": "view secrets leak check speed", "first": "sim-pool", "row": "K905"},
   {"q": "browser test page crashed", "first": "e2e-helpers", "row": "K906"},
   {"q": "renderer crash fresh page per flow", "first": "e2e-helpers", "row": "K906"},
-  {"q": "playwright target crashed later flows", "first": "e2e-helpers", "row": "K906"}
+  {"q": "playwright target crashed later flows", "first": "e2e-helpers", "row": "K906"},
+  {"q": "auto gate on ready PR", "first": "ci-templates", "row": "K909"},
+  {"q": "ignore state handoff docs push", "first": "ci-templates", "row": "K909"},
+  {"q": "built app preview e2e sim gate", "first": "ci-templates", "row": "K909"}
 ]
