@@ -541,11 +541,11 @@ if (cmd === 'pull') {
   if (singlePlan && !runs(/plancheck\.(py|ts)/)) unset.push('kit/plan-checker is pulled and docs/' + singlePlan + ' exists: add a script that runs kit/plan-checker/plancheck.py on it' + wire)
   if (effectiveRules >= 3 && !singlePlan && modularPlan && !runs(/plancheck\.(py|ts)/)) rules3Fails.push('kit/plan-checker is pulled and docs/' + modularPlan + ' exists: add a script that runs kit/plan-checker/plancheck.py on it' + wire)
   const legacyFlagRe = /--(?:links|shared)-optional(?![\w-])/
-  const hasLegacyPlancheckFlag = () => [...ran].some((s) => {
+  const hasLegacyPlancheckFlag = (re = legacyFlagRe) => [...ran].some((s) => {
     const t = scriptText(s)
-    if (/plancheck\.(py|ts)/.test(t) && legacyFlagRe.test(t)) return true
+    if (/plancheck\.(py|ts)/.test(t) && re.test(t)) return true
     return sl(sc[s]).split(/&&|\|\||;/).some((seg) => {
-      if (!legacyFlagRe.test(seg)) return false
+      if (!re.test(seg)) return false
       const m = seg.match(/npm(?: run(?:-script)?)?(?: -\S+)* ([\w:.-]+)/)
       return Boolean(m && Object.hasOwn(sc, m[1]) && /plancheck\.(py|ts)/.test(scriptText(m[1])))
     })
@@ -553,6 +553,8 @@ if (cmd === 'pull') {
   if ((singlePlan || (effectiveRules >= 3 && modularPlan)) && hasLegacyPlancheckFlag()) {
     rules3Only.push('plancheck script passes --links-optional or --shared-optional (disables shared-rules and interaction checks): remove the legacy flag')
   }
+  // K914: the older-plan flags turn the plan's kit, card and test-depth checks into notes; they fail under kit.rules >= 3 and stay silent below
+  if (effectiveRules >= 3 && (singlePlan || modularPlan) && hasLegacyPlancheckFlag(/--(?:kit|cards|depth)-optional(?![\w-])/)) rules3Fails.push('plancheck script passes --kit-optional, --cards-optional or --depth-optional (turns the plan\'s kit, card or test-depth checks into notes): remove the flag')
   if (lock.components.traceability && !runs(/kit\/traceability\//)) unset.push('kit/traceability is pulled: add a script that runs kit/traceability/check-traceability.ts' + wire)
   const isNoop = (c, d = 0) => String(c).split(/&&|\|\||;/).map((v) => v.replace(/(^|\s)#.*$/, '').trim()).every((v) => {
     const r = v.match(/^npm\s+run(?:-script)?(?:\s+(?:-s|--silent))*\s+([\w:.-]+)(?:\s+--.*)?$/)

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { verifyAdoption, type AdoptionObligation } from '../components/check-runner/adoption.ts';
 import { finish, type Exec } from '../scripts/agent.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -91,15 +92,15 @@ function makeFinishRepo(
   return repo;
 }
 
-function runFinish(repo: string, body = '') {
+function runFinish(repo: string, body = '', status = 0, flags: string[] = []) {
   const out: string[] = [];
   const sent: string[] = [];
   const io = { out: (l: string) => void out.push(l), err: (l: string) => void out.push(l) };
   const bf = path.join(tmp, `${path.basename(repo)}-body-${String(++seq)}.md`);
   fs.writeFileSync(bf, body);
-  const exec: Exec = (c, _a, input) => (c === 'gh' ? { status: 1, output: '' } : (sent.push(input), { status: 0, output: 'ok' }));
-  const rc = finish(['--repo', repo, '--body', bf], io, exec, false);
-  return { rc, text: out.join('\n'), ran: sent.some((s) => s.includes('npm run check')) };
+  const exec: Exec = (c, _a, input) => (c === 'gh' ? { status: 1, output: '' } : (sent.push(input), { status, output: 'ok' }));
+  const rc = finish(['--repo', repo, '--body', bf, ...flags], io, exec, false);
+  return { rc, text: out.join('\n'), ran: sent.some((s) => s.includes('npm run check')), sent: sent.join('\n') };
 }
 
 const OWNER_FILE = 'src/engine/stock.ts';
@@ -631,6 +632,218 @@ describe('K912: kit.rules >= 3 enforcement guards (backwards-compatible with <= 
       expect(r2.rc).toBe(0);
       expect(r2.ran).toBe(true);
       expect(r2.text).toContain("warning: the build plan's Must use orders were not checked:");
+    });
+  });
+});
+
+describe('K914: kit-first guards under kit.rules >= 3 (backwards-compatible with <= 2)', () => {
+  describe('Guard G: no --kit-optional / --cards-optional / --depth-optional', () => {
+    const game = (rules: number, scripts: Record<string, string>, ...lane: string[]) =>
+      kitCheck(['plan-checker'], {
+        'docs/BUILD_PLAN.md': '# Plan\n',
+        'package.json': { kit: { rules }, scripts },
+        'scripts/check-runner.config.json': lanes(...lane),
+      });
+    const MSG = 'plancheck script passes --kit-optional, --cards-optional or --depth-optional';
+
+    it('fails under kit.rules 3 for each flag, direct or forwarded through npm run', () => {
+      for (const flag of ['--kit-optional', '--cards-optional', '--depth-optional']) {
+        const direct = game(3, { plancheck: `python kit/plan-checker/plancheck.py docs/BUILD_PLAN.md ${flag}` }, 'plancheck');
+        expect(direct.status, flag).toBe(1);
+        expect(direct.stderr).toContain(MSG);
+      }
+      const forwarded = game(
+        3,
+        { plancheck: 'python kit/plan-checker/plancheck.py docs/BUILD_PLAN.md', check: 'npm run plancheck -- --kit-optional' },
+        'check',
+      );
+      expect(forwarded.status).toBe(1);
+      expect(forwarded.stderr).toContain(MSG);
+    });
+
+    it('stays silent under kit.rules 2, and under kit.rules 3 for another script or a longer flag name', () => {
+      const rules2 = game(2, { plancheck: 'python kit/plan-checker/plancheck.py docs/BUILD_PLAN.md --kit-optional --cards-optional --depth-optional' }, 'plancheck');
+      expect(rules2.status).toBe(0);
+      expect(rules2.stderr).toBe('');
+
+      const other = game(
+        3,
+        { plancheck: 'python kit/plan-checker/plancheck.py docs/BUILD_PLAN.md', other: 'node tools/other.mjs --kit-optional' },
+        'plancheck',
+        'other',
+      );
+      expect(other.status).toBe(0);
+      expect(other.stderr).toBe('');
+
+      const longer = game(3, { plancheck: 'python kit/plan-checker/plancheck.py docs/BUILD_PLAN.md --kit-optional-notes x' }, 'plancheck');
+      expect(longer.status).toBe(0);
+      expect(longer.stderr).toBe('');
+    });
+  });
+
+  describe('Guard H: a Must use part is imported in a file the batch itself changed', () => {
+    const PLAN = '# Plan\n\n## Batch B2: hand\n\nMust use: card-hand:CardHand\n';
+    const onMain = (rules: number, extra: Record<string, unknown> = {}) => ({
+      'package.json': { kit: { rules } },
+      'docs/BUILD_PLAN.md': PLAN,
+      'src/engine/earlier.ts': HAND_ONLY,
+      'src/engine/other.ts': 'export const o = 0;\n',
+      ...extra,
+    });
+
+    it('fails under kit.rules 3 when the batch only touches unrelated files (an earlier batch holds the import)', () => {
+      const repo = makeFinishRepo('batch/b2-hand', onMain(3), { 'src/engine/other.ts': 'export const o = 1;\n' });
+      const r = runFinish(repo, '');
+      expect(r.rc).toBe(1);
+      expect(r.ran).toBe(false);
+      expect(r.text).toContain('must use: card-hand (CardHand) is imported under src/, but in no file this branch changed');
+      expect(r.text).toContain('ORDERS 0/1 missing: card-hand (CardHand)');
+    });
+
+    it('passes when a changed file imports it, with a waiver committed on main, and on a fix/ branch; kit.rules 2 is unchanged', () => {
+      const own = runFinish(makeFinishRepo('batch/b2-hand', onMain(3), { 'src/engine/other.ts': HAND_ONLY }), '');
+      expect(own.rc, own.text).toBe(0);
+      expect(own.text).toContain('ORDERS 1/1');
+
+      const waived = runFinish(
+        makeFinishRepo(
+          'batch/b2-hand',
+          onMain(3, { 'docs/waivers.json': [{ batch: 'B2', target: 'card-hand:CardHand', by: 'architect', why: 'used through the hand adapter' }] }),
+          { 'src/engine/other.ts': 'export const o = 1;\n' },
+        ),
+        '',
+      );
+      expect(waived.rc, waived.text).toBe(0);
+
+      const fix = runFinish(makeFinishRepo('fix/b2-typo', onMain(3), { 'src/engine/other.ts': 'export const o = 1;\n' }), '');
+      expect(fix.rc, fix.text).toBe(0);
+      expect(fix.text).toContain('ORDERS 1/1');
+
+      const rules2 = runFinish(makeFinishRepo('batch/b2-hand', onMain(2), { 'src/engine/other.ts': 'export const o = 1;\n' }), '');
+      expect(rules2.rc, rules2.text).toBe(0);
+      expect(rules2.text).toContain('ORDERS 1/1');
+    });
+  });
+
+  describe('Guard I: an adoption row needs its verifyAdoption test, unchanged from main', () => {
+    const TEST = 'tests/adoption/b2-hand.test.ts';
+    const SPEC = "import { verifyAdoption } from '../../kit/check-runner/adoption.ts'\nverifyAdoption({ adoption: { export: 'CardHand' } }, {})\n";
+    const PLAN = `# Plan\n\n## Batch B2: hand\n\nMust use: card-hand:CardHand\nAdoption: card-hand:CardHand | play a card from hand | the card leaves the hand and enters play | ${TEST}\n`;
+    const onMain = (rules: number, extra: Record<string, unknown> = {}) => ({
+      'package.json': { kit: { rules } },
+      'docs/BUILD_PLAN.md': PLAN,
+      'src/engine/a.ts': '',
+      ...extra,
+    });
+
+    it('fails under kit.rules 3 without the test on main, without the rename, or when the branch edits it', () => {
+      const notOnMain = runFinish(makeFinishRepo('batch/b2-hand', onMain(3), { 'src/engine/a.ts': HAND_ONLY, [TEST]: SPEC }), '');
+      expect(notOnMain.rc).toBe(1);
+      expect(notOnMain.ran).toBe(false);
+      expect(notOnMain.text).toContain(`${TEST}.pending is not committed on main`);
+
+      const notRenamed = runFinish(makeFinishRepo('batch/b2-hand', onMain(3, { [TEST + '.pending']: SPEC }), { 'src/engine/a.ts': HAND_ONLY }), '');
+      expect(notRenamed.rc).toBe(1);
+      expect(notRenamed.text).toContain(`${TEST} is missing`);
+
+      const edited = runFinish(
+        makeFinishRepo('batch/b2-hand', onMain(3, { [TEST + '.pending']: SPEC }), { 'src/engine/a.ts': HAND_ONLY, [TEST]: SPEC + '// relaxed\n' }),
+        '',
+      );
+      expect(edited.rc).toBe(1);
+      expect(edited.ran).toBe(false);
+      expect(edited.text).toContain(`${TEST} differs from the copy committed on main`);
+
+      const landedThenEdited = runFinish(
+        makeFinishRepo('fix/b2-hand-2', onMain(3, { [TEST]: SPEC, 'src/engine/b.ts': HAND_ONLY }), { [TEST]: SPEC + '// relaxed\n' }),
+        '',
+      );
+      expect(landedThenEdited.rc).toBe(1);
+      expect(landedThenEdited.text).toContain(`${TEST} differs from the copy committed on main`);
+
+      const notATest = runFinish(
+        makeFinishRepo('batch/b2-hand', onMain(3, { [TEST + '.pending']: 'export {}\n' }), { 'src/engine/a.ts': HAND_ONLY, [TEST]: 'export {}\n' }),
+        '',
+      );
+      expect(notATest.rc).toBe(1);
+      expect(notATest.text).toContain(`${TEST} does not call verifyAdoption and name the export 'CardHand' in quotes`);
+    });
+
+    it('fails a malformed row and a row for an export the batch does not order', () => {
+      const bad = PLAN.replace(` | ${TEST}`, '');
+      const malformed = runFinish(makeFinishRepo('batch/b2-hand', onMain(3, { 'docs/BUILD_PLAN.md': bad }), { 'src/engine/a.ts': HAND_ONLY }), '');
+      expect(malformed.rc).toBe(1);
+      expect(malformed.text).toContain('is not "Adoption: <part>:<export> | <action> | <expected result> | tests/<file>.test.ts"');
+
+      const other = PLAN.replace('Adoption: card-hand:CardHand', 'Adoption: card-zoom:transcribe');
+      const unordered = runFinish(makeFinishRepo('batch/b2-hand', onMain(3, { 'docs/BUILD_PLAN.md': other }), { 'src/engine/a.ts': HAND_ONLY }), '');
+      expect(unordered.rc).toBe(1);
+      expect(unordered.text).toContain("names an export the batch's Must use line does not order");
+    });
+
+    it('runs the renamed, unchanged test after the check and fails when it fails; kit.rules 2 is unchanged', () => {
+      const files = { 'src/engine/a.ts': HAND_ONLY, [TEST]: SPEC };
+      const ok = runFinish(makeFinishRepo('batch/b2-hand', onMain(3, { [TEST + '.pending']: SPEC }), files), '');
+      expect(ok.rc, ok.text).toBe(0);
+      expect(ok.sent).toContain(`npm run check && npx vitest run ${TEST}`);
+      expect(ok.text).toContain(`ADOPTION: runs 1 test (${TEST})`);
+      // a row imported from the acceptance definition passes too, as long as the test names the export
+      const IMPORTED = "import { verifyAdoption } from '../../kit/check-runner/adoption.ts'\nimport acceptance from '../../acceptance.json'\nverifyAdoption(acceptance.componentObservations.find((r) => r.adoption?.export === \"CardHand\"), {})\n";
+      const imported = runFinish(makeFinishRepo('batch/b2-hand', onMain(3, { [TEST + '.pending']: IMPORTED }), { 'src/engine/a.ts': HAND_ONLY, [TEST]: IMPORTED }), '');
+      expect(imported.rc, imported.text).toBe(0);
+
+      const red = runFinish(makeFinishRepo('batch/b2-hand', onMain(3, { [TEST + '.pending']: SPEC }), files), '', 1);
+      expect(red.rc).toBe(1);
+
+      const rules2 = runFinish(makeFinishRepo('batch/b2-hand', onMain(2), { 'src/engine/a.ts': HAND_ONLY }), '');
+      expect(rules2.rc, rules2.text).toBe(0);
+      expect(rules2.sent).not.toContain('npx vitest run');
+    });
+
+    it('the test such a row names fails a batch that imports the part but never calls it in the action', async () => {
+      const row: AdoptionObligation = {
+        id: 'play-card', component: 'card-hand', script: 'test', behavior: 'Playing a card moves it with the kit operation.', consumerKind: 'production',
+        adoption: { export: 'CardHand', entry: 'src/engine/api.ts', owner: 'src/engine/hand.ts', operation: 'move the played card', callPath: ['playCard', 'moveCard'], scenario: 'play one card', negativeControl: 'manual array splice', batch: 'B2', status: 'required' },
+      };
+      const moveCard = (hand: string[], play: string[], id: string) => ({ hand: hand.filter((c) => c !== id), play: [...play, id] });
+      const manual = () => ({ hand: ['b'], play: ['a'] });
+      const run = (action: (op: typeof moveCard) => () => { hand: string[]; play: string[] }) =>
+        verifyAdoption(row, {
+          actual: moveCard,
+          substitute: (hand, play) => ({ hand, play }),
+          prepare: action,
+          bypass: () => manual,
+          expected: { hand: ['b'], play: ['a'] },
+          validate: (o) => (Array.isArray(o.hand) && Array.isArray(o.play) ? [] : ['hand and play must be lists']),
+        });
+
+      const calls = await run((op) => () => op(['a', 'b'], [], 'a'));
+      expect(calls.status).toBe('verified');
+
+      // the worker's action holds the import and gets the right visible result, with its own code
+      const importOnly = await run(() => manual);
+      expect(importOnly.status).toBe('failed');
+      expect(importOnly.problems).toContain('baseline bypassed the required operation during the action');
+    });
+  });
+
+  describe('finish --orders-only: the orders checks alone at a PR head', () => {
+    it('prints "orders passed" without running anything, fails like finish, and refuses --check', () => {
+      const main = { 'package.json': { kit: { rules: 3 } }, 'docs/BUILD_PLAN.md': PLAN_SINGLE, 'src/engine/a.ts': '' };
+      const ok = runFinish(makeFinishRepo('batch/b2-hand', main, { 'src/engine/a.ts': BOTH_IMPORTS }), '', 0, ['--orders-only']);
+      expect(ok.rc, ok.text).toBe(0);
+      expect(ok.sent).toBe('');
+      expect(ok.text).toMatch(/^orders passed [0-9a-f]{40} \(batch\/b2-hand; nothing was run\)\nORDERS 2\/2$/);
+      expect(ok.text).not.toMatch(/\bPASS\s+[0-9a-f]{7,40}\b/);
+
+      const missing = runFinish(makeFinishRepo('batch/b2-hand', main, { 'src/engine/a.ts': HAND_ONLY }), '', 0, ['--orders-only']);
+      expect(missing.rc).toBe(1);
+      expect(missing.sent).toBe('');
+      expect(missing.text).toContain('ORDERS 1/2 missing: card-zoom (transcribe)');
+
+      const withCheck = runFinish(makeFinishRepo('batch/b2-hand', main, { 'src/engine/a.ts': BOTH_IMPORTS }), '', 0, ['--orders-only', '--check', 'npm test']);
+      expect(withCheck.rc).toBe(2);
+      expect(withCheck.sent).toBe('');
     });
   });
 });
