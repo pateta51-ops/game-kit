@@ -10,7 +10,7 @@
 //   node kit.mjs worktree --branch <b> | worktree --here | finish [--comment] [--body <PR body file>] | teardown --worktree <dir>   worker commands, plain node (scripts/agent.mjs, pulled as kit/agent.mjs); finish prints PASS|FAIL <sha> (with --check: check passed|failed <sha> (check: <command>), never PASS); without --check it first fails unless each file added under src/ is a line of the PR body's "Built new" section: - <file or folder> | search: <words>; <other words> | nearest: <kit part or none> | why: <reason> (K684; ignore globs: package.json kit.builtNew.ignore; renames are not new; a folder covers files only two levels below src/, e.g. src/ui/motion/)
 //   node kit.mjs claims <file> [--repo <game repo>] [--before <old file>]   K698: the claim lines of one file (as on disk, any path; --before: only new or changed lines) checked with finish's claim rules; exit 1 on claim problems, 2 on usage or a missing file, 0 clean
 //   node kit/kit.mjs outdated [<game-kit checkout>]                                    the game's tag vs the latest, the PLAN rows and breaking notes between them
-//   node <trusted checkout>/kit.mjs check [--source <game-kit checkout>]                checks installed files and managed worker rules against the lock; --source also checks the pin and reconstructs its installed docs; legacy locks have partial coverage (upgrade-kit recipe). The installed CLI can check ordinary drift. K675 also checks component bypass patterns in src/. K786: three guards that need a game setting (cardIdLiteral in repo-gate.config.json once an engine file imports kit/card-language; a lane running plancheck.py once plan-checker is pulled and docs/BUILD_PLAN*.md exists; a lane running traceability once it is pulled) fail with package.json kit.rules >= 2 (written by `new`), and are warning: lines without it; engine test files count only with engineTests: true; a repo-gate.config.json that does not parse is reported the same way; kit.rules is the higher of the working tree's and the one at the git merge base with origin/main (else main), and a lowered one fails as `kit.rules lowered from <n>: restore it in package.json`.
+//   node <trusted checkout>/kit.mjs check [--source <game-kit checkout>]                checks installed files and managed worker rules against the lock; --source also checks the pin and reconstructs its installed docs; legacy locks have partial coverage (upgrade-kit recipe). The installed CLI can check ordinary drift. K675 also checks component bypass patterns in src/. K786: three guards that need a game setting (cardIdLiteral in repo-gate.config.json once an engine file imports kit/card-language; a lane running plancheck.py once plan-checker is pulled and docs/BUILD_PLAN*.md or docs/plan/ exists; a lane running traceability once it is pulled) fail with package.json kit.rules >= 2 (written by `new`), and are warning: lines without it; engine test files count only with engineTests: true; a repo-gate.config.json that does not parse is reported the same way; kit.rules is the higher of the working tree's and the one at the git merge base with origin/main (else main), and a lowered one fails as `kit.rules lowered from <n>: restore it in package.json`. K912: kit.rules >= 3 adds guards against legacy --links-optional/--shared-optional plancheck flags, owners.json removal or weakening vs the merge base, kit-allow counts above kit.maxKitAllows (default 0, anti-raise vs merge base), and missing/noop ci.config.json gate.simScript when sim-pool is pulled.
 import { execFileSync as x, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
@@ -488,6 +488,7 @@ if (cmd === 'pull') {
       process.exit(1)
     }
   }
+  const kitAllows = []
   if (pats.length && fs.existsSync('src')) {
     const hits = [], ownerHits = []
     const files = walk('src').filter((f) => /\.(m?[jt]sx?|cjs|vue|svelte)$/.test(f) && !/(^|\/)(node_modules|kit|tests?|__tests__)\//.test(f.slice(4)) && !/\.(test|spec)\.[^/]+$/.test(f))
@@ -503,7 +504,7 @@ if (cmd === 'pull') {
         for (const m of t.matchAll(pattern)) {
           const ln = t.slice(0, m.index).split('\n').length
           const al = [lines[ln - 1], lines[ln - 2] ?? ''].map((l) => l.match(new RegExp('kit-allow\\s+' + allowId + '(?![\\w-])(:\\s*(\\S.*))?'))).find(Boolean)
-          if (al && al[2]) continue
+          if (al && al[2]) { kitAllows.push(f + ':' + ln + ' ' + p.id); continue }
           violations.push(f + ':' + ln + ' ' + p.id + ' (' + p.from + '): ' + (al ? 'kit-allow ' + p.id + ' needs a reason (// kit-allow ' + p.id + ': <reason>); ' : '') + p.hook)
         }
       }
@@ -512,9 +513,9 @@ if (cmd === 'pull') {
     if (ownerHits.length) console.error(ownerHits.join('\n'))
     if (hits.length || ownerHits.length) process.exit(1)
   }
-  // K786: guards that need a game setting. package.json kit.rules >= 2 (written by `new`): each unset one fails; below 2: a warning
+  // K786 & K912: guards that need a game setting. package.json kit.rules >= 2 (written by `new`): each unset one fails; below 2: a warning. K912 adds stricter guards under kit.rules >= 3
   const J = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) } catch { return {} } }
-  const pj = J('package.json'), sc = pj.scripts ?? {}, CR = 'scripts/check-runner.config.json', unset = [], sl = (s) => String(s).replace(/\\/g, '/')
+  const pj = J('package.json'), sc = pj.scripts ?? {}, CR = 'scripts/check-runner.config.json', unset = [], rules3Only = [], rules3Fails = [], sl = (s) => String(s).replace(/\\/g, '/')
   let rg = {}
   try { if (fs.existsSync('repo-gate.config.json')) rg = JSON.parse(fs.readFileSync('repo-gate.config.json', 'utf8')) } catch (e) { rg = null; unset.push('repo-gate.config.json could not be read (' + e.message.split('\n')[0] + '): fix it, kit check reads engineFolders and cardIdLiteral from it') }
   const eng = rg && (rg.engineFolders ?? ['src/engine/']).map((d) => sl(d).replace(/^\.\//, '').replace(/\/$/, '')).filter((d) => fs.existsSync(d)).flatMap(walk).find((f) => /\.(m?[jt]sx?|cjs)$/.test(f) && (rg.engineTests === true || !/\.test\.[^/]+$|(^|\/)__tests__\//.test(f)) && /['"][^'"\n]*kit\/card-language[/'"]/.test(fs.readFileSync(f, 'utf8')))
@@ -525,19 +526,66 @@ if (cmd === 'pull') {
   for (const s of fs.existsSync(CR) ? [...JSON.stringify(J(CR)).matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]) : Object.keys(sc)) reach(s)
   const runs = (re) => [...ran].some((s) => re.test(sl(sc[s])) || sl(sc[s]).split(/\s+/).some((w) => /\.(m?[jt]s|cjs|py|sh)$/.test(w) && !w.startsWith('kit/') && fs.existsSync(w) && re.test(fs.readFileSync(w, 'utf8'))))
   const wire = ' to package.json and to a lane of ' + CR
-  const plan = lock.components['plan-checker'] && fs.existsSync('docs') && fs.readdirSync('docs').find((f) => /^BUILD_PLAN.*\.md$/.test(f))
+  const plan = lock.components['plan-checker'] && (
+    (fs.existsSync('docs') && fs.readdirSync('docs').find((f) => /^BUILD_PLAN.*\.md$/.test(f))) ||
+    (fs.existsSync('docs/plan/batches.json') && 'plan/batches.json') ||
+    (fs.existsSync('docs/plan/index.md') && 'plan/index.md')
+  )
   if (plan && !runs(/plancheck\.(py|ts)/)) unset.push('kit/plan-checker is pulled and docs/' + plan + ' exists: add a script that runs kit/plan-checker/plancheck.py on it' + wire)
+  if (plan && runs(/plancheck\.(py|ts)/) && runs(/--(?:links|shared)-optional(?![\w-])/)) {
+    rules3Only.push('plancheck script passes --links-optional or --shared-optional (disables shared-rules and interaction checks): remove the legacy flag')
+  }
   if (lock.components.traceability && !runs(/kit\/traceability\//)) unset.push('kit/traceability is pulled: add a script that runs kit/traceability/check-traceability.ts' + wire)
+  const isNoop = (c, d = 0) => String(c).split(/&&|\|\||;/).map((v) => v.trim()).every((v) => { const r = v.match(/^npm run (\S+)$/); return r && d < 5 ? Object.hasOwn(sc, r[1]) && isNoop(sc[r[1]], d + 1) : /^(true|:|echo\b.*|exit\s+0|)$/.test(v) })
+  if (lock.components['sim-pool'] && fs.existsSync('ci.config.json')) {
+    const ciCfg = J('ci.config.json')
+    const sim = ciCfg?.gate?.simScript
+    if (typeof sim !== 'string' || !sim.trim() || !Object.hasOwn(sc, sim) || isNoop(sc[sim])) {
+      rules3Only.push('kit/sim-pool is pulled: set ci.config.json gate.simScript to a working npm script in package.json')
+    }
+  }
   // kit.rules cannot be lowered on a branch: the value at the merge base with origin/main (else main) counts when it is higher
-  let was = 0
+  let wasPkg = null
   const gt = (...v) => { try { return x('git', v, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return '' } }
   const mb = gt('merge-base', 'HEAD', 'origin/main') || gt('merge-base', 'HEAD', 'main')
-  try { if (mb) was = Number(JSON.parse(gt('show', mb + ':./package.json')).kit?.rules) || 0 } catch { /* no package.json there */ }
+  try { if (mb) wasPkg = JSON.parse(gt('show', mb + ':./package.json')) } catch { /* no package.json there */ }
+  const was = Number(wasPkg?.kit?.rules) || 0
   const now = Number(pj.kit?.rules ?? 1) || 0
-  const fails = Math.max(now, was) >= 2 ? [...unset] : []
+  const effectiveRules = Math.max(now, was)
+  if (effectiveRules >= 3 && mb) {
+    let baseOwners = null
+    try { const parsed = JSON.parse(gt('show', mb + ':./owners.json')); if (Array.isArray(parsed)) baseOwners = parsed } catch { /* no owners.json on base */ }
+    if (baseOwners) {
+      if (!fs.existsSync('owners.json')) {
+        rules3Fails.push('owners.json was removed on this branch: restore it')
+      } else {
+        const curOwners = JSON.parse(fs.readFileSync('owners.json', 'utf8'))
+        const normOwner = (p) => { const s = posix.normalize(String(p).replace(/\\/g, '/')); return s.endsWith('/') ? s : s.replace(/\/$/, '') }
+        for (const b of baseOwners) {
+          if (!b || typeof b.id !== 'string') continue
+          const matches = curOwners.filter((c) => c.id === b.id)
+          if (!matches.length) { rules3Fails.push('owners.json entry "' + b.id + '" was removed on this branch'); continue }
+          const baseSet = new Set((Array.isArray(b.owner) ? b.owner : []).map(normOwner))
+          for (const c of matches) {
+            if (c.match !== b.match || (c.flags ?? '') !== (b.flags ?? '')) rules3Fails.push('owners.json entry "' + b.id + '" changed match or flags on this branch')
+            if ((Array.isArray(c.owner) ? c.owner : []).some((p) => !baseSet.has(normOwner(p)))) rules3Fails.push('owners.json entry "' + b.id + '" widened owner paths on this branch')
+          }
+        }
+      }
+    }
+  }
+  if (effectiveRules >= 3) {
+    const nowMax = typeof pj.kit?.maxKitAllows === 'number' && Number.isFinite(pj.kit.maxKitAllows) ? pj.kit.maxKitAllows : 0
+    const wasMax = mb && was >= 3 ? (typeof wasPkg?.kit?.maxKitAllows === 'number' && Number.isFinite(wasPkg.kit.maxKitAllows) ? wasPkg.kit.maxKitAllows : 0) : nowMax
+    if (mb && was >= 3 && nowMax > wasMax) rules3Fails.push('kit.maxKitAllows raised from ' + wasMax + ' to ' + nowMax + ' on this branch: restore it in package.json')
+    const cap = (mb && was >= 3) ? Math.min(nowMax, wasMax) : nowMax
+    if (kitAllows.length > cap) rules3Fails.push('src/ has ' + kitAllows.length + ' kit-allow bypass(es), exceeding kit.maxKitAllows (' + cap + '): ' + kitAllows.slice(0, 5).join(', '))
+  }
+  const fails = effectiveRules >= 2 ? [...unset] : []
+  if (effectiveRules >= 3) fails.push(...rules3Only, ...rules3Fails)
   if (now < was && was > 1) fails.unshift('kit.rules lowered from ' + was + ': restore it in package.json')
-  if (fails.length) { console.error('kit check: a game setting is wrong or unset (package.json kit.rules ' + Math.max(now, was) + ': these fail).\n' + fails.join('\n')); process.exit(1) }
-  for (const u of unset) console.warn('warning: ' + u)
+  if (fails.length) { console.error('kit check: a game setting is wrong or unset (package.json kit.rules ' + effectiveRules + ': these fail).\n' + fails.join('\n')); process.exit(1) }
+  for (const u of [...unset, ...rules3Only]) console.warn('warning: ' + u)
   const names = Object.keys(lock.components).join(', ') || 'no components'
   console.log(lock.ref ? 'kit ok at ' + lock.ref + ': ' + names : 'kit ok: ' + (Object.entries(lock.components).map(([n, c]) => n + '@' + c.ref).join(', ') || names) + (Object.keys(lock.components).length ? ' (per-component locks: the next pull converts them to one tag)' : ''))
 } else if (cmd === 'outdated') {
