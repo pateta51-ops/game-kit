@@ -29,8 +29,25 @@ const run = (cmd, args, env = process.env) => {
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
 
-async function preparePR() {
-  const { PR, SHA, GH_TOKEN, GITHUB_REPOSITORY } = process.env;
+function prFromEvent() {
+  const { GITHUB_EVENT_PATH, GITHUB_REPOSITORY } = process.env;
+  if (!GITHUB_EVENT_PATH || !existsSync(GITHUB_EVENT_PATH)) fail('missing GITHUB_EVENT_PATH for pull_request');
+  let ev;
+  try {
+    ev = JSON.parse(readFileSync(GITHUB_EVENT_PATH, 'utf8'));
+  } catch {
+    fail('invalid GITHUB_EVENT_PATH JSON');
+  }
+  const evPr = ev?.pull_request;
+  if (!evPr) fail('missing pull_request in GITHUB_EVENT_PATH');
+  if (evPr.head && 'repo' in evPr.head && evPr.head.repo?.full_name !== GITHUB_REPOSITORY) {
+    fail(`the head of PR #${evPr.number} is not in ${GITHUB_REPOSITORY}: refused`);
+  }
+  return { pr: evPr.number == null ? '' : String(evPr.number), sha: evPr.head?.sha ?? '' };
+}
+
+async function preparePR(PR = process.env.PR, SHA = process.env.SHA) {
+  const { GH_TOKEN, GITHUB_REPOSITORY } = process.env;
   if (!/^[0-9]+$/.test(PR ?? '') || !/^[0-9a-f]{40}$/.test(SHA ?? '')) fail('bad inputs: pr must be a number, sha 40 hex');
   const res = await fetch(`https://api.github.com/repos/${GITHUB_REPOSITORY}/pulls/${PR}`, {
     headers: { Authorization: `Bearer ${GH_TOKEN}`, Accept: 'application/vnd.github+json' },
@@ -67,10 +84,16 @@ function prepareRelease(ref) {
 }
 
 async function prepare() {
-  const { PR, REF, GITHUB_REPOSITORY, GITHUB_STEP_SUMMARY } = process.env;
+  const { PR, SHA, REF, GITHUB_REPOSITORY, GITHUB_STEP_SUMMARY, GITHUB_EVENT_NAME } = process.env;
   if (GITHUB_REPOSITORY !== REPO_SLUG) fail(`this gate is for ${REPO_SLUG}, not ${GITHUB_REPOSITORY}`);
-  if (Boolean(PR) === Boolean(REF)) fail('supply exactly one of pr or ref');
-  const line = REF ? prepareRelease(REF) : await preparePR();
+  let line;
+  if (!PR && !SHA && !REF && GITHUB_EVENT_NAME === 'pull_request') {
+    const ev = prFromEvent();
+    line = await preparePR(ev.pr, ev.sha);
+  } else {
+    if (Boolean(PR) === Boolean(REF)) fail('supply exactly one of pr or ref');
+    line = REF ? prepareRelease(REF) : await preparePR(PR, SHA);
+  }
   console.log(line);
   if (GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY, `${line}\n`);
 }

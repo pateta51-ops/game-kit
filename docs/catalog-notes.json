@@ -990,7 +990,7 @@
   },
   "ci-templates": {
     "mechanics": "none: build, CI or repository tooling",
-    "use": "Rendering a game's CI workflows, full gate and local CI script from one `ci.config.json`. The full gate installs browser drivers using the game's Playwright package and runs its browser acceptance scripts on a free port.",
+    "use": "Rendering a game's CI workflows, full gate and local CI script from one `ci.config.json`. The full gate installs browser drivers using the game's Playwright package and runs its browser acceptance scripts on a free port, with opt-in ready-PR auto-gate, state-doc push skip, simulation smoke and built-app preview e2e lanes.",
     "not": "Rules for what the gate contains (repo-gate, check-runner).",
     "title": "Build server workflows for a game",
     "tags": [
@@ -1003,7 +1003,10 @@
       "gate",
       "release ref check",
       "full gate on tag",
-      "check merged commit"
+      "check merged commit",
+      "auto gate on ready PR",
+      "ignore state handoff docs push",
+      "built app preview e2e sim gate"
     ],
     "visible": false,
     "release": 1,
