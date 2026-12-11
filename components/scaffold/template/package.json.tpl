@@ -13,6 +13,7 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run --passWithNoTests",
     "test:e2e": "node tests/scaffold.e2e.mjs",
+    "sim:smoke": "node tests/sim-smoke.mjs",
     "browser:install": "playwright-core install chromium",
     "kit:check": "node kit/kit.mjs check",
     "ci:check": "node kit/ci-templates/render.mjs --check",
@@ -21,7 +22,7 @@
     "check:chain": "npm run test && npm run lint && npm run typecheck && npm run kit:check && npm run ci:check && npm run repo-gate && npm run build && npm run size",
     "check": "node kit/check-runner/check-runner.ts --config scripts/check-runner.config.json"
   },
-  "kit": { "e2eRoots": ["src/ui"] },
+  "kit": { "e2eRoots": ["src/ui"], "rules": 3, "maxKitAllows": 0 },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.5",

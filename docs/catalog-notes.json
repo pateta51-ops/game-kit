@@ -2411,7 +2411,10 @@
       "generated acceptance receipt",
       "scaffold browser smoke",
       "stub chromium",
-      "step undo browser smoke"
+      "step undo browser smoke",
+      "certified day one starter",
+      "scaffold boundary adoption",
+      "starter owners sim smoke"
     ],
     "visible": false,
     "release": 1,

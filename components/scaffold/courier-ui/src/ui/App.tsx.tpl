@@ -11,6 +11,7 @@ import './theme/tokens.css';
 import './theme/courier.css';
 
 type Name = 'menu' | 'setup' | 'play' | 'settings' | 'saves';
+const isRoute = (id: string): id is Name => id === 'menu' || id === 'setup' || id === 'play' || id === 'settings' || id === 'saves';
 const go = (name: Name): void => navigate(routeHref(name, 'menu'));
 const cells = Array.from({ length: CONFIG.board.rows }, (_, row) => Array.from({ length: CONFIG.board.cols }, (_, col) => `r${String(row)}c${String(col)}`)).flat();
 
@@ -46,7 +47,7 @@ function Play() {
 }
 
 function Menu() {
-  return <MainMenu entries={[{ id: 'setup', label: 'New game' }, { id: 'play', label: 'Continue', disabled: !isRunning() }, { id: 'settings', label: 'Settings' }, { id: 'saves', label: 'Saves' }]} onSelect={id => go(id as Name)} />;
+  return <MainMenu entries={[{ id: 'setup', label: 'New game' }, { id: 'play', label: 'Continue', disabled: !isRunning() }, { id: 'settings', label: 'Settings' }, { id: 'saves', label: 'Saves' }]} onSelect={id => { if (isRoute(id)) go(id); }} />;
 }
 
 function Saves() {

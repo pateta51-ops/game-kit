@@ -41,7 +41,11 @@ describe('scaffold (K204)', () => {
     expect(r.status).toBe(0);
     const pkg = fs.readFileSync(path.join(out, 'package.json'), 'utf8');
     expect(pkg).toContain('--port 4199');
-    expect((JSON.parse(pkg) as { kit: unknown }).kit).toEqual({ e2eRoots: ['src/ui'], rules: 2 });
+    expect((JSON.parse(pkg) as { kit: unknown }).kit).toEqual({ e2eRoots: ['src/ui'], rules: 3, maxKitAllows: 0 });
+    expect(fs.existsSync(path.join(out, 'owners.json'))).toBe(true);
+    expect(fs.existsSync(path.join(out, 'kit/boundary-check/index.ts'))).toBe(true);
+    expect(fs.existsSync(path.join(out, 'tests/boundaries.test.ts'))).toBe(true);
+    expect(fs.existsSync(path.join(out, 'tests/sim-smoke.mjs'))).toBe(true);
     expect(fs.readFileSync(path.join(out, 'vite.config.ts'), 'utf8')).toContain('port: 6990');
     expect(fs.readFileSync(path.join(out, 'vite.config.ts'), 'utf8')).toContain('port: 6991');
     expect(fs.existsSync(path.join(out, '.github', 'workflows', 'ci.yml'))).toBe(true);
@@ -62,10 +66,14 @@ describe('scaffold (K204)', () => {
     execFileSync('git', ['add', '-A'], { cwd: out });
     expect(execFileSync('git', ['ls-files', '--', 'node_modules'], { cwd: out, encoding: 'utf8' })).toBe('');
     const run = (...a: string[]) => spawnSync('node', a, { cwd: out, encoding: 'utf8' });
-    expect(run('kit/kit.mjs', 'check').status).toBe(0);
+    const kitCheck = run('kit/kit.mjs', 'check');
+    expect(kitCheck.stderr).toBe('');
+    expect(kitCheck.status).toBe(0);
     expect(run('kit/ci-templates/render.mjs', '--check').status).toBe(0);
+    const simSmoke = spawnSync('npm', ['run', 'sim:smoke'], { cwd: out, encoding: 'utf8', shell: true });
+    expect(simSmoke.status, simSmoke.stdout + simSmoke.stderr).toBe(0);
     const chk = spawnSync('npm', ['run', 'check'], { cwd: out, encoding: 'utf8', shell: true });
-    expect(chk.stdout + chk.stderr).toContain('4 passed');
+    expect(chk.stdout + chk.stderr).toContain('8 passed');
     expect(chk.status, chk.stdout + chk.stderr).toBe(0);
   }, 180_000);
 

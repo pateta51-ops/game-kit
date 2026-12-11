@@ -182,6 +182,8 @@ describe('bounded courier assembly', () => {
       expect(tested.stdout).toContain('passed');
       const linted = consumer(dir, 'node_modules/eslint/bin/eslint.js', 'src', 'tests');
       expect(linted.status, linted.stdout + linted.stderr).toBe(0);
+      const smoked = consumer(dir, 'tests/sim-smoke.mjs');
+      expect(smoked.status, smoked.stdout + smoked.stderr).toBe(0);
       if (name === 'default') {
         const built = consumer(dir, 'node_modules/vite/bin/vite.js', 'build');
         expect(built.status, built.stdout + built.stderr).toBe(0);

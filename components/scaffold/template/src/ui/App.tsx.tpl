@@ -7,6 +7,7 @@ import { SettingsScreen } from '../../kit/settings/ui.ts';
 import { game, INITIAL, isRunning, saves, SCHEMA, SPEC, startGame, useGame, useSettings } from './store.ts';
 
 type Name = 'menu' | 'setup' | 'play' | 'settings' | 'saves';
+const isRoute = (id: string): id is Name => id === 'menu' || id === 'setup' || id === 'play' || id === 'settings' || id === 'saves';
 const go = (n: Name): void => navigate(routeHref(n, 'menu'));
 
 function Play() {
@@ -23,7 +24,7 @@ function Play() {
 
 function Menu() {
   const entries = [{ id: 'setup', label: 'New game' }, { id: 'play', label: 'Continue', disabled: !isRunning() }, { id: 'settings', label: 'Settings' }, { id: 'saves', label: 'Saves' }];
-  return <MainMenu entries={entries} onSelect={(id) => go(id as Name)} />;
+  return <MainMenu entries={entries} onSelect={(id) => { if (isRoute(id)) go(id); }} />;
 }
 
 function Saves() {
