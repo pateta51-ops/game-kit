@@ -4,13 +4,13 @@
 //   node kit/ci-templates/render.mjs --check   exit 1 when a written workflow differs from its template (put it in the game's check)
 // ci.config.json: { "repo": "<owner>/<repo>", "runnerLabel": "<label>", "ownerLogin": "<login, default the repo's owner>",
 //                   "workflows": ["ci.yml", "full-gate.yml"], "e2eScripts": ["test:e2e"],
-//                   "pathsIgnore": [<paths a push to main does not run CI for>], "runDrafts": <true: CI on draft pull requests too>,
+//                   "pathsIgnore": [<paths a push to main does not run CI for>], "statePathsIgnore": <true: also ignore state docs>, "runDrafts": <true: CI on draft pull requests too>,
 //                   "push": <false: no CI on a push to main>, "prTypes": [<pull_request types instead of the template's>],
 //                   "queueWaitMinutes": <default 60, false for none: self-hosted jobs get timeoutMinutes + this; their run steps get timeoutMinutes>,
 //                   "docsSkip": <false: no docs-only skip (K453: default on in ci.yml)>, "docsPaths": [<globs, default docs/**, **/*.md, *.md>], "docsSteps": [<steps of a hosted docs lane that runs on a docs-only change>],
 //                   "ci": { "name", "timeoutMinutes", "checkout": {<with>}, "node": {<more with>}, "install": <step>, "steps": [<steps instead of npm run check>] },
 //                   "gate": { the same keys, for full-gate.yml }, "jobs": { "<id>": { "name", "timeoutMinutes", "steps": [...] } } (more jobs in ci.yml) }
-// More keys of ci / gate (K190, see README): id, if, runsOn, nodeVersion, before/after/replace (by step), python, rust, failureArtifact, e2ePort, flat; ci: dispatch, inputs, branchesIgnore, draftConcurrency; gate: inputs.
+// More keys of ci / gate (K190, K909, see README): id, if, runsOn, nodeVersion, before/after/replace (by step), python, rust, failureArtifact, e2ePort, flat; ci: dispatch, inputs, branchesIgnore, draftConcurrency; gate: inputs, autoOnReady, autoSkipDocs, simScript, previewScript.
 // A step is a command (a string) or the step's own keys in order: { "name": .., "run": .., "uses": .., "with": {..}, "env": {..}, "if": .. }.
 // The written workflows call full-gate.mjs (and name local-ci.sh) where this file is, so nothing is copied out of kit/.
 import fs from 'node:fs';
@@ -51,8 +51,14 @@ const steps = (a) =>
           .join('\n')}\n`,
     )
     .join('');
-const knownKeys = ['name', 'timeoutMinutes', 'node', 'install', 'steps', 'checkout', 'id', 'if', 'runsOn', 'nodeVersion', 'before', 'after', 'replace', 'python', 'rust', 'failureArtifact', 'e2ePort', 'flat', 'dispatch', 'inputs', 'branchesIgnore', 'draftConcurrency'];
+const knownKeys = ['name', 'timeoutMinutes', 'node', 'install', 'steps', 'checkout', 'id', 'if', 'runsOn', 'nodeVersion', 'before', 'after', 'replace', 'python', 'rust', 'failureArtifact', 'e2ePort', 'flat', 'dispatch', 'inputs', 'branchesIgnore', 'draftConcurrency', 'autoOnReady', 'autoSkipDocs', 'simScript', 'previewScript'];
+const STATE_PATHS = ['docs/SESSION_HANDOFF.md', 'docs/PROGRESS.md', 'docs/ipc/**'];
 const bad = [];
+const changesJob = (ifLine) => {
+  const dro = c.docsRunsOn ?? 'hosted', dr = dro === 'hosted' ? ' ubuntu-latest' : dro === 'self' ? ` [self-hosted, ${c.runnerLabel}]` : val(dro, '      ');
+  const dp = c.docsPaths?.length ? `\n          DOCS_PATHS: ${JSON.stringify(c.docsPaths.join(','))}` : '';
+  return [`\n  changes:\n    name: Docs-only change?\n${ifLine}    runs-on:${dr}\n    timeout-minutes: 5\n    outputs:\n      docs: \${{ steps.diff.outputs.docs }}\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n      - id: diff\n        run: node ${dir}/docs-only.mjs\n        env:\n          BASE: \${{ github.event.pull_request.base.sha || github.event.before }}${dp}\n`, dr];
+};
 function availableId(base, used) {
   let id = base;
   for (let n = 2; used.has(id.toLowerCase()); n++) id = `${base}_${n}`;
@@ -73,6 +79,7 @@ for (const f of c.workflows ?? ['ci.yml', 'full-gate.yml']) {
   }
   if (f === 'ci.yml' && c.push === false && !/ {2}push:\n {4}/.test(t)) die('ci.yml: "push": false of ci.config.json has no place in the template, so it would be dropped');
   if (f === 'ci.yml' && c.prTypes && !/ {2}pull_request:\n {4}types: /.test(t)) die('ci.yml: "prTypes" of ci.config.json has no place in the template, so it would be dropped');
+  const pathsIgnore = [...new Set([...(c.pathsIgnore ?? []), ...(c.statePathsIgnore ? STATE_PATHS : [])])];
   let out =
     `# Written by ${dir}/render.mjs from ci.config.json: change those, never this file.\n` +
     t
@@ -81,13 +88,15 @@ for (const f of c.workflows ?? ['ci.yml', 'full-gate.yml']) {
       .replaceAll('{{OWNER_LOGIN}}', c.ownerLogin ?? c.repo.split('/')[0])
       .replaceAll('.github/scripts/', `${dir}/`)
       .replaceAll('tools/architect/', `${dir}/`)
-      .replace('    branches: [main]\n', `    branches: [main]\n${c.pathsIgnore?.length ? `    paths-ignore: [${c.pathsIgnore.map((p) => JSON.stringify(p)).join(', ')}]\n` : ''}`)
+      .replace('    branches: [main]\n', `    branches: [main]\n${pathsIgnore.length ? `    paths-ignore: [${pathsIgnore.map((p) => JSON.stringify(p)).join(', ')}]\n` : ''}`)
       .replace(/ {2}push:\n(?: {4}.*\n)+/, (m) => (c.push === false ? '' : m))
       .replace(/( {2}pull_request:\n) {4}types: .*\n/, c.prTypes ? `$1    types: [${c.prTypes.join(', ')}]\n` : c.runDrafts ? '$1' : '$&')
       .replace('Draft pull requests do not\n# run it; marking one ready, or pushing to a ready one, does.', (m) => (c.runDrafts ? 'Draft pull requests run it too.' : m))
       .replace(" && (github.event_name != 'pull_request' || !github.event.pull_request.draft)", (m) => (c.runDrafts ? '' : m));
   const o = { 'ci.yml': c.ci, 'full-gate.yml': c.gate }[f];
   for (const k of Object.keys(o ?? {})) if (!knownKeys.includes(k)) die(`${f}: unknown key "${k}" in ${f === 'ci.yml' ? 'ci' : 'gate'} of ci.config.json`);
+  if (f === 'ci.yml') for (const k of ['autoOnReady', 'autoSkipDocs', 'simScript', 'previewScript']) if (o?.[k] !== undefined) die(`ci.yml: "${k}" is for the gate only`);
+  for (const k of ['simScript', 'previewScript']) if (o?.[k] !== undefined && (typeof o[k] !== 'string' || !o[k].trim())) die(`${f}: "${k}" of ci.config.json must be a non-empty string`);
   const rep = (k, a, b) => {
     if (o?.[k] === undefined) return;
     if (!(typeof a === 'string' ? out.includes(a) : a.test(out))) die(`${f}: "${k}" of ci.config.json has no place in the template, so it would be dropped`);
@@ -106,6 +115,19 @@ for (const f of c.workflows ?? ['ci.yml', 'full-gate.yml']) {
     out = out.replace(/ {2}pull_request:\n(?: {4}.*\n)*/, (m) => `${m}  workflow_dispatch:${o.inputs ? `\n    inputs:${val(o.inputs, '      ')}` : ''}\n`);
   }
   if (f === 'full-gate.yml') rep('inputs', / {6}ref:\n(?: {8}.*\n)+/, (m) => `${m}${Object.entries(o.inputs).map(([k, v]) => `      ${k}:${val(v, '        ')}\n`).join('')}`);
+  if (f === 'full-gate.yml' && o?.autoOnReady) {
+    if (!/\nconcurrency:\n/.test(out)) die('full-gate.yml: "autoOnReady" of ci.config.json has no place in the template');
+    out = out
+      .replace(
+        'run-name: "Full gate ${{ inputs.ref && format(\'release ref {0}\', inputs.ref) || format(\'PR #{0} {1}\', inputs.pr, inputs.sha) }}"',
+        'run-name: "Full gate ${{ inputs.ref && format(\'release ref {0}\', inputs.ref) || format(\'PR #{0} {1}\', inputs.pr || github.event.pull_request.number, inputs.sha || github.event.pull_request.head.sha) }}"',
+      )
+      .replace(
+        "  group: full-gate-${{ inputs.pr || format('release-{0}', inputs.ref) }}",
+        "  group: full-gate-${{ inputs.pr || github.event.pull_request.number || format('release-{0}', inputs.ref) }}",
+      )
+      .replace('\nconcurrency:\n', '\n  pull_request:\n    types: [ready_for_review, synchronize]\n\nconcurrency:\n');
+  }
   if (o?.flat) {
     if (f !== 'full-gate.yml') die('ci.yml: "flat" is for the gate only');
     out = out.replace(/ {4}# The checkout lives.*\n {4}defaults:\n {6}run:\n {8}working-directory: full-gate\n/, '').replace(' '.repeat(10) + 'path: full-gate\n', '').replace('full-gate/.nvmrc', '.nvmrc');
@@ -118,7 +140,7 @@ for (const f of c.workflows ?? ['ci.yml', 'full-gate.yml']) {
   }
   const anchors = { checkout: /actions\/checkout@/, prepare: /full-gate\.mjs prepare/, node: /actions\/setup-node@/, install: /npm ci/, check: /run: npm run check\n/, browsers: /full-gate\.mjs browsers/, e2e: /full-gate\.mjs e2e/ };
   const S = (x) => (x == null || x === false ? '' : steps([].concat(x)));
-  if (['before', 'after', 'replace', 'python', 'rust', 'failureArtifact', 'e2ePort'].some((k) => o?.[k] !== undefined)) {
+  if (['before', 'after', 'replace', 'python', 'rust', 'failureArtifact', 'e2ePort', 'simScript', 'previewScript'].some((k) => o?.[k] !== undefined)) {
     const bef = { ...o.before }, aft = { ...o.after }, rpl = { ...o.replace };
     for (const k of [...Object.keys(bef), ...Object.keys(aft), ...Object.keys(rpl)]) if (!anchors[k]) die(`${f}: unknown step "${k}" in before/after/replace of ci.config.json (${Object.keys(anchors).join(', ')})`);
     if (receipt && 'prepare' in rpl) {
@@ -137,8 +159,15 @@ for (const f of c.workflows ?? ['ci.yml', 'full-gate.yml']) {
       const rq = p.requirements;
       bef.node = [{ uses: 'actions/setup-python@v7', with: { 'python-version': p.version, ...(rq ? { cache: 'pip', 'cache-dependency-path': p.cachePath ?? rq } : {}) } }, ...(rq ? [p.venv ? { run: `python -m venv "$RUNNER_TEMP/venv"\n"$RUNNER_TEMP/venv/bin/python" -m pip install -r ${rq}\necho "PYTHON=$RUNNER_TEMP/venv/bin/python" >> "$GITHUB_ENV"\n` } : `pip install -r ${rq}`] : []), ...[].concat(bef.node ?? [])];
     }
+    if (o.simScript) aft.check = [{ name: 'Simulation smoke', id: 'sim_smoke', run: `npm run ${o.simScript}` }, ...[].concat(aft.check ?? [])];
     const r = o.rust;
     if (r) aft.check = [...[].concat(aft.check ?? []), { uses: `dtolnay/rust-toolchain@${r.toolchain ?? 'stable'}`, ...(r.components ? { with: { components: r.components } } : {}) }, ...(r.commands ?? []).map((run) => (r.workingDirectory ? { run, 'working-directory': r.workingDirectory } : run))];
+    if (o.previewScript) {
+      const pv = /\s/.test(o.previewScript)
+        ? { name: 'Built-app preview e2e', id: 'preview_e2e', run: `npm run ${o.previewScript}` }
+        : { name: 'Built-app preview e2e', id: 'preview_e2e', run: `node ${dir}/full-gate.mjs e2e`, env: { E2E_SCRIPTS: o.previewScript } };
+      aft.e2e = [pv, ...[].concat(aft.e2e ?? [])];
+    }
     if (o.e2ePort) {
       const free = o.e2ePort === 'free';
       const run = (c.e2eScripts ?? ['test:e2e']).map((x) => `npm run ${x}`).join('\n');
@@ -186,7 +215,6 @@ for (const f of c.workflows ?? ['ci.yml', 'full-gate.yml']) {
   if (f === 'ci.yml' && c.docsSkip !== false) {
     // K453: a docs-only change never takes the self-hosted slot: a hosted `changes` job says so, `check` is then skipped (a skipped job
     // counts as passed for a required check), and the optional hosted `docs` job (docsSteps) runs the docs lanes alone.
-    const dro = c.docsRunsOn ?? 'hosted', dr = dro === 'hosted' ? ' ubuntu-latest' : dro === 'self' ? ` [self-hosted, ${c.runnerLabel}]` : val(dro, '      ');
     const id = o?.id ?? 'check';
     const a = out.search(new RegExp(`^ {2}${id}:\n`, 'm'));
     const b = a < 0 ? -1 : out.slice(a + 1).search(/^ {2}[\w-]+:\n/m);
@@ -196,14 +224,40 @@ for (const f of c.workflows ?? ['ci.yml', 'full-gate.yml']) {
     const e = m ? (m[1].startsWith('"') ? JSON.parse(m[1]) : m[1]) : '';
     const cond = `${e ? `(${e}) && ` : ''}!cancelled() && needs.changes.outputs.docs != 'true'`;
     const nb = (m ? blk.replace(m[0], '') : blk).replace(/^ {4}runs-on: /m, `    needs: changes\n    if:${val(cond)}\n    runs-on: `);
-    const ifLine = m ? `    if: ${m[1]}\n` : '';
-    const dp = c.docsPaths?.length ? `\n          DOCS_PATHS: ${JSON.stringify(c.docsPaths.join(','))}` : '';
+    const [ch, dr] = changesJob(m ? `    if: ${m[1]}\n` : '');
     const ds = c.docsSteps?.length
       ? `\n  docs:\n    name: Docs lanes\n    needs: changes\n    if: needs.changes.outputs.docs == 'true'\n    runs-on:${dr}\n    timeout-minutes: 10\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-node@v7\n        with:\n          node-version-file: .nvmrc\n      - run: npm ci --no-audit --no-fund\n${steps(c.docsSteps)}`
       : '';
-    const ch = `\n  changes:\n    name: Docs-only change?\n${ifLine}    runs-on:${dr}\n    timeout-minutes: 5\n    outputs:\n      docs: \${{ steps.diff.outputs.docs }}\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n      - id: diff\n        run: node ${dir}/docs-only.mjs\n        env:\n          BASE: \${{ github.event.pull_request.base.sha || github.event.before }}${dp}\n`;
     out = out.slice(0, a) + nb + out.slice(a + blk.length);
     out = out.replace(/\n*$/, '\n') + ch + ds;
+  }
+  if (f === 'full-gate.yml' && o?.autoOnReady) {
+    const owner = c.ownerLogin ?? c.repo.split('/')[0];
+    const skipDocs = o.autoSkipDocs !== false;
+    const id = o.id ?? 'gate';
+    const a = out.search(new RegExp(`^ {2}${id}:\n`, 'm'));
+    const b = a < 0 ? -1 : out.slice(a + 1).search(/^ {2}[\w-]+:\n/m);
+    const blk = a < 0 ? '' : out.slice(a, b < 0 ? undefined : a + 1 + b);
+    if (!blk || /^ {4}if: [|>]/m.test(blk) || !/^ {4}runs-on:/m.test(blk)) die(`full-gate.yml: "autoOnReady" of ci.config.json needs the job "${id}" with a one-line "if" and a "runs-on"`);
+    const m = blk.match(/^ {4}if: (.*)\n/m);
+    const custom = o.if !== undefined;
+    const e = custom ? (m ? (m[1].startsWith('"') ? JSON.parse(m[1]) : m[1]) : '') : '';
+    const cond = skipDocs
+      ? (custom
+          ? `${e ? `(${e}) && ` : ''}!cancelled() && (github.event_name == 'workflow_dispatch' || (!github.event.pull_request.draft && needs.changes.outputs.docs != 'true'))`
+          : `!cancelled() && ((github.event_name == 'workflow_dispatch' && github.actor == '${owner}') || (github.event_name == 'pull_request' && github.repository_owner == '${owner}' && !github.event.pull_request.draft && needs.changes.outputs.docs != 'true'))`)
+      : (custom
+          ? `${e ? `(${e}) && ` : ''}(github.event_name != 'pull_request' || !github.event.pull_request.draft)`
+          : `((github.event_name == 'workflow_dispatch' && github.actor == '${owner}') || (github.event_name == 'pull_request' && github.repository_owner == '${owner}' && !github.event.pull_request.draft))`);
+    const nb = (m ? blk.replace(m[0], '') : blk).replace(/^ {4}runs-on:/m, `${skipDocs ? '    needs: changes\n' : ''}    if:${val(cond)}\n    runs-on:`);
+    out = out.slice(0, a) + nb + out.slice(a + blk.length);
+    if (skipDocs) {
+      const chIf = custom
+        ? `github.event_name == 'pull_request' && ${e ? `(${e}) && ` : ''}!github.event.pull_request.draft`
+        : `github.event_name == 'pull_request' && github.repository_owner == '${owner}' && !github.event.pull_request.draft`;
+      const [ch] = changesJob(`    if:${val(chIf)}\n`);
+      out = out.replace(/\n*$/, '\n') + ch;
+    }
   }
   if (f !== 'nightly-fuzz.yml' && c.queueWaitMinutes !== false) {
     const q = c.queueWaitMinutes ?? 60;
