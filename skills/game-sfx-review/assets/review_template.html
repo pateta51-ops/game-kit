@@ -1,0 +1,850 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>__TITLE__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a sticky ledger bar (counts, export) over one column of cue sheets grouped by phase; sequences sit in a side panel on wide screens. */
+:root {
+  --bg: #eef1ec;         /* pale lichen paper */
+  --sheet: #fbfcfa;
+  --ink: #1b221d;
+  --muted: #5d6a61;
+  --line: #d3dad3;
+  --accent: #7a5a12;     /* old brass */
+  --accent-ink: #fffaf0;
+  --keep: #2f6b3a;
+  --maybe: #8a6a00;
+  --reject: #9b3328;
+  --chip: #e2e8e1;
+  --f-display: "Alegreya SC", "Palatino Linotype", Georgia, serif;
+  --f-body: "Alegreya Sans", "Segoe UI", system-ui, sans-serif;
+  --f-data: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111613; --sheet: #182019; --ink: #e3e9e2; --muted: #9aa89d; --line: #2c372f;
+  --accent: #d4a945; --accent-ink: #1b1607; --keep: #7cc489; --maybe: #e2c25a; --reject: #ef8a7c; --chip: #233026;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111613; --sheet: #182019; --ink: #e3e9e2; --muted: #9aa89d; --line: #2c372f;
+  --accent: #d4a945; --accent-ink: #1b1607; --keep: #7cc489; --maybe: #e2c25a; --reject: #ef8a7c; --chip: #233026;
+  color-scheme: dark }
+
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { background: var(--bg); color: var(--ink); font: 16px/1.5 var(--f-body); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--sheet) }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); max-width: 1320px; margin: 0 auto }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; font-weight: 700 }
+button, input, textarea { font: inherit; color: inherit }
+button { cursor: pointer }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.mono { font-family: var(--f-data); font-size: .8rem; font-variant-numeric: tabular-nums }
+
+/* ledger bar */
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--sheet); border-bottom: 1px solid var(--line) }
+.bar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding-block: 10px }
+.bar h1 { font-size: 1.25rem; margin-right: auto }
+.tally { display: flex; gap: 14px; flex-wrap: wrap; font-size: .9rem; color: var(--muted) }
+.tally b { color: var(--ink); font-variant-numeric: tabular-nums }
+.saved { font-size: .8rem; color: var(--muted) }
+.btn { border: 1px solid var(--line); background: var(--sheet); border-radius: 6px; padding: 6px 12px }
+.btn:hover { border-color: var(--accent) }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700 }
+.phases { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px }
+.phases a { white-space: nowrap; text-decoration: none; color: var(--ink); background: var(--chip); border-radius: 999px; padding: 2px 10px; font-size: .85rem }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; padding-block: 20px 60px }
+@media (max-width: 980px) { .layout { grid-template-columns: minmax(0, 1fr) } .side { order: -1 } }
+.intro { max-width: 70ch; color: var(--muted); margin: 0 0 8px }
+
+/* phase + cue sheets */
+.phase { display: grid; gap: 14px; margin-bottom: 28px; scroll-margin-top: 120px }
+.phase > h2 { font-size: 1.5rem; color: var(--accent); border-bottom: 1px solid var(--line); padding-bottom: 4px }
+.cue { background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 10px; min-width: 0 }
+.cue.resolved { border-color: color-mix(in srgb, var(--keep) 50%, var(--line)) }
+.cue-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline }
+.cue-head h3 { font-size: 1.1rem }
+.cue-id { font-family: var(--f-data); font-size: .8rem; color: var(--muted) }
+.pill { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; border-radius: 4px; padding: 1px 7px; background: var(--chip) }
+.pill.must { background: var(--accent); color: var(--accent-ink) }
+.cue-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; font-size: .9rem }
+.cue-meta dt { color: var(--muted) }
+.cue-meta dd { margin: 0 }
+
+.cands { display: grid; gap: 8px }
+.cand { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: start; padding: 10px; border-radius: 6px; background: color-mix(in srgb, var(--chip) 45%, transparent); border-left: 4px solid transparent }
+.cand[data-d="keep"] { border-left-color: var(--keep) }
+.cand[data-d="maybe"] { border-left-color: var(--maybe) }
+.cand[data-d="reject"] { border-left-color: var(--reject); opacity: .72 }
+.play { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--accent); background: var(--sheet); color: var(--accent); display: grid; place-items: center; font-size: 1rem }
+.play.on { background: var(--accent); color: var(--accent-ink) }
+.cand-main { min-width: 0; display: grid; gap: 2px }
+.cand-title { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline }
+.cand-title strong { font-family: var(--f-data); font-size: .85rem; font-weight: 500 }
+.why { font-size: .92rem }
+.src { color: var(--muted); overflow-wrap: anywhere }
+details { font-size: .82rem; color: var(--muted) }
+details ul { margin: 4px 0 0; padding-left: 18px }
+.cand-ctl { display: grid; gap: 6px; justify-items: end }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden }
+.seg button { border: 0; background: transparent; padding: 4px 9px; font-size: .85rem }
+.seg button + button { border-left: 1px solid var(--line) }
+.seg button[aria-pressed="true"][data-v="keep"] { background: var(--keep); color: var(--sheet) }
+.seg button[aria-pressed="true"][data-v="maybe"] { background: var(--maybe); color: var(--sheet) }
+.seg button[aria-pressed="true"][data-v="reject"] { background: var(--reject); color: var(--sheet) }
+.vol { display: flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--muted) }
+.vol input { width: 110px; accent-color: var(--accent) }
+.cmp { font-size: .8rem; display: flex; gap: 4px; align-items: center; color: var(--muted) }
+.prompt { font-size: .85rem; opacity: .85; border-left: 3px solid var(--line); padding-left: 8px; margin: 4px 0 }
+.note { grid-column: 2 / -1; width: 100%; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); padding: 4px 8px; font-size: .9rem }
+@media (max-width: 640px) {
+  .cand { grid-template-columns: auto minmax(0, 1fr) }
+  .cand-ctl { grid-column: 1 / -1; justify-items: start; grid-auto-flow: row }
+  .note { grid-column: 1 / -1 }
+}
+.more { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; border-top: 1px dashed var(--line); padding-top: 10px; font-size: .9rem }
+.more input[type=text] { flex: 1 1 220px; min-width: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); padding: 4px 8px }
+
+/* side panel */
+.side { display: grid; gap: 16px; align-content: start; position: sticky; top: 130px; max-height: calc(100vh - 140px); overflow: auto }
+@media (max-width: 980px) { .side { position: static; max-height: none } }
+.panel { background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 8px }
+.panel h2 { font-size: 1.05rem }
+.panel p { margin: 0; font-size: .88rem; color: var(--muted) }
+.chain { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 8px }
+.chain-head { display: flex; justify-content: space-between; gap: 8px; align-items: center }
+.chain ol { margin: 0; padding-left: 20px; font-size: .82rem; color: var(--muted) }
+.chain li.now { color: var(--accent); font-weight: 700 }
+textarea#out { width: 100%; min-height: 140px; font: .75rem/1.4 var(--f-data); border: 1px solid var(--line); border-radius: 6px; background: var(--bg); padding: 6px }
+.msg { font-size: .85rem; color: var(--accent) }
+/* view tabs */
+.tabs { display: flex; gap: 4px }
+.tabs a { text-decoration: none; color: var(--muted); padding: 4px 12px; border-radius: 6px 6px 0 0; border: 1px solid transparent; border-bottom: 0; font-family: var(--f-display); font-size: 1.05rem }
+.tabs a[aria-current="page"] { color: var(--ink); border-color: var(--line); background: var(--bg) }
+
+/* character voices */
+.vset-panel { display: grid; gap: 10px; background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px }
+.vset-row { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; font-size: .92rem }
+.vset-row fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center }
+.vset-row legend { float: left; margin-right: 8px; font-weight: 700 }
+.vcues { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 4px 12px; font-size: .88rem }
+.vcues .mono { color: var(--muted) }
+.filter { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center }
+.filter input[type=search] { flex: 1 1 220px; min-width: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); padding: 5px 10px }
+.who { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; background: var(--sheet); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 12px 14px }
+.who[data-d="keep"] { border-left-color: var(--keep) }
+.who[data-d="maybe"] { border-left-color: var(--maybe) }
+.who[data-d="reject"] { border-left-color: var(--reject); opacity: .75 }
+.who-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline }
+.who-head h3 { font-size: 1.08rem }
+.who-sub { font-size: .85rem; color: var(--muted) }
+.who-ctl { display: grid; gap: 6px; justify-items: end; align-content: start }
+.lines { grid-column: 1 / -1; display: grid; gap: 6px }
+.lineset { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center }
+.lineset > b { font-size: .8rem; font-family: var(--f-data); font-weight: 500; color: var(--muted); min-width: 0 }
+.slot { display: inline-flex; gap: 3px; align-items: center; font-size: .82rem }
+.slot > span { color: var(--muted); margin-right: 2px }
+.chip { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden }
+.chip button { border: 0; background: transparent; padding: 2px 8px; font-size: .8rem; font-variant-numeric: tabular-nums }
+.chip button.x { padding: 2px 6px; color: var(--muted); border-left: 1px solid var(--line) }
+.chip button.on { background: var(--accent); color: var(--accent-ink) }
+.chip.dropped { opacity: .45 }
+.chip.dropped button:first-child { text-decoration: line-through }
+.said { grid-column: 1 / -1; font-style: italic; color: var(--muted); font-size: .9rem; min-height: 1.4em }
+.who .note { grid-column: 1 / -1 }
+@media (max-width: 640px) { .who { grid-template-columns: minmax(0, 1fr) } .who-ctl { justify-items: start } }
+/* effects */
+:root { --tile: #0a0c0b; --tile-line: #262b28 }
+.fx-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; background: var(--sheet); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 12px 14px }
+.fx-row[data-d="keep"] { border-left-color: var(--keep) }
+.fx-row[data-d="maybe"] { border-left-color: var(--maybe) }
+.fx-row[data-d="reject"] { border-left-color: var(--reject); opacity: .75 }
+.fx-recipe { font-size: .92rem; max-width: 75ch }
+.fx-meta { font-size: .8rem; color: var(--muted); overflow-wrap: anywhere }
+.tiles { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px }
+.tile { display: grid; gap: 2px; justify-items: center; width: 72px }
+.tile > div { width: 64px; height: 64px; background-color: var(--tile); border: 1px solid var(--tile-line); border-radius: 4px; background-repeat: no-repeat }
+.tile > span { font: .62rem/1.2 var(--f-data); color: var(--muted); text-align: center; overflow-wrap: anywhere; max-width: 72px }
+.tile.big { width: 136px } .tile.big > div { width: 128px; height: 128px } .tile.big > span { max-width: 136px }
+.flips { display: flex; flex-wrap: wrap; gap: 10px }
+.vids { display: flex; flex-wrap: wrap; gap: 12px }
+.vids figure { margin: 0; display: grid; gap: 4px; font-size: .85rem; color: var(--muted) }
+.vids video { width: min(320px, 100%); border-radius: 6px; background: var(--tile) }
+.trek-row { display: grid; gap: 6px; background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px }
+.trek-row h3 { font-size: 1.02rem }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto } }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <h1 id="page-title">Sound Cue Review</h1>
+    <div class="tally" id="tally"></div>
+    <span class="saved" id="saved">Not saved yet</span>
+    <button class="btn" id="stop" type="button">Stop sound</button>
+    <button class="btn primary" id="export" type="button">Export selection</button>
+  </div>
+  <div class="wrap"><nav class="tabs" aria-label="Views"><a href="#cues" id="tab-cues">Sound cues</a><a href="#voices" id="tab-voices">Character voices</a><a href="#effects" id="tab-effects">Effects</a></nav></div>
+  <div class="wrap" id="phases-wrap"><nav class="phases" id="phases" aria-label="Phases"></nav></div>
+</header>
+
+<div class="wrap layout">
+  <main>
+    <div id="main">
+      <p class="intro" id="intro-cues"></p>
+    </div>
+    <div id="voices" hidden>
+      <p class="intro" id="intro-voices"></p>
+      <div id="voices-body"></div>
+    </div>
+    <div id="effects" hidden>
+      <p class="intro" id="intro-effects"></p>
+      <div id="effects-body"></div>
+    </div>
+  </main>
+  <aside class="side">
+    <section class="panel" aria-labelledby="cmp-h">
+      <h2 id="cmp-h">Compare two</h2>
+      <p>Tick "compare" on two clips, from any cue, then play them back to back.</p>
+      <div id="cmp-list" class="mono">Nothing ticked</div>
+      <button class="btn" id="cmp-play" type="button">Play A, then B</button>
+    </section>
+    <section class="panel" aria-labelledby="seq-h">
+      <h2 id="seq-h">Play a sequence</h2>
+      <p>Each step plays your kept clip for that cue, else your first "maybe", else the first candidate.</p>
+      <div id="chains"></div>
+    </section>
+    <section class="panel" aria-labelledby="exp-h">
+      <h2 id="exp-h">Your selection</h2>
+      <p>If the download does not work, copy this text and paste it into the chat.</p>
+      <textarea id="out" readonly aria-label="Selection as JSON"></textarea>
+      <button class="btn" id="copy" type="button">Copy</button>
+      <span class="msg" id="exp-msg" aria-live="polite"></span>
+    </section>
+  </aside>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const KEY = (DATA.meta.storage_key || "game-sfx-review") + (DATA.meta.round ? "::r" + DATA.meta.round : "");
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "text") e.textContent = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) e.append(k);
+  return e;
+};
+
+let state = { updatedAt: 0, cands: {}, cues: {} };
+try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.cands) state = s; } catch (e) {}
+function fillDefaults() {
+  state.voices = state.voices || {};
+  state.vset = state.vset || { vol: 100 };
+  (DATA.voices?.sides || []).forEach(sd => { state.vset[sd.id] = state.vset[sd.id] || "always"; });
+  state.fx = state.fx || {};
+  state.trek = state.trek || {};
+}
+fillDefaults();
+const candKey = k => (typeof k === "string" ? k : (k && (k.content_hash || k.file)));
+const cand = k => {
+  const key = candKey(k);
+  if (state.cands[key]) return state.cands[key];
+  const legacyFile = typeof k === "object" && k && k.content_hash && k.file && state.cands[k.file];
+  if (legacyFile && legacyFile.d) {
+    return (state.cands[key] = { d: "", note: legacyFile.note || "", vol: legacyFile.vol ?? 100, earlierChoice: legacyFile.d });
+  }
+  return (state.cands[key] = { d: "", note: "", vol: 100 });
+};
+const voiceDropId = (setKey, c, idx) => setKey + "::" + (c.src_path || c.src || ("#" + idx));
+const voiceS = id => state.voices[id] || (state.voices[id] = { d: "", note: "", vol: 100, drop: [] });
+const cueS = id => state.cues[id] || (state.cues[id] = { more: false, note: "" });
+const compare = [];
+
+/* ---------- voice sprites (Web Audio) ---------- */
+let actx = null, voiceNode = null, voiceBtn = null, voiceToken = 0;
+const buffers = {};
+function ctx() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); return actx; }
+function loadSprite(file) {
+  if (!buffers[file]) {
+    buffers[file] = fetch("voices/" + file)
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(b => new Promise((ok, bad) => ctx().decodeAudioData(b, ok, bad)))
+      .catch(err => { delete buffers[file]; throw err; });
+  }
+  return buffers[file];
+}
+function stopVoice() {
+  voiceToken++;
+  if (voiceNode) { try { voiceNode.stop(); } catch (e) {} voiceNode = null; }
+  if (voiceBtn) { voiceBtn.classList.remove("on"); voiceBtn = null; }
+}
+async function playLine(setKey, clip, rowId, btn) {
+  stopVoice();
+  const myToken = voiceToken;
+  const set = DATA.voices.sets[setKey];
+  const c = ctx();
+  if (btn) { btn.classList.add("on"); voiceBtn = btn; }
+  let buf;
+  try { buf = await loadSprite(set.file); } catch (e) { if (btn && voiceBtn === btn) { btn.classList.remove("on"); voiceBtn = null; } $("#saved").textContent = "Audio load failed: voices/" + set.file; return; }
+  if (myToken !== voiceToken) { if (btn && voiceBtn === btn) { btn.classList.remove("on"); voiceBtn = null; } return; }
+  const src = c.createBufferSource(), g = c.createGain();
+  src.buffer = buf;
+  g.gain.value = ((rowId ? voiceS(rowId).vol : 100) / 100) * (state.vset.vol / 100);
+  src.connect(g).connect(c.destination);
+  voiceNode = src;
+  return new Promise(res => {
+    src.onended = () => { if (voiceBtn === btn && btn) { btn.classList.remove("on"); voiceBtn = null; } if (voiceNode === src) voiceNode = null; res(); };
+    src.start(0, clip.start, Math.max(0.05, clip.end - clip.start));
+  });
+}
+/* pick a line for a voice row and slot, skipping dropped lines; emotes fall back to Play/Attack like the game will */
+const FALLBACK = { defend: "act", greet: "enter" };
+function lineFor(rowId, slot) {
+  const row = (DATA.voices?.rows || []).find(r => r.id === rowId); if (!row) return null;
+  const drop = new Set(voiceS(rowId).drop);
+  for (const s of [slot, FALLBACK[slot]].filter(Boolean)) {
+    const opts = [];
+    row.sets.forEach(k => DATA.voices.sets[k].clips.forEach((c, i) => {
+      if (c.slot === s && !drop.has(voiceDropId(k, c, i)) && !drop.has(k + "#" + i)) opts.push([k, c]);
+    }));
+    if (opts.length) return opts[Math.floor(Math.random() * opts.length)];
+  }
+  return null;
+}
+
+/* ---------- audio ---------- */
+let current = null, playingBtn = null, seqToken = 0;
+function stopAll() {
+  seqToken++;
+  stopVoice();
+  if (current) { current.pause(); current = null; }
+  if (playingBtn) { playingBtn.classList.remove("on"); playingBtn.textContent = "▶"; playingBtn = null; }
+  document.querySelectorAll(".chain li.now").forEach(li => li.classList.remove("now"));
+}
+function play(clip, btn, loopOk = true) {
+  if (current) { current.pause(); }
+  if (playingBtn) { playingBtn.classList.remove("on"); playingBtn.textContent = "▶"; }
+  const a = new Audio("clips/" + clip.file);
+  a.volume = Math.min(1, (cand(clip).vol ?? 100) / 100);
+  a.loop = !!clip.loop && loopOk;
+  current = a; playingBtn = btn || null;
+  if (btn) { btn.classList.add("on"); btn.textContent = "■"; }
+  return new Promise(res => {
+    const done = (failed = false) => {
+      if (failed) $("#saved").textContent = "Playback failed: clips/" + clip.file;
+      if (btn && playingBtn === btn) { btn.classList.remove("on"); btn.textContent = "▶"; playingBtn = null; }
+      res();
+    };
+    a.addEventListener("ended", () => done(false), { once: true });
+    a.addEventListener("error", () => done(true), { once: true });
+    a.play().catch(() => done(true));
+  });
+}
+async function playList(clips, onStep, voices) {
+  stopAll(); const token = seqToken;
+  for (let i = 0; i < clips.length; i++) {
+    if (token !== seqToken) return;
+    onStep && onStep(i);
+    const c = clips[i];
+    const p = play(c, null, false);
+    const a = current;
+    if (c.loop) setTimeout(() => { if (current === a) { a.pause(); a.dispatchEvent(new Event("ended")); } }, 6000);
+    const v = voices && voices[i];
+    const pv = v ? new Promise(r => setTimeout(r, 150)).then(() => token === seqToken && playLine(v[0], v[1], v[2])) : null;
+    await p;
+    if (pv) await pv;
+    if (token !== seqToken) return;
+    await new Promise(r => setTimeout(r, 300));
+  }
+  onStep && onStep(-1);
+}
+
+/* ---------- render ---------- */
+const byFile = {}, byCue = {};
+DATA.cues.forEach(c => { byCue[c.id] = c; c.candidates.forEach(k => byFile[k.file] = { ...k, cue: c.id }); });
+
+function chosenFor(cueId) {
+  const c = byCue[cueId]; if (!c || !c.candidates.length) return null;
+  return c.candidates.find(k => cand(k).d === "keep") || c.candidates.find(k => cand(k).d === "maybe") || c.candidates[0];
+}
+
+function renderMain() {
+  const main = $("#main"), nav = $("#phases");
+  const phases = [...new Set(DATA.cues.map(c => c.phase))];
+  phases.forEach((p, i) => {
+    const id = "p" + (i + 1);
+    nav.append(el("a", { href: "#" + id, text: p }));
+    const sec = el("section", { class: "phase", id }, el("h2", { text: p }));
+    DATA.cues.filter(c => c.phase === p).forEach(c => sec.append(renderCue(c)));
+    main.append(sec);
+  });
+}
+function renderCue(c) {
+  const box = el("article", { class: "cue", id: c.id });
+  box.append(el("div", { class: "cue-head" },
+    el("span", { class: "cue-id", text: c.id }),
+    el("h3", { text: c.situation }),
+    el("span", { class: "pill " + c.priority, text: c.priority === "must" ? "must have" : c.priority })));
+  box.append(el("dl", { class: "cue-meta" },
+    el("dt", { text: "Wanted" }), el("dd", { text: c.wanted }),
+    el("dt", { text: "How often" }), el("dd", { text: c.freq }),
+    el("dt", { text: "Fires at" }), el("dd", { class: "mono", text: c.fires.replace(/`/g, "") })));
+  const list = el("div", { class: "cands" });
+  if (!c.candidates.length) list.append(el("p", { text: "No candidate yet." }));
+  c.candidates.forEach((k, i) => list.append(renderCand(c, k, i)));
+  box.append(list);
+  const s = cueS(c.id);
+  const more = el("input", { type: "checkbox", id: "more-" + c.id });
+  more.checked = s.more;
+  more.addEventListener("change", () => { s.more = more.checked; changed(); });
+  const note = el("input", { type: "text", id: "cnote-" + c.id, placeholder: "What should the next candidates sound like?" });
+  note.value = s.note;
+  note.addEventListener("input", () => { s.note = note.value; changed(false); });
+  box.append(el("div", { class: "more" }, el("label", { for: "more-" + c.id }, more, " None of these, find more"), note));
+  return box;
+}
+function renderCand(c, k, i) {
+  const s = cand(k);
+  const row = el("div", { class: "cand", "data-d": s.d, id: "c-" + k.file.replace(".mp3", "") });
+  const btn = el("button", { class: "play", type: "button", "aria-label": "Play " + k.file, text: "▶" });
+  btn.addEventListener("click", () => { if (playingBtn === btn) stopAll(); else { seqToken++; play(k, btn); } });
+  const src = k.source.split("/").pop();
+  const main = el("div", { class: "cand-main" },
+    el("div", { class: "cand-title" },
+      el("strong", { text: (i + 1) + ". " + k.file }),
+      el("span", { class: "mono", text: k.duration_s.toFixed(2) + " s" + (k.loop ? " · loop" : "") }),
+      ...(s.earlierChoice && !s.d ? [el("span", { class: "pill", text: "earlier choice (" + s.earlierChoice + "), confirm" })] : [])),
+    el("div", { class: "why", text: k.why }),
+    ...(k.prompt ? [el("div", { class: "prompt", text: "Prompt (" + [k.backend, k.model, k.variation ? "take " + k.variation : ""].filter(Boolean).join(", ") + "): " + k.prompt })] : []),
+    el("div", { class: "src mono", title: k.source, text: src + "  (" + k.segment_s[0].toFixed(2) + "–" + k.segment_s[1].toFixed(2) + " s of " + k.source_duration_s.toFixed(1) + " s)" }),
+    el("details", {}, el("summary", { text: "Processing" }), el("ul", {}, ...k.steps.map(t => el("li", { text: t })),
+      el("li", { text: "result: " + k.lufs + " LUFS, peak " + k.peak_dbfs + " dBFS" }))));
+  const seg = el("div", { class: "seg", role: "group", "aria-label": "Decision for " + k.file });
+  ["keep", "maybe", "reject"].forEach(v => {
+    const b = el("button", { type: "button", "data-v": v, "aria-pressed": String(s.d === v), text: v });
+    b.addEventListener("click", () => {
+      s.d = s.d === v ? "" : v; row.dataset.d = s.d;
+      seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === s.d)));
+      changed();
+    });
+    seg.append(b);
+  });
+  const vol = el("input", { type: "range", min: "0", max: "100", step: "5", id: "vol-" + k.file, "aria-label": "Volume of " + k.file });
+  vol.value = s.vol;
+  const volOut = el("span", { class: "mono", text: s.vol + "%" });
+  vol.addEventListener("input", () => { s.vol = +vol.value; volOut.textContent = s.vol + "%"; if (current && playingBtn === btn) current.volume = s.vol / 100; changed(false); });
+  const cmp = el("input", { type: "checkbox", id: "cmp-" + k.file });
+  cmp.checked = compare.includes(k.file);
+  cmp.addEventListener("change", () => {
+    const at = compare.indexOf(k.file);
+    if (cmp.checked && at < 0) { compare.push(k.file); if (compare.length > 2) { const out = compare.shift(); const o = document.getElementById("cmp-" + out); if (o) o.checked = false; } }
+    if (!cmp.checked && at >= 0) compare.splice(at, 1);
+    renderCompare();
+  });
+  const ctl = el("div", { class: "cand-ctl" }, seg, el("label", { class: "vol" }, "vol", vol, volOut), el("label", { class: "cmp", for: "cmp-" + k.file }, cmp, "compare"));
+  const note = el("input", { type: "text", class: "note", id: "note-" + k.file, placeholder: "Note (optional)" });
+  note.value = s.note;
+  note.addEventListener("input", () => { s.note = note.value; changed(false); });
+  row.append(btn, main, ctl, note);
+  return row;
+}
+function renderCompare() {
+  const box = $("#cmp-list");
+  box.textContent = compare.length ? compare.map((f, i) => (i ? "B: " : "A: ") + f).join("  ") : "Nothing ticked";
+}
+function renderChains() {
+  const box = $("#chains");
+  DATA.chains.forEach(ch => {
+    const ol = el("ol", {}, ...ch.cues.map(id => el("li", { "data-cue": id, text: id + " " + (byCue[id] ? byCue[id].situation : "") })));
+    const btn = el("button", { class: "btn", type: "button", text: "Play the sequence" });
+    if (ch.voices) ol.querySelectorAll("li").forEach(li => { const v = ch.voices[li.dataset.cue]; if (v) li.append(" + voice: " + v[0].replace(/^N:/, "") + " (" + v[1] + ")"); });
+    btn.addEventListener("click", () => {
+      const ids = ch.cues.filter(id => chosenFor(id));
+      const clips = ids.map(chosenFor);
+      const voices = ids.map(id => { const v = ch.voices && ch.voices[id]; if (!v) return null; const l = lineFor(v[0], v[1]); return l ? [l[0], l[1], v[0]] : null; });
+      ol.querySelectorAll("li").forEach(li => { const c = chosenFor(li.dataset.cue); li.title = c ? c.file : "no clip"; });
+      playList(clips, i => { ol.querySelectorAll("li").forEach(li => li.classList.toggle("now", i >= 0 && li.dataset.cue === ids[i])); }, voices);
+    });
+    box.append(el("div", { class: "chain" }, el("div", { class: "chain-head" }, el("strong", { text: ch.name }), btn), ol));
+  });
+}
+
+/* ---------- character voices view ---------- */
+const SLOT_LABEL = DATA.voices?.slot_labels || { enter: "Enters", act: "Attacks", leave: "Dies", greet: "Greeting", defend: "Guard", quest: "Quest", travel: "Travel", caution: "Caution", thanks: "Thanks", apology: "Apology" };
+const SLOT_ORDER = Object.keys(SLOT_LABEL);
+const GROUPS = (DATA.voices?.groups || []).map(g => g.id);
+const GROUP_LABEL = Object.fromEntries((DATA.voices?.groups || []).map(g => [g.id, g.label]));
+const FREQ = [["always", "Every time"], ["half", "About half the time"], ["named", "Only characters with their own voice"], ["never", "Never"]];
+
+function renderVoices() {
+  const V = DATA.voices, body = $("#voices-body");
+  body.replaceChildren();
+  // settings
+  const freq = (side, label) => {
+    const fs = el("fieldset", {}, el("legend", { text: label }));
+    FREQ.forEach(([v, t]) => {
+      const r = el("input", { type: "radio", name: "freq-" + side, id: "freq-" + side + "-" + v, value: v });
+      r.checked = state.vset[side] === v;
+      r.addEventListener("change", () => { state.vset[side] = v; changed(); });
+      fs.append(el("label", { for: r.id }, r, " " + t));
+    });
+    return el("div", { class: "vset-row" }, fs);
+  };
+  const vvol = el("input", { type: "range", min: "0", max: "100", step: "5", id: "voice-master", "aria-label": "Voice volume" });
+  vvol.value = state.vset.vol;
+  const vvolOut = el("span", { class: "mono", text: state.vset.vol + "%" });
+  vvol.addEventListener("input", () => { state.vset.vol = +vvol.value; vvolOut.textContent = vvol.value + "%"; changed(false); });
+  const cov = V.coverage, n = k => cov[k] || 0;
+  body.append(el("section", { class: "vset-panel", "aria-labelledby": "vs-h" },
+    el("h2", { id: "vs-h", text: "How often characters speak" }),
+    ...V.sides.map(sd => freq(sd.id, sd.label + ":")),
+    el("div", { class: "vset-row" }, el("label", { class: "vol", for: "voice-master" }, el("b", { text: "Voice volume" }), vvol, vvolOut)),
+    el("p", { class: "who-sub", text: V.coverage_text || "" }),
+    el("details", {}, el("summary", { text: "When each line plays" }),
+      el("div", { class: "vcues" }, ...V.cues.flatMap(c => [el("span", { class: "mono", text: c.id }), el("span", { text: c.situation + ": " + c.line }), el("span", { class: "pill " + c.priority, text: c.priority === "must" ? "must have" : c.priority })]))),
+    el("details", {}, el("summary", { text: "Processing" }), el("p", { class: "who-sub", text: V.processing }))));
+  // filter
+  const q = el("input", { type: "search", id: "voice-q", placeholder: V.search_placeholder || "Find a character or group", "aria-label": "Filter characters" });
+  const only = el("select", { id: "voice-only", "aria-label": "Show" },
+    el("option", { value: "", text: "All rows" }), el("option", { value: "open", text: "Undecided only" }), el("option", { value: "check", text: "Matched by hand only" }));
+  body.append(el("div", { class: "filter" }, q, only, el("span", { class: "who-sub", id: "voice-count" })));
+  const list = el("div", {});
+  body.append(list);
+  const sections = {};
+  GROUPS.forEach(g => {
+    const rows = V.rows.filter(r => r.group === g);
+    if (!rows.length) return;
+    const sec = el("section", { class: "phase", "data-group": g }, el("h2", { text: GROUP_LABEL[g] + " (" + rows.length + ")" }));
+    rows.forEach(r => sec.append(renderWho(r)));
+    list.append(sec); sections[g] = sec;
+  });
+  const apply = () => {
+    const t = q.value.trim().toLowerCase(), mode = only.value;
+    let shown = 0;
+    list.querySelectorAll(".who").forEach(w => {
+      const r = V.rows.find(x => x.id === w.dataset.id);
+      const hay = (r.title + " " + (r.traits || []).join(" ") + " " + (r.examples || []).join(" ") + " " + r.sets.join(" ")).toLowerCase();
+      const ok = (!t || hay.includes(t)) && (mode !== "open" || !voiceS(r.id).d) && (mode !== "check" || r.check);
+      w.hidden = !ok; if (ok) shown++;
+    });
+    list.querySelectorAll("section").forEach(s => s.hidden = ![...s.querySelectorAll(".who")].some(w => !w.hidden));
+    $("#voice-count").textContent = shown + " shown";
+  };
+  q.addEventListener("input", apply); only.addEventListener("change", apply); apply();
+}
+function renderWho(r) {
+  const s = voiceS(r.id);
+  const box = el("article", { class: "who", "data-id": r.id, "data-d": s.d });
+  const sub = r.sub || "";
+  const head = el("div", {}, el("div", { class: "who-head" }, el("h3", { text: r.title }),
+      r.check ? el("span", { class: "pill", title: "Matched by hand from the library name; confirm by ear", text: "check name" }) : null),
+    el("div", { class: "who-sub", text: sub }));
+  const seg = el("div", { class: "seg", role: "group", "aria-label": "Decision for " + r.title });
+  ["keep", "maybe", "reject"].forEach(v => {
+    const b = el("button", { type: "button", "data-v": v, "aria-pressed": String(s.d === v), text: v === "keep" ? "use" : v });
+    b.addEventListener("click", () => { s.d = s.d === v ? "" : v; box.dataset.d = s.d; seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === s.d))); changed(); });
+    seg.append(b);
+  });
+  const vol = el("input", { type: "range", min: "0", max: "100", step: "5", id: "vvol-" + r.id, "aria-label": "Volume of " + r.title });
+  vol.value = s.vol;
+  const volOut = el("span", { class: "mono", text: s.vol + "%" });
+  vol.addEventListener("input", () => { s.vol = +vol.value; volOut.textContent = s.vol + "%"; changed(false); });
+  box.append(head, el("div", { class: "who-ctl" }, seg, el("label", { class: "vol" }, "vol", vol, volOut)));
+  const said = el("div", { class: "said", "aria-live": "polite" });
+  const lines = el("div", { class: "lines" });
+  r.sets.forEach(k => {
+    const set = DATA.voices.sets[k];
+    const row = el("div", { class: "lineset" });
+    if (r.sets.length > 1 || r.covers != null) row.append(el("b", { text: set.name }));
+    SLOT_ORDER.forEach(slot => {
+      const idx = set.clips.map((c, i) => [c, i]).filter(([c]) => c.slot === slot);
+      if (!idx.length) return;
+      const g = el("span", { class: "slot" }, el("span", { text: SLOT_LABEL[slot] }));
+      idx.forEach(([c, i], n) => {
+        const id = voiceDropId(k, c, i);
+        const isDropped = s.drop.includes(id) || s.drop.includes(k + "#" + i);
+        const chip = el("span", { class: "chip" + (isDropped ? " dropped" : "") });
+        const p = el("button", { type: "button", title: (c.t || "(no words)") + "  ·  " + c.src, "aria-label": `Play ${set.name} ${SLOT_LABEL[slot]} ${n + 1}`, text: String(n + 1) });
+        p.addEventListener("click", () => { seqToken++; if (current) { current.pause(); current = null; } said.textContent = (c.t ? "“" + c.t + "”" : "(no words)") + "  " + c.src; playLine(k, c, r.id, p); });
+        const x = el("button", { type: "button", class: "x", "aria-pressed": String(isDropped), "aria-label": "Drop this line", title: "Drop this line", text: "×" });
+        x.addEventListener("click", () => {
+          const at = s.drop.indexOf(id);
+          const leg = s.drop.indexOf(k + "#" + i);
+          if (at >= 0 || leg >= 0) { if (at >= 0) s.drop.splice(at, 1); if (leg >= 0) s.drop.splice(s.drop.indexOf(k + "#" + i), 1); }
+          else s.drop.push(id);
+          const nowDropped = s.drop.includes(id);
+          chip.classList.toggle("dropped", nowDropped); x.setAttribute("aria-pressed", String(nowDropped)); changed(false);
+        });
+        chip.append(p, x); g.append(chip);
+      });
+      row.append(g);
+    });
+    lines.append(row);
+  });
+  const note = el("input", { type: "text", class: "note", id: "vnote-" + r.id, placeholder: "Note (optional)" });
+  note.value = s.note;
+  note.addEventListener("input", () => { s.note = note.value; changed(false); });
+  box.append(lines, said, note);
+  return box;
+}
+
+/* ---------- effects view ---------- */
+const FXA = DATA.fx ? DATA.fx.assets : { items: [], flips: [], videos: [], cell: 128, cols: 16 };
+const texByName = {};
+FXA.items.forEach(i => { texByName[i.name] = i; if (i.name.endsWith(".sprite")) texByName[i.name.slice(0, -7)] ??= i; });
+const flipByName = {};
+FXA.flips.forEach(f => flipByName[f.name] = f);
+const fxS = id => state.fx[id] || (state.fx[id] = { d: "", note: "" });
+const flipEls = [];
+function tile(name, big) {
+  const size = big ? 128 : 64;
+  const box = el("div", {});
+  const f = flipByName[name];
+  const t = texByName[name];
+  if (f) {
+    box.style.backgroundImage = `url(fx/flip/${f.name}.png)`;
+    box.style.backgroundSize = `${f.cols * size}px ${f.rows * size}px`;
+    box.dataset.flip = f.name; box.dataset.size = size; flipEls.push(box);
+  } else if (t) {
+    const k = size / FXA.cell;
+    box.style.backgroundImage = `url(fx/atlas-${t.atlas}.png)`;
+    box.style.backgroundSize = `${FXA.cols * FXA.cell * k}px auto`;
+    box.style.backgroundPosition = `-${t.x * k}px -${t.y * k}px`;
+  } else return null;
+  return el("div", { class: "tile" + (big ? " big" : ""), title: name + (t ? ` (${t.w}×${t.h})` : "") }, box, el("span", { text: (f && f.label) || name }));
+}
+let flipFrame = 0;
+function stepFlips() {
+  flipFrame++;
+  for (const b of flipEls) {
+    if (!b.isConnected || b.offsetParent === null) continue;
+    const f = flipByName[b.dataset.flip], n = f.cols * f.rows, i = flipFrame % n, s = +b.dataset.size;
+    b.style.backgroundPosition = `-${(i % f.cols) * s}px -${Math.floor(i / f.cols) * s}px`;
+  }
+}
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setInterval(stepFlips, 1000 / 20);
+
+function renderEffects() {
+  const body = $("#effects-body"), M = DATA.fx.map;
+  body.replaceChildren(); flipEls.length = 0;
+  const list = el("section", { class: "phase" }, el("h2", { text: `Effects by game moment (${M.effects.length})` }));
+  M.effects.forEach(e => {
+    const s = fxS(e.id);
+    const row = el("article", { class: "fx-row", id: e.id, "data-d": s.d });
+    const seg = el("div", { class: "seg", role: "group", "aria-label": "Decision for " + e.id });
+    ["keep", "maybe", "reject"].forEach(v => {
+      const b = el("button", { type: "button", "data-v": v, "aria-pressed": String(s.d === v), text: v === "keep" ? "use" : v });
+      b.addEventListener("click", () => { s.d = s.d === v ? "" : v; row.dataset.d = s.d; seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === s.d))); changed(); });
+      seg.append(b);
+    });
+    const tiles = el("div", { class: "tiles" }, ...e.textures.map(t => tile(t)).filter(Boolean));
+    const note = el("input", { type: "text", class: "note", id: "fxnote-" + e.id, placeholder: "Note (optional)" });
+    note.value = s.note; note.addEventListener("input", () => { s.note = note.value; changed(false); });
+    row.append(
+      el("div", { class: "cand-main" },
+        el("div", { class: "cue-head" }, el("span", { class: "cue-id", text: e.id }), el("h3", { text: e.moment }), el("span", { class: "pill " + e.priority, text: e.priority === "must" ? "must have" : "nice" })),
+        el("p", { class: "fx-recipe", text: e.recipe }),
+        el("div", { class: "fx-meta mono", text: `cue ${e.cue} · events ${e.events.join(", ")} · source ${e.source_effects.join(", ")}` })),
+      el("div", { class: "who-ctl" }, seg), tiles, note);
+    list.append(row);
+  });
+  body.append(list);
+  body.append(el("section", { class: "phase" }, el("h2", { text: "Animated frame sequences" }),
+    el("p", { class: "who-sub", text: "Frame-by-frame effects (flipbooks) the browser can play as is with CSS. Shown on black, as the game blends them." }),
+    el("div", { class: "flips" }, ...FXA.flips.map(f => tile(f.name, true)))));
+  body.append(el("section", { class: "phase" }, el("h2", { text: "Videos" }),
+    el("div", { class: "vids" }, ...FXA.videos.map(v => el("figure", {},
+      el("video", { src: "fx/" + v.file, controls: "", loop: "", muted: "", playsinline: "", preload: "metadata" }),
+      el("figcaption", { text: v.caption || v.name }))))));
+  const T = DATA.fx.other_project;
+  if (T) {
+    const trek = el("section", { class: "phase" }, el("h2", { text: "For " + T.name }),
+      el("p", { class: "who-sub", text: T.note + (T.avoid ? " Not for " + T.name + ": " + T.avoid : "") }));
+    T.uses.forEach((u, i) => {
+      const want = el("input", { type: "checkbox", id: "trek-" + i });
+      want.checked = !!state.trek[i];
+      want.addEventListener("change", () => { state.trek[i] = want.checked; changed(); });
+      trek.append(el("article", { class: "trek-row" },
+        el("div", { class: "cue-head" }, el("h3", { text: u.use }), el("label", { for: "trek-" + i, class: "cmp" }, want, " want this for " + T.name)),
+        el("p", { class: "fx-recipe", text: u.why + "." }),
+        el("div", { class: "fx-meta mono", text: "Source effects: " + (u.effects || []).join(", ") + (u.videos ? " · video: " + u.videos.join(", ") : "") }),
+        el("div", { class: "tiles" }, ...u.textures.map(t => tile(t)).filter(Boolean))));
+    });
+    body.append(trek);
+  }
+  const q = el("input", { type: "search", id: "tex-q", placeholder: "Filter images by name", "aria-label": "Filter images" });
+  const grid = el("div", { class: "tiles" }, ...FXA.items.map(t => tile(t.name)).filter(Boolean));
+  q.addEventListener("input", () => { const v = q.value.toLowerCase(); grid.querySelectorAll(".tile").forEach(x => x.hidden = !!v && !x.title.toLowerCase().includes(v)); });
+  body.append(el("section", { class: "phase" }, el("h2", { text: `All effect images (${FXA.items.length})` }),
+    el("p", { class: "who-sub", text: "Engine leftovers (noise tiles, fonts, model skins) are left out." + (DATA.fx.texture_dir ? " The full-size files are in " + DATA.fx.texture_dir + "." : "") }),
+    el("div", { class: "filter" }, q), grid));
+}
+
+/* ---------- views ---------- */
+function showView() {
+  const h = location.hash.slice(1);
+  const view = h === "voices" || h === "effects" ? h : "cues";
+  $("#main").hidden = view !== "cues"; $("#voices").hidden = view !== "voices"; $("#effects").hidden = view !== "effects";
+  $("#phases-wrap").hidden = view !== "cues";
+  [["cues", "#tab-cues"], ["voices", "#tab-voices"], ["effects", "#tab-effects"]].forEach(([v, s]) => {
+    if (v === view) $(s).setAttribute("aria-current", "page"); else $(s).removeAttribute("aria-current");
+  });
+  if (view === "cues" && h && document.getElementById(h)) document.getElementById(h).scrollIntoView();
+}
+window.addEventListener("hashchange", showView);
+
+/* ---------- state, tally, export ---------- */
+function selection() {
+  const decisions = [];
+  DATA.cues.forEach(c => c.candidates.forEach(k => {
+    const s = state.cands[candKey(k)];
+    if (s && (s.d || s.note || s.vol !== 100)) decisions.push({ cue: c.id, candidate: k.file, content_hash: k.content_hash || "", source: k.source, decision: s.d || "undecided", note: s.note || "", volume: (s.vol ?? 100) / 100 });
+  }));
+  const cues = DATA.cues.map(c => ({ cue: c.id, find_more: !!state.cues[c.id]?.more, note: state.cues[c.id]?.note || "" })).filter(x => x.find_more || x.note);
+  const characters = (DATA.voices?.rows || []).map(r => {
+    const s = state.voices[r.id];
+    if (!s || !(s.d || s.note || s.vol !== 100 || s.drop.length)) return null;
+    return { id: r.id, kind: r.group, title: r.title, voice_sets: r.sets, decision: s.d || "undecided", note: s.note || "", volume: s.vol / 100,
+      dropped_lines: s.drop.map(id => {
+        if (id.includes("::")) {
+          const [k, srcPath] = id.split("::");
+          const c = (DATA.voices.sets[k]?.clips || []).find(x => (x.src_path || x.src) === srcPath);
+          return c ? { set: k, slot: c.slot, source: c.src, src_path: c.src_path || c.src } : { set: k, slot: "", source: srcPath, src_path: srcPath };
+        }
+        const [k, i] = id.split("#");
+        const c = DATA.voices.sets[k]?.clips?.[+i];
+        return c ? { set: k, slot: c.slot, source: c.src, src_path: c.src_path || c.src } : null;
+      }).filter(Boolean) };
+  }).filter(Boolean);
+  const voices = DATA.voices ? { frequency: Object.fromEntries(DATA.voices.sides.map(sd => [sd.id, state.vset[sd.id]])), voice_volume: state.vset.vol / 100, characters } : null;
+  const effects = (DATA.fx?.map.effects || []).map(e => { const s = state.fx[e.content_hash || e.id] || state.fx[e.id]; return s && (s.d || s.note) ? { id: e.id, content_hash: e.content_hash || "", moment: e.moment, source_effects: e.source_effects, decision: s.d || "undecided", note: s.note || "" } : null; }).filter(Boolean);
+  const other_project = DATA.fx?.other_project ? { project: DATA.fx.other_project.name, wanted: DATA.fx.other_project.uses.filter((u, i) => state.trek[i]).map(u => ({ use: u.use, textures: u.textures, effects: u.effects || [], videos: u.videos || [] })) } : null;
+  return { schemaVersion: 2, file: DATA.meta.export_file || "sound-selection.json", game: DATA.meta.game || "", round: DATA.meta.round || 1, exported: new Date().toISOString(), target_lufs: DATA.target_lufs, decisions, cues, voices, effects, other_project };
+}
+function tally() {
+  const all = DATA.cues.flatMap(c => c.candidates);
+  const decided = all.filter(k => state.cands[candKey(k)]?.d).length;
+  const kept = all.filter(k => state.cands[candKey(k)]?.d === "keep").length;
+  let resolved = 0, more = 0;
+  DATA.cues.forEach(c => {
+    const hasKeep = c.candidates.some(k => state.cands[candKey(k)]?.d === "keep");
+    const m = !!state.cues[c.id]?.more; if (m) more++;
+    if (hasKeep || m) resolved++;
+    document.getElementById(c.id)?.classList.toggle("resolved", hasKeep || m);
+  });
+  $("#tally").replaceChildren(
+    el("span", {}, el("b", { text: decided + " / " + all.length }), " clips decided"),
+    el("span", {}, el("b", { text: String(kept) }), " kept"),
+    el("span", {}, el("b", { text: resolved + " / " + DATA.cues.length }), " cues settled"),
+    el("span", {}, el("b", { text: String(more) }), " find more"),
+    DATA.voices ? el("span", {}, el("b", { text: DATA.voices.rows.filter(r => state.voices[r.id]?.d).length + " / " + DATA.voices.rows.length }), " voices decided") : "",
+    DATA.fx ? el("span", {}, el("b", { text: DATA.fx.map.effects.filter(e => state.fx[e.id]?.d).length + " / " + DATA.fx.map.effects.length }), " effects decided") : "");
+  $("#out").value = JSON.stringify(selection(), null, 1);
+}
+
+let db = null, dbTimer = null, fullRender = true;
+function changed(retally = true) {
+  state.updatedAt = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(state)); $("#saved").textContent = db ? "Saving…" : "Saved in this browser"; } catch (e) { $("#saved").textContent = db ? "Saving…" : "Not saved: browser storage is blocked"; }
+  if (retally) tally(); else $("#out").value = JSON.stringify(selection(), null, 1);
+  if (db) { clearTimeout(dbTimer); dbTimer = setTimeout(saveDb, 800); }
+}
+async function saveDb() {
+  try {
+    await db.doc("review/selection").set({ updatedAt: state.updatedAt, state: JSON.stringify(state) });
+    if (localApiMode) {
+      await fetch("/api/selection", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(selection(), null, 1) });
+    }
+    $("#saved").textContent = "Saved";
+  }
+  catch (e) { $("#saved").textContent = "Saved in this browser only"; }
+}
+
+$("#stop").addEventListener("click", stopAll);
+$("#cmp-play").addEventListener("click", () => { if (compare.length) playList(compare.map(f => byFile[f])); });
+$("#copy").addEventListener("click", () => {
+  const t = $("#out");
+  navigator.clipboard?.writeText(t.value).then(() => $("#exp-msg").textContent = "Copied.", () => { t.select(); $("#exp-msg").textContent = "Selected: press Ctrl+C to copy."; })
+    ?? (t.select(), $("#exp-msg").textContent = "Selected: press Ctrl+C to copy.");
+});
+let downloads = null, localApiMode = false;
+function browserDownload(filename, text) {
+  const blob = new Blob([text], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+$("#export").addEventListener("click", async () => {
+  const filename = DATA.meta.export_file || "sound-selection.json";
+  const json = JSON.stringify(selection(), null, 1);
+  $("#out").value = json;
+  if (downloads) {
+    try { await downloads.save({ filename, data: new Blob([json], { type: "application/json" }) }); $("#exp-msg").textContent = "Saved " + filename + "."; return; }
+    catch (e) { if (e && e.code === "declined") { $("#exp-msg").textContent = "Download cancelled."; return; } }
+  }
+  try { browserDownload(filename, json); $("#exp-msg").textContent = "Downloaded " + filename + "."; }
+  catch (e) { $("#exp-msg").textContent = "Download failed. Copy the text below instead."; $("#out").scrollIntoView({ block: "center" }); }
+});
+
+document.title = DATA.meta.title; $("#page-title").textContent = DATA.meta.title;
+$("#intro-cues").innerHTML = (DATA.meta.intro_cues || "").replace("{target_lufs}", DATA.target_lufs);
+if (DATA.voices) $("#intro-voices").innerHTML = DATA.meta.intro_voices || ""; else $("#tab-voices").hidden = true;
+if (DATA.fx) $("#intro-effects").innerHTML = DATA.meta.intro_effects || ""; else $("#tab-effects").hidden = true;
+renderMain(); if (DATA.voices) renderVoices(); if (DATA.fx) renderEffects(); renderChains(); renderCompare(); tally(); showView();
+
+function createLocalApiDb() {
+  return {
+    doc: p => {
+      const i = p.indexOf("/"), c = p.slice(0, i), id = p.slice(i + 1);
+      const u = "/api/doc/" + encodeURIComponent(c) + "/" + encodeURIComponent(id);
+      return {
+        get: async () => {
+          const r = await fetch(u);
+          if (!r.ok) return { exists: false, data: () => null };
+          const d = await r.json();
+          return { exists: true, data: () => d };
+        },
+        set: async body => {
+          const r = await fetch(u, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+          if (!r.ok) throw new Error("save failed");
+        }
+      };
+    }
+  };
+}
+
+(async () => {
+  if (location.protocol === "http:" || location.protocol === "https:") {
+    try { const ping = await fetch("/api/ping", { cache: "no-store" }); if (ping.ok) { db = createLocalApiDb(); localApiMode = true; } } catch {}
+  }
+  if (!db && window.claude && window.claude.use) {
+    downloads = await window.claude.use("downloads");
+    db = await window.claude.use("db");
+  }
+  if (!db) { $("#saved").textContent = "Saved in this browser"; return; }
+  try {
+    const snap = await db.doc("review/selection").get();
+    const remote = snap.exists ? snap.data() : null;
+    if (remote && remote.updatedAt > (state.updatedAt || 0)) {
+      state = JSON.parse(remote.state); fillDefaults();
+      try { localStorage.setItem(KEY, remote.state); } catch (e) {}
+      $("#main").querySelectorAll(".phase").forEach(s => s.remove()); $("#phases").replaceChildren();
+      renderMain(); if (DATA.voices) renderVoices(); if (DATA.fx) renderEffects(); tally();
+      $("#saved").textContent = "Saved";
+    } else if (state.updatedAt) { await saveDb(); }
+    else $("#saved").textContent = "Saved";
+  } catch (e) { $("#saved").textContent = "Saved in this browser only"; db = null; localApiMode = false; }
+})();
+</script>
+</body>
+</html>
