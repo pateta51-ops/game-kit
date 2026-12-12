@@ -1,0 +1,147 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Storyboard</title>
+<style>
+html,body{margin:0;background:#16181b;color:#e8e8e8;font:15px/1.35 system-ui,sans-serif}
+#wrap{width:1280px;margin:0 auto}
+#stage{position:relative;width:1280px;margin:0 auto;background:#22262b;overflow:hidden}
+.zone{position:absolute;box-sizing:border-box;border:2px solid #5a626c;background:#2d3238;color:#9aa3ad;font-size:12px;padding:3px 5px;overflow:hidden}
+.actor{position:absolute;box-sizing:border-box;border:3px solid #f0b030;background:#4a4f57;color:#fff;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;text-align:center;padding:4px;transform-origin:50% 50%}
+.float{position:absolute;color:#ffd060;font-size:22px;font-weight:700;white-space:nowrap;transform:translate(-50%,-50%)}
+#info{padding:8px 12px 10px;background:#101214}
+#title{font-size:17px;font-weight:700}
+#intent{color:#b9c0c8;margin:2px 0 6px}
+#bar{position:relative;height:26px;background:#2a2e33;border-radius:4px;margin:4px 0}
+.seg{position:absolute;top:3px;height:9px;background:#5f7fa8;border-radius:2px;opacity:.85}
+.cue{position:absolute;top:14px;font-size:11px;color:#ffd060;white-space:nowrap}
+#head{position:absolute;top:0;width:2px;height:26px;background:#fff}
+#now{min-height:66px;font-size:14px}
+#now b{color:#ffd060;font-weight:600}
+#clock{float:right;font-variant-numeric:tabular-nums;color:#b9c0c8}
+</style>
+<div id="wrap"><div id="stage"></div>
+<div id="info"><span id="clock"></span><div id="title"></div><div id="intent"></div><div id="bar"><div id="head"></div></div><div id="now"></div></div></div>
+<script>
+const q = new URLSearchParams(location.search);
+const LEAD = 300, TAIL = 500;
+const ease = {out: p => 1 - Math.pow(1 - p, 3), in: p => p * p * p, linear: p => p, inout: p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2};
+let S, L, k, total, els = {}, zel = {}, floats = [];
+const rect = z => { const r = L.zones && L.zones[z]; return Array.isArray(r) ? r : r && r.r; };
+function centre(at) {
+  if (Array.isArray(at)) return at;
+  const r = rect(at); if (!r) return [L.w / 2, L.h / 2];
+  return [r[0] + r[2] / 2, r[1] + r[3] / 2];
+}
+function boxShadowFor(scale, glow) {
+  const parts = [];
+  if (scale > 1.01) parts.push(`0 ${12 * (scale - 1) * 12}px ${30 * (scale - 1) * 12}px rgba(0,0,0,.6)`);
+  if (glow > 0) parts.push(`0 0 ${40 * glow}px ${10 * glow}px #ffd060`);
+  return parts.length ? parts.join(', ') : 'none';
+}
+function renderNow(ms, active) {
+  const now = document.getElementById('now');
+  now.replaceChildren();
+  const fmt = v => (v / 1000).toFixed(2);
+  const appendLine = (boldText, plainText) => {
+    const line = document.createElement('div');
+    if (boldText) {
+      const b = document.createElement('b');
+      b.textContent = boldText;
+      line.append(b);
+      if (plainText) line.append(document.createTextNode('  ' + plainText));
+    } else {
+      line.textContent = plainText;
+    }
+    now.append(line);
+  };
+  if (ms < 0) appendLine('', 'Start: every actor at its origin.');
+  else if (ms >= total) appendLine('', 'End: ' + (S.end || ''));
+  else active.forEach(s => appendLine(fmt(s.t) + '–' + fmt(s.t + (s.dur || 0)) + ' s', s.note || (s.do + ' ' + s.actor)));
+  (S.sound || []).filter(c => ms >= c.t && ms < c.t + 350).forEach(c => appendLine('♪ ' + c.cue, ''));
+}
+function build() {
+  if (!S || !Array.isArray(S.steps) || !S.steps.length) throw new Error(`spec "${S && S.id || '?'}" has no steps`);
+  if (!L || !L.zones || !Object.keys(L.zones).length) throw new Error('layout has no zones');
+  k = Math.min(1280 / L.w, 720 / L.h);
+  const st = document.getElementById('stage'); st.style.height = Math.round(L.h * k) + 'px'; st.style.width = Math.round(L.w * k) + 'px';
+  for (const [id, z] of Object.entries(L.zones)) {
+    const r = Array.isArray(z) ? z : (z && z.r);
+    if (!Array.isArray(r) || r.length < 4) throw new Error(`zone "${id}" has no valid rectangle [x,y,w,h]`);
+    const d = document.createElement('div');
+    d.className = 'zone'; d.textContent = (z && (z.title || z.label)) || id;
+    Object.assign(d.style, {left: r[0] * k + 'px', top: r[1] * k + 'px', width: r[2] * k + 'px', height: r[3] * k + 'px'});
+    st.append(d); zel[id] = d;
+  }
+  for (const a of S.actors || []) {
+    const d = document.createElement('div'); d.className = 'actor'; d.textContent = a.label || a.id;
+    const w = (a.w || 300) * k, h = (a.h || 420) * k;
+    Object.assign(d.style, {width: w + 'px', height: h + 'px', left: -w / 2 + 'px', top: -h / 2 + 'px'});
+    st.append(d); els[a.id] = d;
+  }
+  total = Math.max(...S.steps.map(s => s.t + (s.dur || 0)), 1);
+  document.getElementById('title').textContent = S.id + '  ' + S.name + '   (' + (S.frequency || '?') + ', ' + total + ' ms' + (S.maxMs ? ' of at most ' + S.maxMs : '') + ')';
+  document.getElementById('intent').textContent = 'Shows: ' + (S.intent || '') + '   Trigger: ' + (S.trigger || '');
+  const bar = document.getElementById('bar');
+  S.steps.forEach(s => { const d = document.createElement('div'); d.className = 'seg'; d.style.left = s.t / total * 100 + '%'; d.style.width = Math.max((s.dur || 20) / total * 100, .6) + '%'; bar.append(d); });
+  (S.sound || []).forEach(c => { const d = document.createElement('div'); d.className = 'cue'; d.style.left = c.t / total * 100 + '%'; d.textContent = '♪ ' + c.cue; bar.append(d); });
+}
+function seek(ms) {
+  const st = {}, zs = {};
+  for (const a of S.actors || []) { const c = centre(a.at); st[a.id] = {x: c[0], y: c[1], sc: 1, op: a.hidden ? 0 : 1, ry: 0, glow: 0, dx: 0, label: a.label || a.id}; }
+  floats.forEach(f => f.remove()); floats = [];
+  const active = [];
+  const BUILTIN = new Set(['move', 'lift', 'settle', 'fade-in', 'fade-out', 'show', 'hide', 'flip', 'scale', 'shake', 'glow', 'text']);
+  for (const s of [...S.steps].sort((a, b) => a.t - b.t)) {
+    if (ms < s.t) continue;
+    const raw = s.dur ? Math.min((ms - s.t) / s.dur, 1) : 1, p = (ease[s.ease] || ease.inout)(raw);
+    if (raw < 1 || ms - s.t - (s.dur || 0) < 120) active.push(s);
+    const a = st[s.actor];
+    if (!a) { if (zel[s.actor] && s.do === 'glow') zs[s.actor] = Math.sin(raw * Math.PI); continue; }
+    if (s.do === 'move') { const c = centre(s.to); a.x += (c[0] - a.x) * p; a.y += (c[1] - a.y) * p; }
+    else if (s.do === 'lift') a.sc = 1 + .08 * p;
+    else if (s.do === 'settle') a.sc = 1 + .08 * (1 - p) - .04 * Math.sin(raw * Math.PI);
+    else if (s.do === 'fade-in') a.op = p;
+    else if (s.do === 'fade-out') a.op = 1 - p;
+    else if (s.do === 'show') a.op = 1;
+    else if (s.do === 'hide') a.op = 0;
+    else if (s.do === 'flip') { a.ry = 180 * p; if (p > .5 && s.label) a.label = s.label; }
+    else if (s.do === 'scale') a.sc = 1 + ((s.to ?? 1.3) - 1) * (s.pulse ? Math.sin(raw * Math.PI) : p);
+    else if (s.do === 'shake') a.dx = Math.sin(raw * Math.PI * 8) * 14 * (1 - raw);
+    else if (s.do === 'glow') a.glow = Math.sin(raw * Math.PI);
+    else if (s.do === 'text' && raw < 1) { const f = document.createElement('div'); f.className = 'float'; f.textContent = s.label || ''; f.style.left = a.x * k + 'px'; f.style.top = (a.y * k - 40 - 60 * p) + 'px'; f.style.opacity = 1 - raw * raw; document.getElementById('stage').append(f); floats.push(f); }
+    else if (!BUILTIN.has(s.do) && raw < 1) {
+      const f = document.createElement('div'); f.className = 'float'; f.textContent = `[kit: ${s.do}]`;
+      f.style.left = a.x * k + 'px'; f.style.top = (a.y * k - 30) + 'px';
+      document.getElementById('stage').append(f); floats.push(f);
+    }
+    if (s.then === 'hide' && raw >= 1) a.op = 0;
+  }
+  for (const [id, a] of Object.entries(st)) {
+    const d = els[id]; d.textContent = a.label; d.style.opacity = a.op;
+    d.style.transform = `translate(${(a.x) * k + a.dx}px,${a.y * k}px) scale(${a.sc}) rotateY(${a.ry > 90 ? 180 - a.ry : a.ry}deg)`;
+    d.style.boxShadow = boxShadowFor(a.sc, a.glow);
+  }
+  for (const [id, d] of Object.entries(zel)) d.style.boxShadow = zs[id] ? `inset 0 0 ${30 * zs[id]}px ${8 * zs[id]}px #ffd060` : 'none';
+  const t = Math.max(0, Math.min(ms, total));
+  document.getElementById('head').style.left = t / total * 100 + '%';
+  document.getElementById('clock').textContent = (t / 1000).toFixed(2) + ' s';
+  renderNow(ms, active);
+}
+async function start() {
+  try {
+    S = window.__SPEC__ || await (await fetch(q.get('spec'))).json();
+    L = window.__LAYOUT__ || await (await fetch(q.get('layout'))).json();
+    if (L && L.screens) L = L.screens[(S && S.screen) || 'desktop'] || Object.values(L.screens)[0];
+    if (!L.zones) L = {w: 3840, h: 2160, zones: L};
+    build(); seek(-LEAD);
+    window.seek = seek; window.total = total; window.LEAD = LEAD; window.TAIL = TAIL;
+    window.boxShadowFor = boxShadowFor;
+    window.ready = true;
+    if (!window.__SPEC__) { let t0 = performance.now(); const loop = n => { const ms = (n - t0) % (total + LEAD + TAIL + 600) - LEAD; seek(Math.min(ms, total + TAIL)); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  } catch (err) {
+    window.__ERROR__ = String(err && err.message || err);
+    window.ready = false;
+  }
+}
+start();
+</script>

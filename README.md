@@ -30,6 +30,7 @@ Generated, never edited by hand: [docs/CATALOG.md](docs/CATALOG.md) and [docs/AR
 - `docs/PLAN.md` - the batches that build the kit, and their state (generated from `docs/plan/K<n>.md`, one file per row, and `docs/plan/_template.md`).
 - `docs/evaluation/` - the evidence behind the selection.
 - `docs/patterns/` - things that are shared as a described pattern, not as code.
+- `skills/` - copies of the persona skills (dossier, arbiter, kit librarian, planner, director, architect, steward, effects reviews) that tell agent sessions how to build a game with the kit; not components, never pulled into a game ([skills/README.md](skills/README.md)).
 
 ## Components
 
