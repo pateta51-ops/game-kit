@@ -1,0 +1,4 @@
+/* K918: opt-in look. Set the --album-* variables on the album or above it; nothing here has a colour of its own. */
+:where([data-part="album"] [data-part="edge"]) { background-image: repeating-linear-gradient(0deg, var(--album-edge) 0 2px, var(--album-edge-stripe) 2px 4px); background-color: var(--album-edge); }
+:where([data-part="album"] [data-part="page"]) { box-shadow: inset 0 0 1.5rem var(--album-page-shade); }
+:where([data-part="album"] [data-part="spine"]) { background-image: linear-gradient(90deg, var(--album-spine-edge), var(--album-spine), var(--album-spine-edge)); }

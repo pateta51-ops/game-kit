@@ -1,0 +1,10 @@
+{
+  "name": "card-album",
+  "source": {
+    "game": "outside (GPL-3.0 fan project, idea only, no code copied)",
+    "commit": "none",
+    "paths": ["behaviour written new from a private prose spec; no file taken"]
+  },
+  "needs": ["motion-frame"],
+  "packages": ["react", "react-dom"]
+}
