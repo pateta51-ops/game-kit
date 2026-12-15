@@ -120,6 +120,8 @@ graph LR
   offline["offline"] --> state_machines["state-machines"]
   opponent["opponent"] --> sim_pool["sim-pool"]
   paced_view["paced-view"]
+  pack_opening["pack-opening"] --> effect_library["effect-library"]
+  pack_opening["pack-opening"] --> motion_frame["motion-frame"]
   perf["perf"] --> engine_core["engine-core"]
   perf["perf"] --> sim_pool["sim-pool"]
   phone_mode["phone-mode"] --> state_machines["state-machines"]
@@ -236,6 +238,7 @@ graph LR
 - `modal-dialog`
 - `offline`
 - `opponent`
+- `pack-opening`
 - `perf`
 - `picture-upscale`
 - `pieces-3d-verbs`
