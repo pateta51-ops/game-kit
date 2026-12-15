@@ -44,6 +44,7 @@ graph LR
   card_pile["card-pile"] --> phone_mode["phone-mode"]
   card_pile["card-pile"] --> motion_frame["motion-frame"]
   card_query["card-query"]
+  card_shine["card-shine"] --> motion_frame["motion-frame"]
   card_zones["card-zones"] --> engine_core["engine-core"]
   card_zoom["card-zoom"] --> card_parts["card-parts"]
   card_zoom["card-zoom"] --> glossary["glossary"]
@@ -203,6 +204,7 @@ graph LR
 - `card-patches`
 - `card-pile`
 - `card-query`
+- `card-shine`
 - `challenges`
 - `character-select`
 - `check-runner`

@@ -808,6 +808,31 @@
     "release": 1,
     "gameSupplies": "The face layout, art, texts and icons."
   },
+  "card-shine": {
+    "mechanics": "none: a screen part",
+    "use": "A holographic or foil finish on a card face that follows the pointer: tilt, a moving light, glare and a rim, with finishes as the game's own data (a default ladder and a full-art rainbow), an idle shimmer, keyboard and touch, and the player's motion speed.",
+    "not": "A one-off band of light on a timer (startSweep in effect-library), a card flip or back face, or the card face itself.",
+    "title": "Pointer-lit holographic card finish",
+    "tags": [
+      "holographic card shine",
+      "foil shine follows the pointer",
+      "card glare tilt toward cursor",
+      "holo foil card finish",
+      "pointer light on a card",
+      "foil finish tiers",
+      "full art rainbow",
+      "rare card holographic look"
+    ],
+    "looks": "A card that leans toward the pointer with a rainbow foil light, sparkles and a glowing rim.",
+    "visible": true,
+    "release": 1.1,
+    "gameSupplies": "The finish names and colours, the card face and the player's motion speed.",
+    "hooks": [
+      "ShineSurface: wrap a card face so it tilts and glows with the pointer",
+      "bindShine: add the same light to an element the game already draws",
+      "DEFAULT_FINISHES: start from a ladder of foil finishes, or register your own"
+    ]
+  },
   "card-patches": {
     "mechanics": "none: content tooling (art, scans, card data)",
     "use": "The card data needs corrections without editing the source data.",
