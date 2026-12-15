@@ -1400,6 +1400,33 @@
       "hideSource + hideParts: choose beat-start or actual actor-start hiding, optionally for selected descendants; restore the source when the run ends"
     ]
   },
+  "pack-opening": {
+    "mechanics": "none: a screen part",
+    "use": "A booster-pack presentation: a pack on a shelf that tilts with the pointer, an opening stage (tear by drag, tap or key, charge, burst), a deal and flip reveal with more drama for higher tiers, ambient light motes on the effect-library ambience, and a seeded weighted pack draw that never repeats an owned item. For more than one card: flip each on click or reveal all, the top tier last. Sound and effects hang on the cue callback.",
+    "not": "The shop, prices and currency, the odds table, the dialog (put it in modal-dialog), the card art and faces, sound files, the collection album.",
+    "title": "Booster pack opening and reveal",
+    "tags": [
+      "booster pack opening",
+      "tear open a card pack reveal",
+      "weighted pack draw by rarity",
+      "pull rates",
+      "rarity odds",
+      "pack tear drag",
+      "card reveal flip by tier",
+      "shelf pack tilt",
+      "seeded pack roll no duplicates",
+      "ambient light motes"
+    ],
+    "looks": "A shiny pack that tilts with the pointer; tear it open and cards flip face up with more light for rarer ones.",
+    "visible": true,
+    "release": 1.1,
+    "gameSupplies": "The pack art and colours, the card back and faces, the footer, the words, the sound on each cue and the seeded random source.",
+    "hooks": [
+      "PackOpening: show the tear, charge, burst and card reveal stage with the player's speed, and hang sound on its cue callback",
+      "PackArt: show the shelf pack that tilts with the pointer and opens on click",
+      "rollPack + packOdds: draw a pack with weights per tier without repeating an owned item, using the game's seeded random source"
+    ]
+  },
   "engine-core": {
     "use": "Every game's engine: seeded random, tasks and prompts, copy on write, state invariants, replay, undo, saves, timing windows and triggers.",
     "not": "A game's rules or content; the game writes its own `GameRules`.",

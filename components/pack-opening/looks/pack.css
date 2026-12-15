@@ -1,0 +1,22 @@
+/* opt-in look for pack-opening: every colour comes from a --pack-* variable the game sets (or a prop); no fallback colours */
+[data-part=pack-art] [data-layer=sheen]{background:linear-gradient(115deg,transparent 30%,var(--pack-sheen) 50%,transparent 70%) 0 0/300% 300%;mix-blend-mode:screen;opacity:.62}
+[data-part=pack-art] [data-layer=prism]{background:linear-gradient(115deg,transparent 25%,var(--pack-prism-1),var(--pack-prism-2),var(--pack-prism-3),var(--pack-prism-4),transparent 75%) 0 0/300% 300%;mix-blend-mode:color-dodge;opacity:.34}
+[data-part=pack-art] [data-layer=glare]{background:radial-gradient(circle,var(--pack-glare) 0,transparent 35%) 0 0/300% 300%;mix-blend-mode:soft-light;opacity:.72}
+[data-part=pack-art]:hover [data-layer=sheen]{opacity:.86}
+[data-part=pack-art]:hover [data-layer=prism]{opacity:.56}
+[data-part=pack-art] [data-part=ground]{background:var(--pack-shadow)}
+[data-part=pack] [data-part=slit]{background:var(--pack-slit)}
+[data-part=pack] [data-part=fan]{background:radial-gradient(ellipse at 50% 100%,var(--pack-mouth),transparent 70%)}
+[data-part=pack] [data-part=cut]{background:var(--pack-cut);box-shadow:0 0 .8rem var(--pack-cut)}
+[data-part=meter]{background:var(--pack-meter-bg)}
+[data-part=meter]>span{background:var(--pack-meter)}
+[data-part=guide] button,[data-part=pack-stage] [data-part=reveal-all]{color:var(--pack-ink);background:var(--pack-button);border:1px solid var(--pack-edge);border-radius:.4rem;padding:.4rem .9rem;font:inherit;cursor:pointer}
+[data-part=pack-stage]{color:var(--pack-ink);background:var(--pack-stage)}
+[data-part=card] [data-part=ring]{border:2px solid var(--pack-tier-0)}
+[data-part=card][data-tier="1"] [data-part=ring]{border-color:var(--pack-tier-1)}
+[data-part=card][data-tier="2"] [data-part=ring]{border-color:var(--pack-tier-2)}
+[data-part=flash]{background:radial-gradient(circle,var(--pack-flash),transparent 70%)}
+[data-part=flash][data-tier="0"]{background:radial-gradient(circle,var(--pack-tier-0),transparent 70%)}
+[data-part=flash][data-tier="1"]{background:radial-gradient(circle,var(--pack-tier-1),transparent 70%)}
+[data-part=flash][data-tier="2"]{background:radial-gradient(circle,var(--pack-tier-2),transparent 70%)}
+[data-part=splash]{background:var(--pack-splash);color:var(--pack-ink)}
