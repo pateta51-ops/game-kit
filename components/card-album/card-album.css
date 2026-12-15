@@ -1,0 +1,48 @@
+/* K918: structure and motion of the album; every colour and texture is a --album-* variable (looks/album.css sets them). */
+:where([data-part="album"]) { position: relative; }
+:where([data-part="album"] [data-part="viewport"]) { perspective: 110rem; }
+:where([data-part="album"] [data-part="spread"]) { position: relative; padding: 0 var(--album-edge-right, 3px) 0 var(--album-edge-left, 3px); }
+:where([data-part="album"] [data-part="pages"]) { display: grid; grid-template-columns: 1fr; position: relative; }
+:where([data-part="album"][data-two] [data-part="pages"]) { grid-template-columns: 1fr 1fr; }
+:where([data-part="album"] [data-part="page"]) { display: flex; flex-direction: column; padding: 1rem; background: var(--album-page); box-sizing: border-box; }
+:where([data-part="album"] [data-part="page-head"]) { display: flex; justify-content: flex-end; font-size: .8rem; color: var(--album-ink); }
+:where([data-part="album"] [data-part="grid"]) { display: grid; grid-template-columns: repeat(var(--album-cols, 2), 1fr); gap: .75rem; flex: 1; }
+:where([data-part="album"] [data-part="pocket"]) { min-height: 11rem; display: block; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: center; }
+:where([data-part="album"] button[data-part="pocket"]) { cursor: pointer; transition: transform .15s ease-out; }
+:where([data-part="album"] button[data-part="pocket"]:hover) { transform: translateY(-4px) scale(1.015); }
+:where([data-part="album"] button[data-part="pocket"][aria-pressed="true"]) { outline: 2px solid var(--album-select); outline-offset: 2px; }
+:where([data-part="album"] [data-part="pocket"][data-empty]) { border: 2px dashed var(--album-empty-line); background: var(--album-empty); }
+:where([data-part="album"][data-instant] button[data-part="pocket"]) { transition: none; }
+:where([data-part="album"][data-instant] button[data-part="pocket"]:hover) { transform: none; }
+:where([data-part="album"] [data-part="edge"]) { position: absolute; top: 0; bottom: 0; background: var(--album-edge); }
+:where([data-part="album"] [data-part="edge"][data-side="left"]) { left: 0; width: var(--album-edge-left, 3px); }
+:where([data-part="album"] [data-part="edge"][data-side="right"]) { right: 0; width: var(--album-edge-right, 3px); }
+:where([data-part="album"] [data-part="spine"]) { position: absolute; top: 0; bottom: 0; left: 50%; width: 1.4rem; transform: translateX(-50%); display: flex; flex-direction: column; justify-content: space-evenly; align-items: center; background: var(--album-spine); pointer-events: none; }
+:where([data-part="album"] [data-part="spine"] b) { width: .6rem; height: .6rem; border-radius: 50%; background: var(--album-ring); }
+:where([data-part="album"] [data-part="dog-ear"]) { position: absolute; bottom: 0; width: 2.4rem; height: 2.4rem; padding: 0; border: 0; background: var(--album-ear); opacity: .6; cursor: pointer; transition: opacity .15s, transform .15s; }
+:where([data-part="album"] [data-part="dog-ear"]:hover) { opacity: 1; transform: scale(1.08); }
+:where([data-part="album"] [data-part="dog-ear"][data-side="left"]) { left: var(--album-edge-left, 3px); clip-path: polygon(0 0, 0 100%, 100% 100%); }
+:where([data-part="album"] [data-part="dog-ear"][data-side="right"]) { right: var(--album-edge-right, 3px); clip-path: polygon(100% 0, 0 100%, 100% 100%); }
+:where([data-part="album"][data-instant] [data-part="dog-ear"]) { transition: none; }
+:where([data-part="album"] [data-part="bar"]) { display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: .5rem; }
+
+:where([data-part="album"] [data-part="leaf"]) { position: absolute; top: 0; bottom: 0; width: 50%; transform-style: preserve-3d; pointer-events: none; z-index: 2; animation: var(--album-turn-ms, 520ms) cubic-bezier(.4, 0, .2, 1) forwards; }
+:where([data-part="album"] [data-part="leaf"][data-single]) { width: 100%; }
+:where([data-part="album"] [data-part="leaf"][data-dir="next"]) { right: var(--album-edge-right, 3px); transform-origin: left center; animation-name: album-next; }
+:where([data-part="album"] [data-part="leaf"][data-dir="prev"]) { left: var(--album-edge-left, 3px); transform-origin: right center; animation-name: album-prev; }
+:where([data-part="album"] [data-part="leaf"][data-single][data-dir="next"]) { left: var(--album-edge-left, 3px); }
+:where([data-part="album"] [data-part="leaf"][data-single][data-dir="prev"]) { right: var(--album-edge-right, 3px); }
+:where([data-part="album"] [data-part="leaf-front"], [data-part="album"] [data-part="leaf-back"]) { position: absolute; inset: 0; display: flex; flex-direction: column; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+:where([data-part="album"] [data-part="leaf-front"] > *, [data-part="album"] [data-part="leaf-back"] > *) { flex: 1; }
+:where([data-part="album"] [data-part="leaf-back"]) { transform: rotateY(180deg); }
+:where([data-part="album"] [data-part="leaf-shade"]) { position: absolute; inset: 0; background: var(--album-shade); opacity: 0; animation: var(--album-turn-ms, 520ms) ease-in-out forwards album-shade; pointer-events: none; transform: translateZ(1px); }
+@keyframes album-next { from { transform: rotateY(0); } to { transform: rotateY(-180deg); } }
+@keyframes album-prev { from { transform: rotateY(0); } to { transform: rotateY(180deg); } }
+@keyframes album-shade { 0%, 100% { opacity: 0; } 50% { opacity: .35; } }
+
+:where([data-part="album"] [data-part="cover"]) { position: relative; cursor: pointer; perspective: 110rem; transition: transform .2s; }
+:where([data-part="album"] [data-part="cover"]:hover) { transform: translateY(-2px); }
+:where([data-part="album"] [data-part="cover-front"]) { transform-origin: left center; background: var(--album-cover); animation: var(--album-cover-ms, 520ms) ease-out forwards paused; }
+:where([data-part="album"] [data-part="cover"][data-opening] [data-part="cover-front"]) { animation-name: album-cover-open; animation-play-state: running; }
+@keyframes album-cover-open { from { transform: rotateY(0); } to { transform: rotateY(var(--album-cover-angle, -108deg)); } }
+:where([data-part="album"][data-instant] *) { animation: none !important; transition: none !important; }
