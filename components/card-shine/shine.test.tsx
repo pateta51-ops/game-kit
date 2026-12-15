@@ -227,7 +227,9 @@ describe('card-shine bindShine idle and pausing', () => {
     ptr('pointermove', 0, 0);
     set.mockClear();
     for (let t = 0; t <= 400; t += 8) nextFrame(t);
-    expect(set.mock.calls.filter(([n]) => n === '--shine-x').length).toBeLessThanOrEqual(Math.floor(400 / SHINE_DEFAULTS.frameMs.active) + 1);
+    const paints = set.mock.calls.filter(([n]) => n === '--shine-x').length;
+    expect(paints).toBeGreaterThanOrEqual(1);
+    expect(paints).toBeLessThanOrEqual(Math.floor(400 / SHINE_DEFAULTS.frameMs.active) + 1);
   });
 
   it('destroy removes every listener, cancels the frame and clears the idle mark', () => {

@@ -21,11 +21,11 @@
   border-radius: inherit;
   transform-style: preserve-3d;
   transform: rotateX(var(--shine-tilt-x)) rotateY(var(--shine-tilt-y));
-  box-shadow: var(--shine-shadow-x) var(--shine-shadow-y) 1.4rem rgb(0 0 0 / 35%), 0 0 1.2rem var(--shine-glow, transparent);
+  box-shadow: var(--shine-shadow-x) var(--shine-shadow-y) 1.4rem var(--shine-shadow-ink, transparent), 0 0 1.2rem var(--shine-glow, transparent);
 }
 [data-part="shine"][data-shine-inspecting] [data-part="shine-card"] {
   transition: transform 0.14s ease-out;
-  box-shadow: var(--shine-shadow-x) var(--shine-shadow-y) 1.4rem rgb(0 0 0 / 35%), 0 0 1.8rem var(--shine-glow-active, transparent);
+  box-shadow: var(--shine-shadow-x) var(--shine-shadow-y) 1.4rem var(--shine-shadow-ink, transparent), 0 0 1.8rem var(--shine-glow-active, transparent);
 }
 [data-part="shine-face"] {
   display: contents;

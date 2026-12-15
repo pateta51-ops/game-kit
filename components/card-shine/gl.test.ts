@@ -64,22 +64,28 @@ describe('card-shine shared WebGL context', () => {
     paint(0.5);
     expect(builds).toBe(1);
     expect(ctx.drawImage).toHaveBeenCalledTimes(1);
-    const lose = (): void => {
+    const lose = (): boolean => {
       const shared = canvases.at(-1)!;
       const e = new Event('webglcontextlost', { cancelable: true });
       shared.dispatchEvent(e);
-      paint(0.5);
-      expect(builds).toBeLessThanOrEqual(2);
-      shared.dispatchEvent(new Event('webglcontextrestored'));
+      return e.defaultPrevented;
     };
-    lose();
+    const restore = (): void => { canvases.at(-1)!.dispatchEvent(new Event('webglcontextrestored')); };
+    expect(lose()).toBe(true);
+    paint(0.5);
+    expect(builds).toBe(1);
+    expect(ctx.createLinearGradient).toHaveBeenCalledTimes(1);
+    restore();
     paint(0.5);
     expect(builds).toBe(2);
-    lose();
-    paint(0.5);
+    expect(lose()).toBe(false);
     paint(0.5);
     expect(builds).toBe(2);
-    expect(ctx.createLinearGradient).toHaveBeenCalled();
+    expect(ctx.createLinearGradient).toHaveBeenCalledTimes(2);
+    restore();
+    paint(0.5);
+    expect(builds).toBe(2);
+    expect(ctx.createLinearGradient).toHaveBeenCalledTimes(3);
   });
 
   it('uses the fallback when the shader fails to build', () => {
