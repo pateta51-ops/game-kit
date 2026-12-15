@@ -231,7 +231,7 @@ export function PackOpening(p: PackOpeningProps) {
   useEffect(() => () => { fx.current?.amb.destroy(); fx.current = null; }, []);
   useEffect(() => { motes.current?.update(); fx.current?.amb.update(); }, [sp]);
   const spark = (n: number, tier: number, el: Element | null): void => {
-    if (n <= 0 || !root.current) return;
+    if (n <= 0 || !root.current || stillSpeed(spRef.current)) return;
     if (!fx.current) {
       const f = { ev: [] as SparkEv[], t: 0, amb: undefined as unknown as Ambience };
       f.amb = createAmbience({

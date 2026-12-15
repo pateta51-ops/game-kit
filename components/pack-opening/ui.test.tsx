@@ -19,7 +19,6 @@ describe('PackOpening', () => {
     expect(screen.getByRole('button', { name: 'Auto tear' })).toBeTruthy();
     expect(screen.queryByText('done')).toBeNull();
     fireEvent.keyDown(screen.getByRole('button', { name: 'Pack' }), { key: 'Enter' });
-    fireEvent.click(screen.getByRole('button', { name: 'Auto tear' }));
     ms(700);
     expect(onTear).toHaveBeenCalledTimes(1);
     expect(document.querySelector('[data-phase=charging]')).toBeTruthy();
@@ -58,11 +57,13 @@ describe('PackOpening', () => {
   });
 
   it('the top tier shows the splash during charge and a click on it flips', () => {
-    render(<PackOpening {...base} reward={[{ item: 'top', tier: 2 }]} splash={() => <b>SPLASH</b>} />);
+    const cues: CueName[] = [];
+    render(<PackOpening {...base} onCue={(n) => cues.push(n)} reward={[{ item: 'top', tier: 2 }]} splash={() => <b>SPLASH</b>} />);
     fireEvent.click(screen.getByRole('button', { name: 'Auto tear' }));
     ms(700); ms(780); ms(700);
     fireEvent.click(screen.getByRole('button', { name: 'Reveal card' }));
     ms(600);
+    expect(cues).toContain('breakthrough');
     fireEvent.click(screen.getByText('SPLASH'));
     expect(document.querySelector('[data-step=flip]')).toBeTruthy();
   });

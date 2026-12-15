@@ -23,7 +23,7 @@ await shot('shelf-rest', 'view=shelf', null, 600);
 await shot('shelf-tilted', 'view=shelf', () => p.mouse.move(300, 250), 700);
 await shot('mid-tear', 'view=stage', async () => { await p.mouse.move(450, 330); await p.mouse.down(); await p.mouse.move(530, 330, { steps: 5 }); }, 300);
 await shot('burst', 'view=stage', async () => { await open(); await p.waitForTimeout(1620); }, 100);
-for (const t of [0, 1, 2]) await shot(`revealed-tier-${t}`, `view=stage&tiers=${t}&n=1`, async () => { await open(); await reveal(t === 2 ? 4600 : 2400); }, 100);
+for (const t of [0, 1, 2]) await shot(`revealed-tier-${t}`, `view=stage&tiers=${t}&n=1`, async () => { await open(); await reveal(450); }, 100);
 await shot('five-after-reveal-all', 'view=stage&tiers=0,0,1,0,2&n=5', async () => { await open(); await p.waitForSelector('[data-phase=cards]', { timeout: 6000 }); await p.getByRole('button', { name: 'Reveal all' }).click(); await p.waitForTimeout(7500); }, 100);
 await shot('speed-0', 'view=stage&speed=0&tiers=2&n=1', async () => { await open(); await reveal(300); }, 200);
 const sheet = await b.newPage({ viewport: { width: 1800, height: 1500 } });
