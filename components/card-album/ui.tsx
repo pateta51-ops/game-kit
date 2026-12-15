@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- the page is derived state the effects keep in range; deps are ref-held on purpose */
 // K918: the card album, a binder of card pockets drawn as a book. Written new from a behaviour description.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { prefersReducedMotion, withReducedMotion, type Speed } from '../motion-frame/index.ts';
@@ -61,10 +62,11 @@ export function CardAlbum<T>(p: CardAlbumProps<T>) {
   const [ts, setTs] = useState<TurnState>({ kind: 'idle', page: 0 });
   const [opening, setOpening] = useState(false);
   const tsRef = useRef(ts);
+  const touch = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const coverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const live = useRef({ ...p, count });
-  live.current = { ...p, count };
+  useLayoutEffect(() => { live.current = { ...p, count }; });
   const now = () => { const f = withReducedMotion(live.current.speed ?? 1, prefersReducedMotion()); return f === 'instant' || f <= 0 ? 0 : f; };
   const closed = p.closed === true && p.cover != null;
 
@@ -126,7 +128,7 @@ export function CardAlbum<T>(p: CardAlbumProps<T>) {
   };
   const onCoverKey = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
 
-  const vars = { '--album-cols': Math.ceil(Math.sqrt(perPage)), '--album-turn-ms': `${String(ALBUM_DEFAULTS.turnMs * (instant ? 0 : (factor as number)))}ms`, '--album-cover-ms': `${String(ALBUM_DEFAULTS.coverMs * (instant ? 0 : (factor as number)))}ms`, '--album-cover-angle': `${String(ALBUM_DEFAULTS.coverAngle)}deg`,
+  const vars = { '--album-cols': Math.ceil(Math.sqrt(perPage)), '--album-turn-ms': `${String(ALBUM_DEFAULTS.turnMs * (instant ? 0 : factor))}ms`, '--album-cover-ms': `${String(ALBUM_DEFAULTS.coverMs * (instant ? 0 : factor))}ms`, '--album-cover-angle': `${String(ALBUM_DEFAULTS.coverAngle)}deg`,
     '--album-edge-left': `${String(stackEdges(cur, count).left)}px`, '--album-edge-right': `${String(stackEdges(cur, count).right)}px` } as CSSProperties;
 
   if (closed) return (
@@ -168,7 +170,6 @@ export function CardAlbum<T>(p: CardAlbumProps<T>) {
       </div>
     );
   }
-  const touch = useRef(0);
   const bar = count > 1;
   return (
     <section data-part="album" data-two={two || undefined} data-turning={turning?.dir} data-instant={instant || undefined} style={vars}

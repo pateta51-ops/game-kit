@@ -23,6 +23,7 @@ graph LR
   bundle_size["bundle-size"]
   button_feedback["button-feedback"]
   campaign["campaign"]
+  card_album["card-album"] --> motion_frame["motion-frame"]
   card_attachments["card-attachments"] --> scan_ingest["scan-ingest"]
   card_hand["card-hand"] --> engine_core["engine-core"]
   card_hand["card-hand"] --> card_zones["card-zones"]
@@ -197,6 +198,7 @@ graph LR
 - `bundle-size`
 - `button-feedback`
 - `campaign`
+- `card-album`
 - `card-hand`
 - `card-patches`
 - `card-pile`

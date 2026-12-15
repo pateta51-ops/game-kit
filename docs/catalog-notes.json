@@ -942,6 +942,31 @@
     "release": 1,
     "gameSupplies": "The card data, its icons and glossary terms."
   },
+  "card-album": {
+    "mechanics": "none: a screen part",
+    "use": "A collection album of card pockets laid out as a book: two pages wide, one on a phone, a two-faced leaf page turn, arrow keys and swipe, page numbers, an optional cover that opens, and pure paging helpers (spreads, page numbers, stack edges, filter). The game draws each pocket's face and supplies the words and colours. Recipe: docs/recipes/card-face-zoom.md.",
+    "not": "A page change inside a motion beat (effect-library page-turn), the zoom (card-zoom), search and filter UI, tabs, pack opening or the card face.",
+    "title": "Card collection album with page turns",
+    "tags": [
+      "card album",
+      "binder",
+      "card pockets",
+      "owned cards",
+      "collection book",
+      "card collection",
+      "pages of cards",
+      "page flip",
+      "silhouette"
+    ],
+    "looks": "A book open on two pages of card pockets with a spine, stacked page edges, dog-ear corners and a leaf that turns over.",
+    "visible": true,
+    "release": 1,
+    "gameSupplies": "The items, each pocket's face, the words and the --album-* colours.",
+    "hooks": [
+      "CardAlbum + filterItems: show owned cards in a book with page turns, pass the player's speed and the filtered items",
+      "spreadCount + pageOf + stackEdges: page count, page numbers and edge thickness for a game's own layout"
+    ]
+  },
   "challenges": {
     "use": "Pre-game challenges: a setup restriction plus triggered penalties in the game's card language.",
     "not": "Core scoring or difficulty settings of the base game.",

@@ -24,5 +24,6 @@ Pitfalls
 - **Escape rules.** Icon markers are `[[name]]`, and `\` escapes one. An unknown name draws as its name in `.kc-unknown`; the content test above catches it. `useZoomEscape` is caught before windows under it; do not add a second Escape handler to the same screen.
 - Engine words (`notes`, `why`) can hold rule ids: pass `strip`. Printed text never has ids. A token always stays, even with no count.
 - Only names the glossary has are linked; add the term to the glossary, not the zoom.
+- A collection album or binder of card pockets with page turns, keys and swipe: [card-album](../../components/card-album/README.md); a click on a pocket goes to your zoom (`card-zoom` / `modal-dialog`).
 
 Proof: `checkLayouts` and `unknownIcons` tests in node, a jsdom render of face and zoom for one real card, `npm run check`. The screen text must equal what the engine does (see [card-effect.md](card-effect.md)).
