@@ -1,0 +1,147 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Card Packs and Album Tuner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+:root { --panel:#1b2124; --line:#2c3539; --fg:#e8ece9; --muted:#9aa8a3; --accent:#e9c46a; --display:'Space Grotesk',system-ui,sans-serif; --body:'Inter',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace; color-scheme:dark; }
+* { box-sizing:border-box; }
+body { margin:0; background:#111618; color:var(--fg); font:15px/1.4 var(--body);
+  --pack-sheen:#fff8; --pack-prism-1:#f9a; --pack-prism-2:#fe8; --pack-prism-3:#8fe; --pack-prism-4:#a8f; --pack-glare:#fff; --pack-shadow:#0008; --pack-focus:#fc3; --pack-slit:#ffd36b; --pack-mouth:#ffe9a8; --pack-cut:#fff; --pack-meter-bg:#fff3; --pack-meter:#ffd36b; --pack-ink:#fff; --pack-button:#223; --pack-edge:#667; --pack-stage:#161a2e; --pack-flash:#fff; --pack-splash:#000c; --pack-tier-0:#4ab; --pack-tier-1:#a5c; --pack-tier-2:#fb3; --pack-w:11rem; --pack-card-w:7rem; }
+main { max-width:1100px; margin:0 auto; padding:16px; }
+h1,h2 { font-family:var(--display); margin:.4em 0; } h1 { font-size:1.5rem; } h2 { font-size:1.05rem; color:var(--accent); }
+.stage { background:#161a2e; border:1px solid var(--line); border-radius:10px; padding:12px; }
+#shelf { height:300px; display:grid; place-items:center; }
+#stage { height:520px; position:relative; }
+.album { background:#2a2f38; --album-page:#efe6d2; --album-ink:#5a4a32; --album-select:#d4a017; --album-empty:#e3d8c0; --album-empty-line:#b9a98a; --album-edge:#cdbd9c; --album-edge-stripe:#a99a7b; --album-spine:#3b2f22; --album-spine-edge:#1e1710; --album-ring:#bfa14a; --album-ear:#7a5c2e; --album-shade:#000; --album-page-shade:#00000033; --album-cover:#2f4858; }
+.album [data-part=cover-front] { height:20rem; display:grid; place-items:center; font-size:2rem; border:4px solid #b89b4a; border-radius:6px; }
+.album .face { height:8rem; border-radius:6px; border:2px solid #fff; display:grid; place-items:center; font-size:1.4rem; color:#fff; }
+.album .face.sil { background:#8a8272 !important; color:#6a6252; border-style:dashed; }
+.album [data-part=bar] button { padding:.4rem 1rem; }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:12px; }
+button.b { background:#263034; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:6px 12px; font:inherit; cursor:pointer; margin:0 6px 6px 0; }
+button.b.on { border-color:var(--accent); }
+.row { display:grid; grid-template-columns:150px 1fr 80px; gap:8px; align-items:center; margin:6px 0; }
+.row small { grid-column:1 / -1; color:var(--muted); margin-top:-4px; }
+.row output { font-family:var(--mono); font-size:12px; text-align:right; }
+.row input[type=range] { width:100%; }
+.kit { color:#f4a261; font-size:12px; }
+#cues { font-family:var(--mono); font-size:12px; color:var(--muted); min-height:1.4em; }
+pre { font-family:var(--mono); font-size:12px; white-space:pre-wrap; background:#0c1012; padding:10px; border-radius:6px; }
+@media (max-width:600px) { .row { grid-template-columns:110px 1fr 60px; } #stage { height:460px; } }
+/*@kit-css components/pack-opening/pack-opening.css*/
+/*@kit-css components/pack-opening/looks/pack.css*/
+/*@kit-css components/card-album/card-album.css*/
+/*@kit-css components/card-album/looks/album.css*/
+</style>
+<main>
+<h1>Card packs and album</h1>
+<p style="color:var(--muted)">The kit's <code>pack-opening</code> (shelf pack, opening stage) and <code>card-album</code> parts. Drag across the sealed pack to tear it, or press Auto tear.</p>
+<h2>Shelf pack</h2><section class="stage"><div id="shelf"></div></section>
+<h2>Opening</h2><section class="stage"><button class="b" id="play">Play: open a new pack</button><div id="cues"></div><div id="stage"></div></section>
+<h2>Album</h2><section class="stage album"><button class="b" id="replayAlbum">Reset album</button><div id="album"></div></section>
+<section class="panel"><h2>Presets</h2><div id="presets"></div></section>
+<section class="panel" id="groups"></section>
+<section class="panel"><h2>These settings in code</h2><pre id="code"></pre><button class="b" id="copy">Copy</button></section>
+</main>
+<script>
+//@kit-js tuners/src/card-packs-preview.mjs as K
+</script>
+<script>
+const $ = (s, e = document) => e.querySelector(s);
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const PD = clone(K.PACK_DEFAULTS), OT = clone(K.OPENING_TIMES), AD = clone(K.ALBUM_DEFAULTS);
+let S;
+const reset = () => {
+  S = { speed: '1', tier: 0, count: 1, motes: true, mote0: '#ffdd77', mote1: '#77ddff', aura0: '#77aaff', aura1: '#ff77aa', perPage: 4, twoPageMin: 56, cover: true, closed: true };
+  for (const k of ['shelf', 'stage', 'tear', 'motes', 'sparks']) Object.assign(K.PACK_DEFAULTS[k], clone(PD[k]));
+  for (const k of ['rip', 'charge', 'burst', 'deal', 'dealStagger', 'revealStagger']) K.OPENING_TIMES[k] = OT[k];
+  K.OPENING_TIMES.tiers.forEach((t, i) => Object.assign(t, OT.tiers[i]));
+  Object.assign(K.ALBUM_DEFAULTS, AD);
+};
+const sp = () => S.speed === 'instant' ? 'instant' : Number(S.speed);
+const shelf = K.mountShelf($('#shelf')), stage = K.mountStage($('#stage')), album = K.mountAlbum($('#album'));
+let pk = 0, ak = 0, cues = [];
+const tierT = () => K.OPENING_TIMES.tiers[S.tier];
+const render = () => {
+  shelf({ aura: [S.aura0, S.aura1], speed: sp(), onOpen: () => play() });
+  stage({ key: pk, speed: sp(), motes: S.motes, moteColours: [S.mote0, S.mote1], tierColours: ['80,190,200', '170,90,200', '255,190,60'],
+    reward: Array.from({ length: S.count }, (_, i) => ({ item: `Card ${i + 1}`, tier: S.count === 1 ? S.tier : Math.min(2, i === S.count - 1 ? S.tier : i % (S.tier + 1)) })),
+    onCue: (n) => { cues.push(n); $('#cues').textContent = 'cues: ' + cues.slice(-10).join(' > '); } });
+  album({ key: ak, perPage: S.perPage, twoPageMin: `${S.twoPageMin}rem`, speed: sp(), cover: S.cover, closed: S.closed, onOpen: () => { S.closed = false; render(); } });
+  code();
+};
+const play = () => { pk++; cues = []; $('#cues').textContent = ''; render(); };
+// [group, label, unit, help, kind, min, max, step, get, set, kit?, replay?]
+const P = K.PACK_DEFAULTS, O = K.OPENING_TIMES;
+const G = [
+  ['All', 'Speed', '', "the player's speed: 0 and 'instant' are still (reduced motion)", 'select', () => ['1', '0.5', '2', '0', 'instant'], 0, 0, () => S.speed, (v) => S.speed = v, 0, 1],
+  ['Opening', 'Top tier', '', 'tier of the last card (0 low, 2 top: charge, flips, splash)', 'select', () => ['0', '1', '2'], 0, 0, () => String(S.tier), (v) => S.tier = +v, 0, 1],
+  ['Opening', 'Cards', '', 'cards in the pack (1, or a row with "reveal all")', 'select', () => ['1', '3', '5'], 0, 0, () => String(S.count), (v) => S.count = +v, 0, 1],
+  ['Opening', 'Motes', '', 'ambient light motes behind the stage', 'check', 0, 0, 0, () => S.motes, (v) => S.motes = v, 0, 1],
+  ['Opening', 'Mote colour A', '', 'prop moteColours[0]', 'color', 0, 0, 0, () => S.mote0, (v) => S.mote0 = v, 0, 1],
+  ['Opening', 'Mote colour B', '', 'prop moteColours[1]', 'color', 0, 0, 0, () => S.mote1, (v) => S.mote1 = v, 0, 1],
+  ['Shelf pack', 'Aura A', '', 'prop aura[0]', 'color', 0, 0, 0, () => S.aura0, (v) => S.aura0 = v],
+  ['Shelf pack', 'Aura B', '', 'prop aura[1]', 'color', 0, 0, 0, () => S.aura1, (v) => S.aura1 = v],
+  ['Album', 'Per page', '', 'pockets on one page (prop perPage)', 'select', () => ['4', '6', '9'], 0, 0, () => String(S.perPage), (v) => S.perPage = +v],
+  ['Album', 'Two pages from', 'rem', 'width where the album shows two pages (prop twoPageMin)', 'range', 30, 90, 1, () => S.twoPageMin, (v) => S.twoPageMin = v],
+  ['Album', 'Cover', '', 'a cover that opens first (props cover, closed, onOpen)', 'check', 0, 0, 0, () => S.cover, (v) => { S.cover = v; S.closed = v; ak++; }],
+  ['Kit defaults: shelf (live)', 'Tilt X', 'deg', 'how far the pack leans up and down under the pointer', 'range', 0, 30, 0.5, () => P.shelf.tiltX, (v) => P.shelf.tiltX = v, 1],
+  ['Kit defaults: shelf (live)', 'Tilt Y', 'deg', 'how far the pack leans sideways', 'range', 0, 30, 0.5, () => P.shelf.tiltY, (v) => P.shelf.tiltY = v, 1],
+  ['Kit defaults: shelf (live)', 'Easing', '', 'share of the way to the target each frame', 'range', 0.02, 0.5, 0.01, () => P.shelf.ease, (v) => P.shelf.ease = v, 1],
+  ['Kit defaults: shelf (live)', 'Sway X', 'deg', 'idle sway size', 'range', 0, 10, 0.1, () => P.shelf.swayX, (v) => P.shelf.swayX = v, 1],
+  ['Kit defaults: shelf (live)', 'Sway Y', 'deg', 'idle sway size sideways', 'range', 0, 10, 0.1, () => P.shelf.swayY, (v) => P.shelf.swayY = v, 1],
+  ['Kit defaults: shelf (live)', 'Hover lift', 'px', 'rise under the pointer', 'range', 0, 20, 1, () => P.shelf.lift, (v) => P.shelf.lift = v, 1],
+  ['Kit defaults: tear (live)', 'Travel share', '', 'share of the stage width a full tear drags', 'range', 0.2, 0.8, 0.01, () => P.tear.share, (v) => P.tear.share = v, 1, 1],
+  ['Kit defaults: tear (live)', 'Complete at', '', 'progress that finishes the tear while dragging', 'range', 0.5, 1, 0.01, () => P.tear.complete, (v) => P.tear.complete = v, 1, 1],
+  ['Kit defaults: tear (live)', 'Release at', '', 'progress that finishes the tear on letting go', 'range', 0.1, 0.9, 0.01, () => P.tear.release, (v) => P.tear.release = v, 1, 1],
+  ['Kit defaults: timings (live)', 'Rip', 'ms', 'auto tear length', 'range', 100, 2000, 10, () => O.rip, (v) => O.rip = v, 1, 1],
+  ['Kit defaults: timings (live)', 'Charge', 'ms', 'pack charge before the burst', 'range', 100, 3000, 10, () => O.charge, (v) => O.charge = v, 1, 1],
+  ['Kit defaults: timings (live)', 'Burst', 'ms', 'burst flash', 'range', 100, 2000, 10, () => O.burst, (v) => O.burst = v, 1, 1],
+  ['Kit defaults: timings (live)', 'Deal', 'ms', 'cards fly in', 'range', 100, 2000, 10, () => O.deal, (v) => O.deal = v, 1, 1],
+  ['Kit defaults: timings (live)', 'Tier charge', 'ms', 'card charge before its flip, for the picked tier', 'range', 100, 4000, 10, () => tierT().charge, (v) => tierT().charge = v, 1, 1],
+  ['Kit defaults: timings (live)', 'Tier flip', 'ms', 'flip length, for the picked tier', 'range', 100, 3000, 10, () => tierT().flip, (v) => tierT().flip = v, 1, 1],
+  ['Kit defaults: timings (live)', 'Tier turns', '', 'half-turns of the flip, for the picked tier', 'range', 0.5, 4.5, 1, () => tierT().turns, (v) => tierT().turns = v, 1, 1],
+  ['Kit defaults: timings (live)', 'Tier lift', 'px', 'how high the card rises, for the picked tier', 'range', 0, 80, 1, () => tierT().lift, (v) => tierT().lift = v, 1, 1],
+  ['Kit defaults: timings (live)', 'Tier sparks', '', 'sparks at its flip, for the picked tier', 'range', 0, 200, 1, () => tierT().sparks, (v) => tierT().sparks = v, 1, 1],
+  ['Kit defaults: timings (live)', 'Splash at', 'ms', 'top-tier splash into its charge (0: none)', 'range', 0, 2000, 10, () => tierT().splashAt, (v) => tierT().splashAt = v, 1, 1],
+  ['Kit defaults: motes (live)', 'Narrow count', '', 'motes in a box under the break width', 'range', 0, 120, 1, () => P.motes.narrow, (v) => P.motes.narrow = v, 1, 1],
+  ['Kit defaults: motes (live)', 'Wide count', '', 'motes in a wider box', 'range', 0, 160, 1, () => P.motes.wide, (v) => P.motes.wide = v, 1, 1],
+  ['Kit defaults: album (live)', 'Turn time', 'ms', 'leaf turn at speed 1', 'range', 100, 2000, 10, () => K.ALBUM_DEFAULTS.turnMs, (v) => K.ALBUM_DEFAULTS.turnMs = v, 1],
+  ['Kit defaults: album (live)', 'Cover time', 'ms', 'cover opening at speed 1', 'range', 100, 2000, 10, () => K.ALBUM_DEFAULTS.coverMs, (v) => K.ALBUM_DEFAULTS.coverMs = v, 1],
+  ['Kit defaults: album (live)', 'Cover angle', 'deg', 'how far the cover swings open', 'range', -180, -60, 1, () => K.ALBUM_DEFAULTS.coverAngle, (v) => K.ALBUM_DEFAULTS.coverAngle = v, 1],
+];
+function build() {
+  const box = $('#groups'); box.innerHTML = ''; let grp;
+  for (const [g, label, unit, help, kind, a, b, st, get, set, kit, replay] of G) {
+    if (g !== grp) { grp = g; box.insertAdjacentHTML('beforeend', `<h2>${g}</h2>${kit ? '<p class="kit">Kit constants, not game props: changing them here changes this page only; keeping a new value means a kit change.</p>' : ''}`); }
+    const row = document.createElement('div'); row.className = 'row';
+    let inp;
+    if (kind === 'select') { inp = document.createElement('select'); for (const o of a()) inp.add(new Option(o, o)); }
+    else { inp = document.createElement('input'); inp.type = kind === 'check' ? 'checkbox' : kind; if (kind === 'range') Object.assign(inp, { min: a, max: b, step: st }); }
+    const out = document.createElement('output');
+    const show = () => { const v = get(); if (kind === 'check') inp.checked = v; else inp.value = v; out.textContent = kind === 'range' ? `${v}${unit ? ' ' + unit : ''}` : ''; };
+    inp.oninput = () => { set(kind === 'check' ? inp.checked : kind === 'range' ? Number(inp.value) : inp.value); if (label === 'Top tier') build(); else show(); if (replay) play(); else render(); };
+    const l = document.createElement('label'); l.textContent = label;
+    row.append(l, inp, out); row.insertAdjacentHTML('beforeend', `<small>${help}</small>`); box.append(row); show();
+  }
+}
+function code() {
+  const ch = [];
+  for (const k of ['shelf', 'stage', 'tear', 'motes', 'sparks']) for (const n of Object.keys(PD[k])) if (JSON.stringify(P[k][n]) !== JSON.stringify(PD[k][n])) ch.push(`PACK_DEFAULTS.${k}.${n}: ${P[k][n]} (kit ${PD[k][n]})`);
+  for (const n of ['rip', 'charge', 'burst', 'deal']) if (O[n] !== OT[n]) ch.push(`OPENING_TIMES.${n}: ${O[n]} (kit ${OT[n]})`);
+  O.tiers.forEach((t, i) => { for (const n of Object.keys(t)) if (t[n] !== OT.tiers[i][n]) ch.push(`OPENING_TIMES.tiers[${i}].${n}: ${t[n]} (kit ${OT.tiers[i][n]})`); });
+  for (const n of Object.keys(AD)) if (K.ALBUM_DEFAULTS[n] !== AD[n]) ch.push(`ALBUM_DEFAULTS.${n}: ${K.ALBUM_DEFAULTS[n]} (kit ${AD[n]})`);
+  $('#code').textContent =
+`<PackArt art={art} aura={[${JSON.stringify(S.aura0)}, ${JSON.stringify(S.aura1)}]} label="…" speed={speed} onOpen={open} />
+<PackOpening art={art} reward={reward} speed={speed}${S.motes ? ` moteColours={[${JSON.stringify(S.mote0)}, ${JSON.stringify(S.mote1)}]}` : ''} back={back} face={face} onCue={playSound} />
+<CardAlbum items={items} slot={slot} labels={labels} perPage={${S.perPage}} twoPageMin="${S.twoPageMin}rem" speed={speed}${S.cover ? ' cover={cover} closed={closed} onOpen={open}' : ''} />` + (ch.length ? `\n/* kit defaults changed (a kit change, not a game prop): ${ch.join('; ')} */` : '');
+}
+const presets = { 'Kit default': reset, 'Quick': () => { reset(); O.charge = 400; O.burst = 400; O.deal = 400; O.tiers.forEach((t) => { t.charge = Math.round(t.charge / 2); t.flip = Math.round(t.flip / 2); }); K.ALBUM_DEFAULTS.turnMs = 320; }, 'Slow show': () => { reset(); S.speed = '0.5'; S.tier = 2; S.count = 5; } };
+for (const [n, fn] of Object.entries(presets)) { const b = document.createElement('button'); b.className = 'b'; b.textContent = n; b.onclick = () => { fn(); ak++; build(); play(); document.querySelectorAll('#presets button').forEach((x) => x.classList.toggle('on', x === b)); }; $('#presets').append(b); }
+$('#play').onclick = play;
+$('#replayAlbum').onclick = () => { S.closed = S.cover; ak++; render(); };
+$('#copy').onclick = () => navigator.clipboard.writeText($('#code').textContent);
+reset(); build(); render();
+$('#presets button').classList.add('on');
+</script>

@@ -15,6 +15,8 @@ Interactive pages that show one kit part live, with sliders for its tunable valu
 | [pieces-motion.html](pieces-motion.html) | pieces-3d, pieces-3d-verbs, drag-drop | d6 and d10 rolls, ball roll and settle, chip depth and shadows, drag ghost | Artifact |
 | [screen.html](screen.html) | effect-library, motion-frame, board-viewport, modal-dialog, phone-mode, card-zoom, achievements, card-attachments | camera pull and push, scroll pan, letterbox banner, typewriter, pile lift, board zoom and pan, dialog fade, phone sheet slide, card-zoom placement, achievement toast hold, card stack slide and fan | Artifact |
 | [sound.html](sound.html) | sound-player | synth cues, caps, ducking, bus levels and layered music | Artifact |
+| [card-shine.html](card-shine.html) | card-shine | every finish side by side, pointer pad, idle shimmer, max tilt, speed, finish colours and light levels, spring, orbit and frame caps (kit defaults, live) | Artifact |
+| [card-packs.html](card-packs.html) | pack-opening, card-album | shelf pack aura, tilt and sway, opening per tier and card count, tear thresholds and every timing, motes, album per page, two-page width, cover, turn and cover times | Artifact |
 
 ## How a tuner is made
 
