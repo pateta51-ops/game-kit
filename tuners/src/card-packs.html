@@ -93,7 +93,7 @@ const G = [
   ['Kit defaults: shelf (live)', 'Sway X', 'deg', 'idle sway size', 'range', 0, 10, 0.1, () => P.shelf.swayX, (v) => P.shelf.swayX = v, 1],
   ['Kit defaults: shelf (live)', 'Sway Y', 'deg', 'idle sway size sideways', 'range', 0, 10, 0.1, () => P.shelf.swayY, (v) => P.shelf.swayY = v, 1],
   ['Kit defaults: shelf (live)', 'Hover lift', 'px', 'rise under the pointer', 'range', 0, 20, 1, () => P.shelf.lift, (v) => P.shelf.lift = v, 1],
-  ['Kit defaults: tear (live)', 'Travel share', '', 'share of the stage width a full tear drags', 'range', 0.2, 0.8, 0.01, () => P.tear.share, (v) => P.tear.share = v, 1, 1],
+  ['Kit defaults: tear (live)', 'Travel share', '', 'share of the pack width a full tear drags (clamped to 120-240 px)', 'range', 0.6, 1.4, 0.01, () => P.tear.share, (v) => P.tear.share = v, 1, 1],
   ['Kit defaults: tear (live)', 'Complete at', '', 'progress that finishes the tear while dragging', 'range', 0.5, 1, 0.01, () => P.tear.complete, (v) => P.tear.complete = v, 1, 1],
   ['Kit defaults: tear (live)', 'Release at', '', 'progress that finishes the tear on letting go', 'range', 0.1, 0.9, 0.01, () => P.tear.release, (v) => P.tear.release = v, 1, 1],
   ['Kit defaults: timings (live)', 'Rip', 'ms', 'auto tear length', 'range', 100, 2000, 10, () => O.rip, (v) => O.rip = v, 1, 1],

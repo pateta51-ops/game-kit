@@ -95,7 +95,7 @@ function build() {
     else { inp = document.createElement('input'); inp.type = kind === 'check' ? 'checkbox' : kind; if (kind === 'range') Object.assign(inp, { min: a, max: b, step: st }); }
     const out = document.createElement('output');
     const show = () => { const v = get(); if (kind === 'check') inp.checked = v; else inp.value = v; out.textContent = kind === 'range' ? `${v}${unit ? ' ' + unit : ''}` : ''; };
-    inp.oninput = () => { set(kind === 'check' ? inp.checked : kind === 'range' ? Number(inp.value) : inp.value); show(); if (kit) key++; render(); };
+    inp.oninput = () => { set(kind === 'check' ? inp.checked : kind === 'range' ? Number(inp.value) : inp.value); show(); if (kit || g.startsWith("Finish")) key++; render(); };
     const l = document.createElement('label'); l.textContent = label;
     row.append(l, inp, out); row.insertAdjacentHTML('beforeend', `<small>${help}</small>`); box.append(row); show();
   }
