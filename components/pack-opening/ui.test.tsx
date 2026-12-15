@@ -67,6 +67,21 @@ describe('PackOpening', () => {
     expect(document.querySelector('[data-step=flip]')).toBeTruthy();
   });
 
+  it('two cards plus reveal all reveal both, the top tier last', () => {
+    const onRevealed = vi.fn(); const flips: number[] = [];
+    render(<PackOpening {...base} reward={[{ item: 'top', tier: 2 }, { item: 'low', tier: 0 }]} onRevealed={onRevealed} onCue={(n, i) => { if (n === 'flip') flips.push(i.tier); }} footer={<p>done</p>} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Auto tear' }));
+    ms(700); ms(780); ms(700);
+    expect(screen.getAllByRole('button', { name: 'Reveal card' })).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Reveal all' }));
+    ms(8000);
+    expect(onRevealed).toHaveBeenCalledTimes(1);
+    expect(flips).toEqual([0, 2]);
+    expect(screen.getByText('top')).toBeTruthy();
+    expect(screen.getByText('low')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reveal all' })).toBeNull();
+  });
+
   it('an empty reward goes from the tear straight to revealed with the footer', () => {
     const onRevealed = vi.fn();
     render(<PackOpening {...base} reward={[]} onRevealed={onRevealed} footer={<p>done</p>} />);

@@ -165,6 +165,11 @@ function Cards({ reward, back, face, sp, cue, spark, splash, onDone, labels }: C
     if (steps.length > 0 && steps.every((s) => s === 'up') && !done.current) { done.current = true; onDone(); }
   }, [steps]); // eslint-disable-line react-hooks/exhaustive-deps
   const deal = openingTimes(0, sp);
+  const revealAll = (): void => {
+    const best = Math.max(...reward.map((r) => r.tier));
+    const left = reward.map((_, i) => i).filter((i) => ref.current[i] === 'back').sort((a, b) => reward[a]!.tier - reward[b]!.tier);
+    left.forEach((i, k) => { later(() => { activate(i, reward[i]!.tier < best); }, k * deal.revealStagger); });
+  };
   return (
     <div data-part="cards">
       {reward.map((r, i) => {
@@ -184,6 +189,7 @@ function Cards({ reward, back, face, sp, cue, spark, splash, onDone, labels }: C
           </div>
         );
       })}
+      {reward.length > 1 && steps.includes('back') && <button type="button" data-part="reveal-all" onClick={revealAll}>{labels.revealAll}</button>}
       {splash && splashAt >= 0 && <button type="button" data-part="splash" data-tier={reward[splashAt]!.tier} onClick={() => { flip(splashAt); }}>{splash(reward[splashAt]!.tier)}</button>}
     </div>
   );
@@ -370,7 +376,7 @@ export function PackOpening(p: PackOpeningProps) {
             <button type="button" data-part="auto" onClick={autoRip}>{labels.auto}</button>
           </div>
         )}
-        {showCards && <Cards reward={reward.slice(0, 1)} back={p.back} face={p.face} sp={sp} cue={cue} spark={spark} splash={p.splash} onDone={() => { dispatch({ type: 'done' }); }} labels={labels} />}
+        {showCards && <Cards reward={reward} back={p.back} face={p.face} sp={sp} cue={cue} spark={spark} splash={p.splash} onDone={() => { dispatch({ type: 'done' }); }} labels={labels} />}
         {phase === 'revealed' && p.footer !== undefined && <div data-part="footer">{p.footer}</div>}
       </div>
       {phase === 'burst' && T.burst > 0 && <span data-part="flash" style={css({ '--pk-flash': `${String(T.burst)}ms` })} />}
