@@ -3,7 +3,7 @@
 // Writes the shots and sheet.png (all of them on one page). Never committed.
 const dyn = (m) => import(m);
 const { build } = await dyn('esbuild');
-const { chromium } = await dyn('playwright');
+const { chromium } = await dyn('playwright').catch(() => dyn('playwright-core'));
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
