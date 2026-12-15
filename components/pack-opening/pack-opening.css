@@ -52,3 +52,4 @@
 @keyframes pk-ring{0%{opacity:.8;transform:scale(.6)}100%{opacity:0;transform:scale(1.8)}}
 @keyframes pk-flash{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
 @keyframes pk-footer{from{opacity:0;transform:translateY(1rem)}}
+[data-part=card] [data-part=flash]{inset:-80%}

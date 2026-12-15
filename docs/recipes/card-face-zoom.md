@@ -16,6 +16,7 @@ Use when a card has to be drawn small (the face) and read in full (the zoom). Co
    ```
    `<CardZoom tr icons face={<MyFace />} slots={{ ... }} />` draws head, printed, notes, tokens, legend, terms (reorder with `order`, replace a section with `slots`, drop it with `null`). Closing is yours; `useZoomEscape(onClose, open)` is the optional Escape helper.
    A card's state word across it ("exhausted", "destroyed"): card-parts `<StateBanner word grey? max? />`; `max` or `--kc-banner-max` (px) caps the letter size (README "State banner").
+   The faces of a pack's revealed cards: the game's own `face(item, tier)` slot of `pack-opening` `<PackOpening>`.
 
 Pitfalls
 - Zone names, aspect and look are yours; copying another game's layout is not a kit use, and there is no default face to find.

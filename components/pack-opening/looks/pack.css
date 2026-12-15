@@ -1,9 +1,9 @@
 /* opt-in look for pack-opening: every colour comes from a --pack-* variable the game sets (or a prop); no fallback colours */
-[data-part=pack-art] [data-part=sheen]{background:linear-gradient(115deg,transparent 30%,var(--pack-sheen) 50%,transparent 70%) 0 0/300% 300%;mix-blend-mode:screen;opacity:.62}
-[data-part=pack-art] [data-part=prism]{background:linear-gradient(115deg,transparent 25%,var(--pack-prism-1),var(--pack-prism-2),var(--pack-prism-3),var(--pack-prism-4),transparent 75%) 0 0/300% 300%;mix-blend-mode:color-dodge;opacity:.34}
-[data-part=pack-art] [data-part=glare]{background:radial-gradient(circle,var(--pack-glare) 0,transparent 35%) 0 0/300% 300%;mix-blend-mode:soft-light;opacity:.72}
-[data-part=pack-art]:hover [data-part=sheen]{opacity:.86}
-[data-part=pack-art]:hover [data-part=prism]{opacity:.56}
+[data-part=pack-art] [data-layer=sheen]{background:linear-gradient(115deg,transparent 30%,var(--pack-sheen) 50%,transparent 70%) 0 0/300% 300%;mix-blend-mode:screen;opacity:.62}
+[data-part=pack-art] [data-layer=prism]{background:linear-gradient(115deg,transparent 25%,var(--pack-prism-1),var(--pack-prism-2),var(--pack-prism-3),var(--pack-prism-4),transparent 75%) 0 0/300% 300%;mix-blend-mode:color-dodge;opacity:.34}
+[data-part=pack-art] [data-layer=glare]{background:radial-gradient(circle,var(--pack-glare) 0,transparent 35%) 0 0/300% 300%;mix-blend-mode:soft-light;opacity:.72}
+[data-part=pack-art]:hover [data-layer=sheen]{opacity:.86}
+[data-part=pack-art]:hover [data-layer=prism]{opacity:.56}
 [data-part=pack-art] [data-part=ground]{background:var(--pack-shadow)}
 [data-part=pack] [data-part=slit]{background:var(--pack-slit)}
 [data-part=pack] [data-part=fan]{background:radial-gradient(ellipse at 50% 100%,var(--pack-mouth),transparent 70%)}
