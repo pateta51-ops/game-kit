@@ -1,3 +1,6 @@
+@layer {
+  :where([data-part="shine"]) { width: 100%; height: 100%; }
+}
 [data-part="shine"] {
   --shine-x: 50%; --shine-y: 50%; --shine-fx: 0.5; --shine-fy: 0.5; --shine-sx: 50%; --shine-sy: 50%;
   --shine-light: 0; --shine-tilt-x: 0deg; --shine-tilt-y: 0deg; --shine-shadow-x: 0px; --shine-shadow-y: 14px;

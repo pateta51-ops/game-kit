@@ -13,7 +13,7 @@ A pointer-driven holographic shine on a card face: it tilts the card toward the 
 **What it does:** `ShineSurface` wraps a card face. A finish is a `FinishDef` (palette, rainbow, rim, resting light, CSS glow strings); `DEFAULT_FINISHES` is a ladder `matte`, `satin`, `holo`, `prism`, `radiant`, `cosmic`; `fullArt: true` on any finish draws the rainbow mode. `'none'` and any id the registry lacks draw nothing but still write the tilt and light variables.
 
 **You must:**
-1. Import `kit/card-shine/looks/shine.css`; without it the surface is a plain wrapper. The game sizes the surface (it fills its parent's box: give it a width and an aspect ratio) and word `label`.
+1. Import `kit/card-shine/looks/shine.css`; without it the surface is a plain wrapper. The surface fills its parent's box (`width` and `height` 100%, overridable): give the parent a size and word `label`.
 2. Pass the player's `speed` (a number, `'instant'`, or a function read at each use). `withReducedMotion` applies inside: `0`, `'instant'` and reduced motion mean no tilt, no idle, no animation frame; the light still follows the pointer once per event. Without `matchMedia` motion counts as not reduced (the kit's rule).
 3. Call `destroy()` on a `bindShine` binding; `ShineSurface` does it. One surface per card face; never nest two.
 4. Finishes are data the game registers under its own names and colours (`finishes`); the ladder is only the kit default.

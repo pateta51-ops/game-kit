@@ -22,7 +22,7 @@ async function mount(page: Page, still = false) {
   await page.setContent(`<!doctype html><style>html{font-size:16px}body{margin:40px}</style><main id="root" ${still ? 'data-still' : ''}></main>`);
   await page.addStyleTag({ content: css });
   await page.addScriptTag({ content: script });
-  await page.getByRole('group', { name: 'Card' }).waitFor({ state: 'attached' });
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('[data-part="shine"]')?.style.getPropertyValue('--shine-tilt-x') !== undefined && document.querySelector<HTMLElement>('[data-part="shine"]')!.style.getPropertyValue('--shine-tilt-x') !== '');
 }
 const vars = (page: Page) => page.getByRole('group', { name: 'Card' }).evaluate((el) => ({
   x: el.style.getPropertyValue('--shine-x'), tiltX: el.style.getPropertyValue('--shine-tilt-x'), tiltY: el.style.getPropertyValue('--shine-tilt-y'), light: el.style.getPropertyValue('--shine-light'),
@@ -35,14 +35,14 @@ for (const engine of [chromium, webkit]) {
     afterAll(async () => { await browser?.close(); });
 
     it('a corner changes the tilt and light variables and the canvas is painted', async () => {
-      const page = await browser.newPage();
+      const page = await browser.newPage({ reducedMotion: 'no-preference' });
       try {
         await mount(page);
         const rest = await vars(page);
         expect(rest.tiltX).toBe('0deg');
         const box = (await page.getByRole('group', { name: 'Card' }).boundingBox())!;
-        await page.mouse.move(box.x + 2, box.y + 2);
-        await page.waitForFunction(() => parseFloat(document.querySelector<HTMLElement>('[data-part="shine"]')!.style.getPropertyValue('--shine-tilt-x')) > 5);
+        await page.mouse.move(box.x + 14, box.y + 14);
+        await page.waitForFunction(() => { const st = document.querySelector<HTMLElement>('[data-part="shine"]')!.style; return parseFloat(st.getPropertyValue('--shine-tilt-x')) > 5 && parseFloat(st.getPropertyValue('--shine-x')) < 10 && parseFloat(st.getPropertyValue('--shine-light')) > 0.2; });
         const lit = await vars(page);
         expect(parseFloat(lit.tiltX)).toBeGreaterThan(5);
         expect(parseFloat(lit.tiltY)).toBeLessThan(-5);
@@ -57,7 +57,7 @@ for (const engine of [chromium, webkit]) {
       try {
         await mount(page, true);
         const box = (await page.getByRole('group', { name: 'Card' }).boundingBox())!;
-        await page.mouse.move(box.x + 2, box.y + 2);
+        await page.mouse.move(box.x + 14, box.y + 14);
         await page.waitForFunction(() => document.querySelector<HTMLElement>('[data-part="shine"]')!.style.getPropertyValue('--shine-light') === '1');
         const lit = await vars(page);
         expect(lit.tiltX).toBe('0deg');
