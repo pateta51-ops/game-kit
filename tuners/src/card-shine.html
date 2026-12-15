@@ -1,0 +1,123 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Card Shine Tuner</title>
+<meta name="claude:search" content="A tuner for holographic card shine: cards in several foil finishes tilt and catch light under the pointer. Sliders change tilt, idle shimmer, colours, light levels and spring, with presets and copyable settings.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+:root { --panel:#1b2124; --line:#2c3539; --fg:#e8ece9; --muted:#9aa8a3; --accent:#e9c46a; --display:'Space Grotesk',system-ui,sans-serif; --body:'Inter',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace; color-scheme:dark; }
+* { box-sizing:border-box; }
+body { margin:0; background:#111618; color:var(--fg); font:15px/1.4 var(--body); }
+main { max-width:1100px; margin:0 auto; padding:16px; }
+h1,h2 { font-family:var(--display); margin:.4em 0; } h1 { font-size:1.5rem; } h2 { font-size:1.05rem; color:var(--accent); }
+.stage { background:#1d2630; border:1px solid var(--line); border-radius:10px; padding:12px; --shine-shadow-ink:rgb(0 0 0 / 35%); }
+.cards { display:flex; flex-wrap:wrap; gap:20px; justify-content:center; }
+.cell { width:150px; } .cell p { margin:6px 0 0; text-align:center; color:var(--muted); font-size:13px; }
+.slot { width:150px; height:216px; }
+.face { width:100%; height:100%; border-radius:9% / 6.5%; border:2px solid #fff6; display:flex; align-items:flex-end; padding:10px; background:linear-gradient(160deg,#32506b,#1a2a3a 60%),radial-gradient(circle at 30% 30%,#fff3,transparent 50%); }
+.pad { margin:12px auto 0; width:220px; height:120px; border:1px dashed var(--muted); border-radius:8px; position:relative; touch-action:none; color:var(--muted); font-size:12px; display:grid; place-items:center; }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:12px; }
+.presets button, .copy { background:#263034; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:6px 12px; font:inherit; cursor:pointer; margin:0 6px 6px 0; }
+.presets button.on { border-color:var(--accent); }
+.row { display:grid; grid-template-columns:150px 1fr 70px; gap:8px; align-items:center; margin:6px 0; }
+.row small { grid-column:1 / -1; color:var(--muted); margin-top:-4px; }
+.row output { font-family:var(--mono); font-size:12px; text-align:right; }
+.row input[type=range] { width:100%; }
+.kit { color:#f4a261; font-size:12px; }
+pre { font-family:var(--mono); font-size:12px; white-space:pre-wrap; background:#0c1012; padding:10px; border-radius:6px; }
+@media (max-width:600px) { .row { grid-template-columns:110px 1fr 56px; } .cell, .slot { width:120px; } .slot { height:173px; } }
+/*@kit-css components/card-shine/looks/shine.css*/
+</style>
+<main>
+<h1>Card shine</h1>
+<p style="color:var(--muted)">The kit's <code>card-shine</code> part: a holographic light that follows the pointer, per finish. Move the mouse over a card, or drag in the pad below (it moves the light on every card).</p>
+<section class="stage"><div id="cards"></div><div class="pad" id="pad">drag here to move the light</div></section>
+<section class="panel"><h2>Presets</h2><div class="presets" id="presets"></div></section>
+<section class="panel" id="groups"></section>
+<section class="panel"><h2>These settings in code</h2><pre id="code"></pre><button class="copy" id="copy">Copy</button></section>
+</main>
+<script>
+//@kit-js tuners/src/card-shine-preview.mjs as K
+</script>
+<script>
+const $ = (s, e = document) => e.querySelector(s);
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const KD = clone(K.SHINE_DEFAULTS), FD = clone(K.DEFAULT_FINISHES);
+const fullArt = () => ({ ...clone(FD.cosmic), fullArt: true, rim: 'rainbow', rimWidth: 0.02, rest: 0.7, idle: 0.72, sweepMs: 2500 });
+let S;
+const reset = () => {
+  S = { pick: 'holo', finishes: { ...clone(FD), 'full-art': fullArt() }, idle: true, maxDeg: KD.maxDeg, speed: '1', shadow: '#00000059' };
+  for (const k of ['spring', 'orbit', 'frameMs']) Object.assign(K.SHINE_DEFAULTS[k], KD[k]);
+};
+const speedOf = () => S.speed === 'instant' ? 'instant' : Number(S.speed);
+const draw = K.mount($('#cards'));
+let key = 0;
+const render = () => {
+  $('.stage').style.setProperty('--shine-shadow-ink', S.shadow);
+  draw({ ids: Object.keys(S.finishes), finishes: S.finishes, idle: S.idle, maxDeg: S.maxDeg, speed: speedOf(), key });
+  code();
+};
+const F = () => S.finishes[S.pick];
+// [group, label, unit, help, kind, min, max, step, get, set, kitDefault?]
+const G = [
+  ['Surface', 'Finish', '', 'which finish the colour controls below edit', 'select', () => Object.keys(S.finishes), 0, 0, () => S.pick, (v) => { S.pick = v; build(); }],
+  ['Surface', 'Idle shimmer', '', 'the light orbits slowly while the pointer is away', 'check', 0, 0, 0, () => S.idle, (v) => S.idle = v],
+  ['Surface', 'Max tilt', 'deg', 'how far the card leans toward the pointer (prop maxDeg)', 'range', 0, 25, 0.5, () => S.maxDeg, (v) => S.maxDeg = v],
+  ['Surface', 'Speed', '', "the player's speed: 0 and 'instant' are still (reduced motion)", 'select', () => ['1', '0.5', '0', 'instant'], 0, 0, () => S.speed, (v) => S.speed = v],
+  ['Surface', 'Shadow ink', '', 'look variable --shine-shadow-ink: the cast shadow colour', 'color', 0, 0, 0, () => S.shadow.slice(0, 7), (v) => S.shadow = v + '59'],
+  ['Finish colours', 'Palette A', '', 'first rainbow tint colour', 'color', 0, 0, 0, () => F().palette[0], (v) => F().palette = [v, F().palette[1]]],
+  ['Finish colours', 'Palette B', '', 'second rainbow tint colour', 'color', 0, 0, 0, () => F().palette[1], (v) => F().palette = [F().palette[0], v]],
+  ['Finish colours', 'Tint share', '', 'how much the rainbow leans to the palette (mix)', 'range', 0, 1, 0.01, () => F().mix, (v) => F().mix = v],
+  ['Finish colours', 'Glow', '', 'halo colour at rest (alpha kept)', 'color', 0, 0, 0, () => hex(F().glow), (v) => F().glow = v + '40'],
+  ['Finish light', 'Drawn alpha', '', 'ceiling of the drawn light (alpha)', 'range', 0, 1, 0.01, () => F().alpha, (v) => F().alpha = v],
+  ['Finish light', 'Canvas opacity', '', 'CSS opacity of the painted layer (canvas)', 'range', 0, 1, 0.01, () => F().canvas, (v) => F().canvas = v],
+  ['Finish light', 'Rest light', '', 'light level with no pointer (rest)', 'range', 0, 1, 0.01, () => F().rest, (v) => F().rest = v],
+  ['Finish light', 'Idle light', '', 'light level of the idle orbit (idle)', 'range', 0, 1, 0.01, () => F().idle, (v) => F().idle = v],
+  ['Finish light', 'Holo', '', 'strength of the holographic ribbons (holo)', 'range', 0, 1, 0.01, () => F().holo, (v) => F().holo = v],
+  ['Finish light', 'Sparkle', '', 'star gain, 0 is off (sparkle)', 'range', 0, 2, 0.05, () => F().sparkle, (v) => F().sparkle = v],
+  ['Finish light', 'Sweep cycle', 'ms', 'one pass of the swept band (sweepMs)', 'range', 800, 8000, 100, () => F().sweepMs, (v) => F().sweepMs = v],
+  ['Kit defaults (live)', 'Spring stiffness', '', 'how fast the tilt follows the pointer', 'range', 0.02, 0.5, 0.01, () => K.SHINE_DEFAULTS.spring.stiffness, (v) => K.SHINE_DEFAULTS.spring.stiffness = v, 1],
+  ['Kit defaults (live)', 'Spring damping', '', 'how much the tilt overshoots (lower wobbles more)', 'range', 0.3, 0.98, 0.01, () => K.SHINE_DEFAULTS.spring.damping, (v) => K.SHINE_DEFAULTS.spring.damping = v, 1],
+  ['Kit defaults (live)', 'Orbit width', '%', 'idle orbit size across', 'range', 0, 50, 1, () => K.SHINE_DEFAULTS.orbit.x, (v) => K.SHINE_DEFAULTS.orbit.x = v, 1],
+  ['Kit defaults (live)', 'Orbit height', '%', 'idle orbit size down', 'range', 0, 50, 1, () => K.SHINE_DEFAULTS.orbit.y, (v) => K.SHINE_DEFAULTS.orbit.y = v, 1],
+  ['Kit defaults (live)', 'Orbit rate', 'rad/s', 'idle orbit speed', 'range', 0.1, 2, 0.05, () => K.SHINE_DEFAULTS.orbit.rate, (v) => K.SHINE_DEFAULTS.orbit.rate = v, 1],
+  ['Kit defaults (live)', 'Idle frame', 'ms', 'time between idle paints (42 = 24 fps)', 'range', 16, 100, 1, () => K.SHINE_DEFAULTS.frameMs.idle, (v) => K.SHINE_DEFAULTS.frameMs.idle = v, 1],
+  ['Kit defaults (live)', 'Active frame', 'ms', 'time between paints under the pointer (33 = 30 fps)', 'range', 16, 100, 1, () => K.SHINE_DEFAULTS.frameMs.active, (v) => K.SHINE_DEFAULTS.frameMs.active = v, 1],
+];
+function hex(c) { if (c.startsWith('#')) return c.slice(0, 7); const m = c.match(/\d+/g) || [0, 0, 0]; return '#' + m.slice(0, 3).map((n) => (+n).toString(16).padStart(2, '0')).join(''); }
+function build() {
+  const box = $('#groups'); box.innerHTML = ''; let grp;
+  for (const [g, label, unit, help, kind, a, b, st, get, set, kit] of G) {
+    if (g !== grp) { grp = g; box.insertAdjacentHTML('beforeend', `<h2>${g}</h2>${g.startsWith('Kit') ? '<p class="kit">These are kit constants, not game props: changing them here changes this page only. A game cannot set them; keeping a new value means a kit change.</p>' : ''}`); }
+    const row = document.createElement('div'); row.className = 'row';
+    let inp;
+    if (kind === 'select') { inp = document.createElement('select'); for (const o of a()) inp.add(new Option(o, o)); }
+    else { inp = document.createElement('input'); inp.type = kind === 'check' ? 'checkbox' : kind; if (kind === 'range') Object.assign(inp, { min: a, max: b, step: st }); }
+    const out = document.createElement('output');
+    const show = () => { const v = get(); if (kind === 'check') inp.checked = v; else inp.value = v; out.textContent = kind === 'range' ? `${v}${unit ? ' ' + unit : ''}` : ''; };
+    inp.oninput = () => { set(kind === 'check' ? inp.checked : kind === 'range' ? Number(inp.value) : inp.value); show(); if (kit || g.startsWith("Finish")) key++; render(); };
+    const l = document.createElement('label'); l.textContent = label;
+    row.append(l, inp, out); row.insertAdjacentHTML('beforeend', `<small>${help}</small>`); box.append(row); show();
+  }
+}
+function code() {
+  const f = F(), d = FD[S.pick] || fullArt(), diff = Object.fromEntries(Object.entries(f).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(d[k])));
+  const kit = ['spring', 'orbit', 'frameMs'].flatMap((k) => Object.keys(KD[k]).filter((n) => K.SHINE_DEFAULTS[k][n] !== KD[k][n]).map((n) => `${k}.${n}: ${K.SHINE_DEFAULTS[k][n]} (kit ${KD[k][n]})`));
+  $('#code').textContent =
+(Object.keys(diff).length || !(S.pick in FD) ? `const finishes = { ...DEFAULT_FINISHES, ${JSON.stringify(S.pick)}: { ...DEFAULT_FINISHES[${JSON.stringify(S.pick in FD ? S.pick : 'cosmic')}], ${JSON.stringify(diff).slice(1, -1)} } };` : 'const finishes = DEFAULT_FINISHES;') + `
+<ShineSurface finish=${JSON.stringify(S.pick)} finishes={finishes} label="…"${S.idle ? ' idle' : ''} maxDeg={${S.maxDeg}} speed={speed}>{face}</ShineSurface>
+/* CSS on the surface or above */ --shine-shadow-ink: ${S.shadow};` + (kit.length ? `\n/* kit defaults changed (a kit change, not a game prop): SHINE_DEFAULTS ${kit.join(', ')} */` : '');
+}
+const presets = { 'Kit default': reset, 'Calm': () => { reset(); S.maxDeg = 6; S.idle = false; }, 'Showy': () => { reset(); S.maxDeg = 18; for (const f of Object.values(S.finishes)) { f.rest = Math.min(1, f.rest + 0.2); f.sparkle = Math.max(f.sparkle, 1); } } };
+for (const [n, fn] of Object.entries(presets)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { fn(); key++; build(); render(); document.querySelectorAll('.presets button').forEach((x) => x.classList.toggle('on', x === b)); }; $('#presets').append(b); }
+const pad = $('#pad');
+pad.onpointermove = (e) => {
+  if (!(e.buttons || e.pointerType === 'mouse')) return;
+  const p = pad.getBoundingClientRect(), fx = (e.clientX - p.left) / p.width, fy = (e.clientY - p.top) / p.height;
+  for (const s of document.querySelectorAll('[data-part="shine"]')) { const r = s.getBoundingClientRect(); s.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', isPrimary: true, clientX: r.left + fx * r.width, clientY: r.top + fy * r.height })); }
+};
+pad.onpointerleave = () => { for (const s of document.querySelectorAll('[data-part="shine"]')) s.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' })); };
+$('#copy').onclick = () => navigator.clipboard.writeText($('#code').textContent);
+reset(); build(); render();
+document.querySelector('.presets button').classList.add('on');
+</script>
