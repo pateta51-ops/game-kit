@@ -1,0 +1,98 @@
+[data-part="shine"] {
+  --shine-x: 50%; --shine-y: 50%; --shine-fx: 0.5; --shine-fy: 0.5; --shine-sx: 50%; --shine-sy: 50%;
+  --shine-light: 0; --shine-tilt-x: 0deg; --shine-tilt-y: 0deg; --shine-shadow-x: 0px; --shine-shadow-y: 14px;
+  position: relative;
+  isolation: isolate;
+  display: block;
+  perspective: 72rem;
+  border-radius: 9% / 6.5%;
+  touch-action: pinch-zoom;
+  user-select: none;
+  cursor: grab;
+}
+[data-part="shine"][data-shine-inspecting] { cursor: grabbing; }
+[data-part="shine"]:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+[data-part="shine-card"] {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--shine-tilt-x)) rotateY(var(--shine-tilt-y));
+  box-shadow: var(--shine-shadow-x) var(--shine-shadow-y) 1.4rem rgb(0 0 0 / 35%), 0 0 1.2rem var(--shine-glow, transparent);
+}
+[data-part="shine"][data-shine-inspecting] [data-part="shine-card"] {
+  transition: transform 0.14s ease-out;
+  box-shadow: var(--shine-shadow-x) var(--shine-shadow-y) 1.4rem rgb(0 0 0 / 35%), 0 0 1.8rem var(--shine-glow-active, transparent);
+}
+[data-part="shine-face"] {
+  display: contents;
+  --shine-x: 50%; --shine-y: 50%; --shine-fx: 0.5; --shine-fy: 0.5; --shine-sx: 50%; --shine-sy: 50%;
+  --shine-light: 0; --shine-tilt-x: 0deg; --shine-tilt-y: 0deg; --shine-shadow-x: 0px; --shine-shadow-y: 14px;
+}
+[data-part="shine-material"] {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+[data-part="shine-material"] > * { position: absolute; inset: 0; display: block; pointer-events: none; }
+[data-part="shine-canvas"] { width: 100%; height: 100%; opacity: var(--shine-canvas, 0.8); }
+[data-part="shine-etch"] {
+  mix-blend-mode: overlay;
+  background: repeating-linear-gradient(115deg, var(--shine-ink, transparent) 0 1px, transparent 1px 32px);
+  background-position: var(--shine-sx) var(--shine-sy);
+  opacity: calc(var(--shine-etch, 0) * (1 + 2 * var(--shine-light)));
+}
+[data-part="shine-sparkle"] {
+  mix-blend-mode: color-dodge;
+  background:
+    radial-gradient(circle at var(--shine-x) var(--shine-y), var(--shine-ink, transparent), transparent 55%),
+    radial-gradient(circle, var(--shine-ink, transparent) 0 1.5px, transparent 2px) calc(var(--shine-sx) * 1.45) calc(var(--shine-sy) * 1.45) / 96px 96px;
+  opacity: calc(var(--shine-sparkle, 0) * (0.3 + 0.7 * var(--shine-light)));
+}
+[data-part="shine-glare"] {
+  mix-blend-mode: soft-light;
+  background: radial-gradient(circle at var(--shine-x) var(--shine-y), var(--shine-ink, transparent), transparent 65%);
+  opacity: calc(0.16 + 0.72 * var(--shine-light));
+}
+[data-part="shine-rim"] {
+  padding: var(--shine-rim-width, 1%);
+  background: conic-gradient(from calc(var(--shine-fx) * 360deg), var(--shine-rim-a, transparent), var(--shine-rim-b, transparent), var(--shine-rim-a, transparent));
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  border-radius: inherit;
+  opacity: calc(var(--shine-rim, 0) * (0.35 + 0.65 * var(--shine-light)));
+}
+[data-part="shine-sweep"] { overflow: hidden; display: none; }
+[data-part="shine-sweep"]::after {
+  content: "";
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  width: 28%;
+  left: -40%;
+  transform: skewX(-24deg);
+  background: linear-gradient(90deg, var(--shine-sweep-a, transparent), var(--shine-sweep-b, transparent), var(--shine-sweep-a, transparent));
+  opacity: 0;
+}
+[data-part="shine"][data-shine-idle] [data-part="shine-sweep"],
+[data-part="shine"][data-shine-inspecting] [data-part="shine-sweep"] { display: block; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-part="shine"][data-shine-idle] [data-part="shine-sweep"]::after,
+  [data-part="shine"][data-shine-inspecting] [data-part="shine-sweep"]::after {
+    animation: shine-sweep var(--shine-sweep-ms, 3600ms) ease-in-out infinite;
+  }
+  [data-part="shine"][data-shine-full] [data-part="shine-sweep"]::after { animation-duration: 2500ms; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-part="shine-card"] { transition: none !important; }
+  [data-part="shine-sweep"] { display: none !important; }
+}
+@keyframes shine-sweep {
+  0% { left: -40%; opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { left: 120%; opacity: 0; }
+}
