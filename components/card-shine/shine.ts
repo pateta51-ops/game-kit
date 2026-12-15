@@ -4,13 +4,13 @@ import { paintShine } from './gl.ts';
 
 export interface ShineOptions {
   finish: string;
-  finishes?: FinishRegistry;
+  finishes?: FinishRegistry | undefined;
   /** the player's motion setting; a function is read at each use. 0, 'instant' or reduced motion: still */
-  speed?: Speed | (() => Speed);
-  idle?: boolean;
-  phase?: number;
-  maxDeg?: number;
-  onActivate?: () => void;
+  speed?: Speed | (() => Speed) | undefined;
+  idle?: boolean | undefined;
+  phase?: number | undefined;
+  maxDeg?: number | undefined;
+  onActivate?: (() => void) | undefined;
 }
 
 export interface ShineBinding {

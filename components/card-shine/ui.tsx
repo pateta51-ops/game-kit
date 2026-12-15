@@ -21,7 +21,7 @@ export interface ShineSurfaceProps {
 export function ShineSurface({ finish, finishes, label, idle, phase, maxDeg, speed, onActivate, className, children }: ShineSurfaceProps) {
   const ref = useRef<HTMLDivElement>(null);
   const activate = useRef(onActivate);
-  activate.current = onActivate;
+  useEffect(() => { activate.current = onActivate; });
   const active = onActivate !== undefined;
   const drawn = resolveFinish(finish, finishes ?? DEFAULT_FINISHES) !== null;
   useEffect(() => {

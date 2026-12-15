@@ -7,10 +7,10 @@ import { ShineSurface } from './ui.tsx';
 let frames: Map<number, FrameRequestCallback>;
 let reduced: boolean;
 let mqChange: (() => void) | null;
-let mqAdd: ReturnType<typeof vi.fn>;
+let mqAdd: ReturnType<typeof vi.fn<(t: string, cb: () => void) => void>>;
 let mqRemove: ReturnType<typeof vi.fn>;
 let ioCallback: ((e: { isIntersecting: boolean }[]) => void) | null;
-let ioDisconnect: ReturnType<typeof vi.fn>;
+let ioDisconnect: ReturnType<typeof vi.fn<() => void>>;
 let hidden: boolean;
 let el: HTMLElement;
 const nextFrame = (ts: number): number => {
@@ -26,10 +26,10 @@ beforeEach(() => {
   reduced = false;
   hidden = false;
   mqChange = null;
-  mqAdd = vi.fn((_t: string, cb: () => void) => { mqChange = cb; });
+  mqAdd = vi.fn<(t: string, cb: () => void) => void>((_t, cb) => { mqChange = cb; });
   mqRemove = vi.fn();
   ioCallback = null;
-  ioDisconnect = vi.fn();
+  ioDisconnect = vi.fn<() => void>();
   let id = 0;
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { frames.set(++id, cb); return id; });
   vi.stubGlobal('cancelAnimationFrame', (n: number) => { frames.delete(n); });
