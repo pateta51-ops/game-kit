@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- demo entry, not shipped */
 // K918 demo, not shipped: ?mode=closed|open &speed=1|0 &w=. Placeholder faces drawn with CSS; some items owned, the rest silhouettes. Built and shot by shots.mjs.
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';

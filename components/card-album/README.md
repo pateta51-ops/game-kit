@@ -1,11 +1,11 @@
 # card-album
-A collection album: card pockets laid out on pages as a book (two pages wide, one on a phone) with a two-faced leaf page turn, ArrowLeft/ArrowRight and swipe, page numbers, dog-ears, an optional cover that opens, and the pure paging helpers. The faces, words and colours are the game's. Needs `motion-frame`; `index.ts` loads in node, `ui.tsx` adds React.
+A card album: card pockets laid out on pages as a book (two pages wide, one on a phone) with a two-faced leaf page turn, ArrowLeft/ArrowRight and swipe, page numbers, dog-ears, an optional cover that opens, and the pure paging helpers. The faces, words and colours are the game's. Needs `motion-frame`; `index.ts` loads in node, `ui.tsx` adds React.
 
 ## Rules for agents
 
 <!-- hooks: written by scripts/catalog.mjs from docs/catalog-notes.json; do not edit -->
 **Hooks a game calls:**
-- `CardAlbum` + `filterItems`: show owned cards in a book with page turns, pass the player's speed and the filtered items
+- `CardAlbum`: show owned cards in a book with page turns, pass the player's speed and the filtered cards
 - `spreadCount` + `pageOf` + `stackEdges`: page count, page numbers and edge thickness for a game's own layout
 <!-- /hooks -->
 

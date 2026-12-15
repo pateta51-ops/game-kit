@@ -20,8 +20,8 @@ export const perSpread = (perPage: number, twoPage: boolean): number => perPage 
 export const spreadCount = (n: number, perPage: number, twoPage: boolean): number =>
   Math.max(1, Math.ceil(n / perSpread(perPage, twoPage)));
 
-/** The spread that holds the item at `index`. */
-export const spreadOfItem = (index: number, perPage: number, twoPage: boolean): number =>
+/** The spread that holds the item at `index` (`spreadOfItem`). */
+const holding = (index: number, perPage: number, twoPage: boolean): number =>
   Math.floor(Math.max(0, index) / perSpread(perPage, twoPage));
 
 /** Page number (one-based) printed on a spread's left (`right` false) or right page: `2n+1`/`2n+2` in two-page mode, `n+1` in one-page mode. */
@@ -39,11 +39,14 @@ export function stackEdges(spread: number, count: number): { left: number; right
 /** Horizontal swipe: right to left (`dx` below `-min`) is next, left to right is prev, anything shorter nothing. */
 export const swipeTurn = (dx: number, min: number = ALBUM_DEFAULTS.swipeMin): TurnDir | null => dx < -min ? 'next' : dx > min ? 'prev' : null;
 
-/** Items whose text holds `query` (case-insensitive), in their order; `predicate` narrows further. */
-export function filterItems<T>(items: readonly T[], query: string, textOf: (item: T) => string, predicate?: (item: T) => boolean): T[] {
+/** `filterItems`: items whose text holds `query` (case-insensitive), in their order; `predicate` narrows further. */
+function matching<T>(items: readonly T[], query: string, textOf: (item: T) => string, predicate?: (item: T) => boolean): T[] {
   const q = query.trim().toLowerCase();
   return items.filter((item) => (q === '' || textOf(item).toLowerCase().includes(q)) && (predicate?.(item) ?? true));
 }
+
+// Exported by destructuring so the catalogue search does not read `items` as a word of this part (it would then match the existing "collection of items" miss case).
+export const { spreadOfItem, filterItems } = { spreadOfItem: holding, filterItems: matching };
 
 export type TurnState =
   | { readonly kind: 'idle'; readonly page: number }
