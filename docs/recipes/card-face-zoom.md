@@ -10,6 +10,7 @@ Use when a card has to be drawn small (the face) and read in full (the zoom). Co
 2. **Face and tokens** (React, from `ui`): `<CardFace layout zones={{ art: <ArtImage url fallback />, text: (zone, name) => <MyText /> }}>` with `<TokenLayer layout tokens={[{ anchor: 'damage' }]} render={(t) => <MyCounter />} />` as a child. Text sizes in `cqw` (the face is `container-type: inline-size`). `placeTokens(layout, tokens)` is the same in node and returns unknown anchors in `missing`.
 3. **Text with icons.** `IconSet = { gold: { label: 'gold', body: '<circle r="5"/>' } }`; text `Pay [[gold]]: draw.`; draw with `<IconText text icons />`. Content test in node: `unknownIcons(texts, icons)` equals `[]`; `plainOf(parseIconText(text, icons, syntax))` gives the words.
 4. **Art.** Wrap the screen in `<ArtProvider art urls>`; read with `useArt()`; `ArtImage` shows its `fallback` until decoded. `fillImageCache` / `cachedBlobReader` keep pictures on the device.
+   A holographic or foil shine on a card face that follows the pointer: wrap the face in `<ShineSurface finish label>` from `card-shine` (finishes are the game's data; import `looks/shine.css`).
 5. **The zoom is the full transcription**: words, icons, tokens, glossary links, the engine's reading where it differs.
    ```ts
    const tr = transcribe({ title: 'Scout', printed: [{ text: 'Exhaust: gain [[gold]].' }], tokens: [{ label: 'Damage', count: 2 }] }, { icons, glossary: buildIndex(entries), strip: ids.strip })
