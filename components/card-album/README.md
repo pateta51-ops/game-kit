@@ -13,7 +13,7 @@ A card album: card pockets laid out on pages as a book (two pages wide, one on a
 
 **You must:**
 1. Pass the player's `speed` (a duration factor or `'instant'`); reduced motion is applied through motion-frame's `withReducedMotion` / `prefersReducedMotion`, read when each turn or cover opening starts. At `'instant'` there is no leaf, no cover rotation and no hover lift: the page changes at once.
-2. Supply `slot(item)` (a filled pocket's face: an owned card, or a silhouette: the game decides), `labels` (`prev`, `next`, `page` with `{n}`, `open`: no word is built in) and the filtered `items`; `filterItems(items, query, textOf, predicate?)` helps.
+2. Supply `slot(item)` (a filled pocket's face: an owned card, or a silhouette: the game decides), `labels` (`prev`, `next`, `page` with `{n}`, `open`: no word is built in) and the filtered `items`; `filterByText(items, query, textOf, predicate?)` helps.
 3. A page change inside a motion beat is `effect-library` `page-turn`, not this: this leaf is the album's own.
 4. `page` is a zero-based spread index; with `page` + `onPage` it is controlled (set it straight from `onPage`: the album draws a turn from its own from/to state, so the new spread never shows before the leaf lands). `onPage` fires at the start of the turn; `onTurn(dir)` is the sound hook.
 5. Style with `data-part` hooks (album, viewport, spread, pages, page, page-number, grid, pocket, edge, spine, dog-ear, bar, leaf, cover); import `kit/card-album/looks/album.css` and set the `--album-*` variables (`paper`/`page`, `ink`, `select`, `empty`, `empty-line`, `edge`, `edge-stripe`, `spine`, `spine-edge`, `ring`, `ear`, `shade`, `cover`, `page-shade`); it has no colour of its own.
@@ -28,16 +28,16 @@ A card album: card pockets laid out on pages as a book (two pages wide, one on a
 ```ts
 import { createElement } from 'react'
 import { CardAlbum } from '../kit/card-album/ui'
-import { filterItems, swipeTurn } from '../kit/card-album/index'
+import { filterByText, swipeTurn } from '../kit/card-album/index'
 
 const cards = ['Ace', 'King', 'Queen', 'Jack', 'Ten']
-export const shown = filterItems(cards, 'a', (c) => c)
+export const shown = filterByText(cards, 'a', (c) => c)
 export const edge = swipeTurn(-60)
 export const album = createElement(CardAlbum<string>, { items: shown, slot: (c) => c, speed: 1,
   labels: { prev: 'Back', next: 'Forward', page: 'Page {n}', open: 'Open' }, onSelect: (c) => void c })
 ```
 
 ## API
-- `index.ts`: `ALBUM_DEFAULTS`; `spreadCount(n, perPage, twoPage)` (at least 1); `spreadOfItem(index, perPage, twoPage)`; `pageOf(spread, twoPage, right?)` (`2n+1`/`2n+2`, or `n+1`); `clampSpread(spread, count)`; `stackEdges(spread, count)` (3 px plus 3 px per page behind, at most 14); `swipeTurn(dx, min = 48)`; `filterItems`; `turnStep(state, dir, count, instant?)` / `turnEnd(state)`: idle, then `turning(dir, from, to)`, then idle; a turn during a turn snaps the old one and starts from the page it landed on; out of range does nothing; instant has no `turning`.
+- `index.ts`: `ALBUM_DEFAULTS`; `spreadCount(n, perPage, twoPage)` (at least 1); `spreadOfIndex(index, perPage, twoPage)`; `pageOf(spread, twoPage, right?)` (`2n+1`/`2n+2`, or `n+1`); `clampSpread(spread, count)`; `stackEdges(spread, count)` (3 px plus 3 px per page behind, at most 14); `swipeTurn(dx, min = 48)`; `filterByText`; `turnStep(state, dir, count, instant?)` / `turnEnd(state)`: idle, then `turning(dir, from, to)`, then idle; a turn during a turn snaps the old one and starts from the page it landed on; out of range does nothing; instant has no `turning`.
 - `<CardAlbum items slot labels perPage? twoPageMin? page? onPage? onSelect? selected? empty? speed? onTurn? cover? closed? onOpen?>`: a `selected` item set from outside jumps to its spread with no turn; when `items` change the page is clamped. `cover` with `closed` and `onOpen`: the cover rotates open about its left edge (a second open during that time is ignored; Enter and Space open it); closing swaps at once.
 - The leaf is two-faced: for next the right page lifts over the spine, its front the old right page, its back the new left page; beneath, the left half shows the old left page and the right half the new right page. Prev mirrors it. One page wide: the leaf shows the old page and lifts off the new one (no back).

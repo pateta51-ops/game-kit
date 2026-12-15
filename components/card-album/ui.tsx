@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { prefersReducedMotion, withReducedMotion, type Speed } from '../motion-frame/index.ts';
 import './card-album.css';
-import { ALBUM_DEFAULTS, clampSpread, pageOf, perSpread, spreadCount, spreadOfItem, stackEdges, swipeTurn, turnEnd, turnStep, type TurnDir, type TurnState } from './index.ts';
+import { ALBUM_DEFAULTS, clampSpread, pageOf, perSpread, spreadCount, spreadOfIndex, stackEdges, swipeTurn, turnEnd, turnStep, type TurnDir, type TurnState } from './index.ts';
 
 export interface AlbumLabels {
   readonly prev: string;
@@ -102,7 +102,7 @@ export function CardAlbum<T>(p: CardAlbumProps<T>) {
     if (seen.current === p.selected) return;
     seen.current = p.selected;
     const i = p.selected == null ? -1 : p.items.indexOf(p.selected);
-    if (i >= 0 && spreadOfItem(i, perPage, two) !== base().page) jump(spreadOfItem(i, perPage, two));
+    if (i >= 0 && spreadOfIndex(i, perPage, two) !== base().page) jump(spreadOfIndex(i, perPage, two));
   }, [p.selected]);
   useEffect(() => () => { clearTimeout(timer.current); clearTimeout(coverTimer.current); }, []);
   const canKeys = !closed && count > 1;
@@ -164,7 +164,7 @@ export function CardAlbum<T>(p: CardAlbumProps<T>) {
     body = two ? <>{page(next ? from : to, 0, true)}{page(next ? to : from, 1, true)}</> : page(to, 0, true);
     leaf = (
       <div data-part="leaf" data-dir={dir} data-side={next ? 'right' : 'left'} data-single={two ? undefined : true} aria-hidden="true">
-        <div data-part="leaf-front">{page(from, next ? 1 : 0, true)}</div>
+        <div data-part="leaf-front">{page(from, next && two ? 1 : 0, true)}</div>
         {two && <div data-part="leaf-back">{page(to, next ? 0 : 1, true)}</div>}
         <div data-part="leaf-shade" />
       </div>

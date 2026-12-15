@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALBUM_DEFAULTS, clampSpread, filterItems, pageOf, spreadCount, spreadOfItem, stackEdges, swipeTurn, turnEnd, turnStep, type TurnState } from './index.ts';
+import { ALBUM_DEFAULTS, clampSpread, filterByText, pageOf, spreadCount, spreadOfIndex, stackEdges, swipeTurn, turnEnd, turnStep, type TurnState } from './index.ts';
 
 describe('card-album paging (K918)', () => {
   it('spreadCount is at least 1, also for no items; 8 per spread wide, 4 narrow', () => {
@@ -20,9 +20,9 @@ describe('card-album paging (K918)', () => {
     expect(clampSpread(1, spreadCount(9, 4, false))).toBe(1);
     expect(clampSpread(4, 0)).toBe(0);
   });
-  it('spreadOfItem finds the spread holding an item', () => {
-    expect([0, 7, 8, 15, 16].map((i) => spreadOfItem(i, 4, true))).toEqual([0, 0, 1, 1, 2]);
-    expect([0, 3, 4].map((i) => spreadOfItem(i, 4, false))).toEqual([0, 0, 1]);
+  it('spreadOfIndex finds the spread holding an item', () => {
+    expect([0, 7, 8, 15, 16].map((i) => spreadOfIndex(i, 4, true))).toEqual([0, 0, 1, 1, 2]);
+    expect([0, 3, 4].map((i) => spreadOfIndex(i, 4, false))).toEqual([0, 0, 1]);
   });
   it('stack edges: 3px plus 3px per page behind, capped at 14', () => {
     expect(stackEdges(0, 10)).toEqual({ left: 3, right: 14 });
@@ -39,11 +39,11 @@ describe('card-album paging (K918)', () => {
     expect(swipeTurn(0)).toBeNull();
     expect(swipeTurn(-30, 20)).toBe('next');
   });
-  it('filterItems: case-insensitive substring, order kept, predicate narrows', () => {
+  it('filterByText: case-insensitive substring, order kept, predicate narrows', () => {
     const items = ['Beta', 'alpha', 'ALPHABET', 'gamma'];
-    expect(filterItems(items, 'ALPHA', (s) => s)).toEqual(['alpha', 'ALPHABET']);
-    expect(filterItems(items, '', (s) => s)).toEqual(items);
-    expect(filterItems(items, 'a', (s) => s, (s) => s.length > 5)).toEqual(['ALPHABET']);
+    expect(filterByText(items, 'ALPHA', (s) => s)).toEqual(['alpha', 'ALPHABET']);
+    expect(filterByText(items, '', (s) => s)).toEqual(items);
+    expect(filterByText(items, 'a', (s) => s, (s) => s.length > 5)).toEqual(['ALPHABET']);
   });
   it('turn reducer: idle -> turning -> idle; out of range does nothing; instant has no turning', () => {
     const idle: TurnState = { kind: 'idle', page: 0 };

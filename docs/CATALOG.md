@@ -391,7 +391,7 @@ A card album: card pockets laid out on pages as a book (two pages wide, one on a
 - **The game supplies:** The cards, each pocket's face, the words and the --album-* colours.
 - **Use it when:** An album of card pockets laid out as a book: two pages wide, one on a phone, a two-faced leaf page turn, arrow keys and swipe, page numbers, an optional cover that opens, and pure paging helpers (spreads, page numbers, stack edges, filter). The game draws each pocket's face and supplies the words and colours. Recipe: docs/recipes/card-face-zoom.md.
 - **Not for:** A page change inside a motion beat (effect-library page-turn), the zoom (card-zoom), search and filter UI, tabs, pack opening or the card face.
-- **Key exports:** `CardAlbum` (ui.tsx), `ALBUM_DEFAULTS`, `spreadCount`, `pageOf`, `clampSpread`, `stackEdges`, `swipeTurn`, `turnStep`, `turnEnd`
+- **Key exports:** `CardAlbum`, `CardAlbumProps`, `AlbumLabels`, `ALBUM_DEFAULTS`, `perSpread`, `spreadCount`, `spreadOfIndex`, `pageOf`, `clampSpread`, `stackEdges`, `swipeTurn`, `filterByText`, `turnStep`, `turnEnd`, `TurnDir`, `TurnState`
 - **Hook:** CardAlbum: show owned cards in a book with page turns, pass the player's speed and the filtered cards
 - **Hook:** spreadCount + pageOf + stackEdges: page count, page numbers and edge thickness for a game's own layout
 - **Needs:** [`motion-frame`](#motion-frame)

@@ -104,6 +104,17 @@ describe('card-album (K918)', () => {
     expect(faces(q(container, 'leaf-front')!, 'c8')).toHaveLength(1);
     expect(faces(q(container, 'leaf-back')!, 'c7')).toHaveLength(1);
   });
+  it('one page wide: the leaf front holds the old page for next and for previous', () => {
+    stubMedia(false);
+    const { container } = render(album());
+    fireEvent.click(q(container, 'next')!);
+    expect(faces(q(container, 'leaf-front')!, 'c0')).toHaveLength(1);
+    expect(faces(q(container, 'leaf-front')!, 'c4')).toHaveLength(0);
+    act(() => { vi.advanceTimersByTime(520); });
+    fireEvent.click(q(container, 'prev')!);
+    expect(faces(q(container, 'leaf-front')!, 'c4')).toHaveLength(1);
+    expect(faces(q(container, 'leaf-front')!, 'c0')).toHaveLength(0);
+  });
   it('controlled page set at once from onPage: the new left page shows only on the leaf back until the turn ends', () => {
     const Wrap = () => { const [page, setPage] = useState(0); return <CardAlbum items={ids(20)} slot={face} labels={labels} speed={1} page={page} onPage={setPage} />; };
     const { container } = render(<Wrap />);
