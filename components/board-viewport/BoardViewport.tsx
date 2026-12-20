@@ -351,8 +351,6 @@ export function BoardViewport({
       ref={viewport}
       className={className}
       style={{
-        width: "100%",
-        height: "100%",
         ...style,
         position: "relative",
         overflow: "hidden",
