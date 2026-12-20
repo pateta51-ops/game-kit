@@ -30,3 +30,6 @@ Tool local-llm: local 6006
 | Civolution | 6150 | 6151 | 6152 | 6153 | 4185 | https://<host>:8455 |
 | SETI | 6160 | 6161 | 6162 | 6163 | 4186 | https://<host>:8456 |
 | Deathmoor | 6170 | 6171 | 6172 | 6173 | 4187 | https://<host>:8457 |
+| Voyager | 6180 | 6181 | 6182 | 6183 | 4188 | https://<host>:8458 |
+| Drillers | 6190 | 6191 | 6192 | 6193 | 4189 | https://<host>:8459 |
+| Lost Ruins of Arnak | 6200 | 6201 | 6202 | 6203 | 4190 | https://<host>:8460 |
