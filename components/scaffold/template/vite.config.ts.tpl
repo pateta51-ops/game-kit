@@ -6,12 +6,13 @@ export default defineConfig({
   base: './',
   plugins: [react()],
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('/node_modules/three/') || id.includes('\\node_modules\\three\\')) return 'three';
-          if (id.includes('/node_modules/zod/') || id.includes('\\node_modules\\zod\\')) return 'zod';
-          return undefined;
+        codeSplitting: {
+          groups: [
+            { name: 'three', test: /[\\/]node_modules[\\/]three[\\/]build[\\/]/ },
+            { name: 'zod', test: /[\\/]node_modules[\\/]zod[\\/]/ },
+          ],
         },
       },
     },

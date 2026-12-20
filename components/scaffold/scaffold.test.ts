@@ -75,6 +75,11 @@ describe('scaffold (K204)', () => {
     const chk = spawnSync('npm', ['run', 'check'], { cwd: out, encoding: 'utf8', shell: true });
     expect(chk.stdout + chk.stderr).toContain('8 passed');
     expect(chk.status, chk.stdout + chk.stderr).toBe(0);
+    const mainPath = path.join(out, 'src/main.tsx');
+    fs.appendFileSync(mainPath, "\nimport { z } from 'zod'; void z.string();\n");
+    const splitBuild = spawnSync('npm', ['run', 'build'], { cwd: out, encoding: 'utf8', shell: true });
+    expect(splitBuild.status, splitBuild.stdout + splitBuild.stderr).toBe(0);
+    expect(fs.readdirSync(path.join(out, 'dist/assets')).some((f) => /^zod-.*\.js$/.test(f))).toBe(true);
   }, 180_000);
 
   it.skipIf(!process.env['PW_CHROMIUM_PATH'] && !fs.existsSync(chromium.executablePath()) && !process.env['CI'])('runs the generated browser smoke and rejects a broken step button', () => {
