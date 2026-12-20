@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from 'three';
+import { PerspectiveCamera } from 'three';
 import { WARP_FLIGHTS_3D, applyPose, flight3dMs, flight3dPose, flyObject3d, type Flight3d, type Object3dLike } from './index.ts';
 import { tableMapper } from './three.ts';
 import { endRect, isSoftwareGl } from './dom.ts';
@@ -131,12 +131,12 @@ describe('tableMapper (K447)', () => {
     camera.position.set(w / 2, -h / 2, d);
     camera.lookAt(w / 2, -h / 2, 0);
     camera.updateMatrixWorld();
-    const p = tableMapper(camera, () => ({ width: w, height: h }), { Plane, Raycaster, Vector2, Vector3 })(w / 2, h / 2, 36);
+    const p = tableMapper(camera, () => ({ width: w, height: h }))(w / 2, h / 2, 36);
     expect(p.x).toBeCloseTo(400, 3);
     expect(p.y).toBeCloseTo(-300, 3);
     expect(p.z).toBe(0);
     expect(p.scale).toBeCloseTo(36, 3);
-    expect(tableMapper(camera, () => ({ width: w, height: h }), { Plane, Raycaster, Vector2, Vector3 })(0, 0, 36).x).toBeCloseTo(0, 3);
+    expect(tableMapper(camera, () => ({ width: w, height: h }))(0, 0, 36).x).toBeCloseTo(0, 3);
   });
 });
 
