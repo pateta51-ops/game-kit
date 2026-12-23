@@ -33,3 +33,4 @@ Tool local-llm: local 6006
 | Voyager | 6180 | 6181 | 6182 | 6183 | 4188 | https://<host>:8458 |
 | Drillers | 6190 | 6191 | 6192 | 6193 | 4189 | https://<host>:8459 |
 | Lost Ruins of Arnak | 6200 | 6201 | 6202 | 6203 | 4190 | https://<host>:8460 |
+| Primal: The Awakening | 6210 | 6211 | 6212 | 6213 | 4191 | https://<host>:8461 |
