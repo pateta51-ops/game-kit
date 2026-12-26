@@ -25,6 +25,7 @@
     "drillers": {"name": "Drillers", "repo": "C:/projects/drillers-fan-prototype", "block": 6190, "serve": {"local": 4189, "https": 8459, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}},
     "arnak": {"name": "Lost Ruins of Arnak", "repo": "C:/projects/arnak-fan-prototype", "block": 6200, "serve": {"local": 4190, "https": 8460, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}},
     "primal": {"name": "Primal: The Awakening", "repo": "C:/projects/primal-the-awakening-fan-prototype", "block": 6210, "serve": {"local": 4191, "https": 8461, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}},
-    "dicemancy": {"name": "Dicemancy", "repo": "C:/projects/dicemancy-fan-prototype", "block": 6220, "serve": {"local": 4192, "https": 8462, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}}
+    "dicemancy": {"name": "Dicemancy", "repo": "C:/projects/dicemancy-fan-prototype", "block": 6220, "serve": {"local": 4192, "https": 8462, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}},
+    "dutch-resistance": {"name": "Dutch Resistance - Orange Shall Overcome!", "repo": "C:/projects/dutch-resistance-fan-prototype", "block": 6230, "serve": {"local": 4193, "https": 8463, "build": "npm run build", "start": "npx vite preview --host 127.0.0.1 --port {port} --strictPort", "copyIgnored": [], "env": {}}}
   }
 }
