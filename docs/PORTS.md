@@ -35,3 +35,4 @@ Tool local-llm: local 6006
 | Lost Ruins of Arnak | 6200 | 6201 | 6202 | 6203 | 4190 | https://<host>:8460 |
 | Primal: The Awakening | 6210 | 6211 | 6212 | 6213 | 4191 | https://<host>:8461 |
 | Dicemancy | 6220 | 6221 | 6222 | 6223 | 4192 | https://<host>:8462 |
+| Dutch Resistance - Orange Shall Overcome! | 6230 | 6231 | 6232 | 6233 | 4193 | https://<host>:8463 |
