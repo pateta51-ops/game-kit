@@ -33,7 +33,7 @@ describe('personal-check: local drive path', () => {
   });
   it('the registry files are exempt from this rule only', () => {
     const line = '{"repo": "C:/projects/some-game"}';
-    expect(run({ 'ports.json': line, 'tools/game-server/boxes.json': line, 'docs/PORTS.md': line }).status).toBe(0);
+    expect(run({ 'ports.json': line, 'docs/PORTS.md': line }).status).toBe(0);
     expect(run({ 'ports.json': line + ' C:/Users/realperson/x' }).status).toBe(1);
   });
 });

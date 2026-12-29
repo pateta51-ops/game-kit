@@ -1,6 +1,6 @@
 # Ports
 
-Single source of truth for every local port used by the owner's games and tools. Read docs/PORTS.md before choosing a port. block = dev server, block+1 = vite preview, block+2 = e2e (Playwright webServer default, env E2E_PORT overrides), block+3 = second e2e server, block+4..+9 = spare for that game (proof sheets, clip renderers). serve.local (4170-4199) is only for the phone build behind tailscale serve; nothing else may use 4170-4199. CI always picks a free port. 5190-5299 is for Codex worktree servers.
+Single source of truth for every local port used by the owner's games and tools. Read docs/PORTS.md before choosing a port. block = dev server, block+1 = vite preview, block+2 = e2e (Playwright webServer default, env E2E_PORT overrides), block+3 = second e2e server, block+4..+9 = spare for that game (proof sheets, clip renderers). serve.local (4170-4299) is only for the phone build behind tailscale serve; nothing else may use 4170-4299. CI always picks a free port. 5190-5299 is for Codex worktree servers.
 
 Before using a port, look here; a new port = the game's block or an entry in `ports.json`, in the same PR.
 
@@ -10,6 +10,7 @@ Panel: local 4170, https://<host>:8440
 
 Tool heavy-queue: local 6005
 Tool local-llm: local 6006
+Tool playtest-desk: local 6007
 
 | Game | dev | preview | e2e | e2eAux | phone local | phone URL |
 |---|---|---|---|---|---|---|
@@ -36,3 +37,17 @@ Tool local-llm: local 6006
 | Primal: The Awakening | 6210 | 6211 | 6212 | 6213 | 4191 | https://<host>:8461 |
 | Dicemancy | 6220 | 6221 | 6222 | 6223 | 4192 | https://<host>:8462 |
 | Dutch Resistance - Orange Shall Overcome! | 6230 | 6231 | 6232 | 6233 | 4193 | https://<host>:8463 |
+| Hunted Collection | 6240 | 6241 | 6242 | 6243 | 4194 | https://<host>:8464 |
+| Small-Time Heroes | 6250 | 6251 | 6252 | 6253 | 4195 | https://<host>:8465 |
+| Paranormal | 6260 | 6261 | 6262 | 6263 | 4196 | https://<host>:8466 |
+| Knight Moves | 6270 | 6271 | 6272 | 6273 | 4197 | https://<host>:8467 |
+| Mech Bunny | 6280 | 6281 | 6282 | 6283 | 4198 | https://<host>:8468 |
+| Mission: Drive | 6290 | 6291 | 6292 | 6293 | 4199 | https://<host>:8469 |
+| Okinawa | 6300 | 6301 | 6302 | 6303 | 4200 | https://<host>:8470 |
+| Quests Over Coffee | 6310 | 6311 | 6312 | 6313 | 4201 | https://<host>:8471 |
+| Shred of Redemption | 6320 | 6321 | 6322 | 6323 | 4202 | https://<host>:8472 |
+| Spooky Double Feature | 6330 | 6331 | 6332 | 6333 | 4203 | https://<host>:8473 |
+| Storybook Saga | 6340 | 6341 | 6342 | 6343 | 4204 | https://<host>:8474 |
+| The Cursed Castle | 6350 | 6351 | 6352 | 6353 | 4205 | https://<host>:8475 |
+| Witch Hunter | 6360 | 6361 | 6362 | 6363 | 4206 | https://<host>:8476 |
+| Stonefall | 6370 | 6371 | 6372 | 6373 | 4207 | https://<host>:8477 |

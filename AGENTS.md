@@ -71,7 +71,7 @@ Needs Node 22.18+: tools run with plain `node` (no tsx, no build); relative impo
 
 ## Ports: one source of truth
 - Every port used by a game, tool, test or agent comes from [`ports.json`](ports.json) (readable view: [docs/PORTS.md](docs/PORTS.md), generated). Never invent one.
-- Each game owns a block of 10 from 6010: dev = block, preview = +1, e2e = +2, second e2e = +3, the rest spare. 4170-4199 is phone serving only; 5190-5299 is Codex worktree servers; CI picks a free port.
+- Each game owns a block of 10 from 6010: dev = block, preview = +1, e2e = +2, second e2e = +3, the rest spare. 4170-4299 is phone serving only; 5190-5299 is Codex worktree servers; CI picks a free port.
 - A new game gets its block with `node tools/game-server/server.mjs add <id> "<Name>" <repo path>`; it prints what to set in vite and Playwright. Commit `ports.json` and `docs/PORTS.md` here.
 - Any port change goes into `ports.json` first (validated on load by `validatePorts` in `tools/game-server/lib.mjs`), then into the game. More: [tools/game-server/README.md](tools/game-server/README.md).
 

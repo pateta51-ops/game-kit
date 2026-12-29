@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { HOST, loadLocal, repoOf, repoForPorts,allowedHosts, cmdlineMatches, descendantOf, lockIsHeld, originAllowed, safeRel, gitSteps, portsMd, killArgs, mappingPresent, publicUrl, startCommand, tailscaleServeArgs, validatePorts, nextSlot, addGameText } from './lib.mjs';
+import { HOST, loadLocal, repoOf, repoForPorts,allowedHosts, cmdlineMatches, descendantOf, lockIsHeld, originAllowed, safeRel, distDir, portsMd, killArgs, mappingPresent, publicUrl, startCommand, tailscaleServeArgs, validatePorts, nextSlot, addGameText } from './lib.mjs';
 
 const cfg = JSON.parse(readFileSync(new URL('../../ports.json', import.meta.url), 'utf8'));
 const g = (block, local, https) => ({ name: 'X', repo: 'r', block, serve: { local, https, build: 'b', start: 'x {port}', copyIgnored: [] } });
@@ -13,7 +13,7 @@ describe('validatePorts', () => {
   it('accepts the real ports.json', () => expect(validatePorts(cfg)).toEqual([]));
   it('checks tool ports (K399)', () => {
     expect(validatePorts({ panel: P, tools: { q: 6015 }, games: { a: g(6010, 4176, 8445) } }).join()).toMatch(/already used/);
-    expect(validatePorts({ panel: P, tools: { q: 4175 }, games: {} }).join()).toMatch(/outside 4170-4199/);
+    expect(validatePorts({ panel: P, tools: { q: 4175 }, games: {} }).join()).toMatch(/outside 4170-4299/);
   });
   it('rejects overlapping blocks', () => {
     expect(validatePorts({ panel: P, games: { a: g(6010, 4176, 8445), b: g(6015, 4177, 8446) } }).length).toBeGreaterThan(0);
@@ -36,13 +36,16 @@ describe('commands', () => {
     expect(publicUrl(8445)).toMatch(/:8445$/);
     expect(mappingPresent({ Web: { 'h.ts.net:8445': { Handlers: { '/': { Proxy: 'http://127.0.0.1:4176' } } } } }, 8445, 4176)).toBe(true);
     expect(mappingPresent({ Web: { 'h.ts.net:8445': { Handlers: { '/': { Proxy: 'http://127.0.0.1:9999' } } } } }, 8445, 4176)).toBe(false);
-    expect(gitSteps()[1]).toEqual(['reset', '--hard', 'origin/main']);
+    expect([distDir({ start: 'npx vite preview --port {port}' }), distDir({ start: 'npx vite preview --outDir dist/x --port {port}' })]).toEqual(['dist', 'dist/x']);
   });
 });
 
 describe('docs/PORTS.md', () => {
   it('matches ports.json', () => expect(readFileSync(new URL('../../docs/PORTS.md', import.meta.url), 'utf8')).toBe(portsMd(cfg)));
-  it('rejects phone port outside 4170-4199', () => expect(validatePorts({ panel: P, games: { a: g(6010, 4200, 8445) } }).join()).toMatch(/4170-4199/));
+  it('rejects phone port outside 4170-4299', () => {
+    expect(validatePorts({ panel: P, games: { a: g(6010, 4200, 8445) } })).toEqual([]);
+    expect(validatePorts({ panel: P, games: { a: g(6010, 4300, 8445) } }).join()).toMatch(/4170-4299/);
+  });
 });
 
 describe('safety', () => {

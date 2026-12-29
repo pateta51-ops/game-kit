@@ -1,0 +1,79 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Game server</title><link rel=icon href=/icon.png><link rel=apple-touch-icon href=/icon.png><link rel=manifest href=/manifest.json><meta name=apple-mobile-web-app-title content="Game server"><meta name=theme-color content="#1b1c2b">
+<style>
+@font-face{font-family:Archivo;src:url(/font.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+:root{--bg:#1b1c2b;--up:#272941;--line:#3b3e5c;--text:#efedf7;--dim:#a9a9c4;--go:#f6b93f;--ink:#241a05;--on:#6fd79a;--bad:#ff9d8f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:400 15px/1.45 Archivo,system-ui,sans-serif}
+main{padding:28px clamp(16px,2.4vw,56px) 80px}
+header{display:flex;align-items:center;gap:14px 20px;flex-wrap:wrap;margin-bottom:26px}
+h1{font-size:30px;font-weight:750;font-stretch:118%;letter-spacing:-.02em;line-height:1.1;margin:0 auto 0 0}
+h2{font-size:17px;font-weight:650;font-stretch:108%;margin:34px 0 14px}
+h2 span{color:var(--dim);font-weight:400;margin-left:8px;font-variant-numeric:tabular-nums}
+button,a.b{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 16px;border:1px solid var(--line);border-radius:9px;background:var(--up);color:var(--text);font:600 14px/1.1 Archivo,system-ui,sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap}
+button:hover,a.b:hover{border-color:#6d7199;background:#30334f}
+button:disabled{cursor:default;color:var(--dim);background:none}
+a.b.go{background:var(--go);border-color:var(--go);color:var(--ink)}a.b.go:hover{background:#ffcb62}
+:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+input{height:42px;width:min(260px,100%);padding:0 14px;border:1px solid var(--line);border-radius:9px;background:#14151f;color:var(--text);font:400 15px Archivo,system-ui,sans-serif}input::placeholder{color:var(--dim)}
+#run{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:18px}
+#shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,42vw),1fr));gap:30px 20px}
+.g{position:relative;min-width:0;display:flex;flex-direction:column}
+.art{display:block;position:relative;width:100%;min-height:0;aspect-ratio:5/7;padding:0;border:0;border-radius:8px;overflow:hidden;background:hsl(var(--h) 30% 32%);box-shadow:0 1px 0 #ffffff24 inset,0 10px 22px -8px #0009;transition:transform .18s,box-shadow .18s;white-space:normal}
+.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.art b{position:absolute;inset:0;padding:16px;display:flex;align-items:end;text-align:left;font-size:24px;font-weight:750;line-height:1.05;overflow-wrap:anywhere}
+.art:hover{transform:translateY(-4px);box-shadow:0 1px 0 #ffffff24 inset,0 20px 30px -10px #000c}
+.name{font-size:16px;font-weight:650;font-stretch:92%;line-height:1.2;margin:12px 0 2px;overflow-wrap:anywhere}
+.when{color:var(--dim);font-size:13px;margin:0}
+.err{color:var(--bad);font-size:13px;margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.err:empty{display:none}
+.act{display:flex;gap:8px;margin-top:auto;padding-top:12px}.act .up{flex:1}
+#shelf .open,#shelf .stop{display:none}
+#run .g{display:grid;grid-template-columns:118px 1fr;grid-template-rows:1fr auto;column-gap:18px;padding:16px;border-radius:16px;background:var(--up);overflow:hidden;isolation:isolate}
+#run .g:before{content:'';position:absolute;inset:-40px;z-index:-1;background:var(--c) center/cover;filter:blur(34px) saturate(1.25);opacity:.38}
+#run .art{grid-row:1/3}
+#run .name{font-size:21px;margin-top:2px}
+#run .when{color:#d3d2e4}#run .when:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--on);margin-right:8px}
+#run .act button{background:#1b1c2bb0;border-color:#ffffff2e}#run .act button:hover{background:#1b1c2b}
+#run .open{flex:1.2}
+.work .art:after{content:'';position:absolute;inset:auto 0 0;height:7px;background:linear-gradient(90deg,#0000 0 30%,var(--go) 50%,#0000 70%) 0/200% 100%,#000a;animation:w 1.3s linear infinite}@keyframes w{from{background-position:200% 0}}
+.work .art img{filter:brightness(.55)}.work .when{color:var(--go)!important}#run .work .when:before{background:var(--go)}
+#none{color:var(--dim);margin:0}
+.tool{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding:10px 12px 10px 16px;border:1px solid var(--line);border-radius:12px;font-size:14px;color:var(--dim);margin-bottom:10px}
+.tool img{width:30px;height:30px}.tool strong{color:var(--text);font-weight:650}.tool .jobs{flex:1 1 200px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slots{display:inline-flex;gap:4px}.slots i{width:20px;height:9px;border-radius:3px;background:#40435f}.slots i.on{background:var(--go)}
+.tool a.b{min-height:36px}
+dialog{width:min(780px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--text);overflow:auto}dialog::backdrop{background:#0b0b12c9}
+.d{display:grid;grid-template-columns:200px 1fr;gap:4px 26px;padding:24px}.d .cv{grid-row:1/5;align-self:start}.d .cv:hover{transform:none}.d h3{font-size:26px;font-weight:750;line-height:1.1;margin:0 0 6px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:8px 0;font-size:14px}dt{color:var(--dim)}dd{margin:0;overflow-wrap:anywhere}dd a{color:var(--go)}
+.d .err{display:block}.d{grid-template-rows:auto auto auto 1fr auto}.d .act{flex-wrap:wrap;margin:0;align-self:end}.d .act .up{flex:0 1 auto}.d pre{grid-column:1/-1;margin:16px 0 0;padding:14px;max-height:300px;overflow:auto;border-radius:10px;background:#12131c;color:#c9c8da;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+#m{position:fixed;left:50%;bottom:20px;translate:-50% 0;z-index:5;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 32px);padding:10px 12px 10px 18px;border:1px solid var(--line);border-radius:12px;background:#30334f;box-shadow:0 14px 34px #000a}#m[hidden]{display:none}
+@media(max-width:600px){main{padding-top:20px}h1{font-size:26px;flex:1 0 50%}header input{order:3;width:100%}#shelf{gap:24px 14px}#run .g{grid-template-columns:92px 1fr;column-gap:14px;padding:14px}#run .art{grid-row:1}#run .act{grid-column:1/-1}.act button,.act a.b{padding:0 10px}.d{grid-template-columns:96px 1fr;padding:18px;gap:4px 16px}.d .cv{grid-row:1/2}.d h3{font-size:21px}.d dl,.d .act,.d>.err{grid-column:1/-1}.tool .jobs{flex-basis:100%;order:5}.tool a.b{margin-left:auto}}
+</style>
+<main><header><h1>Game server</h1><input id=q type=search placeholder="Find a game"><button onclick="act('/api/reload')">Reload game list</button></header>
+<div id=t></div>
+<h2>Running<span id=rn></span></h2><p id=none hidden>Nothing is running. Update &amp; serve a game to play it.</p><div id=run></div>
+<h2>On the shelf<span id=sn></span></h2><div id=shelf></div></main>
+<dialog id=dlg><div class=d><div class="art cv"></div><h3></h3><dl></dl><p class=err></p><div class=act><a class="b go open" target=_blank rel=noopener>Open</a><button class=up>Update &amp; serve</button><button class=stop>Stop</button><button onclick="dlg.close()">Close</button></div><pre></pre></div></dialog>
+<div id=m hidden><span></span><a class="b go" target=_blank rel=noopener>Open</a><button onclick="m.hidden=true">Dismiss</button></div>
+<script>
+const $=(s,e=document)=>e.querySelector(s),el=(h)=>{const t=document.createElement('template');t.innerHTML=h;return t.content.firstChild},cards=new Map(),was={};let games={},shown=null;
+const busy=g=>g.status==='updating'||g.status==='building';
+function say(t,url){$('span',m).textContent=t;$('a',m).hidden=!url;$('a',m).style.display=url?'':'none';if(url)$('a',m).href=url;m.hidden=!t}
+async function act(u){try{const j=await (await fetch(u,{method:'POST'})).json();if(j.error)say(j.error);else if(!m.hidden)m.hidden=true;await load()}catch(e){say('The game server did not answer: '+e.message)}}
+const day=(d)=>new Date(d).toLocaleDateString(undefined,{day:'numeric',month:'short'});
+function ago(t){const n=(Date.now()-new Date(t))/6e4;return n<2?'just now':n<60?Math.round(n)+' min ago':n<1440?Math.round(n/60)+' h ago':n<10080?Math.round(n/1440)+(Math.round(n/1440)===1?' day ago':' days ago'):day(t)}
+const when=g=>g.status==='updating'?'Getting the new version…':g.status==='building'?'Building…':g.time?'Updated '+ago(g.time):g.status==='serving'?'Running':'Never served from here';
+const art=(e,g)=>{e.style.setProperty('--h',[...g.id].reduce((h,c)=>h*31+c.charCodeAt(0),0)%360);const u=g.cover?`/box/${g.id}?${g.cover}`:'';if(e.dataset.u===u)return;e.dataset.u=u;e.innerHTML=u?`<img src="${u}" alt="">`:'<b></b>';if(!u)$('b',e).textContent=g.name};
+function wire(e,g){$('.up',e).onclick=()=>act('/api/update/'+g.id);$('.stop',e).onclick=()=>act('/api/stop/'+g.id)}
+function buttons(e,g){const w=busy(g);$('.up',e).disabled=w;$('.up',e).textContent=w?'Working…':'Update & serve';$('.stop',e).disabled=w;$('.open',e).href=g.url}
+function card(g){let c=cards.get(g.id);if(!c){c=el('<article class=g><button class=art></button><div><p class=name></p><p class=when></p><p class=err></p></div><div class=act><a class="b go open" target=_blank rel=noopener>Open</a><button class=up></button><button class=stop>Stop</button></div></article>');wire(c,g);$('.art',c).onclick=()=>show(g.id);cards.set(g.id,c)}
+art($('.art',c),g);if(g.cover)c.style.setProperty('--c',`url(/box/${g.id}?${g.cover})`);c.classList.toggle('work',busy(g));$('.name',c).textContent=g.name;$('.when',c).textContent=when(g);$('.err',c).textContent=busy(g)||!g.error?'':g.up?'The last update failed. The cover opens the log.':'Could not start. The cover opens the log.';buttons(c,g);return c}
+function place(box,list){list.forEach((g,i)=>{const c=card(g);if(box.children[i]!==c)box.insertBefore(c,box.children[i]||null)});while(box.children.length>list.length)box.lastChild.remove()}
+function draw(){const f=q.value.trim().toLowerCase(),l=Object.values(games).filter(g=>g.name.toLowerCase().includes(f)).sort((a,b)=>a.name.localeCompare(b.name)),on=l.filter(g=>g.up),off=l.filter(g=>!g.up);place(run,on);place(shelf,off);rn.textContent=on.length;sn.textContent=off.length;none.hidden=on.length>0||!!f;if(shown)detail()}
+async function load(){try{games=await (await fetch('/api/status')).json();for(const g of Object.values(games)){if(was[g.id]&&!busy(g)){if(g.error)say(g.name+': '+g.error);else if(g.up)say(g.name+' is ready',g.url)}was[g.id]=busy(g)}draw()}catch(e){say('The game server did not answer: '+e.message)}}
+function show(id){shown=id;$('pre',dlg).textContent='';wire(dlg,games[id]);detail();dlg.showModal();log()}
+function detail(){const g=games[shown];if(!g)return;art($('.cv',dlg),g);$('h3',dlg).textContent=g.name;const d=$('dl',dlg);d.textContent='';const row=(k,v)=>{const a=document.createElement('dt'),b=document.createElement('dd');a.textContent=k;b.append(v);d.append(a,b)};row('State',g.up?(busy(g)?when(g):'Running'):busy(g)?when(g):'Not running');if(g.time)row('Updated',new Date(g.time).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}));if(g.commit)row('Version',`${day(g.commitDate)}, ${g.commit}`),row('Last change',g.subject||'');const a=document.createElement('a');a.href=a.textContent=g.url;a.target='_blank';row('Address',a);$('.err',dlg).textContent=g.error||'';buttons(dlg,g);$('.open',dlg).style.display=$('.stop',dlg).style.display=g.up?'':'none'}
+async function log(){if(!shown)return;try{const p=$('pre',dlg),t=(await (await fetch('/api/log/'+shown)).json()).log||'No log yet.';if(p.textContent!==t){p.textContent=t;p.scrollTop=p.scrollHeight}}catch(e){}}
+dlg.onclose=()=>shown=null;dlg.onclick=e=>{if(e.target===dlg)dlg.close()};q.oninput=draw;
+async function loadTools(){try{const ts=await (await fetch('/api/tools')).json();t.textContent='';for(const x of ts){const r=x.running||[],e=el(`<div class=tool><img src="/tool/${x.id}/logo.svg" alt=""><strong></strong><span class=slots></span><span class=n></span><span class=jobs></span><a class=b target=_blank rel=noopener>Open queue</a></div>`);$('strong',e).textContent=x.name;$('.slots',e).innerHTML=x.up?Array.from({length:x.slots||0},(_,i)=>`<i class="${i<r.length?'on':''}"></i>`).join(''):'';$('.n',e).textContent=x.up?`${r.length} of ${x.slots||0} busy, ${x.waiting} waiting${x.unqueued?`, ${x.unqueued} outside the queue`:''}${x.load==null?'':`, load ${x.load}%`}`:'Not answering (WSL may be down)';$('.jobs',e).textContent=$('.jobs',e).title=r.join(', ');$('a',e).href=x.url;t.append(e)}}catch(e){}}
+load();loadTools();setInterval(load,4000);setInterval(loadTools,6000);setInterval(log,4000);
+</script></html>
