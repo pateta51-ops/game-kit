@@ -99,7 +99,7 @@ describe('scaffold (K204)', () => {
     const handler = "onClick={() => game.answer(['step'], state.prompt?.id ?? 0)}";
     expect(ui).toContain(handler);
     fs.writeFileSync(app, ui.replace(handler, 'onClick={() => undefined}'));
-    const broken = smoke('3000');
+    const broken = smoke('10000');
     expect(broken.status, broken.stdout + broken.stderr).toBe(1);
     expect(broken.stderr).toContain('Steps: 1');
   }, 120_000);
