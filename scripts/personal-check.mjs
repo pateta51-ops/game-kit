@@ -16,7 +16,7 @@ const rules = [
   ['session id', /\blocal_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g, () => true],
   ...own.map((w) => ['private word', new RegExp(esc(w), 'gi'), () => true]),
 ];
-const DRIVE_EXEMPT = new Set(['ports.json', 'tools/game-server/boxes.json', 'docs/PORTS.md']); // the registries hold each game's repo folder on purpose
+const DRIVE_EXEMPT = new Set(['ports.json', 'docs/PORTS.md']); // the registries hold each game's repo folder on purpose
 const hits = [];
 for (const f of git('ls-files', '-z').split('\0').filter(Boolean)) {
   if (f === 'scripts/personal-check.mjs' || f === 'tests/personal-check.test.ts' || !existsSync(f)) continue;

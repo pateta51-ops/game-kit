@@ -13,20 +13,20 @@ export function validatePorts(cfg) {
     else used.set(n, what);
   };
   if (!cfg || typeof cfg !== 'object' || !cfg.panel || !cfg.games) return ['ports.json: panel and games required'];
-  const phone = (n, what) => { if (n < 4170 || n > 4199) errs.push(`${what}: ${n} must be in 4170-4199`); };
+  const phone = (n, what) => { if (n < 4170 || n > 4299) errs.push(`${what}: ${n} must be in 4170-4299`); };
   take(cfg.panel.local, 'panel.local');
   phone(cfg.panel.local, 'panel.local');
   const https = new Map([[cfg.panel.https, 'panel.https']]);
   if (!Number.isInteger(cfg.panel.https)) errs.push('panel.https: bad port');
   for (const [k, n] of Object.entries(cfg.toolsHttps ?? {})) { if (https.has(n)) errs.push(`toolsHttps.${k}: https ${n} already used by ${https.get(n)}`); else https.set(n, `toolsHttps.${k}`); }
-  for (const [k, n] of Object.entries(cfg.tools ?? {})) { take(n, `tools.${k}`); if ((n >= 4170 && n <= 4199) || (n >= 5190 && n <= 5299)) errs.push(`tools.${k}: ${n} must be outside 4170-4199 and 5190-5299`); }
+  for (const [k, n] of Object.entries(cfg.tools ?? {})) { take(n, `tools.${k}`); if ((n >= 4170 && n <= 4299) || (n >= 5190 && n <= 5299)) errs.push(`tools.${k}: ${n} must be outside 4170-4299 and 5190-5299`); }
   const blocks = [];
   for (const [id, g] of Object.entries(cfg.games)) {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) errs.push(`${id}: id must be lowercase letters, digits, dashes`);
     if (!g.name || !g.repo || !g.serve) { errs.push(`${id}: name, repo, serve required`); continue; }
     if (!Number.isInteger(g.block)) { errs.push(`${id}: block required`); continue; }
     blocks.push([id, g.block]);
-    if (g.block < 1024 || g.block % 10 !== 0 || (g.block + 9 >= 4170 && g.block <= 4199) || (g.block + 9 >= 5190 && g.block <= 5299)) errs.push(`${id}: block ${g.block} must be a multiple of 10 outside 4170-4199 and 5190-5299`);
+    if (g.block < 1024 || g.block % 10 !== 0 || (g.block + 9 >= 4170 && g.block <= 4299) || (g.block + 9 >= 5190 && g.block <= 5299)) errs.push(`${id}: block ${g.block} must be a multiple of 10 outside 4170-4299 and 5190-5299`);
     for (let i = 0; i < 10; i++) take(g.block + i, `${id}.block+${i}`);
   }
   for (const [id, g] of Object.entries(cfg.games)) {
@@ -54,7 +54,7 @@ export const repoForPorts = (repo, l = local) => { const p = repo.replaceAll('\\
 export const publicUrl = (https) => `https://${HOST}${https === 443 ? '' : ':' + https}`;
 export const startCommand = (s) => s.start.replaceAll('{port}', String(s.local));
 export const tailscaleServeArgs = (https, local) => ['serve', '--bg', `--https=${https}`, `http://127.0.0.1:${local}`];
-export const gitSteps = () => [['fetch', 'origin', 'main'], ['reset', '--hard', 'origin/main'], ['clean', '-fdx', '-e', 'node_modules']];
+export const distDir = (s) => s.start.match(/--outDir[= ](\S+)/)?.[1] ?? 'dist';
 export const killArgs = (pid) => ['/PID', String(Number(pid)), '/T', '/F'];
 export const clonePath = (id) => `${SERVE_ROOT}/${id}`;
 export const logPath = (id) => `${SERVE_ROOT}/${id}.log`;
@@ -96,12 +96,12 @@ ${rows.join('\n')}
 export function nextSlot(cfg) {
   const gs = Object.values(cfg.games);
   let block = Math.max(6000, ...gs.map((g) => g.block)) + 10;
-  while ((block + 9 >= 4170 && block <= 4199) || (block + 9 >= 5190 && block <= 5299)) block += 10;
+  while ((block + 9 >= 4170 && block <= 4299) || (block + 9 >= 5190 && block <= 5299)) block += 10;
   const locals = new Set([cfg.panel.local, ...gs.map((g) => g.serve.local)]);
   const https = new Set([cfg.panel.https, ...Object.values(cfg.toolsHttps ?? {}), ...gs.map((g) => g.serve.https)]);
   let local = 4171; while (locals.has(local)) local++;
   let h = 8441; while (https.has(h)) h++;
-  if (local > 4199) throw new Error('no free serve port left in 4170-4199');
+  if (local > 4299) throw new Error('no free serve port left in 4170-4299');
   return { block, local, https: h };
 }
 export function addGameText(text, id, g) {
